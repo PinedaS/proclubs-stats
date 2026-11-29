@@ -3017,7 +3017,7 @@ function improveSection(personId, ref = 'team') {
   const famW = (k) => [...fam].reduce((a, [f, s]) => a + (s / famTot) * (ARCH_SPLIT[f][k] / 15), 0);
   const importance = { ...IMPROVE_IMPORTANCE, attack: IMPROVE_IMPORTANCE.attack * famW('attack'), defense: IMPROVE_IMPORTANCE.defense * famW('defense') };
   const nPeers = new Set(mates.map((t) => t.person_id)).size;
-  const groups = pos === 'goalkeeper' ? [['defenseGk', SUB.defenseGk]] : [['rating', [rating]], ['attack', SUB.attack], ['defense', SUB.defense], ['passing', SUB.passing]];
+  const groups = pos === 'goalkeeper' ? [['defenseGk', SUB.defenseGk]] : [['rating', [rating]], ['attack', SUB.attack], ['defense', SUB.defense], ['passing', [...SUB.passing, ...SUB.ballcare]]];
   const items = [];
   for (const [g, specs] of groups) {
     for (const s of specs) {
@@ -3995,7 +3995,13 @@ const BEST_CRITERIA = [
   { key: 'rating', label: 'Calificación frente a su posición', weight: 25, help: 'Su calificación de EA frente al promedio del club en las posiciones que jugó, ajustada por la dificultad de cada partido.' },
   { key: 'attack', label: 'Ataque frente a su posición', weight: 15, help: 'G+A, conversión, regates*, rival superado*, segundas asistencias*, tiros, tiros a puerta*, conducciones*, faltas recibidas* y tiros desde el área %* frente a su posición, ajustados por dificultad.' },
   { key: 'defense', label: 'Defensa frente a su posición', weight: 15, help: 'Entradas, % de entradas, intercepciones*, recuperaciones*, balones quitados* y duelos aéreos* frente a su posición, ajustados por dificultad. Sus minutos de arquero se miden con % de atajadas, goles recibidos (menos es mejor), atajadas y vallas invictas.' },
-  { key: 'passing', label: 'Pase frente a su posición', weight: 10, help: 'Precisión, pases completados, filtrados*, pérdidas por cada vez que tiene el balón* (menos es mejor), pase adelante*, pase largo*, primer toque*, decisiones* y pases a fuera de juego* (menos es mejor) frente a su posición, ajustados por dificultad.' },
+  { key: 'passing', label: 'Pase frente a su posición', weight: 10, help: 'Precisión, pases completados, filtrados*, pase adelante*, pase largo*, primer toque*, decisiones* y pases a fuera de juego* (menos es mejor) frente a su posición, ajustados por dificultad.' },
+  // v2.47 (aprobado por el usuario, 2026-11-29): las pérdidas por toque salen de Pase (pesaban
+  // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
+  // y la termina perdiendo. Castiga perderla, no conducir: quien conduce mucho sin perderla no
+  // pierde nada. Simulado antes con datos reales: ningún puesto cambió (Aston Hecodes98
+  // 68,4 → 64,6; CILANTRO AlxCampu 67,5 → 65,8).
+  { key: 'ballcare', label: 'Cuida el balón*', weight: 10, help: 'Pérdidas* por cada vez que tiene el balón (pases completados + conducciones*) frente a su posición, ajustadas por dificultad. Menos pérdidas = más puntos. Conducir mucho no resta: solo perderla.' },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
   { key: 'positioning', label: 'Ubicación*', weight: 5, absolute: true, help: 'Su % de veces en posición frente a fuera de posición, según los avisos del juego. Se mide por su cuenta, sin compararlo con los demás de su posición: la nota es el % tal cual (98 % en posición = nota 98).' },
@@ -4053,14 +4059,18 @@ const SUB = {
     { label: 'Precisión de pase', w: 25, kind: 'ratio', num: n('passes_made'), den: n('pass_attempts') },
     { label: 'Pases por 90', w: 15, kind: 'p90', num: n('passes_made') },
     { label: 'Filtrados por 90*', w: 15, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
-    // v2.40 (aprobado por el usuario): pérdidas por cada vez que tiene el balón (pases
-    // completados + conducciones*), no por 90 min, para no castigar a quien participa más.
-    { label: 'Pérdidas por toque*', w: 15, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
+    // v2.47: "Pérdidas por toque*" pasó a su propio criterio (SUB.ballcare, "Cuida el balón*").
     { label: 'Pase adelante %*', w: 10, kind: 'ratio', num: n('forward_passes_ok_exp'), den: sum('forward_passes_ok_exp', 'forward_passes_failed_exp'), ok: has('forward_passes_ok_exp') },
     { label: 'Pase largo %*', w: 5, kind: 'ratio', num: n('long_passes_ok_exp'), den: sum('long_passes_ok_exp', 'long_passes_failed_exp'), ok: has('long_passes_ok_exp') },
     { label: 'Primer toque por 90*', w: 5, kind: 'p90', num: n('first_time_passes_exp'), ok: has('first_time_passes_exp') },
     { label: 'Decisiones %*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
     { label: 'Pases a fuera de juego por 90*', w: 5, kind: 'p90', low: true, num: n('offside_passes_exp'), ok: has('offside_passes_exp') },
+  ],
+  // v2.47 (aprobado por el usuario): criterio propio "Cuida el balón*". Pérdidas por cada vez
+  // que tiene el balón (pases completados + conducciones*), no por 90 min, para no castigar a
+  // quien participa más (v2.40).
+  ballcare: [
+    { label: 'Pérdidas por toque*', w: 100, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
   ],
 };
 
@@ -4284,6 +4294,8 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * ARCH_SPLIT[f][k], 0)])) : null;
     const pas = compositeIndex(mine, rows, SUB.passing, peerRows);
     o.passing = pas.v; o.sub.passing = pas.parts;
+    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows);
+    o.ballcare = care.v; o.sub.ballcare = care.parts;
   }
   // v2.16: si jugó pero nadie más jugó sus posiciones, el criterio frente a la posición queda
   // neutro (100): ni premia ni castiga. Sin esto, su peso se repartía entre el resto.
@@ -4291,7 +4303,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     const o = out.get(p.person_id);
     const mine = byPerson.get(p.person_id) ?? [];
     const hasField = mine.some((t) => t.position !== 'goalkeeper');
-    const can = { rating: mine.length > 0, passing: mine.length > 0, attack: hasField, defense: mine.length > 0 };
+    const can = { rating: mine.length > 0, passing: mine.length > 0, ballcare: mine.length > 0, attack: hasField, defense: mine.length > 0 };
     o.neutral = Object.keys(can).filter((k) => can[k] && o[k] == null);
     for (const k of o.neutral) o[k] = 100;
   }
@@ -4445,7 +4457,8 @@ async function renderBest() {
   }
   const { rows, others, min, clubMatches } = computeBest();
   const box = $('#best-body');
-  // v2.42: sin Regularidad los pesos suman 95; se muestran en % del total (25 de 95 = 26,3 %).
+  // v2.42: los pesos no suman 100 (95 sin Regularidad, 105 con "Cuida el balón" desde la v2.47);
+  // se muestran en % del total (25 de 105 = 23,8 %).
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
   $('#best-weights').replaceChildren(...BEST_CRITERIA.map((c) => el('tr', {}, el('td', { class: 'left' }, c.label), el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)), el('td', { class: 'left muted small' }, c.help))));

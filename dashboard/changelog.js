@@ -3,6 +3,16 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.47',
+    date: '2026-11-29',
+    title: 'Mejor jugador: cuida el balón',
+    changes: [
+      'La fórmula del mejor jugador estrena el criterio "Cuida el balón*" (10 de 105): cuántos balones pierde cada uno por cada vez que lo tiene, frente a los demás de su posición. Antes ese dato estaba dentro de Pase y casi no pesaba.',
+      'Castiga perderla, no conducir: quien se queda con el balón y no lo pierde no pierde puntos; quien se lo queda y lo pierde, sí.',
+      'Arreglado: a veces el dashboard no cargaba y mostraba "statement timeout". Ahora la base responde unas 4 veces más rápido.',
+    ],
+  },
+  {
     version: '2.46.1',
     date: '2026-11-25',
     title: 'Ajustes de diseño',

@@ -86,18 +86,21 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 ### Mejor jugador (experimental)
 
-- **Puntaje de 0 a 100** con 8 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos suman 95: cada criterio vale su peso ÷ 95 (en la tabla, el % real):
+- **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos suman 105: cada criterio vale su peso ÷ 105 (en la tabla, el % real):
 
   | Criterio | Peso | % real |
   |---|---|---|
-  | Calificación frente a su posición | 25 | 26,3 % |
-  | Ataque frente a su posición | 15 | 15,8 % |
-  | Defensa frente a su posición | 15 | 15,8 % |
-  | Pase frente a su posición | 10 | 10,5 % |
-  | Impacto en el equipo | 10 | 10,5 % |
-  | MVP | 10 | 10,5 % |
-  | Juego limpio | 5 | 5,3 % |
-  | Ubicación* | 5 | 5,3 % |
+  | Calificación frente a su posición | 25 | 23,8 % |
+  | Ataque frente a su posición | 15 | 14,3 % |
+  | Defensa frente a su posición | 15 | 14,3 % |
+  | Pase frente a su posición | 10 | 9,5 % |
+  | Cuida el balón* | 10 | 9,5 % |
+  | Impacto en el equipo | 10 | 9,5 % |
+  | MVP | 10 | 9,5 % |
+  | Juego limpio | 5 | 4,8 % |
+  | Ubicación* | 5 | 4,8 % |
+
+  **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada.
 
   La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
 
