@@ -173,6 +173,26 @@ select pg_temp.assert_eq('event_sum suma códigos y trata ausentes como 0',
   public.event_sum('{"105":2,"107":1}', array['105','106','107']), 3);
 select pg_temp.assert_eq('event_sum sin contadores -> null',
   public.event_sum(null, array['174']), null::integer);
+-- 028: con más de 4 códigos usa la versión anterior (event_sum_many).
+select pg_temp.assert_eq('event_sum con 5 códigos',
+  public.event_sum('{"1":1,"2":2,"3":3,"4":4,"5":5}', array['1','2','3','4','5']), 15);
+select pg_temp.assert_eq('event_sum con contadores vacíos -> 0',
+  public.event_sum('{}', array['174']), 0);
+-- 028: event_sum debe expandirse en la consulta (inlining). Si alguien le vuelve a poner
+-- una subconsulta o "set search_path", aparece en el plan y el dashboard se vuelve lento.
+do $$
+declare
+  r record;
+  plan text := '';
+begin
+  for r in execute 'explain (verbose, costs off) select public.event_sum(s.event_counts, array[''174'', ''6'']) from public.player_match_stats s' loop
+    plan := plan || r."QUERY PLAN" || E'\n';
+  end loop;
+  if plan like '%event_sum%' then
+    raise exception 'FAIL event_sum no se expande en la consulta:%', E'\n' || plan;
+  end if;
+  raise notice 'PASS event_sum se expande en la consulta (inlining)';
+end $$;
 
 update public.player_match_stats set event_counts = '{"174": 5, "6": 2}'
  where match_id = 'm1' and player_id = '333';
