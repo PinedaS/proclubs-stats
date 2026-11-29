@@ -2629,6 +2629,8 @@ function renderClub() {
   renderDivisionPath($('#club-division'), games, state.timeline);
   renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
   renderUsVsThem($('#club-vs'));
+  renderMatchKey($('#club-key'));
+  renderWhereHurt($('#club-hurt'));
   renderTeamImprove($('#club-improve'), games, state.timeline);
   renderPlayoffs($('#club-playoffs'));
   const last = snaps.at(-1);
@@ -2730,6 +2732,153 @@ function renderUsVsThem(box) {
   box.replaceChildren(picker, chart, el('p', { class: 'muted small' },
     `${nGames} partidos ${which === 'win' ? 'ganados' : which === 'loss' ? 'perdidos' : ''} (sin abandonados ni arqueros): ${ours.length} registros nuestros y ${theirs.length} de rivales. `,
     'Ojo: lo que hace cada lado lo hace contra el otro; por ejemplo, si ellos tiran más, también habla de nuestra defensa. Son relaciones, no causas. * = experimental.'));
+}
+
+/**
+ * Partidos válidos para comparar con los rivales (sin abandonados), con nuestros humanos
+ * y los humanos rivales de cada uno. Los rivales se unen por fecha y hora del partido.
+ */
+function rivalGames() {
+  const games = new Map();
+  for (const t of state.timeline) {
+    if (t.incomplete || Number(t.seconds_played) <= 0) continue;
+    const g = games.get(t.played_at) ?? { at: t.played_at, outcome: t.outcome, ga: Number(t.goals_against ?? 0), us: [], them: [] };
+    g.us.push(t); games.set(t.played_at, g);
+  }
+  for (const t of state.oppPlayers ?? []) { const g = games.get(t.played_at); if (g && Number(t.seconds_played) > 0) g.them.push(t); }
+  return [...games.values()].filter((g) => g.them.length);
+}
+const POINTS_OF = { win: 3, draw: 1, loss: 0 };
+
+/**
+ * v2.48 (pedido del usuario, 2026-11-29): "La clave del partido". En cada partido, ¿quién
+ * tuvo más de cada dato, nosotros o el rival (por humano y por 90 min, o en proporción)?
+ * Puntos por partido cuando se lo ganamos frente a cuando nos lo ganan. Medido el
+ * 2026-11-29 con 104 partidos: tiros desde el área* 2,08 frente a 0,61 (r 0,47), tiros
+ * r 0,42; % de pase, entradas y aéreos ≈ 0. Son relaciones, no causas.
+ */
+const KEY_METRICS = [
+  { label: 'Tiros desde el área*', kind: 'p90', num: (t) => Number(t.box_shots_on_exp ?? 0) + Number(t.box_shots_off_exp ?? 0), ok: (t) => t.box_shots_on_exp != null },
+  { label: 'Tiros', kind: 'p90', num: (t) => Number(t.shots ?? 0) },
+  { label: 'Tiros a puerta %*', kind: 'ratio', num: (t) => Number(t.box_shots_on_exp ?? 0) + Number(t.outside_shots_on_exp ?? 0), den: (t) => ['box_shots_on_exp', 'box_shots_off_exp', 'outside_shots_on_exp', 'outside_shots_off_exp'].reduce((a, k) => a + Number(t[k] ?? 0), 0), ok: (t) => t.box_shots_on_exp != null },
+  { label: 'Pase hacia adelante %*', kind: 'ratio', num: (t) => Number(t.forward_passes_ok_exp ?? 0), den: (t) => Number(t.forward_passes_ok_exp ?? 0) + Number(t.forward_passes_failed_exp ?? 0), ok: (t) => t.forward_passes_ok_exp != null },
+  { label: 'Pases filtrados*', kind: 'p90', num: (t) => Number(t.through_passes_exp ?? 0), ok: (t) => t.through_passes_exp != null },
+  { label: 'Pérdidas por toque*', kind: 'ratio', low: true, num: (t) => Number(t.possession_lost_exp ?? 0), den: ballTouches, ok: (t) => t.possession_lost_exp != null && t.carries_exp != null },
+  { label: 'Rivales superados*', kind: 'p90', num: (t) => Number(t.beats_exp ?? 0), ok: (t) => t.beats_exp != null },
+  { label: 'Precisión de pase', kind: 'ratio', num: (t) => Number(t.passes_made ?? 0), den: (t) => Number(t.pass_attempts ?? 0) },
+  { label: 'Pases completados', kind: 'p90', num: (t) => Number(t.passes_made ?? 0) },
+  { label: 'Intercepciones*', kind: 'p90', num: (t) => Number(t.interceptions_exp ?? 0), ok: (t) => t.interceptions_exp != null },
+  { label: 'Recuperaciones*', kind: 'p90', num: (t) => Number(t.possession_won_exp ?? 0), ok: (t) => t.possession_won_exp != null },
+  { label: 'Entradas ganadas', kind: 'p90', num: (t) => Number(t.tackles_made ?? 0) },
+  { label: '% de entradas', kind: 'ratio', num: (t) => Number(t.tackles_made ?? 0), den: (t) => Number(t.tackle_attempts ?? 0) },
+  { label: 'Duelos aéreos ganados*', kind: 'p90', num: (t) => Number(t.aerial_duels_won_exp ?? 0), ok: (t) => t.aerial_duels_won_exp != null },
+  { label: 'Faltas*', kind: 'p90', low: true, num: (t) => Number(t.fouls_exp ?? 0), ok: (t) => t.fouls_exp != null },
+];
+const KEY_MIN = 5; // partidos mínimos de cada lado (se lo ganamos / nos lo ganan)
+
+function renderMatchKey(box) {
+  if (!box) return;
+  const msg = (t) => box.replaceChildren(el('p', { class: 'muted small chart-empty' }, t));
+  if (!state.oppPlayers?.length) { msg('No se pudieron leer los datos de los rivales con estos filtros.'); return; }
+  const games = rivalGames();
+  const side = (rows, m) => {
+    const ok = rows.filter((t) => t.position !== 'goalkeeper' && (m.ok ? m.ok(t) : true));
+    if (!ok.length) return null;
+    const num = ok.reduce((a, t) => a + m.num(t), 0);
+    const den = m.kind === 'p90' ? ok.reduce((a, t) => a + Number(t.seconds_played), 0) / 5400 : ok.reduce((a, t) => a + m.den(t), 0);
+    return den > 0 ? num / den : null;
+  };
+  const items = [];
+  for (const m of KEY_METRICS) {
+    const won = [], lost = [];
+    for (const g of games) {
+      const a = side(g.us, m), b = side(g.them, m);
+      if (a == null || b == null || a === b) continue;
+      ((m.low ? a < b : a > b) ? won : lost).push(POINTS_OF[g.outcome] ?? 0);
+    }
+    if (won.length < KEY_MIN || lost.length < KEY_MIN) continue;
+    const avg = (l) => l.reduce((x, y) => x + y, 0) / l.length;
+    items.push({ m, pw: avg(won), pl: avg(lost), nw: won.length, nl: lost.length });
+  }
+  if (!items.length) { msg(`Hacen falta más partidos: cada dato necesita ${KEY_MIN}+ partidos en que se lo ganamos al rival y ${KEY_MIN}+ en que nos lo ganó.`); return; }
+  items.sort((x, y) => (y.pw - y.pl) - (x.pw - x.pl));
+  const chart = divergingBars(items.map((x) => {
+    const d = x.pw - x.pl;
+    return {
+      label: x.m.label,
+      value: Math.max(-1, Math.min(1, d / 2)),
+      text: `${d >= 0 ? '+' : '−'}${fmtNum(Math.abs(d), 2)} pts`,
+      sub: `${fmtNum(x.pw, 2)} pts si se lo ganamos (${x.nw}) · ${fmtNum(x.pl, 2)} si nos lo ganan (${x.nl})${x.m.low ? ' · aquí ganar es tener menos' : ''}`,
+      title: `${x.m.label}: cuando tuvimos ${x.m.low ? 'menos' : 'más'} que el rival (por humano${x.m.kind === 'p90' ? ' y por 90 min' : ''}), sumamos ${fmtNum(x.pw, 2)} puntos por partido en ${x.nw} partidos; cuando lo tuvo mejor el rival, ${fmtNum(x.pl, 2)} en ${x.nl}.${x.m.label.includes('*') ? ' Dato experimental.' : ''}`,
+    };
+  }), ['Ganárselo va con menos puntos', 'Ganárselo va con más puntos']);
+  box.replaceChildren(chart, el('p', { class: 'muted small' },
+    `${games.length} partidos sin abandonar. Arriba, lo que más se relaciona con sumar puntos. Cada partido cuenta para un lado según quién tuvo mejor ese dato, por jugador humano (así no pesa cuántos humanos tenía cada uno). Son relaciones, no causas: por ejemplo, el que va ganando también puede tirar más. * = experimental.`));
+}
+
+/**
+ * v2.48 (pedido del usuario, 2026-11-29): "Por dónde nos hacen daño". Goles recibidos de
+ * humanos rivales y de la IA, por posición del rival, y tiros del rival por zona en
+ * victorias y derrotas. Medido el 2026-11-29: 91–93 % de los goles los meten humanos,
+ * sobre todo delanteros; en derrotas nos tiran ~6,8 veces desde el área, en victorias ~3,5.
+ */
+function renderWhereHurt(box) {
+  if (!box) return;
+  const msg = (t) => box.replaceChildren(el('p', { class: 'muted small chart-empty' }, t));
+  if (!state.oppPlayers?.length) { msg('No se pudieron leer los datos de los rivales con estos filtros.'); return; }
+  const games = rivalGames();
+  if (games.length < 3) { msg('Hacen falta al menos 3 partidos con estos filtros.'); return; }
+  const N = (v) => Number(v ?? 0);
+  const ga = games.reduce((a, g) => a + g.ga, 0);
+  const humanGoals = games.reduce((a, g) => a + g.them.reduce((s, t) => s + N(t.goals), 0), 0);
+  const aiGoals = Math.max(0, ga - humanGoals);
+  const share = (x, tot) => (tot ? fmtPct((100 * x) / tot, 0) : '—');
+  const tiles = el('div', { class: 'season-grid' },
+    tile('Goles recibidos por partido', fmtNum(ga / games.length, 2)),
+    Object.assign(tile('De humanos rivales', `${humanGoals} (${share(humanGoals, ga)})`), { title: 'Goles que EA anota a jugadores humanos del rival' }),
+    Object.assign(tile('De la IA rival', `${aiGoals} (${share(aiGoals, ga)})`), { title: 'Goles recibidos menos los de los humanos rivales: los marcó la IA del rival (o en propia puerta)' }));
+  // Por posición del rival.
+  const byPos = new Map();
+  for (const g of games) for (const t of g.them) {
+    const p = t.position ?? 'otro';
+    const e = byPos.get(p) ?? { goals: 0, shots: 0, sec: 0 };
+    e.goals += N(t.goals); e.shots += N(t.shots); e.sec += N(t.seconds_played); byPos.set(p, e);
+  }
+  const shotsTot = [...byPos.values()].reduce((a, e) => a + e.shots, 0);
+  const order = ['forward', 'midfielder', 'defender', 'goalkeeper'];
+  const posRows = [...byPos].filter(([, e]) => e.goals || e.shots).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  const posTable = el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
+    el('thead', {}, el('tr', {}, ['Posición del rival', 'Goles', 'Tiros', 'Goles por humano / 90'].map((h, i) => el('th', { scope: 'col', class: i ? '' : 'left' }, h)))),
+    el('tbody', {}, posRows.map(([p, e]) => el('tr', {},
+      el('td', { class: 'left' }, POS_LABEL[p] ?? p),
+      el('td', {}, `${e.goals} (${share(e.goals, humanGoals)})`),
+      el('td', {}, `${e.shots} (${share(e.shots, shotsTot)})`),
+      el('td', {}, e.sec ? fmtNum((e.goals * 5400) / e.sec, 2) : '—'))))));
+  // Victorias frente a derrotas.
+  const zone = (g) => {
+    let box = 0, out = 0, boxOn = 0, outOn = 0, hg = 0;
+    for (const t of g.them) { box += N(t.box_shots_on_exp) + N(t.box_shots_off_exp); out += N(t.outside_shots_on_exp) + N(t.outside_shots_off_exp); boxOn += N(t.box_shots_on_exp); outOn += N(t.outside_shots_on_exp); hg += N(t.goals); }
+    return { box, out, boxOn, outOn, ga: g.ga, ai: Math.max(0, g.ga - hg) };
+  };
+  const group = (list) => {
+    const z = list.map(zone), n = list.length, s = (k) => z.reduce((a, x) => a + x[k], 0);
+    return n ? { n, ga: s('ga') / n, ai: s('ai') / n, box: s('box') / n, out: s('out') / n, boxPct: s('box') ? (100 * s('boxOn')) / s('box') : null, outPct: s('out') ? (100 * s('outOn')) / s('out') : null } : null;
+  };
+  const cols = [['Todos', group(games)], ['Victorias', group(games.filter((g) => g.outcome === 'win'))], ['Derrotas', group(games.filter((g) => g.outcome === 'loss'))]].filter(([, x]) => x);
+  const line = (label, f) => el('tr', {}, el('td', { class: 'left' }, label), cols.map(([, x]) => el('td', {}, f(x))));
+  const resTable = el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
+    el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'left' }, 'Por partido'), cols.map(([k, x]) => el('th', { scope: 'col' }, `${k} (${x.n})`)))),
+    el('tbody', {},
+      line('Goles recibidos', (x) => fmtNum(x.ga, 2)),
+      line('De la IA rival', (x) => fmtNum(x.ai, 2)),
+      line('Tiros del rival desde el área*', (x) => fmtNum(x.box, 1)),
+      line('Tiros del rival de afuera*', (x) => fmtNum(x.out, 1)),
+      line('A puerta desde el área*', (x) => (x.boxPct == null ? '—' : fmtPct(x.boxPct, 0))),
+      line('A puerta de afuera*', (x) => (x.outPct == null ? '—' : fmtPct(x.outPct, 0))))));
+  box.replaceChildren(tiles,
+    el('p', { class: 'improve-title' }, 'Quién nos marca'), posTable,
+    el('p', { class: 'improve-title' }, 'Desde dónde nos tiran'), resTable,
+    el('p', { class: 'muted small' }, `${games.length} partidos sin abandonar. EA solo da los datos de los humanos rivales: los goles de la IA salen de restar. La posición es la general que da EA (delantero, medio, defensa, arquero). * = experimental.`));
 }
 
 /**

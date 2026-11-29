@@ -1033,6 +1033,11 @@ button.pitch-spot:focus-visible { outline: 2px solid #fff; outline-offset: 3px; 
    lateral que el resto de las tarjetas y aire entre el selector y las barras. */
 #club-vs { padding: 0 18px 16px; }
 #club-vs > .ball-ctl, .improve-ref { margin: 0 0 12px; }
+/* v2.48: "La clave del partido" y "Por dónde nos hacen daño": mismo relleno que "Nosotros contra los rivales". */
+#club-key, #club-hurt { padding: 0 18px 16px; }
+#club-hurt .season-grid { padding: 4px 0 12px; }
+#club-hurt .improve-title { margin-top: 14px; }
+@media (max-width: 760px) { #club-key, #club-hurt { padding: 0 12px 14px; } }
 .ball-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ball-evidence { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2); }
 .ball-table summary { cursor: pointer; color: var(--ink-3); }

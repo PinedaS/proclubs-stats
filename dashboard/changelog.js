@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.48',
+    date: '2026-11-29',
+    title: 'La clave del partido y por dónde nos hacen daño',
+    changes: [
+      'Club estrena "La clave del partido": en cada partido se mira quién tuvo mejor cada dato, nosotros o el rival, y cuántos puntos sumamos cuando se lo ganamos frente a cuando nos lo ganó. Arriba, lo que más se relaciona con ganar. Por ahora, lo primero es tirar más que el rival desde el área; tener más el balón no se relaciona con ganar.',
+      'Club también estrena "Por dónde nos hacen daño": cuántos goles nos meten los humanos rivales y cuántos la IA, de qué posición del rival vienen, y desde dónde nos tiran en las victorias y en las derrotas.',
+    ],
+  },
+  {
     version: '2.47',
     date: '2026-11-29',
     title: 'Mejor jugador: cuida el balón',
