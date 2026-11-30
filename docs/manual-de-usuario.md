@@ -204,7 +204,7 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 Se abre al tocar un jugador. Tiene cuatro pestañas:
 - **Resumen.**
 - **Resumen → Puntos fuertes y para mejorar:** sus 3 datos más altos y más bajos frente a un jugador típico de su posición principal (por defecto, compañeros habituales y humanos rivales, que son de nuestro nivel; con "Comparar con: Compañeros", solo los del club) (solo con 5+ partidos suyos y de los demás). Va primero lo que más se relaciona con ganar: ataque y defensa según su arquetipo, después pase. Si la referencia es una sola persona, lo dice.
-- **Resumen → En todo FC 27:** sus partidos, goles, asistencias, calificación y MVP en **todos sus clubes**, según EA. Incluye partidos que no capturamos, por eso no coincide con el resto del dashboard.
+- **Resumen → En este club, según EA:** sus partidos, goles, asistencias, calificación y MVP **en este club**, según EA. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el club), por eso puede no coincidir con el resto del dashboard.
 - **Resumen → Su Pro:** nombre del Pro, altura, posición favorita y nacionalidad, según EA.
 - **Rendimiento:** datos avanzados, relativo a su posición, calificación contra el nivel del rival, regularidad, evolución semanal y posición recomendada.
 - **Contexto:** media del Pro al entrar y actual, división en que entró, rendimiento por división, dónde juega, calendario, récords y rachas.

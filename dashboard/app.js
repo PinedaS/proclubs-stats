@@ -3563,9 +3563,9 @@ function photoControls(personId, name) {
 }
 
 /**
- * v2.34: carrera total del jugador en el juego según EA (members/career/stats), sumando
- * sus cuentas. Verificado el 2026-11-22: es de TODOS sus clubes según EA, así que incluye
- * partidos que no capturamos.
+ * Totales del jugador en ESTE club según EA (members/stats, última foto), sumando sus
+ * cuentas. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el
+ * club). v2.50: antes era la carrera de EA (members/career/stats), que suma todos sus clubes.
  */
 function careerTiles(rows) {
   if (!rows.length) return null;
@@ -3576,7 +3576,7 @@ function careerTiles(rows) {
     el('div', { class: 'tiles' },
       tile('Partidos', fmtNum(games)), tile('Goles', fmtNum(s('goals'))), tile('Asistencias', fmtNum(s('assists'))),
       tile('Calif. media', fmtNum(rating, 1)), tile('MVP', fmtNum(s('man_of_the_match')))),
-    el('p', { class: 'muted small' }, `Totales que lleva EA de todos sus clubes en FC 27, también partidos que no capturamos. Foto del ${fmtDate(`${rows[0].snapshot_date}T12:00:00`, false)}.`));
+    el('p', { class: 'muted small' }, `Totales que lleva EA en este club, también partidos que no capturamos. Foto del ${fmtDate(`${rows[0].snapshot_date}T12:00:00`, false)}.`));
 }
 
 /** v2.34: perfil del Pro (nombre, altura, posición favorita y nacionalidad), según EA. */
@@ -3604,14 +3604,16 @@ async function renderPerson(filters, requestId) {
   const personTimes = playerTimeFlags(await api.getPlayerTimes([...new Set(matches.map((m) => m.match_id))]).catch(() => []));
   if (requestId !== state.requestId) return;
   const fit = positionFitSection(fitAll.filter((f) => f.person_id === state.personId));
-  // 025: carrera total según EA y perfil del Pro (se piden una vez por club).
-  if (state.extrasClub !== state.clubId) {
-    const [career, profiles] = await Promise.all([api.getCareer(state.clubId).catch(() => []), api.getProfiles(state.clubId).catch(() => [])]);
-    state.career = career; state.profiles = profiles; state.extrasClub = state.clubId;
+  // 025: perfil del Pro (se pide una vez por club). v2.50 (regla del usuario: nada del otro
+  // club): los totales de EA salen de members/stats de ESTE club, no de la carrera de EA, que
+  // suma todos sus clubes.
+  if (state.extrasClub !== state.clubId || !state.members) {
+    const [profiles, members] = await Promise.all([api.getProfiles(state.clubId).catch(() => []), state.members ?? api.getMembers(state.clubId).catch(() => [])]);
+    state.profiles = profiles; state.members = members; state.extrasClub = state.clubId;
     if (requestId !== state.requestId) return;
   }
   const accountNames = new Set(matches.map((m) => m.playername).filter(Boolean));
-  const careerSection = careerTiles(state.career.filter((c) => accountNames.has(c.member_name)));
+  const careerSection = careerTiles(state.members.filter((c) => accountNames.has(c.member_name)));
   const profileSection = profileTiles(state.profiles.filter((p) => accountNames.has(p.member_name)));
 
   const name = summary?.person_name ?? matches.at(-1)?.playername ?? 'Jugador';
@@ -3701,7 +3703,7 @@ async function renderPerson(filters, requestId) {
   const sec = (title, content) => (content ? [el('p', { class: 'section-title' }, title), content] : null);
   const panels = {
     resumen: [basics, sec('Puntos fuertes y para mejorar', improveBlock(state.personId)),
-      sec('En todo FC 27 (todos sus clubes, según EA)', careerSection), sec('Su Pro', profileSection), el('div', { class: 'grid-2' }, chartBox, overallBox)],
+      sec('En este club, según EA', careerSection), sec('Su Pro', profileSection), el('div', { class: 'grid-2' }, chartBox, overallBox)],
     // Orden por importancia (decisión del usuario): rendimiento, relativo a la posición,
     // evolución y, al final, la posición recomendada (orientativa).
     rendimiento: [
@@ -4956,27 +4958,42 @@ function renderFewData() {
 }
 
 /**
- * v2.50 (pedido del usuario, 2026-11-29): cada club tiene su propio dashboard y nunca se
- * menciona al otro (ni selector, ni lista de clubes). El club sale de la URL (?club=ID, el
- * enlace de cada equipo); si no viene, del último abierto en este aparato (así la app
- * instalada abre el club de quien la instaló), y si no, del más reciente.
+ * Clubes seguidos: el elegido sale de la URL (?club=ID, para compartir enlaces); si no
+ * viene, del último abierto en este aparato (v2.50: así la app instalada abre el club de
+ * quien la usa), y si no, del más reciente. El selector solo aparece si hay más de uno.
+ * Regla del usuario (2026-11-29): fuera del selector, el dashboard de un club no menciona
+ * al otro en ninguna parte.
  */
 const LAST_CLUB_KEY = 'proclubs.lastClub';
+function rememberClub(clubId) {
+  try { localStorage.setItem(LAST_CLUB_KEY, String(clubId)); } catch { /* sin localStorage */ }
+  const url = new URL(location.href);
+  url.searchParams.set('club', String(clubId));
+  history.replaceState(null, '', url);
+}
 async function initClubs() {
+  state.clubs = await api.getClubs().catch(() => []);
   const fromUrl = Number(new URLSearchParams(location.search).get('club')) || null;
   let remembered = null;
   try { remembered = Number(localStorage.getItem(LAST_CLUB_KEY)) || null; } catch { /* sin localStorage */ }
-  let clubs = await api.getClub(fromUrl ?? remembered).catch(() => []);
-  if (!clubs.length && (fromUrl ?? remembered)) clubs = await api.getClub(null).catch(() => []);
-  state.clubs = clubs.slice(0, 1);
-  state.clubId = state.clubs[0]?.club_id ?? null;
-  if (state.clubId) {
-    try { localStorage.setItem(LAST_CLUB_KEY, String(state.clubId)); } catch { /* sin localStorage */ }
-    // La URL siempre lleva el club, para compartirla tal cual.
-    const url = new URL(location.href);
-    url.searchParams.set('club', String(state.clubId));
-    history.replaceState(null, '', url);
-  }
+  const known = (id) => state.clubs.some((c) => c.club_id === id);
+  state.clubId = known(fromUrl) ? fromUrl : known(remembered) ? remembered : state.clubs[0]?.club_id ?? null;
+  if (state.clubId) rememberClub(state.clubId);
+  const select = $('#club-select');
+  select.replaceChildren(...state.clubs.map((c) => el('option', { value: c.club_id }, `${c.name} · ${c.season}`)));
+  select.value = String(state.clubId ?? '');
+  $('#club-select-wrap').hidden = state.clubs.length < 2;
+  select.addEventListener('change', () => {
+    state.clubId = Number(select.value);
+    // Lo que depende del club se vuelve a pedir.
+    state.members = null;
+    state.recon = null;
+    state.personId = null;
+    $('#person-detail').hidden = true;
+    rememberClub(state.clubId);
+    state.seasonNo = null;
+    loadSeasons().finally(() => { updateFiltersSummary(); refresh(); });
+  });
 }
 
 async function init() {

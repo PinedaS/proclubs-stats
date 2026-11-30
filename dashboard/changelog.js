@@ -5,9 +5,10 @@ export const CHANGELOG = [
   {
     version: '2.50',
     date: '2026-11-29',
-    title: 'Un dashboard por club',
+    title: 'Cada club, solo sus datos',
     changes: [
-      'Cada club tiene su propio enlace y su propio dashboard: ya no hay un menú para cambiar de club. La app instalada abre el último club que se usó en ese aparato.',
+      'En el detalle del jugador, "En todo FC 27" pasa a ser "En este club, según EA": partidos, goles, asistencias, calificación y MVP que EA lleva solo en este club. Antes sumaba todos los clubes del jugador.',
+      'La app abre el último club que se usó en ese aparato, también cuando se abre instalada en el celular.',
     ],
   },
   {

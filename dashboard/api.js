@@ -114,13 +114,9 @@ export const uploadPlayerPhoto = (personId, blob) => storageCall('POST', personI
 /** Quita la foto: vuelven las iniciales. */
 export const deletePlayerPhoto = (personId) => storageCall('DELETE', personId);
 
-/**
- * v2.50 (pedido del usuario): cada dashboard solo conoce SU club, sin referencias al otro.
- * Con un id se pide solo ese club; sin id, el más reciente (el predeterminado).
- */
-export function getClub(clubId) {
-  const sel = 'select=club_id,name,season,team_id,crest_asset_id';
-  return request(clubId ? `clubs?${sel}&club_id=eq.${Number(clubId)}` : `clubs?${sel}&order=first_seen_at.desc&limit=1`);
+/** Todos los clubes seguidos, el más reciente primero (selector de club). */
+export function getClubs() {
+  return request('clubs?select=club_id,name,season,team_id,crest_asset_id&order=first_seen_at.desc');
 }
 
 export function getClubSnapshots(clubId) {
@@ -165,8 +161,6 @@ export const EXTRA_COUNTERS = [
   'crosses_ok_exp', 'crosses_failed_exp',
 ];
 
-/** Carrera total de cada miembro según EA (todos sus clubes), 025. */
-export const getCareer = (clubId) => request(`v_member_career?select=member_name,games_played,goals,assists,rating_avg,man_of_the_match,favorite_position,snapshot_date${clubParam(clubId)}`);
 /** Perfil del Pro de cada miembro (nombre, altura, posición favorita, nacionalidad), 025. */
 export const getProfiles = (clubId) => request(`v_member_profile?select=member_name,pro_name,pro_height,favorite_position,nationality,snapshot_date${clubParam(clubId)}`);
 /** Logros en play-off del club, tal cual EA (un elemento por fila), 025. */
