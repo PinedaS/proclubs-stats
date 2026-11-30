@@ -18,7 +18,33 @@ async function request(path, { method = 'GET', body } = {}) {
     const detail = (await res.text()).slice(0, 300);
     throw new Error(`Supabase respondió ${res.status}: ${detail}`);
   }
-  return res.json();
+  const data = await res.json();
+  if (Array.isArray(data)) data.forEach(normalizeDivisions);
+  return data;
+}
+
+/**
+ * v2.49 (2026-11-29): desde el reinicio de temporada del 26-nov-2026, EA manda la división
+ * ACTUAL multiplicada por 2. Verificado: todos los valores desde entonces son pares (4–12,
+ * 50 partidos) y antes había impares; FC Aston Huila pasó de 5 a 10 y el juego muestra la
+ * 4ª (captura del usuario), 100 D CILANTRO de 3 a 6 (2ª). La mejor división (bestDivision)
+ * y las etiquetas de EA ("Division 4" para 5) siguen en la escala vieja.
+ * En la base se guarda tal cual; aquí se lleva a la escala de siempre (1 = Élite … 6 = 5ª)
+ * para que todo el dashboard la muestre igual. Un valor impar después del corte es uno
+ * viejo que EA aún no actualizó (el club no ha jugado desde el reinicio) y no se toca.
+ */
+export const DIVISION_X2_FROM = '2026-11-26T17:47:00Z';
+const DIVISION_KEYS = ['current_division', 'club_division', 'opponent_division'];
+function normalizeDivisions(row) {
+  if (!row || typeof row !== 'object') return;
+  const at = row.played_at ?? (row.snapshot_date ? `${row.snapshot_date}T23:59:59Z` : null);
+  if (!at || new Date(at) < new Date(DIVISION_X2_FROM)) return;
+  for (const k of DIVISION_KEYS) {
+    const v = row[k];
+    if (v == null || !Number.isInteger(Number(v)) || Number(v) % 2 !== 0) continue;
+    row[`${k}_ea`] = Number(v); // número tal cual EA, para el tooltip
+    row[k] = Number(v) / 2;
+  }
 }
 
 /** Parámetros comunes de las funciones de análisis (RPC). */
@@ -202,7 +228,7 @@ export function getMatches(f) {
 /** Tamaño del equipo e "incompleto" por partido (salen de la vista por jugador). */
 export async function getMatchFlags(f) {
   const p = filterParams(f);
-  p.set('select', 'match_id,team_size,incomplete,club_division');
+  p.set('select', 'match_id,played_at,team_size,incomplete,club_division'); // played_at: para traducir la división (v2.49)
   const rows = await request(`v_player_match_stats?${p}`);
   return new Map(rows.map((r) => [r.match_id, r]));
 }

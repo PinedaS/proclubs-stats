@@ -4,6 +4,9 @@ import type { ClubSnapshotRow } from './domain.ts';
 
 type Dict = Record<string, unknown>;
 
+/** Desde aquí EA manda currentDivision ×2 (reinicio de temporada; verificado el 2026-11-29). */
+export const DIVISION_X2_FROM = new Date('2026-11-26T17:47:00Z');
+
 function int(v: unknown): number | null {
   if (typeof v === 'number' && Number.isInteger(v)) return v;
   if (typeof v === 'string' && /^-?\d+$/.test(v.trim())) return Number(v.trim());
@@ -44,7 +47,11 @@ export function toClubSnapshotRow(overall: unknown, season: unknown, clubId: str
   // (overallStats: 4; ranking de la temporada: 3, con la actual en 3). La 1 es
   // la más alta, así que la mejor nunca puede ser peor que la actual: se toma la
   // más alta (número menor) entre las dos y la actual.
-  const bests = [positive(o?.bestDivision), positive(s?.bestDivision), current].filter((n): n is number => n !== null && n > 0);
+  // 2026-11-29: desde el reinicio del 26-nov-2026 EA manda la división ACTUAL ×2 (siempre
+  // par; FC Aston Huila 10 = 4ª en el juego), pero bestDivision sigue en la escala vieja.
+  // Para compararlas se lleva la actual a la escala vieja. current_division se guarda tal cual.
+  const currentOld = current !== null && capturedAt >= DIVISION_X2_FROM && current % 2 === 0 ? current / 2 : current;
+  const bests = [positive(o?.bestDivision), positive(s?.bestDivision), currentOld].filter((n): n is number => n !== null && n > 0);
   return {
     club_id: Number(clubId),
     snapshot_date: iso.slice(0, 10),

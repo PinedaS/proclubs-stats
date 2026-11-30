@@ -3,6 +3,14 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.49',
+    date: '2026-11-29',
+    title: 'División corregida',
+    changes: [
+      'Arreglado: desde la temporada nueva aparecía "9ª división" cuando en el juego estamos en la 4ª. EA empezó a enviar la división con otra numeración (el doble); ahora se traduce bien en la cabecera, Partidos, Club, Comparar y el detalle de cada jugador.',
+    ],
+  },
+  {
     version: '2.48',
     date: '2026-11-29',
     title: 'La clave del partido y por dónde nos hacen daño',

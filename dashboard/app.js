@@ -206,7 +206,8 @@ function renderCrest(club) {
   box.append(img);
 }
 
-const divisionTitle = (apiDiv) => (apiDiv == null ? null : `División del juego. EA la envía como ${apiDiv} (el juego muestra una menos).`);
+// v2.49: desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
+const divisionTitle = (apiDiv) => (apiDiv == null ? null : 'División del juego, traducida del número que envía EA (ver "Cómo leer esto").');
 
 function playerCell(name, sub) {
   return el('span', { class: 'player-cell' }, avatar(name), el('span', {}, el('span', { class: 'person' }, name),
@@ -1925,7 +1926,8 @@ function clientSplitRows(split) {
     const b = splitBucket(t, split, 0);
     if (b == null) continue;
     const k = `${t.person_id}|${b}`;
-    const a = acc.get(k) ?? { person_id: t.person_id, person_name: t.person_name, bucket: b, bucket_order: b === 'Sin dato' ? 99 : Number(t.opponent_humans), ids: new Map(), ratings: [], ga: 0, sec: 0, mom: 0 };
+    const order = split === 'division' ? Number(t.club_division) : Number(t.opponent_humans);
+    const a = acc.get(k) ?? { person_id: t.person_id, person_name: t.person_name, bucket: b, bucket_order: b === 'Sin dato' ? 99 : order, ids: new Map(), ratings: [], ga: 0, sec: 0, mom: 0 };
     a.ids.set(t.match_id, t.outcome);
     if (t.rating != null) a.ratings.push(Number(t.rating));
     a.ga += Number(t.goals ?? 0) + Number(t.assists ?? 0);
@@ -1967,7 +1969,10 @@ function splitExtra(metric, split) {
 
 async function renderCompare(filters, requestId) {
   // "Humanos rivales" se calcula en el navegador (la base no tiene ese grupo).
-  const rows = !filters.types.length ? [] : state.split === 'opp_humans' ? clientSplitRows('opp_humans') : await api.getSplitStats(state.split, filters);
+  // v2.49: "División" también, porque la base agrupa el número de EA tal cual y desde el
+  // 26-nov-2026 EA lo manda ×2 (la línea de tiempo ya llega traducida).
+  const local = state.split === 'opp_humans' || state.split === 'division';
+  const rows = !filters.types.length ? [] : local ? clientSplitRows(state.split) : await api.getSplitStats(state.split, filters);
   if (requestId !== state.requestId) return;
   $('#split-help').textContent = SPLIT_HELP[state.split];
   const metric = METRIC[state.splitMetric] ? state.splitMetric : 'avg_rating';

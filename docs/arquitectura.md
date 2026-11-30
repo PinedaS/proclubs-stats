@@ -199,6 +199,7 @@ erDiagram
   - El dashboard filtra una temporada por su rango de fechas, con los mismos `p_from`/`p_to` de todas las funciones.
 - **Escudo:** `clubs.crest_asset_id` y `team_id` salen de `currentSeason.clubInfo`. La imagen y los íconos de división se cargan de las direcciones públicas de EA que documenta la comunidad.
 - **Valores de EA tal cual:** la división se guarda con el número de EA; el dashboard muestra uno menos, como el juego. La calificación media y el % MVP son los de EA, sin ponderar.
+  - **Desde el reinicio del 26-nov-2026, EA manda la división actual ×2** (siempre par: FC Aston Huila 10 = 4ª en el juego, confirmado con una captura). `api.js` (`normalizeDivisions`, `DIVISION_X2_FROM`) la divide entre 2 al leer `current_division`, `club_division` y `opponent_division` con fecha posterior; un impar después del corte es un valor viejo que EA no actualizó y no se toca. `bestDivision` sigue en la escala vieja. El colector (`club.ts`) hace lo mismo solo para calcular la mejor división; en la base todo queda tal cual. "Comparar → División" se calcula en el navegador por eso.
 
 ### Funciones de análisis (RPC que lee el dashboard)
 
