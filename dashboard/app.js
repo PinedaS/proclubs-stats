@@ -556,20 +556,28 @@ const RANKING_COLUMNS = [
  */
 function archLevelsByPerson(rows) {
   const by = new Map();
+  // v2.57 (pedido del usuario): TODOS los arquetipos jugados, aunque sea un partido y aunque
+  // no haya media registrada para él (ovr null: se muestra solo el nombre).
   for (const t of rows) {
-    if (t.pro_overall == null || t.archetype_id == null) continue;
+    if (t.archetype_id == null) continue;
     if (!by.has(t.person_id)) by.set(t.person_id, new Map());
-    const m = by.get(t.person_id), prev = m.get(t.archetype_id);
-    if (!prev || t.played_at > prev.at) m.set(t.archetype_id, { arch: t.archetype_id, ovr: Number(t.pro_overall), at: t.played_at });
+    const m = by.get(t.person_id);
+    const e = m.get(t.archetype_id) ?? { arch: t.archetype_id, ovr: null, ovrAt: '', at: '', n: 0 };
+    e.n++;
+    if (t.played_at > e.at) e.at = t.played_at;
+    if (t.pro_overall != null && t.played_at > e.ovrAt) { e.ovr = Number(t.pro_overall); e.ovrAt = t.played_at; }
+    m.set(t.archetype_id, e);
   }
   return new Map([...by].map(([id, m]) => [id, [...m.values()].sort((a, b) => b.at.localeCompare(a.at))]));
 }
+const archLevelText = (a) => `${archetypeName(a.arch)}${a.ovr != null ? ` ${a.ovr}` : ''}`;
+const archLevelTitle = (a) => `${archetypeTitle(a.arch)}. ${a.n} PJ con él en este rango${a.ovr != null ? `; media ${a.ovr} después de su último partido con él` : '; sin media registrada'}.`;
 /** Celda "Media (EA)": por arquetipo si hay datos por partido; si no, la única media de EA. */
 function archLevelsCell(r) {
   const list = state.archLevels?.get(r.person_id);
-  if (!list?.length) return fmtNum(r.pro_overall);
-  return el('span', { class: 'arch-levels', title: 'Media del Pro con cada arquetipo, observada después de su último partido con él' },
-    list.map((a, i) => el('span', { class: i ? 'muted' : null }, `${archetypeName(a.arch)} ${a.ovr}`)));
+  if (!list?.some((a) => a.ovr != null)) return fmtNum(r.pro_overall);
+  return el('span', { class: 'arch-levels' },
+    list.map((a, i) => el('span', { class: i ? 'muted' : null, title: archLevelTitle(a) }, archLevelText(a))));
 }
 
 /** Totales que se pasan a "por 90 min" en el navegador (clave + "_p90"). */
@@ -693,13 +701,19 @@ function positionsByPerson(rows) {
 function positionShares(personId, fallback, compact = false) {
   const list = state.positions.get(personId);
   if (!list?.length) return posBadge(fallback) ?? '—';
-  const main = list.filter((p) => p.pct >= 10);
-  const title = list.map((p) => `${POS_LABEL[p.pos] ?? p.pos} ${Math.round(p.pct)} %`).join(' · ');
+  // v2.57 (pedido del usuario): en escritorio, todas las posiciones jugadas, aunque sean pocos
+  // minutos. En la tarjeta del celular (compact), solo las 2 principales con 10 %+ y un "+N"
+  // que avisa de las demás (todas se ven al abrir el detalle del jugador).
+  const pct = (p) => (p.pct > 0 && p.pct < 1 ? '<1' : String(Math.round(p.pct)));
+  const title = list.map((p) => `${POS_LABEL[p.pos] ?? p.pos} ${pct(p)} %`).join(' · ');
+  const shown = compact ? list.filter((p, i) => i === 0 || p.pct >= 10).slice(0, 2) : list;
+  const hidden = list.length - shown.length;
   return el('span', { class: 'pos-shares', title: `Minutos por posición: ${title}` },
-    (compact ? main.slice(0, 2) : main).map((p) => el('span', { class: `badge pos-${p.pos}` },
+    shown.map((p) => el('span', { class: `badge pos-${p.pos}` },
       el('span', { class: list.length > 1 || compact ? 'pos-short-always' : 'pos-long' }, list.length > 1 || compact ? POS_SHORT[p.pos] : POS_LABEL[p.pos]),
-      list.length > 1 ? el('span', { class: 'pos-pct' }, ` ${Math.round(p.pct)}%`) : null,
-      list.length > 1 || compact ? null : el('span', { class: 'pos-short' }, POS_SHORT[p.pos]))));
+      list.length > 1 ? el('span', { class: 'pos-pct' }, ` ${pct(p)}%`) : null,
+      list.length > 1 || compact ? null : el('span', { class: 'pos-short' }, POS_SHORT[p.pos]))),
+    hidden > 0 ? el('span', { class: 'badge', title: `También: ${list.slice(shown.length).map((p) => `${POS_LABEL[p.pos] ?? p.pos} ${pct(p)} %`).join(' · ')}` }, `+${hidden}`) : null);
 }
 
 /** Botones "Datos": totales, proporciones, oficiales y experimentales. */
@@ -3745,10 +3759,11 @@ async function renderPerson(filters, requestId) {
   box.replaceChildren(...[
     el('div', { class: 'detail-head' },
       el('div', { class: 'detail-id' }, el('div', { class: 'detail-avatar' }, avatar(name, true), photoControls(state.personId, name)), el('div', {}, el('h2', {}, name),
-        el('div', { class: 'badges' }, posBadge(summary?.main_position), platforms.map((p) => el('span', { class: 'badge' }, platformLabel(p))),
-          ...(state.archLevels?.get(state.personId)?.length
-            ? state.archLevels.get(state.personId).map((a) => el('span', { class: 'badge', title: 'Media del Pro con ese arquetipo, después de su último partido con él' }, `${archetypeName(a.arch)} ${a.ovr}`))
-            : [summary?.pro_overall != null ? el('span', { class: 'badge', title: 'Media (overall) del Pro según EA (EA da una sola, sin decir de qué arquetipo)' }, `Media ${summary.pro_overall}`) : null]),
+        el('div', { class: 'badges' }, state.positions?.get(state.personId)?.length ? positionShares(state.personId, summary?.main_position) : posBadge(summary?.main_position),
+          platforms.map((p) => el('span', { class: 'badge' }, platformLabel(p))),
+          ...(state.archLevels?.get(state.personId) ?? []).map((a) => el('span', { class: 'badge', title: archLevelTitle(a) }, archLevelText(a))),
+          !state.archLevels?.get(state.personId)?.some((a) => a.ovr != null) && summary?.pro_overall != null
+            ? el('span', { class: 'badge', title: 'Media (overall) del Pro según EA (EA da una sola, sin decir de qué arquetipo)' }, `Media ${summary.pro_overall}`) : null,
           summary?.pro_name ? el('span', { class: 'badge', title: 'Nombre del personaje' }, summary.pro_name) : null))),
       el('div', { class: 'detail-actions' },
         el('button', { type: 'button', class: 'close', onclick: () => compareWith(state.personId) }, 'Comparar con…'),

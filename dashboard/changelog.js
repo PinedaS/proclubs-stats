@@ -3,6 +3,16 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.57',
+    date: '2026-11-30',
+    title: 'Todas las posiciones y arquetipos',
+    changes: [
+      'Ranking y detalle del jugador: se muestran todas las posiciones y todos los arquetipos con que jugó cada uno, aunque haya sido un solo partido o pocos minutos.',
+      'Los arquetipos sin media registrada aparecen solo con el nombre. Al pasar el cursor se ve con cuántos partidos los usó.',
+      'En el celular, la tarjeta del ranking muestra las dos posiciones principales y un "+N" con las demás; todas se ven al abrir el detalle del jugador.',
+    ],
+  },
+  {
     version: '2.56',
     date: '2026-11-30',
     title: 'Arquetipos con su nombre en español',
