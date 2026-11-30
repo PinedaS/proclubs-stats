@@ -8,7 +8,7 @@ export const CHANGELOG = [
     title: 'Arquetipos con su nombre en español',
     changes: [
       'Los arquetipos muestran ahora su nombre oficial en español, el mismo del juego: Mago, Rematador, Chispa, Maestro, Jefe, Objetivo…',
-      'Al pasar el cursor se ve el nombre en inglés y si el arquetipo está confirmado.',
+      'Al pasar el cursor se ve el nombre en inglés y cómo se confirmó. Solo Reciclador y Creador llevan "?": se dedujeron por estadísticas.',
     ],
   },
   {

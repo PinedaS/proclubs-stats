@@ -973,24 +973,26 @@ function sparkline(values) {
  * Latinoamérica (nota de EA del 19-oct-2026, "Actualización de arquetipos", versión es-MX;
  * aquí sin la "/a"). EA solo manda el número: la relación número -> arquetipo es de la
  * comunidad (Interactive-63/eafc-pro-clubs-api-research, issue #5), no oficial.
- * sure=false: la comunidad lo dedujo por estadísticas o por un solo testimonio.
- * Verificado con el juego: 11 = Mago (PinedaDS, captura del usuario, 2026-11-30).
- * Con nuestros datos: 4, 5, 8 y 12 cuadran con las posiciones jugadas.
+ * how: 'game' verificado con el juego por nosotros (11 = Mago, PinedaDS, 2026-11-30);
+ * 'player' confirmado por jugadores de la comunidad; 'elimination' por descarte (EA confirma
+ * 13 arquetipos: 2 porteros, y el 1 y el 4 son el único nombre que queda para su posición);
+ * 'stats' (sure=false) deducido por estadísticas: el 7 y el 9 podrían estar cruzados.
+ * Revisado contra el issue #5 el 2026-11-30. Con nuestros datos: 4, 5, 8 y 12 cuadran.
  */
 const ARCHETYPES = {
-  1: { name: 'Paragoles', en: 'Shot Stopper', sure: false },
-  2: { name: 'Portero líbero', en: 'Sweeper Keeper', sure: false },
-  3: { name: 'Precursor', en: 'Progressor', sure: true },
-  4: { name: 'Jefe', en: 'Boss', sure: false },
-  5: { name: 'Disruptor', en: 'Disruptor', sure: true },
-  6: { name: 'Acechador', en: 'Marauder', sure: true },
-  7: { name: 'Reciclador', en: 'Recycler', sure: false },
-  8: { name: 'Maestro', en: 'Maestro', sure: true },
-  9: { name: 'Creador', en: 'Creator', sure: false },
-  10: { name: 'Chispa', en: 'Spark', sure: true },
-  11: { name: 'Mago', en: 'Magician', sure: true, game: true },
-  12: { name: 'Rematador', en: 'Finisher', sure: true },
-  13: { name: 'Objetivo', en: 'Target', sure: true },
+  1: { name: 'Paragoles', en: 'Shot Stopper', sure: true, how: 'elimination' },
+  2: { name: 'Portero líbero', en: 'Sweeper Keeper', sure: true, how: 'player' },
+  3: { name: 'Precursor', en: 'Progressor', sure: true, how: 'player' },
+  4: { name: 'Jefe', en: 'Boss', sure: true, how: 'elimination' },
+  5: { name: 'Disruptor', en: 'Disruptor', sure: true, how: 'player' },
+  6: { name: 'Acechador', en: 'Marauder', sure: true, how: 'player' },
+  7: { name: 'Reciclador', en: 'Recycler', sure: false, how: 'stats' },
+  8: { name: 'Maestro', en: 'Maestro', sure: true, how: 'player' },
+  9: { name: 'Creador', en: 'Creator', sure: false, how: 'stats' },
+  10: { name: 'Chispa', en: 'Spark', sure: true, how: 'player' },
+  11: { name: 'Mago', en: 'Magician', sure: true, how: 'game' },
+  12: { name: 'Rematador', en: 'Finisher', sure: true, how: 'player' },
+  13: { name: 'Objetivo', en: 'Target', sure: true, how: 'player' },
 };
 const ARCHETYPE_SOURCE = 'Nombre oficial de EA; EA solo da el número, y qué número es cada arquetipo lo dedujo la comunidad';
 
@@ -1000,9 +1002,15 @@ function archetypeName(id) {
   if (!a) return id === '?' || id == null ? 'Arquetipo ?' : `Arquetipo #${id}`;
   return a.sure ? a.name : `${a.name}?`;
 }
+const ARCHETYPE_HOW = {
+  game: 'confirmado con el juego',
+  player: 'confirmado por jugadores',
+  elimination: 'confirmado por descarte (es el único arquetipo que queda para esa posición)',
+  stats: 'sin confirmar: deducido por estadísticas',
+};
 const archetypeTitle = (id) => {
   const a = ARCHETYPES[id];
-  return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE}: n.º ${id}${a.game ? ', confirmado con el juego' : a.sure ? ', confirmado por jugadores' : ', sin confirmar'}` : `Número ${id}: sin nombre conocido`;
+  return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE}: n.º ${id}, ${ARCHETYPE_HOW[a.how] ?? 'sin confirmar'}` : `Número ${id}: sin nombre conocido`;
 };
 
 const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : POS_LABEL[key] ?? key);
