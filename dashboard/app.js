@@ -53,7 +53,6 @@ const state = {
   clubId: null, // club seleccionado (todas las consultas se filtran por él)
   career: [], profiles: [], extrasClub: null, // v2.34: carrera y perfil según EA (por club)
   oppSnaps: [], oppSnapsClub: null, matchById: new Map(), // v2.34: fotos de los rivales
-  playoffs: null, // v2.34: logros en play-off del club
   requestId: 0,
 };
 
@@ -2656,7 +2655,6 @@ function renderClub() {
   renderMatchKey($('#club-key'));
   renderWhereHurt($('#club-hurt'));
   renderTeamImprove($('#club-improve'), games, state.timeline);
-  renderPlayoffs($('#club-playoffs'));
   // "Temporada actual" es lo último que dice EA, no depende del período.
   const last = (state.clubSnaps ?? []).at(-1);
   $('#club-season-card').replaceChildren(last
@@ -2671,31 +2669,8 @@ function renderClub() {
     : el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, 'Sin fotos del club todavía.'));
 }
 
-/**
- * v2.34: logros en play-off (`clubs/playoffAchievements` de EA, vista 025). Al 2026-11-22
- * EA no devuelve ninguno para nuestros clubes, así que no se conoce la forma de cada
- * elemento: se muestra cada campo tal cual (nombre y valor) hasta ver uno real.
- */
-async function renderPlayoffs(box) {
-  const clubId = state.clubId;
-  if (state.playoffsClub !== clubId) {
-    box.replaceChildren(el('p', { class: 'muted small', style: 'padding: 0 18px 18px' }, spinner()));
-    state.playoffs = await api.getPlayoffs(clubId).catch(() => null);
-    state.playoffsClub = clubId;
-    if (state.clubId !== clubId) return;
-  }
-  const rows = state.playoffs;
-  const msg = (t) => el('p', { class: 'muted small', style: 'padding: 0 18px 18px' }, t);
-  if (rows == null) { box.replaceChildren(msg('No se pudieron leer los logros en play-off.')); return; }
-  if (!rows.length) { box.replaceChildren(msg('EA todavía no registra logros en play-off para este club. Aparecerán aquí cuando el club juegue unos play-offs (la última semana de la temporada).')); return; }
-  const fmtVal = (v) => (v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
-  box.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
-    el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'left' }, '#'), el('th', { scope: 'col', class: 'left' }, 'Datos según EA'))),
-    el('tbody', {}, rows.map((r, i) => el('tr', {},
-      el('td', { class: 'left' }, String(i + 1)),
-      el('td', { class: 'left' }, Object.entries(r.entry ?? {}).map(([k, v]) => el('div', { class: 'small' }, el('span', { class: 'muted' }, `${k}: `), fmtVal(v))))))))),
-    msg(`Foto del ${fmtDate(`${rows[0].snapshot_date}T12:00:00`, false)}.`));
-}
+// v2.54 (pedido del usuario, 2026-11-30): se quitó "Logros en play-off" (v2.34). Los datos
+// siguen guardándose en la base (ea_snapshots, vista v_playoff_achievements).
 
 /**
  * v2.46 (pedido del usuario; era el "paso 2" de la v2.29): nuestros humanos frente a los

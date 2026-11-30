@@ -163,8 +163,6 @@ export const EXTRA_COUNTERS = [
 
 /** Perfil del Pro de cada miembro (nombre, altura, posición favorita, nacionalidad), 025. */
 export const getProfiles = (clubId) => request(`v_member_profile?select=member_name,pro_name,pro_height,favorite_position,nationality,snapshot_date${clubParam(clubId)}`);
-/** Logros en play-off del club, tal cual EA (un elemento por fila), 025. */
-export const getPlayoffs = (clubId) => request(`v_playoff_achievements?select=entry,ord,snapshot_date&order=ord.asc${clubParam(clubId)}`);
 /** Foto de cada rival el día que lo enfrentamos, 025. */
 export function getOpponentSnapshots(clubId) {
   const p = new URLSearchParams({ select: 'opponent_club_id,snapshot_date,name,skill_rating,current_division,season_points,games_played,wins,ties,losses,goals,goals_against,promotions,relegations', order: 'snapshot_date.asc' });

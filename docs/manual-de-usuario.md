@@ -197,7 +197,6 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 - **Nosotros contra los rivales (experimental):** nuestros humanos frente a los humanos rivales en los mismos partidos, por jugador y por 90 minutos o en %. Barras a la derecha = mejor nosotros; a la izquierda = mejor ellos. Con "Partidos" se elige todos, victorias o derrotas (por ejemplo, para ver en qué nos ganan cuando perdemos). Solo humanos, sin abandonos ni arqueros. Lo que hace cada lado lo hace contra el otro: si ellos tiran más, también habla de nuestra defensa.
 - **La clave del partido (experimental):** en cada partido se mira quién tuvo mejor cada dato (nosotros o el rival, por humano y por 90 minutos o en %), y se comparan los puntos por partido cuando se lo ganamos frente a cuando nos lo ganó. Arriba queda lo que más se relaciona con sumar puntos: en lo que conviene enfocarse. Al 29/11/2026, en los dos clubes, lo primero es **tirar más que el rival desde el área**; tener más el balón o completar más pases no se relaciona con ganar. Son relaciones, no causas.
 - **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
-- **Logros en play-off:** lo que EA registra de los play-offs del club, tal cual. Está vacío hasta que el club juegue unos play-offs.
 
 ### Detalle de un jugador
 

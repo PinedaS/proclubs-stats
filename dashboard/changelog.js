@@ -3,6 +3,14 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.54',
+    date: '2026-11-30',
+    title: 'Club: sin "Logros en play-off"',
+    changes: [
+      'Se quitó la sección "Logros en play-off" de la pestaña Club: mostraba los datos de EA en crudo y no aportaba.',
+    ],
+  },
+  {
     version: '2.53',
     date: '2026-11-30',
     title: 'Filtro: últimos partidos',
