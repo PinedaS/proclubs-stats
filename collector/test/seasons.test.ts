@@ -25,6 +25,16 @@ describe('temporadas: reinicio de EA', () => {
   test('si no hay puntos, basta con que bajen los partidos', () => {
     assert.equal(isSeasonReset(c(12, null), c(1, null)), true);
   });
+  test('EA devuelve datos viejos (caso real del 26-nov-2026): no es reinicio', () => {
+    // FC Aston Huila: 32 partidos / 33 pts, y una captura trajo los del 24-nov (23 / 20).
+    assert.equal(isSeasonReset(c(32, 33), c(23, 20)), false);
+    // 100 D CILANTRO: 64 / 50 y una captura con datos viejos.
+    assert.equal(isSeasonReset(c(64, 50), c(59, 50)), false);
+  });
+  test('reinicio real con hasta 5 partidos ya jugados de la temporada nueva', () => {
+    assert.equal(isSeasonReset(c(64, 50), c(5, 9)), true);
+    assert.equal(isSeasonReset(c(64, 50), c(6, 9)), false);
+  });
 });
 
 describe('temporadas: aviso de fin esperado', () => {

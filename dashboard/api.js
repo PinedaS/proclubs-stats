@@ -24,8 +24,10 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 /**
- * v2.49 (2026-11-29): desde el reinicio de temporada del 26-nov-2026, EA manda la división
- * ACTUAL multiplicada por 2. Verificado: todos los valores desde entonces son pares (4–12,
+ * v2.49 (2026-11-29): desde el 26-nov-2026, EA manda la división ACTUAL multiplicada por 2.
+ * OJO: ese día no hubo reinicio de temporada (fue un dato viejo de EA); el ×2 coincide con
+ * los play-off de la temporada 2. Revisar cuando empiece la temporada 3 (~3-dic): si EA
+ * vuelve a la escala normal, hay que cerrar este corte con una fecha de fin. Verificado: todos los valores desde entonces son pares (4–12,
  * 50 partidos) y antes había impares; FC Aston Huila pasó de 5 a 10 y el juego muestra la
  * 4ª (captura del usuario), 100 D CILANTRO de 3 a 6 (2ª). La mejor división (bestDivision)
  * y las etiquetas de EA ("Division 4" para 5) siguen en la escala vieja.
