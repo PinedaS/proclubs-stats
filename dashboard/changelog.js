@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.56',
+    date: '2026-11-30',
+    title: 'Arquetipos con su nombre en español',
+    changes: [
+      'Los arquetipos muestran ahora su nombre oficial en español, el mismo del juego: Mago, Rematador, Chispa, Maestro, Jefe, Objetivo…',
+      'Al pasar el cursor se ve el nombre en inglés y si el arquetipo está confirmado.',
+    ],
+  },
+  {
     version: '2.55',
     date: '2026-11-30',
     title: 'División de los rivales corregida',

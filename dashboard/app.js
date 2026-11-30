@@ -969,28 +969,30 @@ function sparkline(values) {
 // ---------------------------------------------------------------------------
 
 /**
- * archetypeid -> nombre (FC 27). EA solo manda el número; este mapeo es de la
- * comunidad (Interactive-63/eafc-pro-clubs-api-research, issue #5, nov. 2026),
- * no oficial. sure=false: deducido por estadísticas o por un solo testimonio.
- * Contrastado con nuestros datos el 2026-11-11: 4, 5 y 8 cuadran con las
- * posiciones jugadas; 13 aparece sobre todo en el medio (la comunidad: 95 % DEL).
+ * archetypeid -> nombre (FC 27). Los NOMBRES son los oficiales de EA en español de
+ * Latinoamérica (nota de EA del 19-oct-2026, "Actualización de arquetipos", versión es-MX;
+ * aquí sin la "/a"). EA solo manda el número: la relación número -> arquetipo es de la
+ * comunidad (Interactive-63/eafc-pro-clubs-api-research, issue #5), no oficial.
+ * sure=false: la comunidad lo dedujo por estadísticas o por un solo testimonio.
+ * Verificado con el juego: 11 = Mago (PinedaDS, captura del usuario, 2026-11-30).
+ * Con nuestros datos: 4, 5, 8 y 12 cuadran con las posiciones jugadas.
  */
 const ARCHETYPES = {
-  1: { name: 'Shot Stopper', sure: false },
-  2: { name: 'Sweeper Keeper', sure: false },
-  3: { name: 'Progressor', sure: true },
-  4: { name: 'Boss', sure: false },
-  5: { name: 'Disruptor', sure: true },
-  6: { name: 'Marauder', sure: true },
-  7: { name: 'Recycler', sure: false },
-  8: { name: 'Maestro', sure: true },
-  9: { name: 'Creator', sure: false },
-  10: { name: 'Spark', sure: true },
-  11: { name: 'Magician', sure: true },
-  12: { name: 'Finisher', sure: true },
-  13: { name: 'Target Man', sure: true },
+  1: { name: 'Paragoles', en: 'Shot Stopper', sure: false },
+  2: { name: 'Portero líbero', en: 'Sweeper Keeper', sure: false },
+  3: { name: 'Precursor', en: 'Progressor', sure: true },
+  4: { name: 'Jefe', en: 'Boss', sure: false },
+  5: { name: 'Disruptor', en: 'Disruptor', sure: true },
+  6: { name: 'Acechador', en: 'Marauder', sure: true },
+  7: { name: 'Reciclador', en: 'Recycler', sure: false },
+  8: { name: 'Maestro', en: 'Maestro', sure: true },
+  9: { name: 'Creador', en: 'Creator', sure: false },
+  10: { name: 'Chispa', en: 'Spark', sure: true },
+  11: { name: 'Mago', en: 'Magician', sure: true, game: true },
+  12: { name: 'Rematador', en: 'Finisher', sure: true },
+  13: { name: 'Objetivo', en: 'Target', sure: true },
 };
-const ARCHETYPE_SOURCE = 'Nombre según la comunidad (EA solo da el número)';
+const ARCHETYPE_SOURCE = 'Nombre oficial de EA; EA solo da el número, y qué número es cada arquetipo lo dedujo la comunidad';
 
 /** Nombre del arquetipo; con "?" si la comunidad lo dedujo sin confirmarlo. */
 function archetypeName(id) {
@@ -1000,7 +1002,7 @@ function archetypeName(id) {
 }
 const archetypeTitle = (id) => {
   const a = ARCHETYPES[id];
-  return a ? `${ARCHETYPE_SOURCE}: n.º ${id}${a.sure ? ', confirmado por jugadores' : ', sin confirmar'}` : `Número ${id}: sin nombre conocido`;
+  return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE}: n.º ${id}${a.game ? ', confirmado con el juego' : a.sure ? ', confirmado por jugadores' : ', sin confirmar'}` : `Número ${id}: sin nombre conocido`;
 };
 
 const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : POS_LABEL[key] ?? key);
@@ -4289,7 +4291,7 @@ function roleIndex(rows, all, spec, peers = all) {
 }
 
 // Familias de arquetipo (v2.16, aprobadas por el usuario) y su reparto de los 30
-// puntos de ataque + defensa. Nombres según la comunidad (ver ARCHETYPES).
+// puntos de ataque + defensa. Números según la comunidad (ver ARCHETYPES).
 const ARCH_FAMILY = { 9: 'offensive', 10: 'offensive', 11: 'offensive', 12: 'offensive', 13: 'offensive', 6: 'balanced', 8: 'balanced', 3: 'defensive', 4: 'defensive', 5: 'defensive', 7: 'defensive' };
 const ARCH_SPLIT = { offensive: { attack: 20, defense: 10 }, balanced: { attack: 15, defense: 15 }, defensive: { attack: 10, defense: 20 } };
 const ARCH_FAMILY_LABEL = { offensive: 'ofensivo', balanced: 'equilibrado', defensive: 'defensivo' };
