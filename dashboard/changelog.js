@@ -3,6 +3,14 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.52',
+    date: '2026-11-30',
+    title: 'Mejor jugador: la media del Pro ya no cuenta',
+    changes: [
+      'Antes, la misma actuación valía más con una media del Pro más baja. Se quitó: la media también sube con consumibles y jugando otros modos, se congela en el tope de la temporada y, con nuestros partidos, no se ve que cambie el rendimiento. Ningún puesto cambió. Se volverá a revisar con más partidos.',
+    ],
+  },
+  {
     version: '2.51',
     date: '2026-11-29',
     title: 'Mejor jugador: impacto más justo',

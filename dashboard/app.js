@@ -4122,12 +4122,18 @@ const LEVEL_CAP = 0.10; // factor de nivel del jugador entre ×0,90 y ×1,10 (v2
 // media exacta) la calificación subía ~0,05 por punto de media (± 0,16), y el factor
 // proporcional suponía ~0,10. Revisar con ~50 partidos por club.
 const LEVEL_ELASTICITY = 0.5;
+// v2.52 (aprobado por el usuario, 2026-11-30): el factor de nivel se APAGA. La media del Pro
+// también sube con consumibles (monedas ganadas o compradas con dinero real) y en otros
+// modos, y se congela en el tope de la temporada; además, con nuestros partidos no se ve que
+// cambie el rendimiento (+0,045 ± 0,08 de calificación por punto). Simulado antes: ningún
+// puesto cambió. Se deja el cálculo para la revisión de los 50 partidos (true = volver a usarlo).
+const LEVEL_FACTOR_ON = false;
 
 // Encabezados de la tabla de criterios del mejor jugador, con la explicación
 // que se ve al pasar el cursor (title).
 const BEST_COLS = [
   ['Criterio', 'Qué se mide. Los datos pequeños de abajo son los que forman el criterio, cada uno con su índice (100 = promedio de los demás en su posición). Los marcados con * son experimentales.'],
-  ['Índice', 'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí, la comparación pesa menos). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación es su % en posición, tal cual, y no se corrige. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido y por su nivel.'],
+  ['Índice', 'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí, la comparación pesa menos). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación es su % en posición, tal cual, y no se corrige. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.'],
   ['Con corrección', `El índice acercado a 100 según cuántos partidos jugó, para que pocos partidos no den un número extremo por suerte: 100 + (índice − 100) × PJ / (PJ + ${BEST_SHRINK_K}), donde un amistoso cuenta como medio partido. En Impacto, PJ es el menor entre partidos con él y sin él. Con muchos partidos casi no cambia.`],
   ['Nota', `El índice corregido pasado a una nota de 0 a 100: 50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea. 50 = promedio; se recorta a 0 y 100. En Ubicación, la nota es el % tal cual.`],
   ['Peso', 'Cuánto vale este criterio en el puntaje final. Son fijos, salvo ataque y defensa (30 % entre los dos), que se reparten según la familia de su arquetipo: ofensivo 20/10, equilibrado 15/15, defensivo 10/20.'],
@@ -4161,7 +4167,7 @@ const BEST_CRITERIA = [
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
   { key: 'positioning', label: 'Ubicación*', weight: 5, absolute: true, help: 'Su % de veces en posición frente a fuera de posición, según los avisos del juego. Se mide por su cuenta, sin compararlo con los demás de su posición: la nota es el % tal cual (98 % en posición = nota 98).' },
   { key: 'impact', label: 'Impacto en el equipo', weight: 10, help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.' },
-  { key: 'mvp', label: 'MVP', weight: 10, help: 'Su % de MVP frente al promedio de los jugadores que entran al ranking. Cada MVP vale según la dificultad del partido, su nivel y los humanos en cancha de los dos equipos: el MVP se elige entre todos ellos, así que ganarlo entre 8 humanos vale el doble que entre 4.' },
+  { key: 'mvp', label: 'MVP', weight: 10, help: 'Su % de MVP frente al promedio de los jugadores que entran al ranking. Cada MVP vale según la dificultad del partido y los humanos en cancha de los dos equipos: el MVP se elige entre todos ellos, así que ganarlo entre 8 humanos vale el doble que entre 4.' },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
   // v2.42 (aprobado por el usuario, 2026-11-25): se quitó "Regularidad" (5). Medida con 91
   // partidos: las diferencias entre jugadores eran ruido (mitades par/impar r −0,21), las
@@ -4354,7 +4360,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
   const meanOvr = avg(withLevel.map((t) => t._ovr).filter((v) => v != null));
   const rows = withLevel.map((t) => {
     const diff = difficultyOf(t, meanSkill);
-    const lvl = t._ovr && meanOvr ? Math.min(1 + LEVEL_CAP, Math.max(1 - LEVEL_CAP, (meanOvr / t._ovr) ** LEVEL_ELASTICITY)) : 1;
+    const lvl = LEVEL_FACTOR_ON && t._ovr && meanOvr ? Math.min(1 + LEVEL_CAP, Math.max(1 - LEVEL_CAP, (meanOvr / t._ovr) ** LEVEL_ELASTICITY)) : 1;
     return { ...t, _diff: diff, _lvl: lvl, _d: diff * lvl, _mw: matchWeight(t) * abandonedWeight(t) };
   });
   // v2.21 (aprobado por el usuario): la calificación de EA sube con menos humanos en
@@ -4632,10 +4638,11 @@ async function renderBest() {
   const list = el('div', { class: 'best-list' }, rows.map((r, i) => {
     const detail = el('div', { class: 'best-detail', hidden: true },
       r.difficulty != null ? el('p', { class: 'muted small' }, `Dificultad media de sus partidos: ×${fmtNum(r.difficulty, 2)} (1,00 = rival de nivel medio; la división ya no cuenta).`) : null,
-      r.level != null ? el('p', { class: 'muted small' }, r.ovr != null
+      // v2.52: el factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
+      LEVEL_FACTOR_ON && r.level != null ? el('p', { class: 'muted small' }, r.ovr != null
         ? `Factor de nivel: ×${fmtNum(r.level, 2)} (su media del Pro, ${fmtNum(r.ovr, 0)} en promedio, frente a ${fmtNum(r.meanOvr, 0)} del equipo; más bajo = más mérito).`
         : 'Factor de nivel: ×1,00 (EA no tiene fotos de su media del Pro).') : null,
-      r.levelRows ? el('p', { class: 'muted small' }, r.exactLevels === r.levelRows
+      LEVEL_FACTOR_ON && r.levelRows ? el('p', { class: 'muted small' }, r.exactLevels === r.levelRows
         ? 'Media del Pro de cada partido: exacta en todos (la del arquetipo con que jugó).'
         : `Media del Pro exacta del partido en ${r.exactLevels} de ${r.levelRows}; en el resto, aproximada con la foto del día (puede ser la de otro arquetipo).`) : null,
       r.keeperShare > 0 ? el('p', { class: 'muted small' }, `Jugó de arquero el ${fmtNum(100 * r.keeperShare, 0)} % de sus minutos: esos minutos se miden con la defensa de arquero y no cuentan en el ataque.${r.onlyKeeper ? ' Es el único arquero del club en estos partidos: sin nadie con quién compararlo, esos minutos no cuentan en la defensa.' : ''}`) : null,
