@@ -217,6 +217,19 @@ export function getPlayerTimes(matchIds) {
   return request(`player_match_stats?${p}`);
 }
 
+/**
+ * v2.53: fecha del N-ésimo partido más reciente con los filtros (tipos, club, fechas), para
+ * "Últimos N partidos". Null si hay N o menos (entonces no recorta nada).
+ */
+export async function getNthLatestMatchDate(f, n) {
+  const p = filterParams(f);
+  p.set('select', 'played_at');
+  p.set('order', 'played_at.desc');
+  p.set('limit', String(n));
+  const rows = await request(`matches?${p}`);
+  return rows.length === n ? rows[n - 1].played_at : null;
+}
+
 export function getMatches(f) {
   const p = filterParams(f);
   p.set('select', 'match_id,match_type,played_at,goals_for,goals_against,outcome,winner_by_dnf,opponent_name,opponent_skill_rating,opponent_division,opponent_club_id,opponent_humans');

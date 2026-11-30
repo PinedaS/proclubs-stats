@@ -46,7 +46,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 ## 3. Filtros (franja de arriba)
 
 - **Liga, Play-off, Amistoso:** qué tipos de partido cuentan. En los amistosos el rival puede ser más débil.
-- **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta.
+- **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. Las fichas de la cabecera (nivel, división, temporada y forma) siempre muestran el estado actual.
   - Cada juego (FC 27) tiene varias temporadas de liga, que terminan con una semana de Play-offs.
   - Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22-oct al 3-dic-2026), porque EA no da el número en sus datos.
   - Una temporada nueva se detecta sola cuando EA reinicia los partidos y puntos de la temporada.

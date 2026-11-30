@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.53',
+    date: '2026-11-30',
+    title: 'Filtro: últimos partidos',
+    changes: [
+      'En "Fechas" hay un filtro nuevo, "Últimos": solo los últimos 5, 10, 20 o 30 partidos del club. Se aplica a todas las pestañas y se puede combinar con una temporada y con los tipos de partido (por ejemplo, los últimos 10 de liga).',
+      'La gráfica del nivel del club (pestaña Club) ahora también respeta el período elegido.',
+    ],
+  },
+  {
     version: '2.52',
     date: '2026-11-30',
     title: 'Mejor jugador: la media del Pro ya no cuenta',

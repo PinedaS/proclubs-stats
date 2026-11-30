@@ -29,6 +29,8 @@ const state = {
   scatter: { x: 'avg_rating', y: 'ga_per90' }, // ejes de "Dos datos a la vez"
   seasons: [], // temporadas del club (club_seasons), de la más reciente a la más vieja
   seasonNo: null, // temporada elegida en el filtro (null = todas)
+  lastN: null, // v2.53: últimos N partidos (null = todos)
+  lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
   ranking: [],
   records: new Map(),
   members: null,
@@ -244,7 +246,19 @@ function onActivate(fn) {
 // Filtros
 // ---------------------------------------------------------------------------
 
+/**
+ * Filtros de todas las pestañas. v2.53 (pedido del usuario): "Últimos N partidos" se suma a
+ * la temporada o las fechas: es la fecha del N-ésimo partido más reciente (de los tipos
+ * elegidos), calculada una vez por recarga (`state.lastFrom`) para que cualquier lectura
+ * de los filtros la use.
+ */
 function readFilters() {
+  const f = readBaseFilters();
+  if (state.lastN && state.lastFrom && (!f.from || state.lastFrom > f.from)) f.from = state.lastFrom;
+  return f;
+}
+
+function readBaseFilters() {
   const types = [...document.querySelectorAll('input[name="type"]:checked')].map((i) => i.value);
   const day = (value, addDays = 0) => {
     if (!value) return null;
@@ -2612,7 +2626,12 @@ async function renderMembers() {
 // ---------------------------------------------------------------------------
 
 function renderClub() {
-  const snaps = state.clubSnaps ?? [];
+  // v2.53: la gráfica del nivel también respeta el período elegido (temporada, fechas o
+  // últimos N partidos). Las fotos son diarias: se toman las de los días del período.
+  const f = readFilters();
+  const dayOf = (iso) => (iso ? iso.slice(0, 10) : null);
+  const from = dayOf(f.from), to = f.to ? dayOf(f.to) : null;
+  const snaps = (state.clubSnaps ?? []).filter((s) => (!from || s.snapshot_date >= from) && (!to || s.snapshot_date < to));
   const chartBox = $('#club-chart');
   chartBox.replaceChildren();
   drawLineChart(chartBox, snaps.filter((s) => s.skill_rating != null), {
@@ -2638,7 +2657,8 @@ function renderClub() {
   renderWhereHurt($('#club-hurt'));
   renderTeamImprove($('#club-improve'), games, state.timeline);
   renderPlayoffs($('#club-playoffs'));
-  const last = snaps.at(-1);
+  // "Temporada actual" es lo último que dice EA, no depende del período.
+  const last = (state.clubSnaps ?? []).at(-1);
   $('#club-season-card').replaceChildren(last
     // Sin lo que ya está en la cabecera (división, V-E-D y puntos de la temporada).
     ? el('div', { class: 'season-grid' },
@@ -4778,9 +4798,16 @@ function refresh() {
 
 async function refreshData() {
   const requestId = ++state.requestId;
-  const filters = readFilters();
   showError(null);
   try {
+    // v2.53: "Últimos N partidos" = desde la fecha del N-ésimo partido más reciente.
+    state.lastFrom = null;
+    if (state.lastN) {
+      const base = readBaseFilters();
+      state.lastFrom = base.types.length ? await api.getNthLatestMatchDate(base, state.lastN).catch(() => null) : null;
+      if (requestId !== state.requestId) return;
+    }
+    const filters = readFilters();
     // v2.45/v2.46: humanos rivales sin identificar (026/027), con los mismos filtros: referencia
     // "jugador de nuestro nivel" (Con el balón, Puntos fuertes) y "Nosotros contra los rivales".
     const [ranking, records, relative, timeline, photos, oppPlayers] = filters.types.length
@@ -4950,8 +4977,10 @@ function registerServiceWorker() {
 function updateFiltersSummary() {
   const from = $('#from').value, to = $('#to').value;
   const short = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
-  $('#dates-value').textContent = state.seasonNo != null ? `Temporada ${state.seasonNo}`
-    : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : 'Todas';
+  const period = state.seasonNo != null ? `Temporada ${state.seasonNo}`
+    : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
+  // v2.53: "Últimos N" se suma al período ("Últimos 10 · Temporada 2").
+  $('#dates-value').textContent = [state.lastN ? `Últimos ${state.lastN}` : null, period].filter(Boolean).join(' · ') || 'Todas';
   const opts = [];
   if (state.minMatches > 1) opts.push(`mín. ${state.minMatches} PJ`);
   // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
@@ -5021,9 +5050,14 @@ async function init() {
     for (const id of ['#from', '#to']) $(id).disabled = state.seasonNo != null;
     updateFiltersSummary(); refresh();
   });
+  $('#last-n').addEventListener('change', (e) => {
+    state.lastN = Number(e.target.value) || null;
+    updateFiltersSummary(); refresh();
+  });
   $('#clear-dates').addEventListener('click', () => {
     $('#from').value = ''; $('#to').value = '';
     state.seasonNo = null; $('#season-select').value = '';
+    state.lastN = null; $('#last-n').value = '';
     for (const id of ['#from', '#to']) $(id).disabled = false;
     $('#dates-pop').open = false;
     updateFiltersSummary(); refresh();

@@ -76,6 +76,15 @@
         <summary><span>Fechas</span><span class="pop-value" id="dates-value"></span></summary>
         <div class="pop-panel">
           <label class="field" title="Temporadas de liga dentro del juego. Se detectan cuando EA reinicia los contadores de la temporada.">Temporada <select id="season-select"></select></label>
+          <label class="field" title="Solo los últimos partidos del club (de los tipos elegidos), dentro de la temporada o las fechas si hay. Se aplica a todas las pestañas.">Últimos
+            <select id="last-n">
+              <option value="">Todos los partidos</option>
+              <option value="5">5 partidos</option>
+              <option value="10">10 partidos</option>
+              <option value="20">20 partidos</option>
+              <option value="30">30 partidos</option>
+            </select>
+          </label>
           <label class="field">Desde <input type="date" id="from"></label>
           <label class="field">Hasta <input type="date" id="to"></label>
           <button type="button" class="link-btn" id="clear-dates">Quitar fechas</button>
@@ -379,7 +388,7 @@
       <p>Arriba, cómo le va al equipo <strong>con y sin</strong> cada jugador (% de victorias y goles). Abajo eliges un jugador: a un lado, los partidos <strong>con él</strong>, junto a cada compañero; al otro, los partidos <strong>sin él</strong>, y cuánto cambia la calificación de cada compañero con y sin él. Muestra que las cosas van juntas, no que uno cause el rendimiento del otro: también influyen el rival, la posición y la suerte.</p>
 
       <h3>Juego y temporadas</h3>
-      <p>Cada juego (FC 27, FC 28) tiene varias temporadas de liga, que terminan con una semana de Play-offs. Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22 de octubre al 3 de diciembre), porque EA no da el número en sus datos. Una nueva se detecta sola cuando EA reinicia los partidos y puntos de la temporada. En "Fechas" puedes ver una temporada sola o todas las del juego. La ficha "Temporada" de la cabecera siempre muestra la temporada en curso.</p>
+      <p>Cada juego (FC 27, FC 28) tiene varias temporadas de liga, que terminan con una semana de Play-offs. Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22 de octubre al 3 de diciembre), porque EA no da el número en sus datos. Una nueva se detecta sola cuando EA reinicia los partidos y puntos de la temporada. En "Fechas" puedes ver una temporada sola o todas las del juego, y con "Últimos", solo los últimos 5, 10, 20 o 30 partidos (también dentro de una temporada). Se aplica a todas las pestañas. La ficha "Temporada" de la cabecera siempre muestra la temporada en curso.</p>
 
       <h3>Datos parciales</h3>
       <p>Algunos datos se empezaron a guardar después que otros. Cuando un dato falta en parte de los partidos, lleva la etiqueta <strong>Parcial</strong>; si falta en más de la mitad, no se muestra (queda guardado para usarlo cuando haya suficiente).</p>
