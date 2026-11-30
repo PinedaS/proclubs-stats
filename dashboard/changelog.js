@@ -3,6 +3,14 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.50',
+    date: '2026-11-29',
+    title: 'Un dashboard por club',
+    changes: [
+      'Cada club tiene su propio enlace y su propio dashboard: ya no hay un menú para cambiar de club. La app instalada abre el último club que se usó en ese aparato.',
+    ],
+  },
+  {
     version: '2.49',
     date: '2026-11-29',
     title: 'División corregida',
@@ -497,7 +505,7 @@ export const CHANGELOG = [
     date: '2026-11-15',
     title: 'Nuevo club y nivel de entrada',
     changes: [
-      'Se sigue al club 100 D CILANTRO y se borró el club de prueba.',
+      'Se sigue al club del equipo y se borró el club de prueba.',
       'Detalle del jugador: media al entrar y actual, división en que entró, nivel de los rivales y rendimiento por división.',
     ],
   },

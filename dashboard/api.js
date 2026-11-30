@@ -28,8 +28,8 @@ async function request(path, { method = 'GET', body } = {}) {
  * OJO: ese día no hubo reinicio de temporada (fue un dato viejo de EA); el ×2 coincide con
  * los play-off de la temporada 2. Revisar cuando empiece la temporada 3 (~3-dic): si EA
  * vuelve a la escala normal, hay que cerrar este corte con una fecha de fin. Verificado: todos los valores desde entonces son pares (4–12,
- * 50 partidos) y antes había impares; FC Aston Huila pasó de 5 a 10 y el juego muestra la
- * 4ª (captura del usuario), 100 D CILANTRO de 3 a 6 (2ª). La mejor división (bestDivision)
+ * 50 partidos) y antes había impares; un club pasó de 5 a 10 y el juego muestra la 4ª
+ * (captura del usuario), y otro de 3 a 6 (2ª, también confirmada). La mejor división (bestDivision)
  * y las etiquetas de EA ("Division 4" para 5) siguen en la escala vieja.
  * En la base se guarda tal cual; aquí se lleva a la escala de siempre (1 = Élite … 6 = 5ª)
  * para que todo el dashboard la muestre igual. Un valor impar después del corte es uno
@@ -114,9 +114,13 @@ export const uploadPlayerPhoto = (personId, blob) => storageCall('POST', personI
 /** Quita la foto: vuelven las iniciales. */
 export const deletePlayerPhoto = (personId) => storageCall('DELETE', personId);
 
-/** Todos los clubes seguidos, el más reciente primero. */
-export function getClubs() {
-  return request('clubs?select=club_id,name,season,team_id,crest_asset_id&order=first_seen_at.desc');
+/**
+ * v2.50 (pedido del usuario): cada dashboard solo conoce SU club, sin referencias al otro.
+ * Con un id se pide solo ese club; sin id, el más reciente (el predeterminado).
+ */
+export function getClub(clubId) {
+  const sel = 'select=club_id,name,season,team_id,crest_asset_id';
+  return request(clubId ? `clubs?${sel}&club_id=eq.${Number(clubId)}` : `clubs?${sel}&order=first_seen_at.desc&limit=1`);
 }
 
 export function getClubSnapshots(clubId) {

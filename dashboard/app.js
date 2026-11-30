@@ -1078,7 +1078,7 @@ async function renderRoles(filters, requestId) {
 // ---------------------------------------------------------------------------
 // v2.41 (pedido del usuario): "Con el balón". Distingue a quien retiene mucho y genera
 // poco de quien retiene y le sirve al equipo. Fuera de la fórmula del mejor jugador.
-// Medido el 2026-11-25: quienes más retienen (Hecodes98, AlxCampu) también son los que
+// Medido el 2026-11-25: quienes más retienen también son los que
 // más peligro generan por toque; nadie quedaba en "amarra sin generar".
 // ---------------------------------------------------------------------------
 
@@ -3564,8 +3564,8 @@ function photoControls(personId, name) {
 
 /**
  * v2.34: carrera total del jugador en el juego según EA (members/career/stats), sumando
- * sus cuentas. Verificado el 2026-11-22: es de TODOS sus clubes (PinedaDS: 56 = 34 en
- * CILANTRO + 22 en Aston), así que incluye partidos que no capturamos.
+ * sus cuentas. Verificado el 2026-11-22: es de TODOS sus clubes según EA, así que incluye
+ * partidos que no capturamos.
  */
 function careerTiles(rows) {
   if (!rows.length) return null;
@@ -3791,7 +3791,7 @@ async function renderPerson(filters, requestId) {
 
 // v2.38: los colores se asignan POR CLUB y en un orden que no depende de los filtros
 // (más partidos según EA primero, luego por id). Antes se asignaban en orden de aparición
-// en toda la sesión, mezclando los dos clubes, y un club podía quedar con dos verdes.
+// en toda la sesión, y un club podía quedar con dos verdes.
 const SERIES_SLOTS = 5; // ver --s1..--s5 en styles.css: más de 5 colores no se distinguen bien
 const colorSlots = new Map(); // person_id -> 1..n, del club actual
 let colorClub = null, colorMembers = null;
@@ -4153,8 +4153,7 @@ const BEST_CRITERIA = [
   // v2.47 (aprobado por el usuario, 2026-11-29): las pérdidas por toque salen de Pase (pesaban
   // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
   // y la termina perdiendo. Castiga perderla, no conducir: quien conduce mucho sin perderla no
-  // pierde nada. Simulado antes con datos reales: ningún puesto cambió (Aston Hecodes98
-  // 68,4 → 64,6; CILANTRO AlxCampu 67,5 → 65,8).
+  // pierde nada. Simulado antes con datos reales: ningún puesto cambió.
   { key: 'ballcare', label: 'Cuida el balón*', weight: 10, help: 'Pérdidas* por cada vez que tiene el balón (pases completados + conducciones*) frente a su posición, ajustadas por dificultad. Menos pérdidas = más puntos. Conducir mucho no resta: solo perderla.' },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
@@ -4483,7 +4482,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
   };
   // v2.25 (aprobado por el usuario): con y sin él se compara SOLO entre partidos con el
   // mismo número de humanos. Cuando alguien falta hay menos humanos, y eso cambia los
-  // resultados del equipo (en CILANTRO se ganaban más puntos con 2 que con 3): sin esto,
+  // resultados del equipo (en un club se ganaban más puntos con 2 que con 3): sin esto,
   // parte del impacto era efecto del tamaño y no del jugador. Cada tamaño pesa
   // n_con × n_sin / (n_con + n_sin); "partidos sin él" cuenta solo los comparables.
   const sizeOf = new Map(rows.map((t) => [t.match_id, Number(t.team_size) || 0]));
@@ -4957,30 +4956,27 @@ function renderFewData() {
 }
 
 /**
- * Clubes seguidos: el elegido sale de la URL (?club=ID, para compartir enlaces)
- * o, si no, del más reciente. El selector solo aparece si hay más de uno.
+ * v2.50 (pedido del usuario, 2026-11-29): cada club tiene su propio dashboard y nunca se
+ * menciona al otro (ni selector, ni lista de clubes). El club sale de la URL (?club=ID, el
+ * enlace de cada equipo); si no viene, del último abierto en este aparato (así la app
+ * instalada abre el club de quien la instaló), y si no, del más reciente.
  */
+const LAST_CLUB_KEY = 'proclubs.lastClub';
 async function initClubs() {
-  state.clubs = await api.getClubs().catch(() => []);
-  const fromUrl = Number(new URLSearchParams(location.search).get('club'));
-  state.clubId = state.clubs.some((c) => c.club_id === fromUrl) ? fromUrl : state.clubs[0]?.club_id ?? null;
-  const select = $('#club-select');
-  select.replaceChildren(...state.clubs.map((c) => el('option', { value: c.club_id }, `${c.name} · ${c.season}`)));
-  select.value = String(state.clubId ?? '');
-  $('#club-select-wrap').hidden = state.clubs.length < 2;
-  select.addEventListener('change', () => {
-    state.clubId = Number(select.value);
-    // Lo que depende del club se vuelve a pedir.
-    state.members = null;
-    state.recon = null;
-    state.personId = null;
-    $('#person-detail').hidden = true;
+  const fromUrl = Number(new URLSearchParams(location.search).get('club')) || null;
+  let remembered = null;
+  try { remembered = Number(localStorage.getItem(LAST_CLUB_KEY)) || null; } catch { /* sin localStorage */ }
+  let clubs = await api.getClub(fromUrl ?? remembered).catch(() => []);
+  if (!clubs.length && (fromUrl ?? remembered)) clubs = await api.getClub(null).catch(() => []);
+  state.clubs = clubs.slice(0, 1);
+  state.clubId = state.clubs[0]?.club_id ?? null;
+  if (state.clubId) {
+    try { localStorage.setItem(LAST_CLUB_KEY, String(state.clubId)); } catch { /* sin localStorage */ }
+    // La URL siempre lleva el club, para compartirla tal cual.
     const url = new URL(location.href);
     url.searchParams.set('club', String(state.clubId));
     history.replaceState(null, '', url);
-    state.seasonNo = null;
-    loadSeasons().finally(() => { updateFiltersSummary(); refresh(); });
-  });
+  }
 }
 
 async function init() {
