@@ -127,7 +127,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - **Jugadores en cancha:** la calificación y los datos por 90 minutos se ajustan según cuántos humanos jugaron, porque con menos humanos cada uno toca más el balón.
 - **Dificultad en todo:** MVP y juego limpio también usan el rival y el nivel; impacto, el rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
-- **Impacto en el equipo:** compara el % de puntos (victoria 3, empate 1, derrota 0) con y sin el jugador, solo entre partidos con el mismo número de humanos: cuando alguien falta hay menos humanos, y eso cambia los resultados del equipo. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él, queda en 100.
+- **Impacto en el equipo:** compara el % de puntos (victoria 3, empate 1, derrota 0) con y sin el jugador, solo entre partidos con el mismo número de humanos: cuando alguien falta hay menos humanos, y eso cambia los resultados del equipo. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él, no cuenta para ese jugador y su peso se reparte entre sus demás criterios (desde el 29/11/2026; antes quedaba en 100, y eso restaba a quien rendía por encima en todo lo demás).
 - **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 5). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea.
 - **Justo para quien rota:** todo se compara con el promedio de su posición. El portero se mide por % de atajadas en vez de por ataque.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.

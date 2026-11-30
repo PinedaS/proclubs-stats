@@ -3,6 +3,14 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.51',
+    date: '2026-11-29',
+    title: 'Mejor jugador: impacto más justo',
+    changes: [
+      'Si un jugador casi nunca falta, no se puede medir cómo le va al equipo sin él. Antes se le ponía una nota media en "Impacto en el equipo", y eso le restaba si rendía por encima en todo lo demás. Ahora ese criterio no cuenta para él y su peso se reparte entre sus otros criterios.',
+    ],
+  },
+  {
     version: '2.50',
     date: '2026-11-29',
     title: 'Cada club, solo sus datos',

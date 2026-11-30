@@ -4160,7 +4160,7 @@ const BEST_CRITERIA = [
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
   { key: 'positioning', label: 'Ubicación*', weight: 5, absolute: true, help: 'Su % de veces en posición frente a fuera de posición, según los avisos del juego. Se mide por su cuenta, sin compararlo con los demás de su posición: la nota es el % tal cual (98 % en posición = nota 98).' },
-  { key: 'impact', label: 'Impacto en el equipo', weight: 10, help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Se corrige según el menor entre partidos con él y sin él, y con menos de 5 partidos sin él queda en 100.' },
+  { key: 'impact', label: 'Impacto en el equipo', weight: 10, help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.' },
   { key: 'mvp', label: 'MVP', weight: 10, help: 'Su % de MVP frente al promedio de los jugadores que entran al ranking. Cada MVP vale según la dificultad del partido, su nivel y los humanos en cancha de los dos equipos: el MVP se elige entre todos ellos, así que ganarlo entre 8 humanos vale el doble que entre 4.' },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
   // v2.42 (aprobado por el usuario, 2026-11-25): se quitó "Regularidad" (5). Medida con 91
@@ -4473,7 +4473,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
   const keepers = new Set(rows.filter((t) => t.position === 'goalkeeper').map((t) => t.person_id));
   for (const p of people) out.get(p.person_id).onlyKeeper = keepers.size === 1 && keepers.has(p.person_id);
   // Impacto: % de victorias con él menos sin él (amistoso = ½). v2.17: se corrige por el
-  // menor entre partidos con él y sin él (impactN), y con menos de 5 sin él queda en 100.
+  // menor entre partidos con él y sin él (impactN), y con menos de 5 sin él no cuenta (v2.51).
   // v2.18: cada victoria vale según la división y el rival del partido (no el nivel del
   // jugador: es un resultado del equipo).
   // v2.20: % de puntos posibles (victoria 3, empate 1, derrota 0), no solo victorias.
@@ -4505,7 +4505,11 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     o.impactWithout = nWithout;
     o.impactN = nMin;
     if (den && nWithout >= BEST_IMPACT_MIN_WITHOUT) o.impact = 100 + num / den;
-    else if (playedAny) { o.impact = 100; o.impactNeutral = true; }
+    // v2.51 (aprobado por el usuario, 2026-11-29, opción B): sin partidos suficientes sin
+    // él, el Impacto cuenta como dato que falta y su peso se reparte entre sus demás
+    // criterios. Antes quedaba en 100 (nota 50), que no era neutro: acercaba a 50 a quien
+    // rendía por encima en todo lo demás.
+    else if (playedAny) { o.impact = null; o.impactNeutral = true; }
     else o.impact = null;
   }
   // v2.26: el MVP se elige entre los humanos de LOS DOS equipos (verificado el
@@ -4635,7 +4639,7 @@ async function renderBest() {
         ? 'Media del Pro de cada partido: exacta en todos (la del arquetipo con que jugó).'
         : `Media del Pro exacta del partido en ${r.exactLevels} de ${r.levelRows}; en el resto, aproximada con la foto del día (puede ser la de otro arquetipo).`) : null,
       r.keeperShare > 0 ? el('p', { class: 'muted small' }, `Jugó de arquero el ${fmtNum(100 * r.keeperShare, 0)} % de sus minutos: esos minutos se miden con la defensa de arquero y no cuentan en el ataque.${r.onlyKeeper ? ' Es el único arquero del club en estos partidos: sin nadie con quién compararlo, esos minutos no cuentan en la defensa.' : ''}`) : null,
-      r.impactNeutral ? el('p', { class: 'muted small' }, `Impacto en el equipo queda en 100 (ni premia ni castiga): el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partidos sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar.`) : null,
+      r.impactNeutral ? el('p', { class: 'muted small' }, `Impacto en el equipo no cuenta para él: el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partido${(r.impactWithout ?? 0) === 1 ? '' : 's'} sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar. Su peso se repartió entre sus demás criterios.`) : null,
       r.neutral?.length ? el('p', { class: 'muted small' }, `Nadie más jugó sus posiciones en estos partidos, así que no hay con quién compararlo en: ${r.neutral.join(', ')}. Quedan en 100 (el promedio): ni premian ni castigan.`) : null,
       r.families && Object.values(r.families).some((s) => s > 0) ? el('p', { class: 'muted small' }, `Ataque y defensa según su arquetipo: ${Object.entries(r.families).filter(([, s]) => s > 0).map(([f, s]) => `${ARCH_FAMILY_LABEL[f]} ${fmtNum(100 * s, 0)} %`).join(', ')} de sus minutos de campo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20).`) : null,
       el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
@@ -4647,7 +4651,8 @@ async function renderBest() {
           el('td', {}, x.score == null ? '—' : fmtNum(x.score, 0)),
           el('td', {}, x.share == null ? '—' : `${fmtNum(x.share, 1)} %`),
           el('td', {}, el('strong', {}, x.points == null ? '—' : fmtNum(x.points, 1)))))))),
-      r.missing.length ? el('p', { class: 'muted small' }, `Sin dato en: ${r.missing.join(', ')}. Su peso se repartió entre los demás criterios.`) : null,
+      // El Impacto que falta ya se explica arriba (impactNeutral): no se repite aquí.
+      (() => { const miss = r.missing.filter((m) => !(r.impactNeutral && m === 'Impacto en el equipo')); return miss.length ? el('p', { class: 'muted small' }, `Sin dato en: ${miss.join(', ')}. Su peso se repartió entre los demás criterios.`) : null; })(),
       // Las explicaciones al pasar el cursor (title) no existen en el celular:
       // el mismo texto, en un desplegable que se abre tocando.
       el('details', { class: 'col-help small' },
