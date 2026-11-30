@@ -4775,6 +4775,9 @@ async function refreshData() {
   const requestId = ++state.requestId;
   showError(null);
   try {
+    // v2.55: contadores de la temporada (nuestros y de los rivales) para traducir las divisiones.
+    await api.loadDivisionContext(state.clubId);
+    if (requestId !== state.requestId) return;
     // v2.53: "Últimos N partidos" = desde la fecha del N-ésimo partido más reciente.
     state.lastFrom = null;
     if (state.lastN) {

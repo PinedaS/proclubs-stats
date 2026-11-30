@@ -24,28 +24,88 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 /**
- * v2.49 (2026-11-29): desde el 26-nov-2026, EA manda la división ACTUAL multiplicada por 2.
- * OJO: ese día no hubo reinicio de temporada (fue un dato viejo de EA); el ×2 coincide con
- * los play-off de la temporada 2. Revisar cuando empiece la temporada 3 (~3-dic): si EA
- * vuelve a la escala normal, hay que cerrar este corte con una fecha de fin. Verificado: todos los valores desde entonces son pares (4–12,
- * 50 partidos) y antes había impares; un club pasó de 5 a 10 y el juego muestra la 4ª
- * (captura del usuario), y otro de 3 a 6 (2ª, también confirmada). La mejor división (bestDivision)
- * y las etiquetas de EA ("Division 4" para 5) siguen en la escala vieja.
- * En la base se guarda tal cual; aquí se lleva a la escala de siempre (1 = Élite … 6 = 5ª)
- * para que todo el dashboard la muestre igual. Un valor impar después del corte es uno
- * viejo que EA aún no actualizó (el club no ha jugado desde el reinicio) y no se toca.
+ * Divisiones (v2.49, corregido en la v2.55 el 2026-11-30). Desde el 26-nov-2026 EA mezcla dos
+ * escalas en la división ACTUAL: la de siempre (1 = Élite … 6 = 5ª) y una nueva con DOS números
+ * por división (1–2 = Élite, 3–4 = 1ª … 9–10 = 4ª, 11–12 = 5ª; verificado con el juego en
+ * nuestros clubes: 10 = 4ª y 6 = 2ª). Unos clubes van en una y otros en la otra (109 clubes:
+ * 81 en la nueva, 25 en la vieja). La mejor división y las etiquetas de EA siguen en la vieja.
+ *
+ * Verificado el 2026-11-30 con 109 clubes: al empezar cada temporada TODOS vuelven a la 5ª
+ * (número viejo 6). Así que la división real es 6 − ascensos + descensos DE LA TEMPORADA, y
+ * con eso se elige la escala de cada número:
+ *   - número ≥ 7: solo puede ser de la escala nueva → ⌈n ÷ 2⌉;
+ *   - número ≤ 6: la escala que coincide con los contadores de ese día (los nuestros, de
+ *     club_snapshots; los del rival, de v_opponent_snapshots, migración 029);
+ *   - número ≤ 6 sin contadores: no se puede saber → null ("sin dato"), antes que inventar.
+ * En la base todo queda tal cual EA; el original queda en `<campo>_ea` para el tooltip.
  */
 export const DIVISION_X2_FROM = '2026-11-26T17:47:00Z';
 const DIVISION_KEYS = ['current_division', 'club_division', 'opponent_division'];
+const fromCounters = (p, r) => (p == null || r == null ? null : Math.min(6, Math.max(1, 6 - Number(p) + Number(r))));
+
+// Contadores de la temporada por club y día, cargados una vez por club (loadDivisionContext).
+const divCtx = { clubId: null, at: 0, own: new Map(), opp: new Map() };
+/** Último valor de `map` (club → [[día, división]] ordenado) en o antes de `day`; si no hay, el primero después. */
+function lookup(map, id, day) {
+  const list = map.get(String(id));
+  if (!list?.length) return null;
+  let best = null;
+  for (const [d, v] of list) { if (d <= day) best = v; else { if (best == null) best = v; break; } }
+  return best;
+}
+export async function loadDivisionContext(clubId, maxAgeMs = 5 * 60 * 1000) {
+  if (!clubId || (divCtx.clubId === clubId && Date.now() - divCtx.at < maxAgeMs)) return;
+  const [own, opp] = await Promise.all([
+    request(`club_snapshots?select=club_id,snapshot_date,promotions,relegations&club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
+    request(`v_opponent_snapshots?select=opponent_club_id,snapshot_date,season_promotions,season_relegations&for_club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
+  ]);
+  const group = (rows, idKey, p, r) => {
+    const m = new Map();
+    for (const x of rows) {
+      const v = fromCounters(x[p], x[r]);
+      if (v == null) continue;
+      const k = String(x[idKey]);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push([x.snapshot_date, v]);
+    }
+    return m;
+  };
+  divCtx.own = group(own, 'club_id', 'promotions', 'relegations');
+  divCtx.opp = group(opp, 'opponent_club_id', 'season_promotions', 'season_relegations');
+  divCtx.clubId = clubId; divCtx.at = Date.now();
+}
+
+/** Número de EA → división en la escala de siempre, usando los contadores si hace falta. */
+function resolveDivision(v, expected) {
+  if (v >= 7) return Math.ceil(v / 2);
+  if (expected == null) return null;
+  const asNew = Math.ceil(v / 2);
+  if (asNew === expected && v !== expected) return asNew;
+  if (v === expected) return v;
+  // Ninguna coincide (p. ej. a mitad de play-off): la más cercana a los contadores.
+  return Math.abs(asNew - expected) < Math.abs(v - expected) ? asNew : v;
+}
+
 function normalizeDivisions(row) {
   if (!row || typeof row !== 'object') return;
   const at = row.played_at ?? (row.snapshot_date ? `${row.snapshot_date}T23:59:59Z` : null);
   if (!at || new Date(at) < new Date(DIVISION_X2_FROM)) return;
+  const day = at.slice(0, 10);
   for (const k of DIVISION_KEYS) {
     const v = row[k];
-    if (v == null || !Number.isInteger(Number(v)) || Number(v) % 2 !== 0) continue;
+    if (v == null || !Number.isInteger(Number(v))) continue;
+    let expected = null;
+    if (k === 'current_division') {
+      // Rival (v_opponent_snapshots): contadores de la temporada; nuestro club (club_snapshots): los suyos.
+      expected = 'season_promotions' in row ? fromCounters(row.season_promotions, row.season_relegations)
+        : 'opponent_club_id' in row ? null : fromCounters(row.promotions, row.relegations);
+    } else if (k === 'club_division') {
+      expected = lookup(divCtx.own, row.club_id ?? divCtx.clubId, day);
+    } else if (k === 'opponent_division') {
+      expected = row.opponent_club_id != null ? lookup(divCtx.opp, row.opponent_club_id, day) : null;
+    }
     row[`${k}_ea`] = Number(v); // número tal cual EA, para el tooltip
-    row[k] = Number(v) / 2;
+    row[k] = resolveDivision(Number(v), expected);
   }
 }
 
@@ -165,7 +225,8 @@ export const EXTRA_COUNTERS = [
 export const getProfiles = (clubId) => request(`v_member_profile?select=member_name,pro_name,pro_height,favorite_position,nationality,snapshot_date${clubParam(clubId)}`);
 /** Foto de cada rival el día que lo enfrentamos, 025. */
 export function getOpponentSnapshots(clubId) {
-  const p = new URLSearchParams({ select: 'opponent_club_id,snapshot_date,name,skill_rating,current_division,season_points,games_played,wins,ties,losses,goals,goals_against,promotions,relegations', order: 'snapshot_date.asc' });
+  // 029: season_promotions/season_relegations para traducir current_division (ver normalizeDivisions).
+  const p = new URLSearchParams({ select: 'opponent_club_id,snapshot_date,name,skill_rating,current_division,season_points,games_played,wins,ties,losses,goals,goals_against,promotions,relegations,season_promotions,season_relegations', order: 'snapshot_date.asc' });
   if (clubId != null) p.set('for_club_id', `eq.${clubId}`);
   return request(`v_opponent_snapshots?${p}`);
 }

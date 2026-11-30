@@ -47,10 +47,16 @@ export function toClubSnapshotRow(overall: unknown, season: unknown, clubId: str
   // (overallStats: 4; ranking de la temporada: 3, con la actual en 3). La 1 es
   // la más alta, así que la mejor nunca puede ser peor que la actual: se toma la
   // más alta (número menor) entre las dos y la actual.
-  // 2026-11-29: desde el 26-nov-2026 EA manda la división ACTUAL ×2 (siempre
-  // par; FC Aston Huila 10 = 4ª en el juego), pero bestDivision sigue en la escala vieja.
-  // Para compararlas se lleva la actual a la escala vieja. current_division se guarda tal cual.
-  const currentOld = current !== null && capturedAt >= DIVISION_X2_FROM && current % 2 === 0 ? current / 2 : current;
+  // 2026-11-29/30: desde el 26-nov-2026 EA mezcla dos escalas en la división ACTUAL (la de
+  // siempre y una con dos números por división: 9–10 = 4ª), pero bestDivision sigue en la
+  // escala vieja. Como cada temporada todos empiezan en la 5ª (6), la actual en la escala vieja
+  // es 6 − ascensos + descensos de la temporada (verificado con 109 clubes). Sin contadores,
+  // solo se traduce un número ≥ 7 (únicamente posible en la escala nueva). current_division se
+  // guarda tal cual.
+  const pro = positive(s?.promotions), rel = positive(s?.relegations);
+  const currentOld = current === null || capturedAt < DIVISION_X2_FROM ? current
+    : pro !== null && rel !== null ? Math.min(6, Math.max(1, 6 - pro + rel))
+    : current >= 7 ? Math.ceil(current / 2) : null;
   const bests = [positive(o?.bestDivision), positive(s?.bestDivision), currentOld].filter((n): n is number => n !== null && n > 0);
   return {
     club_id: Number(clubId),

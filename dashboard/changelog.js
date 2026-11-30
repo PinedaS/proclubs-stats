@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.55',
+    date: '2026-11-30',
+    title: 'División de los rivales corregida',
+    changes: [
+      'Desde el 26 de noviembre EA envía la división en dos escalas distintas según el club, y algunos rivales salían en una división equivocada. Ahora se deduce de los ascensos y descensos de su temporada (todos empiezan cada temporada en la 5ª), así que la división de cada rival coincide con la del juego.',
+      'Si un rival no tiene esos datos y su número es ambiguo, se muestra sin división en vez de adivinarla.',
+    ],
+  },
+  {
     version: '2.54',
     date: '2026-11-30',
     title: 'Club: sin "Logros en play-off"',
