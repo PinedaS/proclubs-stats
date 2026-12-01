@@ -64,13 +64,16 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - **Podio:** los 3 mejores en el dato por el que esté ordenada la tabla. Solo suben quienes tienen 3 o más partidos.
 - **Tabla:** toca un encabezado para ordenar y un jugador para ver su detalle.
   - El puesto (#) siempre sigue al **mejor** de ese dato, aunque ordenes al revés. En datos donde menos es mejor (pérdidas, faltas, tarjetas), el primero es quien tiene menos.
-- **Posiciones:** todas las que jugó cada uno, con el % de sus minutos en cada una.
+- **Posiciones:** todas las que jugó cada uno, con el % de sus minutos en cada una, aunque haya sido un solo partido o pocos minutos. En el celular la tarjeta muestra las dos principales y un "+N" con las demás; todas se ven en el detalle del jugador.
+- **Media (EA):** la media del Pro con cada arquetipo que usó (la última después de su último partido con él). Si un arquetipo no tiene media registrada, sale solo su nombre.
+- **Arquetipos:** con su nombre oficial en español, el mismo del juego (Mago, Rematador, Chispa, Maestro, Jefe…). EA solo manda un número por arquetipo; qué número es cada uno lo descubrió la comunidad de jugadores. Solo Reciclador y Creador llevan "?": se dedujeron por estadísticas y podrían estar cruzados. Al pasar el cursor se ve el nombre en inglés y cómo se confirmó.
 - **Datos** (botones):
   - **Totales:** goles, asistencias, entradas…
   - **Proporciones:** por 90 minutos y porcentajes. No favorecen a quien jugó más.
   - **Oficiales:** los que publica EA.
   - **Experimentales\***.
-- **+ Añadir dato:** suma a la tabla datos menos importantes (tiros, pases completados, vallas invictas, forma, presencia, penales cometidos…). Se quitan con la **×** de su columna.
+- **+ Añadir dato:** suma a la tabla datos menos importantes (tiros, pases completados, pases intentados, vallas invictas, forma, presencia, penales cometidos, "Elige un pase peor*"…). Se quitan con la **×** de su columna. En el menú cada dato aparece con su descripción.
+  - **Elige un pase peor\*:** avisos del juego de que, después de un pase, había un compañero en mejor posición. "Elige un pase peor %\*" son esos avisos por cada 100 pases intentados. Son los mismos datos de la gráfica "Con el balón".
 - **Gráficas:**
   - **Dos datos a la vez:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.
   - **Mapa de calor:** cada dato coloreado según el puesto en el equipo (más intenso = mejor).
@@ -103,6 +106,8 @@ Deja de ser beta cuando se cumplan tres condiciones:
   **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada.
 
   La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
+
+- **Cómo ha cambiado su puntaje:** al tocar un jugador, arriba del desglose sale una gráfica con su puntaje día a día. Cada punto es el puntaje con todos los partidos jugados hasta ese día (con los filtros elegidos), así que el último es el de hoy. Al pasar el cursor se ve su puesto y cuántos partidos tenía. El puntaje también se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Los días en que aún no tenía el mínimo de partidos no aparecen.
 
 - **Ubicación\*:** el % de veces en posición, según los avisos del juego. Es el único criterio que no se compara con la posición: la nota es el % tal cual. Ojo: los delanteros suelen tener un % más bajo que los medios y defensas.
 
@@ -185,6 +190,7 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 - **Rivales repetidos:** los equipos que enfrentamos 2 veces o más. Al tocar uno se ven sus partidos (marcador, nivel del rival, humanos de cada lado y división) y cómo rindió cada jugador contra ese rival frente a su calificación media. Se agrupan por el ID del club rival, no por el nombre, que puede cambiar.
 
 - Cada partido con el rival, su nivel, la división, cuántos jugamos, el marcador, los goleadores, el MVP y las etiquetas.
+  - **División del rival:** desde el 26 de noviembre de 2026 EA envía la división en dos escalas distintas según el club. Como cada temporada todos los clubes empiezan en la 5ª, la división se deduce de los ascensos y descensos de su temporada, y coincide con la del juego. Si un rival no tiene esos datos y su número es ambiguo, sale sin división en vez de adivinarla.
 - Al tocar a un jugador dentro de un partido se ven sus datos **de ese partido**; "Ver su historial" abre su detalle completo.
 - Toca un partido para ver a cada jugador y, arriba, los datos del rival según EA el día del partido: nivel, división, récord en FC 27 y puntos de la temporada. Solo hay foto del rival desde el 16 de noviembre de 2026.
 

@@ -327,7 +327,10 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
   - **`.github/CODEOWNERS`**: `* @PinedaS`.
   - **Entorno `produccion`** con política de despliegue **solo rama `main`**; `collect.yml` (job `collect`) y `backup.yml` (job `backup`) lo declaran. Cada ejecución queda registrada como un "deployment" del entorno (es normal).
   - Token de los workflows: solo lectura por defecto y sin poder aprobar PR (ya estaba así).
-  - **Secretos:** deben vivir en el entorno, no en el repo. Los valores solo los tiene el usuario: **nunca pedirlos ni escribirlos en el chat**.
+  - **Secretos: movidos al entorno el 2026-12-01 y BORRADOS del repo** (el repo tiene 0 secretos). El usuario cargó `SUPABASE_SERVICE_ROLE_KEY` (sacada del panel de Supabase; su `collector/.env` local tiene la clave vacía) y `BACKUP_PASSPHRASE` en su terminal; `SUPABASE_URL` (pública) la cargó el agente. Los valores solo los tiene el usuario: **nunca pedirlos ni escribirlos en el chat**. Si la contraseña de respaldos es nueva, los respaldos anteriores al 2026-12-01 necesitan la vieja.
+  - **Verificado el 2026-12-01:** colector y respaldo en `success` usando solo el entorno (respaldo nuevo en la rama `backups`); una rama de prueba con un workflow `on: push`: el job que pidió `produccion` fue rechazado y el que no lo pidió no tenía secretos (rama y ejecución borradas después).
+  - **Primer colaborador: Hecodes98** (Hector Cardona, compañero del equipo), invitado por el usuario el 2026-12-01 (el agente no pudo enviar la invitación: el clasificador de permisos la bloqueó). Su aprobación en un PR no basta: CODEOWNERS exige la del dueño.
+  - **Documentación para aportantes (2026-12-01):** `CONTRIBUTING.md` (flujo de PR, entorno local sin claves, pruebas, reglas del proyecto resumidas de este archivo) y `.github/PULL_REQUEST_TEMPLATE.md`. Al cambiar una regla del proyecto, actualizar también `CONTRIBUTING.md`.
 - **Clave del colector:** en proyectos nuevos, la clave *secret* (`sb_secret_...`) reemplaza a la `service_role` antigua y actúa con ese rol. Va **solo** en los secretos de GitHub y en el `.env` local, nunca en el repo.
 
 ### Supabase plan gratis (fuentes de 2026)

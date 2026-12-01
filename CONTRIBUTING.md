@@ -1,0 +1,91 @@
+# Cómo aportar
+
+Gracias por ayudar. Este repo guarda y muestra las estadísticas de nuestros clubes de Clubes (Pro Clubs) de EA SPORTS FC. Lo usa todo el equipo, así que cada cambio pasa por revisión antes de publicarse.
+
+Antes de empezar, lee:
+
+- [README.md](README.md): qué es y cómo está armado.
+- [docs/arquitectura.md](docs/arquitectura.md): colector, base, dashboard y seguridad.
+- [CLAUDE.md](CLAUDE.md): todas las decisiones tomadas, con su porqué. Si algo parece raro en el código, casi seguro está explicado ahí.
+
+## 1. Cómo se trabaja
+
+```mermaid
+flowchart LR
+  B["Rama tuya<br/>(o fork)"] --> PR["Pull request<br/>a main"] --> CI["CI en verde"] --> R["Aprobación<br/>del dueño"] --> M["Merge a main"] --> P["Se publica solo<br/>(dashboard)"]
+```
+
+1. **Crea una rama** desde `main` con un nombre corto que diga qué hace, por ejemplo `grafica-goles-por-semana` o `arreglo-division-rival`. Si no eres colaborador, haz un *fork* (copia) y trabaja ahí.
+2. **Haz tus cambios** y pruébalos (sección 3).
+3. **Abre un *pull request* (PR)** a `main` y completa la plantilla.
+4. **Espera la revisión.** `main` está protegida: nada entra sin un PR aprobado por el dueño del repo (`CODEOWNERS`), y no se permite borrar `main` ni reescribir su historia (*force push*).
+5. Al hacer *merge*, el dashboard se publica solo en unos segundos.
+
+Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
+
+## 2. Preparar el entorno
+
+Requisitos: **Node.js 22** (≥ 22.18), **Docker** (para las pruebas SQL) y **Python 3** (solo para servir el dashboard en local). En Windows conviene trabajar dentro de **WSL** (Ubuntu).
+
+```bash
+git clone https://github.com/PinedaS/proclubs-stats.git
+cd proclubs-stats/collector && npm ci
+```
+
+**No necesitas ninguna clave para desarrollar.** El dashboard lee la base real con la clave pública que ya está en `dashboard/config.js` (solo lectura). La clave que escribe en la base solo la usa el colector en GitHub Actions; no la pidas ni la guardes en el repo.
+
+## 3. Probar antes de abrir el PR
+
+| Qué cambiaste | Cómo probarlo |
+|---|---|
+| Dashboard (`dashboard/`) | `python3 -m http.server 8778 -d dashboard` y abre http://127.0.0.1:8778/. Revisa los dos clubes, la pestaña que tocaste y el celular (375 px de ancho): nada debe desbordar. |
+| Colector (`collector/`) | `cd collector && npm run typecheck && npm test` |
+| Base (`supabase/`) | `bash supabase/tests/run_tests.sh` (Postgres desechable en Docker) |
+| Todo junto | `cd collector && npm run test:integration` |
+
+La CI (`ci.yml`) corre todo esto en cada PR. Un PR con la CI en rojo no se revisa.
+
+Para comprobar la sintaxis del JS del dashboard: `node --check dashboard/app.js`.
+
+## 4. Reglas del proyecto
+
+Estas reglas salen de decisiones del equipo; el detalle está en `CLAUDE.md`.
+
+### Datos
+
+- **Los datos de EA se guardan y se muestran tal cual.** No se "corrigen" ni se ajustan. Lo especial (partido abandonado, entró tarde, dato parcial) se señala con etiquetas, sin tocar el número.
+- **Lo experimental lleva `*`.** Los datos que salen de los contadores sin documentar de EA (`match_event_aggregate`) son aproximaciones: se marcan con `*` en la etiqueta y con `exp: true` en el código.
+- **Verificar antes de afirmar.** Un dato nuevo se contrasta con los datos oficiales o con el juego antes de usarlo. La investigación de la comunidad es útil, pero no es EA: si algo no está confirmado, se dice ("sin confirmar").
+- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos).
+
+### Dashboard
+
+- **Un club nunca menciona al otro.** Fuera del selector de club, ningún texto, Novedad ni comentario del código nombra a otro club ni a jugadores de un club concreto.
+- **Textos para el equipo, en español** y sin códigos de EA. Los términos técnicos en inglés van traducidos entre paréntesis.
+- **Colores:** nunca dos colores parecidos en una gráfica. Usa `personColor()` o la paleta validada (`--s1`…`--s5`, `--pa`/`--pb`); no inventes tonos. Siempre texto o leyenda además del color.
+- **Sin dependencias:** HTML, CSS y JS sin compilar ni librerías externas.
+- **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
+- **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` en `app.js`).
+
+### Base de datos
+
+- **Migración nueva = archivo nuevo** en `supabase/migrations/` con el número siguiente. Nunca edites una migración ya aplicada.
+- Agrega sus pruebas en `supabase/tests/01_schema_test.sql`.
+- **Permisos explícitos:** cada tabla o vista nueva necesita RLS y su `grant` para `anon` si el dashboard la lee. `match_raw` nunca se expone.
+- **Funciones usadas por fila en vistas grandes**: SQL simple, sin `SET` ni subconsultas, para que Postgres las pueda expandir (ver migración 028).
+- **Las migraciones las aplica el dueño** en el SQL Editor de Supabase, después del merge. Indícalo en el PR.
+
+### Seguridad y privacidad
+
+- **El repo es público.** Nunca subas claves, tokens, contraseñas, archivos `.env`, respaldos sin cifrar ni datos de terceros (gamertags o IDs de jugadores de otros clubes). Los *fixtures* de prueba se anonimizan con `collector/scripts/anonymize.ts`.
+- **Los secretos viven en el entorno `produccion`**, que solo los entrega a workflows que corren en `main`. Un workflow en otra rama o en un PR no los recibe: es a propósito.
+- Los cambios en `.github/workflows/` se revisan con más cuidado: corren en GitHub con permisos sobre el repo.
+
+### Detalles prácticos
+
+- En Windows, si haces reemplazos con tildes por script, usa **Node**, no PowerShell 5.1 (lee los `.ps1` como Windows-1252 y rompe las tildes).
+- Los commits, en español y en presente: "Agrega la gráfica de…", "Corrige la división de…".
+
+## 5. Preguntas
+
+Abre un *issue* o pregúntale al dueño del repo antes de empezar algo grande: así no se pierde trabajo en algo que ya se decidió de otra forma.

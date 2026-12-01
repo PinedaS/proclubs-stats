@@ -232,14 +232,15 @@ flowchart TB
     N2["Leer match_raw, ea_snapshots ni error_message"]
     N3["Ejecutar merge_persons, purge_club ni dispatch_collector"]
   end
-  subgraph svc["Clave secreta (solo en secretos de GitHub)"]
+  subgraph svc["Clave secreta (solo en el entorno produccion de GitHub)"]
     S1["Escribe en todas las tablas"]
   end
 ```
 
 - **RLS** (seguridad a nivel de fila) en todas las tablas, con permisos explícitos (migración 004): las tablas nuevas no quedan expuestas solas.
 - **XSS:** el dashboard inserta todo texto de EA como texto, nunca como HTML (`el()` en `app.js`).
-- **Secretos:** `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE`, el token de GitHub (en Vault) y `DISCORD_WEBHOOK_URL` (opcional). Nunca van en el repo, que es público.
+- **Secretos:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE` y `DISCORD_WEBHOOK_URL` (opcional) viven en el **entorno `produccion`** de GitHub, no a nivel de repo. El entorno solo los entrega a la rama `main`, y solo los jobs que lo declaran (`collect` y `backup`) los reciben. Así, un workflow subido en otra rama o en un PR no puede leerlos (verificado el 2026-12-01 con una rama de prueba: el job que pidió el entorno fue rechazado). El token de GitHub que dispara el colector está en Supabase Vault. Nada de esto va en el repo, que es público.
+- **Rama `main` protegida** (*ruleset* "Proteger main"): PR obligatorio con 1 aprobación y revisión de `CODEOWNERS` (el dueño), la aprobación se descarta si hay pushes nuevos, y no se permite borrarla ni reescribir su historia. Solo el rol administrador puede saltarse la regla. El token de los workflows es de solo lectura por defecto y no puede aprobar PR.
 - **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. Se conservan los últimos 12.
 - **Datos de terceros:** los fixtures de prueba se anonimizan (`scripts/anonymize.ts`).
 
@@ -276,10 +277,10 @@ flowchart LR
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `collect.yml` | Disparo desde Supabase cada 15 min; cron de respaldo | Ejecuta el colector, avisa a Discord si falla seguido y mantiene activo el cron. |
+| `collect.yml` | Disparo desde Supabase cada 15 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
 | `pages.yml` | Cada push a `main` | Publica `dashboard/` en GitHub Pages. |
 | `ci.yml` | Cada push y PR | Tipos y tests unitarios; migraciones y pruebas SQL en Postgres 17 (Docker); integración colector → PostgREST → Postgres; prueba de restauración; sintaxis del dashboard. |
-| `backup.yml` | Domingos | Exporta, comprime, cifra y publica en la rama `backups`. |
+| `backup.yml` | Domingos | Exporta, comprime, cifra y publica en la rama `backups` (entorno `produccion`). Cada respaldo se abre solo con la contraseña con que se cifró: si `BACKUP_PASSPHRASE` cambia, los anteriores necesitan la vieja. |
 | `ea-drift.yml` | Lunes | Compara las respuestas reales de EA con los contratos del SDK, para detectar cambios de la API. |
 
 ## 7. Pruebas y desarrollo local
@@ -304,4 +305,8 @@ npm run test:integration
 - `run_tests.sh`: migraciones y pruebas SQL en un Postgres desechable (Docker).
 - `test:integration`: el colector contra Postgres y PostgREST reales en Docker.
 
-**Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–021).
+- **Dashboard en local:** `python3 -m http.server 8778 -d dashboard` y abrir http://127.0.0.1:8778/. Lee la base real con la clave pública de `config.js`; no hace falta ninguna clave.
+
+**Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–029). Las aplica el dueño del repo después del merge.
+
+Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).

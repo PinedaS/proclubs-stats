@@ -1,0 +1,21 @@
+## Qué cambia
+
+<!-- Qué hace este PR y por qué. Si resuelve un issue: "Cierra #N". -->
+
+## Cómo se probó
+
+<!-- Comandos que corriste y qué revisaste (pestañas, clubes, celular a 375 px…). -->
+
+## Lista de revisión
+
+- [ ] La CI está en verde.
+- [ ] Probé el dashboard en local con los dos clubes (si toqué `dashboard/`).
+- [ ] Revisé el celular a 375 px: nada desborda (si toqué `dashboard/`).
+- [ ] Agregué la entrada de Novedades en `dashboard/changelog.js` (si hay un cambio visible).
+- [ ] Ningún texto del dashboard nombra a otro club ni a sus jugadores.
+- [ ] Los datos experimentales llevan `*`.
+- [ ] Sin claves, `.env`, respaldos sin cifrar ni datos de terceros.
+- [ ] Si hay una migración nueva: tiene pruebas en `supabase/tests/` y **hay que aplicarla en Supabase** después del merge.
+- [ ] Si cambia la fórmula de "Mejor jugador": incluyo la simulación con datos reales y está acordado con el dueño.
+
+Ver [CONTRIBUTING.md](../CONTRIBUTING.md).
