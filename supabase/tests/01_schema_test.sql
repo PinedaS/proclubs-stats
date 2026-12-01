@@ -636,6 +636,36 @@ exception when insufficient_privilege then raise notice 'PASS 026 anon sigue sin
 end $$;
 reset role;
 
+-- 030: chequeo de integridad contra el JSON crudo de EA.
+insert into public.match_raw (match_id, club_id, match_type, payload) values
+  ('mint', 1330384, 'leagueMatch', '{"timestamp": "1764000000", "clubs": {"1330384": {"goals": "2", "goalsAgainst": "1", "wins": "1", "ties": "0", "losses": "0"}, "999": {"goals": "1"}}, "players": {"1330384": {"55501": {"playername": "Integro", "pos": "midfielder", "archetypeid": "11", "rating": "7.40", "goals": "1", "assists": "0", "shots": "3", "passattempts": "20", "passesmade": "18", "tackleattempts": "2", "tacklesmade": "1", "mom": "1", "redcards": "0", "saves": "0", "goalsconceded": "1", "cleansheetsdef": "0", "cleansheetsgk": "0", "secondsPlayed": "5400", "gameTime": "5400", "match_event_aggregate_0": "174:3,6:1"}}, "999": {"9": {}, "10": {}}}}');
+insert into public.matches (match_id, club_id, match_type, played_at, goals_for, goals_against, outcome, opponent_club_id, opponent_humans) values
+  ('mint', 1330384, 'leagueMatch', to_timestamp(1764000000), 2, 1, 'win', 999, 2);
+insert into public.accounts (player_id, last_known_name) values ('55501', 'Integro');
+insert into public.player_match_stats (match_id, player_id, playername, position, archetype_id, rating, goals, assists, shots, pass_attempts, passes_made,
+  tackle_attempts, tackles_made, is_mom, red_cards, saves, goals_conceded, clean_sheets_def, clean_sheets_gk, seconds_played, game_time, event_counts) values
+  ('mint', '55501', 'Integro', 'midfielder', 11, 7.40, 1, 0, 3, 20, 18, 2, 1, true, 0, 0, 1, 0, 0, 5400, 5400, '{"174": 3, "6": 1}');
+select pg_temp.assert_eq('030: un partido íntegro no tiene diferencias', (select count(*) from public.integrity_mismatches() where match_id = 'mint'), 0::bigint);
+update public.player_match_stats set goals = 2 where match_id = 'mint';
+select pg_temp.assert_eq('030: un gol alterado aparece', (select field || ' ' || stored || ' frente a ' || from_ea from public.integrity_mismatches() where match_id = 'mint'), 'goles 2 frente a 1');
+update public.player_match_stats set goals = 1 where match_id = 'mint';
+update public.matches set outcome = 'draw' where match_id = 'mint';
+select pg_temp.assert_eq('030: un resultado alterado aparece', (select field || ' ' || stored || ' frente a ' || from_ea from public.integrity_mismatches() where match_id = 'mint'), 'resultado draw frente a win');
+update public.matches set outcome = 'win' where match_id = 'mint';
+update public.match_raw set payload = jsonb_set(payload, '{players,1330384,55502}', '{"playername": "Fantasma"}') where match_id = 'mint';
+select pg_temp.assert_eq('030: un jugador que falta aparece', (select field || ' ' || player_id from public.integrity_mismatches() where match_id = 'mint'), 'jugador 55502');
+update public.match_raw set payload = payload #- '{players,1330384,55502}' where match_id = 'mint';
+select pg_temp.assert_eq('030: el filtro por club deja fuera los demás clubes', (select count(*) from public.integrity_mismatches(424242)), 0::bigint);
+set role anon;
+select pg_temp.assert_eq('030: el equipo puede ver el reporte con la clave pública', (select (public.integrity_report(1330384) ->> 'matches') is not null), true);
+do $$
+begin
+  perform public.integrity_mismatches();
+  raise exception 'FAIL: anon ejecutó integrity_mismatches';
+exception when insufficient_privilege then raise notice 'PASS 030 anon no ejecuta integrity_mismatches directo';
+end $$;
+reset role;
+
 -- =============================================================================
 -- 5. Borrar el club de prueba
 -- =============================================================================

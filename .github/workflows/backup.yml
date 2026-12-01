@@ -42,11 +42,16 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/backup.ts "$RUNNER_TEMP/export"
 
+      # 2026-12-01: la rama `backups` está protegida (no se puede borrar ni reescribir).
+      # Cada respaldo es un commit NUEVO encima del anterior: los que salen de la
+      # rotación de 12 siguen en el historial, así que ninguno se pierde.
       - name: Traer los respaldos anteriores
         run: |
-          mkdir -p "$RUNNER_TEMP/branch"
           if git fetch --depth=1 origin backups; then
-            git --work-tree="$RUNNER_TEMP/branch" checkout FETCH_HEAD -- .
+            git worktree add --detach "$RUNNER_TEMP/branch" FETCH_HEAD
+            echo "HAS_BRANCH=1" >> "$GITHUB_ENV"
+          else
+            mkdir -p "$RUNNER_TEMP/branch"
           fi
 
       - name: Comprimir y cifrar
@@ -58,14 +63,14 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/export"
 
-      - name: Publicar en la rama backups (un solo commit con los últimos 12)
+      - name: Publicar en la rama backups (commit nuevo, sin reescribir la historia)
         working-directory: ${{ runner.temp }}/branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git init -q -b backups
+          if [ -z "${HAS_BRANCH:-}" ]; then git init -q -b backups; fi
           git add -A
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "Respaldo cifrado $(date -u +%Y-%m-%d)"
-          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" backups
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/backups

@@ -241,7 +241,9 @@ flowchart TB
 - **XSS:** el dashboard inserta todo texto de EA como texto, nunca como HTML (`el()` en `app.js`).
 - **Secretos:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE` y `DISCORD_WEBHOOK_URL` (opcional) viven en el **entorno `produccion`** de GitHub, no a nivel de repo. El entorno solo los entrega a la rama `main`, y solo los jobs que lo declaran (`collect` y `backup`) los reciben. Así, un workflow subido en otra rama o en un PR no puede leerlos (verificado el 2026-12-01 con una rama de prueba: el job que pidió el entorno fue rechazado). El token de GitHub que dispara el colector está en Supabase Vault. Nada de esto va en el repo, que es público.
 - **Rama `main` protegida** (*ruleset* "Proteger main"): PR obligatorio con 1 aprobación y revisión de `CODEOWNERS` (el dueño), la aprobación se descarta si hay pushes nuevos, y no se permite borrarla ni reescribir su historia. Solo el rol administrador puede saltarse la regla. El token de los workflows es de solo lectura por defecto y no puede aprobar PR.
-- **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. Se conservan los últimos 12.
+- **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. En la rama quedan los últimos 12, y cada respaldo es un commit nuevo: la rama está protegida (*ruleset* "Proteger backups": no se puede borrar ni reescribir), así que los anteriores siguen en el historial.
+- **Integridad de los datos (030):** `integrity_mismatches()` vuelve a leer cada dato del JSON crudo (`match_raw`) con una implementación independiente de `transform.ts` y lo compara con `matches` y `player_match_stats`. `integrity_report(p_club_id)` la resume y la puede ejecutar la clave pública: el dashboard la muestra en `#verificacion` ("¿Los datos son confiables?", enlazado al pie) para que cualquiera la corra. `integrity.yml` la corre a diario y falla (correo) si algo no cuadra. Al aplicarla el 2026-12-01: 124 partidos, 328 registros, 0 diferencias.
+- **Revisión automática de PR (`.github/scripts/check-code.mjs`, job "Revisión de código" de la CI):** falla si el código del dashboard o del colector trae nombres o IDs de cuenta de jugadores escritos a mano (los lee de la base con la clave pública, no están en el repo), comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas.
 - **Datos de terceros:** los fixtures de prueba se anonimizan (`scripts/anonymize.ts`).
 
 ## 5. Dashboard (`dashboard/`)
@@ -281,6 +283,7 @@ flowchart LR
 | `pages.yml` | Cada push a `main` | Publica `dashboard/` en GitHub Pages. |
 | `ci.yml` | Cada push y PR | Tipos y tests unitarios; migraciones y pruebas SQL en Postgres 17 (Docker); integración colector → PostgREST → Postgres; prueba de restauración; sintaxis del dashboard. |
 | `backup.yml` | Domingos | Exporta, comprime, cifra y publica en la rama `backups` (entorno `produccion`). Cada respaldo se abre solo con la contraseña con que se cifró: si `BACKUP_PASSPHRASE` cambia, los anteriores necesitan la vieja. |
+| `integrity.yml` | Todos los días | Compara cada dato guardado con el JSON crudo de EA (030); falla y avisa por correo si algo no cuadra. |
 | `ea-drift.yml` | Lunes | Compara las respuestas reales de EA con los contratos del SDK, para detectar cambios de la API. |
 
 ## 7. Pruebas y desarrollo local
@@ -307,6 +310,6 @@ npm run test:integration
 
 - **Dashboard en local:** `python3 -m http.server 8778 -d dashboard` y abrir http://127.0.0.1:8778/. Lee la base real con la clave pública de `config.js`; no hace falta ninguna clave.
 
-**Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–029). Las aplica el dueño del repo después del merge.
+**Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–030). Las aplica el dueño del repo después del merge.
 
 Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).

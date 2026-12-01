@@ -2621,7 +2621,50 @@ function renderRecon() {
     }) : [emptyRow(cols.length, 'Todavía no hay fotos de members/stats.')]));
 }
 
+/**
+ * v2.60 (pedido del usuario: transparencia): "¿Los datos son confiables?". Corre en vivo el
+ * chequeo de la migración 030 (cada dato guardado frente al JSON original de EA) para el club
+ * elegido. Cualquiera lo puede correr; también corre a diario (integrity.yml).
+ */
+async function renderIntegrity() {
+  const box = $('#integrity-body');
+  const run = async () => {
+    box.replaceChildren(el('p', { class: 'muted' }, 'Comparando cada dato con el JSON de EA…'));
+    let r;
+    try { r = await api.getIntegrityReport(state.clubId); } catch (err) {
+      box.replaceChildren(el('p', { class: 'few-data' }, `No se pudo correr el chequeo: ${err.message}`), again());
+      return;
+    }
+    const when = fmtDate(r.checked_at);
+    const scope = `${fmtNum(r.matches)} partidos y ${fmtNum(r.player_rows)} registros de jugadores`;
+    const missingRaw = r.matches - r.raw_matches;
+    if (!r.mismatch_count) {
+      box.replaceChildren(...[
+        el('p', { class: 'integrity-ok' }, el('strong', {}, '✔ Todo cuadra con EA. '), `Se compararon ${scope} con el JSON original de EA y no hay ninguna diferencia.`),
+        missingRaw > 0 ? el('p', { class: 'muted small' }, `${missingRaw} partido(s) no tienen JSON de EA para comparar.`) : null,
+        el('p', { class: 'muted small' }, `Revisado: ${when}`), again()].filter(Boolean));
+      return;
+    }
+    const label = (f) => f.replaceAll('_', ' ');
+    box.replaceChildren(...[
+      el('p', { class: 'integrity-bad' }, el('strong', {}, `⚠ ${fmtNum(r.mismatch_count)} diferencia(s) con EA. `), `Se compararon ${scope}. Estos datos guardados no coinciden con lo que mandó EA:`),
+      el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
+        el('thead', {}, el('tr', {}, ['Partido', 'Jugador', 'Dato', 'Guardado', 'Según EA'].map((h, i) => el('th', { scope: 'col', class: i < 3 ? 'left' : null }, h)))),
+        el('tbody', {}, r.mismatches.map((m) => el('tr', {},
+          el('td', { class: 'left' }, m.played_at ? fmtDate(m.played_at) : '—'),
+          el('td', { class: 'left' }, m.player ?? '(el partido)'),
+          el('td', { class: 'left' }, label(m.field)),
+          el('td', {}, m.stored ?? '—'),
+          el('td', {}, m.from_ea ?? '—')))))),
+      r.mismatch_count > r.mismatches.length ? el('p', { class: 'muted small' }, `Se muestran las primeras ${r.mismatches.length}.`) : null,
+      el('p', { class: 'muted small' }, `Revisado: ${when}`), again()].filter(Boolean));
+  };
+  const again = () => el('button', { type: 'button', class: 'link-btn', onclick: run }, 'Verificar de nuevo');
+  await run();
+}
+
 async function renderMembers() {
+  renderIntegrity(); // en paralelo: no espera a la conciliación
   if (!state.recon) state.recon = await api.getReconciliation(state.clubId);
   renderRecon();
   if (!state.members) state.members = await api.getMembers(state.clubId);

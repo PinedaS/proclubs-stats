@@ -217,6 +217,16 @@ Se abre al tocar un jugador. Tiene cuatro pestañas:
 
 Cualquiera puede poner, cambiar o quitar la foto de cualquier jugador.
 
+## 4b. ¿Los datos son confiables?
+
+Al pie de la página está el enlace **"¿Los datos son confiables? Verifícalo"**.
+- Cada partido se guarda dos veces: el **JSON original que manda EA**, tal cual, y las tablas que usa el dashboard.
+- El chequeo vuelve a leer cada dato del JSON de EA (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado, rival…) y lo compara con lo guardado. Si alguien hubiera cambiado un número, aparece en una tabla con el valor guardado y el de EA.
+- Lo puede correr cualquiera, cuando quiera ("Verificar de nuevo"), y también corre solo todos los días.
+- **Qué garantiza:** el JSON original solo lo escribe el colector automático; ni el dashboard ni quien aporta código lo pueden modificar, y el chequeo es un código aparte del que guarda los datos.
+- **Qué no:** no detectaría que alguien con la clave de la base cambiara a mano el JSON y las tablas a la vez.
+- En la misma página está la conciliación con los totales que lleva EA de cada jugador.
+
 ## 5. Lo que se guarda pero no se muestra
 
 Se guarda **todo** lo que da EA, para poder usarlo después:

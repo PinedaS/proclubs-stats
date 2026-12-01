@@ -8,7 +8,7 @@
 
 ## Lista de revisión
 
-- [ ] La CI está en verde.
+- [ ] La CI está en verde (incluida la "Revisión de código").
 - [ ] Probé el dashboard en local con los dos clubes (si toqué `dashboard/`).
 - [ ] Revisé el celular a 375 px: nada desborda (si toqué `dashboard/`).
 - [ ] Agregué la entrada de Novedades en `dashboard/changelog.js` (si hay un cambio visible).

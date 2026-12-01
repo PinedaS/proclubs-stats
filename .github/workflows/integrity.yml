@@ -1,0 +1,39 @@
+# Chequeo de integridad diario (migración 030): compara cada dato guardado con el
+# JSON crudo que mandó EA. Si algo no cuadra, la ejecución sale en rojo y GitHub
+# avisa por correo. El mismo chequeo lo puede correr cualquiera desde el dashboard.
+name: Integridad
+
+on:
+  schedule:
+    - cron: '41 9 * * *' # todos los días, 09:41 UTC (04:41 en Colombia)
+  workflow_dispatch:
+
+concurrency:
+  group: integridad
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Secretos solo para main (ver collect.yml).
+    environment: produccion
+    defaults:
+      run:
+        working-directory: collector
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: collector/package-lock.json
+      - run: npm ci
+      - name: Comparar con el JSON de EA
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/check-integrity.ts

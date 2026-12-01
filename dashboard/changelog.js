@@ -3,6 +3,16 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.60',
+    date: '2026-12-01',
+    title: '¿Los datos son confiables? Verifícalo',
+    changes: [
+      'Nuevo chequeo de integridad: compara cada dato guardado (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado…) con el JSON original que mandó EA. Si alguien hubiera cambiado un número, aparece.',
+      'Cualquiera lo puede correr cuando quiera, con el enlace "¿Los datos son confiables? Verifícalo" al pie de la página. También corre solo todos los días.',
+      'La página explica qué garantiza el chequeo y qué no, y enlaza a su código para que cualquiera lo pueda revisar.',
+    ],
+  },
+  {
     version: '2.59',
     date: '2026-12-01',
     title: 'Ranking: datos de "Con el balón"',

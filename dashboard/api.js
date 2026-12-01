@@ -346,6 +346,11 @@ export function getReconciliation(clubId) {
   return request(`v_reconciliation?select=*&order=status.asc,member_name.asc${clubParam(clubId)}`);
 }
 
+/** 030: cada dato guardado frente al JSON crudo de EA (lo puede correr cualquiera). */
+export function getIntegrityReport(clubId) {
+  return request('rpc/integrity_report', { method: 'POST', body: { p_club_id: clubId ? Number(clubId) : null } });
+}
+
 /** Último estado de cada miembro según members/stats (página "Members" de EA). */
 export function getMembers(clubId) {
   return request(`v_member_latest?select=*&order=pro_overall.desc.nullslast,member_name.asc${clubParam(clubId)}`);

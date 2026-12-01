@@ -80,6 +80,8 @@ Estas reglas salen de decisiones del equipo; el detalle está en `CLAUDE.md`.
 - **El repo es público.** Nunca subas claves, tokens, contraseñas, archivos `.env`, respaldos sin cifrar ni datos de terceros (gamertags o IDs de jugadores de otros clubes). Los *fixtures* de prueba se anonimizan con `collector/scripts/anonymize.ts`.
 - **Los secretos viven en el entorno `produccion`**, que solo los entrega a workflows que corren en `main`. Un workflow en otra rama o en un PR no los recibe: es a propósito.
 - Los cambios en `.github/workflows/` se revisan con más cuidado: corren en GitHub con permisos sobre el repo.
+- **La CI revisa cada PR** (`.github/scripts/check-code.mjs`): falla si el código trae nombres o IDs de jugadores escritos a mano, comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas. Si tu cambio lo necesita de verdad, explícalo en el PR.
+- **Los datos se verifican contra EA a diario** (migración 030): cualquier diferencia entre lo guardado y el JSON original de EA aparece en el dashboard ("¿Los datos son confiables?") y en un aviso al dueño.
 
 ### Detalles prácticos
 
