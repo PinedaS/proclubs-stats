@@ -4579,15 +4579,15 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
 }
 
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-function computeBest() {
-  const clubMatches = state.ranking[0]?.club_matches ?? 0;
+function computeBest(ranking = state.ranking, timeline = state.timeline) {
+  const clubMatches = ranking[0]?.club_matches ?? 0;
   const min = Math.max(1, Math.ceil(BEST_MIN_SHARE * clubMatches));
-  const eligible = state.ranking.filter((r) => r.matches >= min);
-  const others = state.ranking.filter((r) => r.matches < min);
+  const eligible = ranking.filter((r) => r.matches >= min);
+  const others = ranking.filter((r) => r.matches < min);
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
-  const peerIds = new Set(state.ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, state.timeline, peerIds);
+  const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
+  const idx = bestIndices(eligible, timeline, peerIds);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
@@ -4627,6 +4627,55 @@ function computeBest() {
     return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   return { rows, others, min, clubMatches };
+}
+
+/**
+ * v2.58 (pedido del usuario): cómo cambió el puntaje de una persona. Para cada día con
+ * partidos del rango, la misma fórmula con los partidos jugados HASTA ese día (acumulado):
+ * el último punto es el puntaje de hoy. PJ y partidos del club salen de la línea de tiempo.
+ * Devuelve [{ date, score, place, n, matches }] solo de los días en que tenía el mínimo.
+ */
+function bestHistory(personId) {
+  // Día en hora de Colombia (como el resto del dashboard), no el UTC.
+  const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  const tl = (state.timeline ?? []).map((t) => ({ t, day: dayOf(t.played_at) }));
+  const days = [...new Set(tl.map((x) => x.day))].sort();
+  const names = new Map(state.ranking.map((r) => [r.person_id, r.person_name]));
+  const out = [];
+  for (const day of days) {
+    const sub = tl.filter((x) => x.day <= day).map((x) => x.t);
+    const club = new Set(sub.map((t) => t.match_id)).size;
+    const per = new Map();
+    for (const t of sub) { if (!per.has(t.person_id)) per.set(t.person_id, new Set()); per.get(t.person_id).add(t.match_id); }
+    const ranking = [...per].map(([id, s]) => ({ person_id: id, person_name: names.get(id) ?? '', matches: s.size, club_matches: club }));
+    const { rows } = computeBest(ranking, sub);
+    const i = rows.findIndex((r) => r.p.person_id === personId);
+    if (i >= 0 && rows[i].total != null) out.push({ date: day, score: rows[i].total, place: i + 1, n: rows.length, matches: rows[i].p.matches, clubMatches: club });
+  }
+  return out;
+}
+
+/** Gráfica de la evolución del puntaje (dentro del desglose del jugador). */
+function bestHistoryChart(personId) {
+  const pts = bestHistory(personId);
+  const box = el('div', { class: 'best-history' });
+  box.append(el('h4', {}, 'Cómo ha cambiado su puntaje'),
+    el('p', { class: 'muted small' }, 'Cada punto es el puntaje con todos los partidos jugados hasta ese día (con los filtros de arriba). También se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Sin puntos los días en que aún no tenía el mínimo de partidos.'));
+  if (pts.length < 2) {
+    box.append(el('p', { class: 'muted small' }, pts.length ? 'Todavía hay un solo día con el mínimo de partidos: hace falta más historia para la gráfica.' : 'Todavía no tiene el mínimo de partidos en ningún día.'));
+    return box;
+  }
+  const holder = el('div', { class: 'chart' });
+  box.append(holder);
+  // Se dibuja cuando ya está en la página (necesita su ancho real).
+  requestAnimationFrame(() => drawLineChart(holder, pts, {
+    value: (p) => p.score, date: (p) => `${p.date}T12:00:00`, min: 0, max: 100, pad: 3, step: 5,
+    label: 'Puntaje de mejor jugador por día',
+    tooltip: (p) => [
+      el('div', {}, el('strong', {}, fmtNum(p.score, 1)), ` · ${p.place}.º de ${p.n}`),
+      el('div', { class: 'muted' }, `${fmtDate(`${p.date}T12:00:00`, false)} · ${p.matches} PJ de ${p.clubMatches}`)],
+  }));
+  return box;
 }
 
 async function renderBest() {
@@ -4688,6 +4737,8 @@ async function renderBest() {
         el('dl', {}, r.parts.flatMap((x) => [el('dt', {}, x.c.label), el('dd', {}, x.c.help)]))));
     const head = el('button', { type: 'button', class: 'best-row', 'aria-expanded': 'false', onclick: () => {
       detail.hidden = !detail.hidden; head.setAttribute('aria-expanded', String(!detail.hidden));
+      // v2.58: la evolución se calcula y dibuja la primera vez que se abre (visible = con ancho).
+      if (!detail.hidden && !detail.querySelector('.best-history')) detail.prepend(bestHistoryChart(r.p.person_id));
     } },
       el('span', { class: `best-place m${i + 1}` }, String(i + 1)),
       avatar(r.p.person_name),

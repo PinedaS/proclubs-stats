@@ -1088,3 +1088,8 @@ body.first-load main .view { display: none; }
   #loading-bar span, .spin, .sk { animation: none; }
   #loading-bar span { left: 0; width: 100%; opacity: .6; }
 }
+
+/* v2.58: evolución del puntaje de mejor jugador (dentro del desglose). */
+.best-history { margin: 4px 0 14px; }
+.best-history h4 { margin: 0 0 4px; font-size: .9rem; }
+.best-history .chart { padding-left: 0; padding-right: 0; }

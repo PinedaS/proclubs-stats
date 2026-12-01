@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.58',
+    date: '2026-12-01',
+    title: 'Mejor jugador: evolución del puntaje',
+    changes: [
+      'Al tocar un jugador en "Mejor jugador" aparece una gráfica con cómo ha cambiado su puntaje: cada punto es el puntaje con todos los partidos jugados hasta ese día, con los filtros elegidos. Al pasar el cursor se ve su puesto y cuántos partidos tenía.',
+      'El puntaje también se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Los días en que aún no tenía el mínimo de partidos no aparecen.',
+    ],
+  },
+  {
     version: '2.57',
     date: '2026-11-30',
     title: 'Todas las posiciones y arquetipos',
