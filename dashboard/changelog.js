@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.59',
+    date: '2026-12-01',
+    title: 'Ranking: datos de "Con el balón"',
+    changes: [
+      'En "+ Añadir dato" (tema Pase) hay tres datos nuevos: "Pases intentados", "Elige un pase peor*" (avisos del juego de que había un compañero mejor para pasar) y "Elige un pase peor %*" (esos avisos por cada 100 pases intentados).',
+      'Con ellos, todos los datos de las gráficas de "Con el balón" se pueden ver también en el ranking.',
+    ],
+  },
+  {
     version: '2.58',
     date: '2026-12-01',
     title: 'Mejor jugador: evolución del puntaje',

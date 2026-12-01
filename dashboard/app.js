@@ -521,6 +521,10 @@ const RANKING_COLUMNS = [
   { theme: 'Pase', key: 'flair_passes_exp', label: 'Pases de lujo*', kind: 'abs', title: 'Pases de lujo (taco, rabona…)', exp: true },
   { theme: 'Pase', key: 'through_ball_assists_exp', label: 'Asist. filtradas*', kind: 'abs', title: 'Asistencias con pase filtrado', exp: true },
   { theme: 'Pase', key: 'offside_passes_exp', label: 'Pases a fuera de juego*', kind: 'abs', title: 'Pases a un compañero en fuera de juego', exp: true, better: 'low' },
+  // v2.59 (pedido del usuario): los datos de "Con el balón" que faltaban en el ranking.
+  { theme: 'Pase', key: 'pass_attempts', label: 'Pases intentados', kind: 'abs', title: 'Pases intentados (completados + fallados)' },
+  { theme: 'Pase', key: 'should_have_passed_exp', label: 'Elige un pase peor*', kind: 'abs', title: 'Avisos del juego de "debió pasar a otro": después de un pase, había un compañero en mejor posición. No mide quedarse con el balón.', exp: true, better: 'low' },
+  { theme: 'Pase', key: 'should_have_passed_pct_exp', label: 'Elige un pase peor %*', kind: 'rate', title: 'Avisos de "debió pasar a otro" por cada 100 pases intentados (solo partidos con este dato)', digits: 1, exp: true, better: 'low' },
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
   // v2.32: sin "Entradas limpias*" (164 = entradas ganadas) ni "Entradas peligrosas*" (163 =
@@ -601,6 +605,11 @@ function addExtraCounters(rows, timeline) {
     if (t.outside_goals_exp != null) s.goals_with_counters = (s.goals_with_counters ?? 0) + Number(t.goals ?? 0);
     // Segundos solo de los partidos con conducciones (para el por 90 sin mezclar partidos sin dato).
     if (t.carries_exp != null) s.carries_sec = (s.carries_sec ?? 0) + Number(t.seconds_played ?? 0);
+    // v2.59: "Elige un pase peor*" (código 182) y los pases intentados de esos mismos partidos.
+    if (t.should_have_passed_exp != null) {
+      s.should_have_passed_exp = (s.should_have_passed_exp ?? 0) + Number(t.should_have_passed_exp);
+      s.shp_attempts = (s.shp_attempts ?? 0) + Number(t.pass_attempts ?? 0);
+    }
   }
   const add = (a, b) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
   const pct = (ok, ko) => (ok == null || ok + (ko ?? 0) === 0 ? null : Math.round((1000 * ok) / (ok + (ko ?? 0))) / 10);
@@ -621,6 +630,7 @@ function addExtraCounters(rows, timeline) {
       backward_pass_pct_exp: pct(s.backward_passes_ok_exp, s.backward_passes_failed_exp),
       sideways_pass_pct_exp: pct(s.sideways_passes_ok_exp, s.sideways_passes_failed_exp),
       carries_exp_p90: s.carries_exp == null || !s.carries_sec ? null : (5400 * s.carries_exp) / s.carries_sec,
+      should_have_passed_pct_exp: s.should_have_passed_exp == null || !s.shp_attempts ? null : (100 * s.should_have_passed_exp) / s.shp_attempts,
     };
   });
 }
