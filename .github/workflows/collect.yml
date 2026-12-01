@@ -24,6 +24,9 @@ jobs:
   collect:
     # Versión fija: ubuntu-latest está migrando a Ubuntu 26, y fijarla evita sorpresas.
     runs-on: ubuntu-24.04
+    # Los secretos viven en el entorno "produccion", que solo entrega a la rama main
+    # (2026-12-01): un workflow subido en otra rama no puede leerlos.
+    environment: produccion
     timeout-minutes: 10
     defaults:
       run:

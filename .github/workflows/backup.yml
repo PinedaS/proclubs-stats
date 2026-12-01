@@ -19,6 +19,8 @@ permissions:
 jobs:
   backup:
     runs-on: ubuntu-24.04
+    # Secretos en el entorno "produccion", solo para la rama main (ver collect.yml).
+    environment: produccion
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7

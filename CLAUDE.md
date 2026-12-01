@@ -322,6 +322,12 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
     - El colector registra una ejecución en `collector_runs` por club. La falla de uno no impide capturar los demás, pero sale con código 1.
     - El dashboard muestra un **selector de club** si hay más de uno. La URL lleva `?club=ID` para compartir; todo se filtra por `p_club_id` o `club_id`.
     - Las **personas son globales**: si alguien juega en los dos clubes, se une igual con `merge_persons`, y sus números se separan por club gracias al filtro.
+- **Protección para invitar colaboradores (2026-12-01, pedido del usuario: "invitarlo y proteger main").** En un repo personal todo colaborador tiene escritura, y los secretos del repo los puede leer un workflow subido en CUALQUIER rama. Hecho:
+  - **Ruleset "Proteger main"** (id 28517241): PR obligatorio con 1 aprobación, revisión de CODEOWNERS, la aprobación cae si hay pushes nuevos, sin borrado ni *force push*. **Excepción: el rol administrador** (el usuario, y por eso este agente con su `gh`) puede seguir subiendo directo a main.
+  - **`.github/CODEOWNERS`**: `* @PinedaS`.
+  - **Entorno `produccion`** con política de despliegue **solo rama `main`**; `collect.yml` (job `collect`) y `backup.yml` (job `backup`) lo declaran. Cada ejecución queda registrada como un "deployment" del entorno (es normal).
+  - Token de los workflows: solo lectura por defecto y sin poder aprobar PR (ya estaba así).
+  - **Secretos:** deben vivir en el entorno, no en el repo. Los valores solo los tiene el usuario: **nunca pedirlos ni escribirlos en el chat**.
 - **Clave del colector:** en proyectos nuevos, la clave *secret* (`sb_secret_...`) reemplaza a la `service_role` antigua y actúa con ese rol. Va **solo** en los secretos de GitHub y en el `.env` local, nunca en el repo.
 
 ### Supabase plan gratis (fuentes de 2026)
