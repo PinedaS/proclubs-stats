@@ -111,7 +111,7 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
   **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada. Desde el 02/12/2026 vale 15 (antes 10): un tercio es **"Amarra y la pierde\*"**, las veces que pierde el balón por quedarse con él (código 212 de EA, **⚠ sin confirmar**: con nuestros partidos encaja, pero falta compararlo con el juego).
 
-  **Rotar de posición no se castiga** (desde el 02/12/2026): en nuestros partidos, fuera de su posición principal la calificación de EA baja en promedio medio punto (un 6,5 %). En esos minutos, la calificación se compara con los demás de esa posición descontando esa baja. En ataque también hay una baja, pero todavía no se sabe bien de qué tamaño; en defensa y pase no se ve. Se vuelve a medir en cada revisión de la fórmula.
+  **Rotar de posición no se castiga** (desde el 02/12/2026): en nuestros partidos, fuera de su posición principal la calificación de EA suele bajar (el 02/12/2026, medio punto: un 6,5 %). En esos minutos, la calificación se compara con los demás de esa posición descontando esa baja, **calculada en vivo** con los mismos partidos de la fórmula (entre 0 % y 15 %; rotar nunca suma; sin descuento con menos de 5 partidos fuera de posición). En ataque también hay una baja, pero todavía no se sabe bien de qué tamaño; en defensa y pase no se ve. Se vuelve a medir en cada revisión de la fórmula.
 
   La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
 

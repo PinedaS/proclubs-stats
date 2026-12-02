@@ -428,7 +428,7 @@ const EXP_NOTE = 'Experimental: dato que EA no documenta; es una aproximación';
 const RANKING_COLUMNS = [
   { key: 'person_name', label: 'Jugador', text: true, kind: 'base', render: (r) => playerCell(r.person_name, r.platforms ? r.platforms.split(', ').map(platformLabel).join(' · ') : null) },
   { key: 'main_position', label: 'Posiciones', text: true, kind: 'base', title: 'Posiciones que jugó, con el % de sus minutos en cada una', render: (r) => positionShares(r.person_id, r.main_position) },
-  { key: 'pro_overall', label: 'Media (EA)', kind: 'base', title: 'Media del Pro según EA. Con datos por partido, una por arquetipo (la última con que jugó cada uno); si no, la única que da EA.', render: (r) => archLevelsCell(r) },
+  { key: 'pro_overall', label: 'Media (EA)', kind: 'base', title: 'Media del Pro según EA. Con datos por partido, una por arquetipo, del más usado al menos usado (la media es la de su último partido con ese arquetipo); si no, la única que da EA.', render: (r) => archLevelsCell(r) },
   { key: 'matches', label: 'PJ', kind: 'base', title: 'Partidos jugados (capturados)' },
   { key: 'wins', label: 'V-E-D', kind: 'base', title: 'Victorias, empates y derrotas (ordena por victorias)', render: (r) => `${r.wins}-${r.draws}-${r.losses}` },
   // --- Rendimiento
@@ -581,7 +581,8 @@ function archLevelsByPerson(rows) {
     if (t.pro_overall != null && t.played_at > e.ovrAt) { e.ovr = Number(t.pro_overall); e.ovrAt = t.played_at; }
     m.set(t.archetype_id, e);
   }
-  return new Map([...by].map(([id, m]) => [id, [...m.values()].sort((a, b) => b.at.localeCompare(a.at))]));
+  // 0.61.1 (pedido del usuario): el más usado primero (más partidos con él); a igualdad, el más reciente.
+  return new Map([...by].map(([id, m]) => [id, [...m.values()].sort((a, b) => b.n - a.n || b.at.localeCompare(a.at))]));
 }
 const archLevelText = (a) => `${archetypeName(a.arch)}${a.ovr != null ? ` ${a.ovr}` : ''}`;
 const archLevelTitle = (a) => `${archetypeTitle(a.arch)}. ${a.n} PJ con él en este rango${a.ovr != null ? `; media ${a.ovr} después de su último partido con él` : '; sin media registrada'}.`;
@@ -1156,39 +1157,34 @@ async function renderRoles(filters, requestId) {
  */
 const ROTATION_MIN_PJ = 5;
 
-/**
- * 0.60.0 (pedido del usuario): qué cambia al jugar fuera de la posición principal, medido el
- * 2026-12-02 (tools/evaluar-formula/medir.mjs, "Costo de rotar"): cada jugador contra sí mismo,
- * con nivel del rival y humanos; 322 registros de campo de 30+ min, 39 fuera de su posición.
- * Puntos de índice: 100 = promedio de los demás en esa posición. Se actualiza en cada revisión.
- * effect: good / bad = claro (|t| ≥ 2); null = sin efecto claro.
- */
-const ROTATION_EFFECTS_DATE = '02/12/2026';
-const ROTATION_EFFECTS = [
-  { part: 'Calificación', item: 'Calificación de EA', value: '−0,52 de calificación (≈ −6,5 %)', effect: 'bad', formula: 'Se descuenta: rotar no baja la calificación frente a los demás.' },
-  { part: 'Ataque', item: 'Goles + asistencias por 90', value: '−76 ± 22', effect: 'bad', formula: 'No se ajusta todavía: el costo en ataque existe, pero su tamaño aún es incierto.' },
-  { part: 'Ataque', item: 'Tiros por 90', value: '−117 ± 21', effect: 'bad' },
-  { part: 'Ataque', item: 'Regates por 90*', value: '+19 ± 5', effect: 'good' },
-  { part: 'Ataque', item: 'Conducciones por 90*', value: '+19 ± 6', effect: 'good' },
-  { part: 'Ataque', item: 'Rival superado por 90*', value: '+47 ± 16', effect: 'good' },
-  { part: 'Ataque', item: 'Faltas recibidas por 90*', value: '−40 ± 55', effect: null },
-  { part: 'Defensa', item: 'Entradas por 90', value: '−37 ± 78', effect: null, formula: 'No se ajusta: no hay un costo claro.' },
-  { part: 'Defensa', item: '% de entradas', value: '+32 ± 20', effect: null },
-  { part: 'Defensa', item: 'Intercepciones por 90*', value: '+13 ± 18', effect: null },
-  { part: 'Defensa', item: 'Recuperaciones por 90*', value: '−17 ± 18', effect: null },
-  { part: 'Defensa', item: 'Duelos aéreos por 90*', value: '−82 ± 45', effect: null, note: 'casi, a peor' },
-  { part: 'Pase', item: 'Precisión de pase', value: '0 ± 3', effect: null, formula: 'No se ajusta: no hay un costo claro.' },
-  { part: 'Pase', item: 'Pases por 90', value: '+7 ± 5', effect: null },
-  { part: 'Pase', item: 'Filtrados por 90*', value: '−10 ± 17', effect: null },
-  { part: 'Cuida el balón', item: 'Pérdidas por toque*', value: '−4 ± 12', effect: null, formula: 'No se compensa: perderla depende de cada jugador, no de dónde juegue.' },
-  { part: 'Cuida el balón', item: '⚠ Amarra y la pierde por toque* (sin confirmar)', value: '+56 ± 17 (la pierde más)', effect: 'bad' },
-];
 const ROTATION_EFFECT_LABEL = { good: 'Mejora', bad: 'Empeora' };
+const ROTATION_FORMULA_TEXT = {
+  attack: 'No se ajusta todavía: el costo en ataque cambia mucho entre jugadores y su tamaño aún es incierto.',
+  none: 'No se ajusta en la fórmula.',
+  ballcare: 'No se compensa: perderla depende de cada jugador, no de dónde juegue.',
+};
 
-/** Tabla "Qué cambia al rotar" fija (Mejor jugador → ¿Cómo se calcula?: la medición en que se basa la fórmula). */
+/**
+ * 0.61.1 (pedido del usuario: "no podemos quemar datos que deberían ser dinámicos"): cuánto baja
+ * la calificación al jugar fuera de la posición principal, calculado con los partidos que recibe
+ * (los del club con los filtros): cada jugador contra sí mismo, con nivel del rival y humanos.
+ * La fórmula divide por factor = 1 + baja ÷ calificación media, entre ×0,85 y ×1 (rotar nunca
+ * suma), y sin ajuste con menos de ROTATION_FX_MIN_OFF partidos fuera de posición.
+ */
+const ROTATION_FACTOR_MIN = 0.85;
+function rotationRatingCost(timeline) {
+  const res = rotationEffectsLive(null, timeline, true);
+  const r = res.rows?.[0];
+  if (!r || r.b == null) return { factor: 1, off: res.off, n: res.n, b: null, se: null, pct: null };
+  const pct = r.b / r.mean;
+  return { factor: Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + pct)), off: res.off, n: res.n, b: r.b, se: r.se, pct };
+}
+
+/** Tabla "Qué cambia al rotar" en vivo para todo el equipo (Mejor jugador → ¿Cómo se calcula?). */
 function rotationEffectsBlock() {
-  return rotationEffectsTable(ROTATION_EFFECTS,
-    `Medido el ${ROTATION_EFFECTS_DATE} con nuestros partidos: cada jugador comparado consigo mismo cuando juega en su posición principal y cuando juega fuera de ella, contra rivales de nivel parecido (322 partidos de 30+ minutos, 39 fuera de su posición). Es la medición en que se basa la fórmula; en Por posición → "Quién rota de posición" está calculada en vivo, para el equipo y para cada jugador. ${ROTATION_UNITS_NOTE}`);
+  const res = rotationEffectsLive(null);
+  if (!res.rows) return el('p', { class: 'muted small' }, `Con estos filtros hay ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos fuera de la posición principal; hacen falta al menos ${res.minOff} para medirlo. Mientras tanto, la fórmula no ajusta nada por rotar.`);
+  return rotationEffectsTable(res.rows, `Calculado en vivo con los partidos del club y los filtros de arriba: cada jugador comparado consigo mismo en su posición principal y fuera de ella, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} fuera de su posición). En Por posición → "Quién rota de posición" se puede ver también por jugador. ${ROTATION_UNITS_NOTE}`);
 }
 const ROTATION_UNITS_NOTE = 'Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, fuera de su posición, queda 50 puntos más abajo frente a los demás que cuando juega en la suya. "±" es el margen de error: si el número no pasa de unas dos veces su margen, puede ser casualidad ("sin efecto claro"). * = dato experimental.';
 
@@ -1204,22 +1200,22 @@ const rp90 = (k) => (t) => (Number(t[k] ?? NaN) * 5400) / Number(t.seconds_playe
 const rratio = (a, b) => (t) => { const d = b(t); return d > 0 ? a(t) / d : null; };
 const rn = (k) => (t) => (t[k] == null ? NaN : Number(t[k]));
 const ROTATION_METRICS = [
-  { part: 'Calificación', item: 'Calificación de EA', f: rn('rating'), rating: true, formula: ROTATION_EFFECTS[0].formula },
-  { part: 'Ataque', item: 'Goles + asistencias por 90', f: (t) => ((Number(t.goals ?? 0) + Number(t.assists ?? 0)) * 5400) / Number(t.seconds_played), formula: ROTATION_EFFECTS[1].formula },
+  { part: 'Calificación', item: 'Calificación de EA', f: rn('rating'), rating: true },
+  { part: 'Ataque', item: 'Goles + asistencias por 90', f: (t) => ((Number(t.goals ?? 0) + Number(t.assists ?? 0)) * 5400) / Number(t.seconds_played), formula: ROTATION_FORMULA_TEXT.attack },
   { part: 'Ataque', item: 'Tiros por 90', f: rp90('shots') },
   { part: 'Ataque', item: 'Regates por 90*', f: rp90('dribbles_exp') },
   { part: 'Ataque', item: 'Conducciones por 90*', f: rp90('carries_exp') },
   { part: 'Ataque', item: 'Rival superado por 90*', f: rp90('beats_exp') },
   { part: 'Ataque', item: 'Faltas recibidas por 90*', f: rp90('fouls_won_exp') },
-  { part: 'Defensa', item: 'Entradas por 90', f: rp90('tackles_made'), formula: 'No se ajusta en la fórmula.' },
+  { part: 'Defensa', item: 'Entradas por 90', f: rp90('tackles_made'), formula: ROTATION_FORMULA_TEXT.none },
   { part: 'Defensa', item: '% de entradas', f: rratio(rn('tackles_made'), rn('tackle_attempts')) },
   { part: 'Defensa', item: 'Intercepciones por 90*', f: rp90('interceptions_exp') },
   { part: 'Defensa', item: 'Recuperaciones por 90*', f: rp90('possession_won_exp') },
   { part: 'Defensa', item: 'Duelos aéreos por 90*', f: rp90('aerial_duels_won_exp') },
-  { part: 'Pase', item: 'Precisión de pase', f: rratio(rn('passes_made'), rn('pass_attempts')), formula: 'No se ajusta en la fórmula.' },
+  { part: 'Pase', item: 'Precisión de pase', f: rratio(rn('passes_made'), rn('pass_attempts')), formula: ROTATION_FORMULA_TEXT.none },
   { part: 'Pase', item: 'Pases por 90', f: rp90('passes_made') },
   { part: 'Pase', item: 'Filtrados por 90*', f: rp90('through_passes_exp') },
-  { part: 'Cuida el balón', item: 'Pérdidas por toque*', f: rratio(rn('possession_lost_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)), low: true, formula: ROTATION_EFFECTS.at(-2).formula },
+  { part: 'Cuida el balón', item: 'Pérdidas por toque*', f: rratio(rn('possession_lost_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)), low: true, formula: ROTATION_FORMULA_TEXT.ballcare },
   { part: 'Cuida el balón', item: '⚠ Amarra y la pierde por toque* (sin confirmar)', f: rratio(rn('fb_use_the_ball_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)), low: true },
 ];
 
@@ -1256,9 +1252,12 @@ function olsFE(rows, y, xs, gk) {
   return { b: b[0], se: Math.sqrt((sse / df) * inv[0][0]), n };
 }
 
-/** Filas de "Qué cambia al rotar" calculadas con state.timeline (personId null = todo el equipo). */
-function rotationEffectsLive(personId) {
-  const base = (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+/**
+ * Filas de "Qué cambia al rotar" calculadas con los partidos recibidos (por defecto state.timeline;
+ * personId null = todo el equipo). ratingOnly: solo la calificación (lo que usa la fórmula).
+ */
+function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = false) {
+  const base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
   const sec = new Map();
   for (const t of base) { const s = sec.get(t.person_id) ?? {}; s[t.position] = (s[t.position] ?? 0) + Number(t.seconds_played); sec.set(t.person_id, s); }
   const main = new Map([...sec].map(([id, s]) => [id, Object.entries(s).sort((a, b) => b[1] - a[1])[0][0]]));
@@ -1266,7 +1265,7 @@ function rotationEffectsLive(personId) {
   const off = mine.filter((t) => t.position !== main.get(t.person_id)).length;
   const minOff = personId == null ? ROTATION_FX_MIN_OFF : ROTATION_FX_MIN_OFF_PLAYER;
   if (off < minOff || mine.length - off < minOff) return { off, n: mine.length, rows: null, minOff };
-  const rows = ROTATION_METRICS.map((m) => {
+  const rows = (ratingOnly ? ROTATION_METRICS.slice(0, 1) : ROTATION_METRICS).map((m) => {
     const vals = base.map((t) => ({ t, v: m.f(t) })).filter((x) => x.v != null && Number.isFinite(x.v));
     const sums = new Map(); // posición → { s, n } y por persona, para el promedio de los DEMÁS
     for (const { t, v } of vals) {
@@ -1288,7 +1287,15 @@ function rotationEffectsLive(personId) {
     const value = m.rating
       ? `${sign(fit.b, 2)} ± ${fmtNum(fit.se, 2)} de calificación (≈ ${sign((100 * fit.b) / meanRating, 1)} %)`
       : `${sign(fit.b, 0)} ± ${fmtNum(fit.se, 0)}${m.low && clear && fit.b > 0 ? ' (la pierde más)' : ''}`;
-    return { ...m, value, effect: clear ? (better ? 'good' : 'bad') : null };
+    // La calificación es la única que ajusta la fórmula: su texto dice con qué factor, calculado aquí mismo.
+    let formula = m.formula;
+    if (m.rating) {
+      const f = Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + fit.b / meanRating));
+      formula = personId == null
+        ? (f < 1 ? `Se descuenta: con estos partidos, en sus minutos fuera de su posición la calificación se divide por ${fmtNum(f, 3)} (rotar no la baja frente a los demás). Rotar nunca suma.` : 'Con estos partidos no baja: no hay nada que descontar.')
+        : 'Se descuenta con lo que baja todo el equipo al rotar (ver "Todo el equipo"), no con lo de cada uno.';
+    }
+    return { ...m, value, formula, b: fit.b, se: fit.se, mean: meanRating, effect: clear ? (better ? 'good' : 'bad') : null };
   });
   return { off, n: mine.length, rows, minOff };
 }
@@ -4687,15 +4694,9 @@ function teamSizeFactors(all, spec, valid) {
  * Simulado antes con datos reales: ningún puesto cambió.
  */
 const BEST_PEER_PEOPLE_K = 1;
-/**
- * 0.59.0 (aprobado por el usuario): rotar de posición no se castiga en la calificación. Medido el
- * 2026-12-02 dentro de cada jugador (321 registros de campo de 30+ min, con nivel del rival y
- * humanos): fuera de su posición principal la calificación de EA baja −0,52 ± 0,17 (≈ 6,5 % de
- * 7,9). En esos minutos, su calificación se compara con los demás de esa posición dividida por
- * este factor. En ataque también hay costo, pero su tamaño todavía es incierto; en defensa y pase
- * no se ve: no se ajustan. Se vuelve a medir en cada revisión de la fórmula (cada 15 partidos).
- */
-const ROTATION_RATING_FACTOR = 0.935;
+// 0.59.0 (aprobado por el usuario): rotar de posición no se castiga en la calificación. Desde la
+// 0.61.1 el factor ya no es fijo (era 0,935, medido el 2026-12-02): rotationRatingCost() lo calcula
+// con los mismos partidos que la fórmula. Ataque, defensa y pase no se ajustan.
 function peerTrust(peerMatches, peerPeople) {
   if (!(peerMatches > 0) || !(peerPeople > 0)) return 0;
   return (peerMatches / (peerMatches + BEST_SHRINK_K)) * (peerPeople / (peerPeople + BEST_PEER_PEOPLE_K));
@@ -4766,6 +4767,8 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     const main = Object.entries(sec).sort((a, b) => b[1] - a[1])[0]?.[0];
     for (const t of list) t._rotated = t.position !== main;
   }
+  // 0.61.1: cuánto se descuenta al rotar, calculado con estos mismos partidos (ver rotationRatingCost).
+  const rotFactor = rotationRatingCost(timeline).factor;
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
@@ -4793,7 +4796,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
       const peerN = pa.n - o.n;
       if (peerN <= 1e-9) continue; // nadie más jugó esa posición: no cuenta
       // 0.59.0: fuera de su posición principal se descuenta lo que baja cualquiera al rotar.
-      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? ROTATION_RATING_FACTOR : 1);
+      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0))); den += w;
     }
@@ -4823,6 +4826,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     o.sub.defense = [...(defF?.parts ?? []), ...(defK?.parts ?? [])];
     o.keeperShare = mine.length ? secs(keeper) / (secs(mine) || 1) : 0;
     o.rotatedShare = mine.length ? secs(mine.filter((t) => t._rotated)) / (secs(mine) || 1) : 0; // 0.60.0
+    o.rotFactor = rotFactor;
     // v2.16: ataque y defensa (30 % entre los dos) se reparten según la familia del
     // arquetipo de cada partido de campo, por minutos. Sin arquetipo conocido: 15/15.
     const fs = secs(field);
@@ -4980,7 +4984,7 @@ function computeBest(ranking = state.ranking, timeline = state.timeline) {
       x.points = x.score == null || !wsum ? null : (x.score * x.weight) / wsum;
       x.share = x.score == null || !wsum ? null : (100 * x.weight) / wsum; // peso efectivo en % (los pesos ya no suman 100)
     }
-    return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, rotatedShare: raw.rotatedShare, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
+    return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, rotatedShare: raw.rotatedShare, rotFactor: raw.rotFactor, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   return { rows, others, min, clubMatches };
 }
@@ -5090,8 +5094,7 @@ async function renderBest() {
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
   $('#best-weights').replaceChildren(...BEST_CRITERIA.map((c) => el('tr', {}, el('td', { class: 'left' }, c.label), el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)), el('td', { class: 'left muted small' }, c.help))));
-  const fxBest = $('#rotation-effects-best');
-  if (fxBest && !fxBest.childElementCount) fxBest.append(rotationEffectsBlock());
+  $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   $('#best-min').textContent = `${min} partidos (30 % de los ${clubMatches} del club con los filtros actuales)`;
   if (!rows.length) {
     box.replaceChildren(el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, `Nadie tiene todavía el mínimo de ${min} partidos (30 % de los ${clubMatches} del club con estos filtros).`));
@@ -5112,7 +5115,7 @@ async function renderBest() {
         : `Media del Pro exacta del partido en ${r.exactLevels} de ${r.levelRows}; en el resto, aproximada con la foto del día (puede ser la de otro arquetipo).`) : null,
       r.keeperShare > 0 ? el('p', { class: 'muted small' }, `Jugó de arquero el ${fmtNum(100 * r.keeperShare, 0)} % de sus minutos: esos minutos se miden con la defensa de arquero y no cuentan en el ataque.${r.onlyKeeper ? ' Es el único arquero del club en estos partidos: sin nadie con quién compararlo, esos minutos no cuentan en la defensa.' : ''}`) : null,
       // 0.60.0: qué hace la fórmula con sus minutos fuera de su posición principal.
-      r.rotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos fuera de su posición principal. En esos minutos su calificación se compara con los demás de esa posición descontando lo que baja cualquiera al rotar (−6,5 %); ataque, defensa y pase no se ajustan. Qué cambia al rotar, dato por dato: "¿Cómo se calcula?", abajo.`) : null,
+      r.rotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos su calificación se compara con los demás de esa posición dividida por ${fmtNum(r.rotFactor, 3)}: lo que baja el equipo al rotar, calculado con estos mismos partidos.` : 'Con estos partidos, rotar no baja la calificación del equipo: no se descuenta nada.'} Ataque, defensa y pase no se ajustan. Qué cambia al rotar, dato por dato: "¿Cómo se calcula?", abajo.`) : null,
       r.impactNeutral ? el('p', { class: 'muted small' }, `Impacto en el equipo no cuenta para él: el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partido${(r.impactWithout ?? 0) === 1 ? '' : 's'} sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar. Su peso se repartió entre sus demás criterios.`) : null,
       r.neutral?.length ? el('p', { class: 'muted small' }, `Nadie más jugó sus posiciones en estos partidos, así que no hay con quién compararlo en: ${r.neutral.join(', ')}. Quedan en 100 (el promedio): ni premian ni castigan.`) : null,
       r.families && Object.values(r.families).some((s) => s > 0) ? el('p', { class: 'muted small' }, `Ataque y defensa según su arquetipo: ${Object.entries(r.families).filter(([, s]) => s > 0).map(([f, s]) => `${ARCH_FAMILY_LABEL[f]} ${fmtNum(100 * s, 0)} %`).join(', ')} de sus minutos de campo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20).`) : null,

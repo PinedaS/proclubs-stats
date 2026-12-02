@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.62.0',
+    date: '2026-12-02',
+    title: 'Rotar: todo en vivo; arquetipos por uso',
+    changes: [
+      'Mejor jugador: lo que se descuenta por jugar fuera de tu posición principal ya no es un número fijo. Se calcula en vivo con los mismos partidos de la fórmula (entre 0 % y 15 %; rotar nunca suma), y el desglose de cada jugador dice cuánto es.',
+      'Mejor jugador → "¿Cómo se calcula?": la tabla "Qué cambia al rotar" también se calcula en vivo con los filtros de arriba.',
+      '"Media (EA)": los arquetipos van del más usado al menos usado (antes, del último usado al primero).',
+    ],
+  },
+  {
     version: '0.61.0',
     date: '2026-12-02',
     title: '"Qué cambia al rotar", en vivo y por jugador',
