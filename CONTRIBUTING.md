@@ -27,6 +27,8 @@ flowchart LR
 
 Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
 
+**Cada PR de una función nueva, un cambio de la fórmula o el arreglo de un error debe cerrar su issue del tablero:** escribe "Cierra #N" en la descripción. Así la tarea pasa sola a "En revisión" al abrir el PR y a "Hecho" al hacer merge, y el equipo ve qué viene antes de que alguien trabaje en algo que no se va a aceptar. Si no hay issue, ábrela primero. Los retoques de textos, la documentación, los arreglos de una línea y los PR de Dependabot no la necesitan ("Sin tarea: <motivo>").
+
 ## 2. Preparar el entorno
 
 Requisitos: **Node.js 22** (≥ 22.18), **Docker** (para las pruebas SQL) y **Python 3** (solo para servir el dashboard en local). En Windows conviene trabajar dentro de **WSL** (Ubuntu).

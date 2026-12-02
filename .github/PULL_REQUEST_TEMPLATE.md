@@ -1,6 +1,15 @@
+## Tarea
+
+<!-- Obligatorio si es una función nueva, un cambio de la fórmula o el arreglo de un error:
+     escribe "Cierra #N" con la issue del tablero (así pasa sola a "Hecho" al hacer merge).
+     Si no hay issue, ábrela primero. Para textos, documentación o retoques menores puedes
+     escribir "Sin tarea: <motivo>". -->
+
+Cierra #
+
 ## Qué cambia
 
-<!-- Qué hace este PR y por qué. Si resuelve un issue: "Cierra #N". -->
+<!-- Qué hace este PR y por qué. -->
 
 ## Cómo se probó
 
@@ -8,6 +17,7 @@
 
 ## Lista de revisión
 
+- [ ] Si es una función, un cambio de la fórmula o un arreglo: el PR cierra su issue del tablero ("Cierra #N").
 - [ ] La CI está en verde (incluida la "Revisión de código").
 - [ ] Probé el dashboard en local con los dos clubes (si toqué `dashboard/`).
 - [ ] Revisé el celular a 375 px: nada desborda (si toqué `dashboard/`).
