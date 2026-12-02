@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.61.0',
+    date: '2026-12-02',
+    title: '"Qué cambia al rotar", en vivo y por jugador',
+    changes: [
+      'Por posición → "Qué cambia al rotar" ya no son números fijos: se calcula en vivo con los partidos del club y los filtros de arriba, y cambia con cada partido.',
+      'Se puede ver para todo el equipo o para cada jugador que ha rotado. Con pocos partidos fuera de su posición, casi todo sale "sin efecto claro": el margen de error lo dice.',
+      'En Mejor jugador → "¿Cómo se calcula?" queda la medición fija en que se basa la fórmula.',
+    ],
+  },
+  {
     version: '0.60.1',
     date: '2026-12-02',
     title: '"Amarra y la pierde": comprobado también con los rivales',

@@ -1185,22 +1185,146 @@ const ROTATION_EFFECTS = [
 ];
 const ROTATION_EFFECT_LABEL = { good: 'Mejora', bad: 'Empeora' };
 
-/** Tabla "Qué cambia al rotar" (en Mejor jugador → ¿Cómo se calcula? y en "Quién rota de posición"). */
+/** Tabla "Qué cambia al rotar" fija (Mejor jugador → ¿Cómo se calcula?: la medición en que se basa la fórmula). */
 function rotationEffectsBlock() {
-  const parts = [...new Set(ROTATION_EFFECTS.map((r) => r.part))];
+  return rotationEffectsTable(ROTATION_EFFECTS,
+    `Medido el ${ROTATION_EFFECTS_DATE} con nuestros partidos: cada jugador comparado consigo mismo cuando juega en su posición principal y cuando juega fuera de ella, contra rivales de nivel parecido (322 partidos de 30+ minutos, 39 fuera de su posición). Es la medición en que se basa la fórmula; en Por posición → "Quién rota de posición" está calculada en vivo, para el equipo y para cada jugador. ${ROTATION_UNITS_NOTE}`);
+}
+const ROTATION_UNITS_NOTE = 'Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, fuera de su posición, queda 50 puntos más abajo frente a los demás que cuando juega en la suya. "±" es el margen de error: si el número no pasa de unas dos veces su margen, puede ser casualidad ("sin efecto claro"). * = dato experimental.';
+
+/**
+ * 0.61.0 (pedido del usuario): la misma medición, en vivo, con los partidos del club y los filtros
+ * de arriba, para todo el equipo o para un jugador. Equipo: cada jugador contra sí mismo (efecto
+ * fijo por persona); jugador: solo sus partidos. Siempre con el nivel del rival y los humanos.
+ * Dato del partido ÷ promedio de los DEMÁS del club en esa posición (como compara la fórmula).
+ */
+const ROTATION_FX_MIN_OFF = 5; // partidos fuera de su posición (equipo)
+const ROTATION_FX_MIN_OFF_PLAYER = 3; // y del jugador elegido
+const rp90 = (k) => (t) => (Number(t[k] ?? NaN) * 5400) / Number(t.seconds_played);
+const rratio = (a, b) => (t) => { const d = b(t); return d > 0 ? a(t) / d : null; };
+const rn = (k) => (t) => (t[k] == null ? NaN : Number(t[k]));
+const ROTATION_METRICS = [
+  { part: 'Calificación', item: 'Calificación de EA', f: rn('rating'), rating: true, formula: ROTATION_EFFECTS[0].formula },
+  { part: 'Ataque', item: 'Goles + asistencias por 90', f: (t) => ((Number(t.goals ?? 0) + Number(t.assists ?? 0)) * 5400) / Number(t.seconds_played), formula: ROTATION_EFFECTS[1].formula },
+  { part: 'Ataque', item: 'Tiros por 90', f: rp90('shots') },
+  { part: 'Ataque', item: 'Regates por 90*', f: rp90('dribbles_exp') },
+  { part: 'Ataque', item: 'Conducciones por 90*', f: rp90('carries_exp') },
+  { part: 'Ataque', item: 'Rival superado por 90*', f: rp90('beats_exp') },
+  { part: 'Ataque', item: 'Faltas recibidas por 90*', f: rp90('fouls_won_exp') },
+  { part: 'Defensa', item: 'Entradas por 90', f: rp90('tackles_made'), formula: 'No se ajusta en la fórmula.' },
+  { part: 'Defensa', item: '% de entradas', f: rratio(rn('tackles_made'), rn('tackle_attempts')) },
+  { part: 'Defensa', item: 'Intercepciones por 90*', f: rp90('interceptions_exp') },
+  { part: 'Defensa', item: 'Recuperaciones por 90*', f: rp90('possession_won_exp') },
+  { part: 'Defensa', item: 'Duelos aéreos por 90*', f: rp90('aerial_duels_won_exp') },
+  { part: 'Pase', item: 'Precisión de pase', f: rratio(rn('passes_made'), rn('pass_attempts')), formula: 'No se ajusta en la fórmula.' },
+  { part: 'Pase', item: 'Pases por 90', f: rp90('passes_made') },
+  { part: 'Pase', item: 'Filtrados por 90*', f: rp90('through_passes_exp') },
+  { part: 'Cuida el balón', item: 'Pérdidas por toque*', f: rratio(rn('possession_lost_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)), low: true, formula: ROTATION_EFFECTS.at(-2).formula },
+  { part: 'Cuida el balón', item: '⚠ Amarra y la pierde por toque* (sin confirmar)', f: rratio(rn('fb_use_the_ball_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)), low: true },
+];
+
+/** Mínimos cuadrados con efecto fijo por grupo (gk) o con constante (un solo grupo). null si no se puede. */
+function olsFE(rows, y, xs, gk) {
+  const groups = new Map();
+  for (const r of rows) { const k = gk(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const Y = [], X = [];
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const my = g.reduce((a, r) => a + r[y], 0) / g.length;
+    const mx = xs.map((k) => g.reduce((a, r) => a + r[k], 0) / g.length);
+    for (const r of g) { Y.push(r[y] - my); X.push(xs.map((k, i) => r[k] - mx[i])); }
+  }
+  // Se quitan los controles que no varían (por ejemplo, siempre con los mismos humanos).
+  const keep = xs.map((_, i) => X.some((x) => Math.abs(x[i]) > 1e-9));
+  if (!keep[0]) return null;
+  const idx = xs.map((_, i) => i).filter((i) => keep[i]);
+  const p = idx.length, n = Y.length, df = n - p - groups.size;
+  if (df < 3) return null;
+  const A = idx.map((i) => idx.map((j) => X.reduce((a, x) => a + x[i] * x[j], 0)));
+  const bY = idx.map((i) => X.reduce((a, x, t) => a + x[i] * Y[t], 0));
+  const M = A.map((r, i) => [...r, ...A.map((_, j) => (i === j ? 1 : 0))]);
+  for (let i = 0; i < p; i++) {
+    let q = i; for (let k = i + 1; k < p; k++) if (Math.abs(M[k][i]) > Math.abs(M[q][i])) q = k;
+    [M[i], M[q]] = [M[q], M[i]];
+    if (Math.abs(M[i][i]) < 1e-12) return null;
+    const d = M[i][i]; for (let j = 0; j < 2 * p; j++) M[i][j] /= d;
+    for (let k = 0; k < p; k++) if (k !== i) { const f = M[k][i]; for (let j = 0; j < 2 * p; j++) M[k][j] -= f * M[i][j]; }
+  }
+  const inv = M.map((r) => r.slice(p));
+  const b = inv.map((r) => r.reduce((a, v, j) => a + v * bY[j], 0));
+  const sse = Y.reduce((a, yv, t) => a + (yv - idx.reduce((s, i, j) => s + X[t][i] * b[j], 0)) ** 2, 0);
+  return { b: b[0], se: Math.sqrt((sse / df) * inv[0][0]), n };
+}
+
+/** Filas de "Qué cambia al rotar" calculadas con state.timeline (personId null = todo el equipo). */
+function rotationEffectsLive(personId) {
+  const base = (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const sec = new Map();
+  for (const t of base) { const s = sec.get(t.person_id) ?? {}; s[t.position] = (s[t.position] ?? 0) + Number(t.seconds_played); sec.set(t.person_id, s); }
+  const main = new Map([...sec].map(([id, s]) => [id, Object.entries(s).sort((a, b) => b[1] - a[1])[0][0]]));
+  const mine = personId == null ? base : base.filter((t) => t.person_id === personId);
+  const off = mine.filter((t) => t.position !== main.get(t.person_id)).length;
+  const minOff = personId == null ? ROTATION_FX_MIN_OFF : ROTATION_FX_MIN_OFF_PLAYER;
+  if (off < minOff || mine.length - off < minOff) return { off, n: mine.length, rows: null, minOff };
+  const rows = ROTATION_METRICS.map((m) => {
+    const vals = base.map((t) => ({ t, v: m.f(t) })).filter((x) => x.v != null && Number.isFinite(x.v));
+    const sums = new Map(); // posición → { s, n } y por persona, para el promedio de los DEMÁS
+    for (const { t, v } of vals) {
+      const k = t.position, a = sums.get(k) ?? { s: 0, n: 0, per: new Map() };
+      a.s += v; a.n++; const pp = a.per.get(t.person_id) ?? { s: 0, n: 0 }; pp.s += v; pp.n++; a.per.set(t.person_id, pp); sums.set(k, a);
+    }
+    const data = vals.filter(({ t }) => personId == null || t.person_id === personId).map(({ t, v }) => {
+      const a = sums.get(t.position), me = a.per.get(t.person_id);
+      const others = a.n - me.n ? (a.s - me.s) / (a.n - me.n) : null;
+      if (!m.rating && !(others > 0)) return null;
+      return { y: m.rating ? v : (100 * v) / others, off: t.position !== main.get(t.person_id) ? 1 : 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: personId == null ? t.person_id : 0 };
+    }).filter(Boolean);
+    const fit = olsFE(data, 'y', ['off', 'sk', 'own'], (r) => r.g);
+    if (!fit) return { ...m, value: '—', effect: null, note: 'sin datos suficientes' };
+    const clear = Math.abs(fit.b) >= 2 * fit.se;
+    const better = m.low ? fit.b < 0 : fit.b > 0;
+    const meanRating = m.rating ? data.reduce((a, r) => a + r.y, 0) / data.length : null;
+    const sign = (v, d) => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), d)}`;
+    const value = m.rating
+      ? `${sign(fit.b, 2)} ± ${fmtNum(fit.se, 2)} de calificación (≈ ${sign((100 * fit.b) / meanRating, 1)} %)`
+      : `${sign(fit.b, 0)} ± ${fmtNum(fit.se, 0)}${m.low && clear && fit.b > 0 ? ' (la pierde más)' : ''}`;
+    return { ...m, value, effect: clear ? (better ? 'good' : 'bad') : null };
+  });
+  return { off, n: mine.length, rows, minOff };
+}
+
+/** Tabla de efectos (fija o en vivo) con su explicación. */
+function rotationEffectsTable(list, intro) {
+  const parts = [...new Set(list.map((r) => r.part))];
   return el('div', { class: 'rotation-effects' },
-    el('p', { class: 'muted small' }, `Medido el ${ROTATION_EFFECTS_DATE} con nuestros partidos: cada jugador comparado consigo mismo cuando juega en su posición principal y cuando juega fuera de ella, contra rivales de nivel parecido (322 partidos de 30+ minutos, 39 fuera de su posición). Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, fuera de su posición, queda 50 puntos más abajo frente a los demás que cuando juega en la suya. "±" es el margen de error: si el número no pasa de unas dos veces su margen, puede ser casualidad ("sin efecto claro"). Se vuelve a medir en cada revisión de la fórmula. * = dato experimental.`),
+    intro ? el('p', { class: 'muted small' }, intro) : null,
     el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
       el('thead', {}, el('tr', {}, [['Parte', 'left'], ['Dato', 'left'], ['Fuera de su posición'], ['Efecto'], ['En la fórmula', 'left']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)))),
       el('tbody', {}, parts.flatMap((p) => {
-        const list = ROTATION_EFFECTS.filter((r) => r.part === p);
-        return list.map((r, i) => el('tr', {},
-          i === 0 ? el('th', { scope: 'row', class: 'left', rowspan: String(list.length) }, p) : null,
+        const list2 = list.filter((r) => r.part === p);
+        return list2.map((r, i) => el('tr', {},
+          i === 0 ? el('th', { scope: 'row', class: 'left', rowspan: String(list2.length) }, p) : null,
           el('td', { class: 'left' }, r.item),
           el('td', {}, r.value),
           el('td', { class: r.effect ? `rot-${r.effect}` : 'muted' }, r.effect ? ROTATION_EFFECT_LABEL[r.effect] : `Sin efecto claro${r.note ? ` (${r.note})` : ''}`),
-          i === 0 ? el('td', { class: 'left small', rowspan: String(list.length) }, list.find((x) => x.formula)?.formula ?? '') : null));
+          i === 0 ? el('td', { class: 'left small', rowspan: String(list2.length) }, list2.find((x) => x.formula)?.formula ?? '') : null));
       })))));
+}
+
+/** "Qué cambia al rotar" en vivo, con el selector equipo / jugador. */
+function renderRotationEffects(box, people) {
+  if (!box) return;
+  const opts = [[null, 'Todo el equipo'], ...people.filter((p) => p.off.length > 0).map((p) => [p.id, p.name])];
+  if (state.rotFxPerson != null && !opts.some(([id]) => id === state.rotFxPerson)) state.rotFxPerson = null;
+  const sel = state.rotFxPerson ?? null;
+  const res = rotationEffectsLive(sel);
+  const who = sel == null ? 'el equipo' : opts.find(([id]) => id === sel)[1];
+  box.replaceChildren(
+    el('div', { class: 'segmented', role: 'group', 'aria-label': 'Ver los efectos de' },
+      opts.map(([id, label]) => el('button', { type: 'button', 'aria-pressed': String(id === sel), onclick: () => { state.rotFxPerson = id; renderRotationEffects(box, people); } }, label))),
+    res.rows
+      ? rotationEffectsTable(res.rows, `${sel == null ? 'Todo el equipo: cada jugador comparado consigo mismo' : `${who}: sus partidos`} en su posición principal y fuera de ella, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} fuera de su posición; con los filtros de arriba). Se calcula en vivo: cambia con cada partido. ${ROTATION_UNITS_NOTE}${sel != null ? ' Con pocos partidos de una sola persona el margen de error es grande: casi todo saldrá "sin efecto claro".' : ''}`)
+      : el('p', { class: 'muted small' }, `Con estos filtros, ${who} tiene ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos fuera de su posición principal y ${res.n - res.off} en ella; hacen falta al menos ${res.minOff} de cada uno para medirlo.`));
 }
 
 function renderRotation(table) {
@@ -1217,7 +1341,7 @@ function renderRotation(table) {
     const main = Object.entries(sec).sort((a, b) => b[1] - a[1])[0][0];
     const off = list.filter((t) => t.position !== main);
     const forTeam = off.filter((t) => byMatch.get(t.match_id).some((o) => o.person_id !== id && o.position === main)).length;
-    return { name: list[0].person_name, n: list.length, cnt, main, off, forTeam, inMain: avgRating(list.filter((t) => t.position === main)), outMain: avgRating(off) };
+    return { id, name: list[0].person_name, n: list.length, cnt, main, off, forTeam, inMain: avgRating(list.filter((t) => t.position === main)), outMain: avgRating(off) };
   }).sort((a, b) => b.off.length / b.n - a.off.length / a.n || b.n - a.n);
   const head = el('tr', {}, [['Jugador', 'left'], ['Posiciones', 'left'], ['PJ'], ['Fuera de su posición', null, 'Partidos jugados fuera de su posición principal (la de más minutos)'], ['Con un compañero en la suya', null, 'De esos, en cuántos otro jugador del club ocupaba su posición principal: se movió para acomodar al equipo'], ['Calif. en la suya'], ['Calif. fuera', null, 'Calificación media de EA cuando jugó fuera de su posición principal']]
     .map(([h, cls, tip]) => el('th', { scope: 'col', class: cls ? `${cls}${tip ? ' has-tip' : ''}` : tip ? 'has-tip' : null, title: tip ?? null }, h)));
@@ -1231,8 +1355,7 @@ function renderRotation(table) {
     el('td', {}, r.off.length ? fmtNum(r.outMain, 2) : '—')))
     : [emptyRow(7)];
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
-  const fx = $('#rotation-effects');
-  if (fx && !fx.childElementCount) fx.append(rotationEffectsBlock());
+  renderRotationEffects($('#rotation-effects'), rows);
 }
 
 // ---------------------------------------------------------------------------

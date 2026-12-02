@@ -91,7 +91,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 Al final de "Por posición": por jugador, cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo) y su calificación en su posición y fuera de ella. Rotar no es bueno ni malo; la fórmula del mejor jugador descuenta la baja de calificación que trae rotar.
 
-Debajo, **"Qué cambia al rotar"**: lo medido dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error y qué hace la fórmula con cada parte. La misma tabla está en Mejor jugador → "¿Cómo se calcula?". Se vuelve a medir en cada revisión de la fórmula.
+Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error y qué hace la fórmula con cada parte. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla). Hacen falta al menos 5 partidos fuera de la posición para el equipo y 3 para un jugador. En Mejor jugador → "¿Cómo se calcula?" está la medición fija del 02/12/2026 en que se basa la fórmula.
 
 ### Mejor jugador (experimental)
 
