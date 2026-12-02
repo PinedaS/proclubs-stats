@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.64.0',
+    date: '2026-12-02',
+    title: 'Rotar: compensación según cuántos rotan, también en ataque',
+    changes: [
+      'Mejor jugador: lo que se descuenta a la calificación por jugar fuera de tu posición principal (o con otro arquetipo) cuenta según cuántas personas rotan con 3+ partidos: con una sola, la mitad; con dos, dos tercios; con tres, tres cuartos. Antes contaba entero aunque saliera de los partidos de una sola persona.',
+      'Mejor jugador: en ataque también se compensa jugar fuera de tu posición, solo en los datos en que la baja del equipo es clara (como mucho, el doble), con la misma regla de personas. Defensa y pase no se ajustan.',
+      'Todo se calcula en vivo y se revisa en cada revisión periódica de la fórmula. "Qué cambia al rotar" y el desglose de cada jugador dicen qué se compensa y cuánto.',
+    ],
+  },
+  {
     version: '0.63.1',
     date: '2026-12-02',
     title: '"Qué cambia al rotar": hacia dónde va, aunque falten partidos',
