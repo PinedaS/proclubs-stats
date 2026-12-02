@@ -1,0 +1,47 @@
+// Aviso de revisión de la fórmula del mejor jugador (regla del dueño: cada 15 partidos nuevos de un club).
+// Cuenta los partidos de cada club con la clave PÚBLICA y, si un club tiene 15 o más desde la última
+// revisión, abre una tarea "Revisión de la fórmula: <club> llegó a N partidos". La última revisión de
+// cada club es el N más alto entre las tareas con ese título (abiertas o cerradas).
+// No publica nombres de jugadores: solo el nombre del club y el número de partidos.
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const EVERY = 15;
+const cfg = readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
+const URL_ = cfg.match(/SUPABASE_URL\s*=\s*['"]([^'"]+)/)[1];
+const KEY = cfg.match(/SUPABASE_PUBLISHABLE_KEY\s*=\s*['"]([^'"]+)/)[1];
+const repo = process.env.GITHUB_REPOSITORY;
+const dry = process.argv.includes('--dry-run');
+
+async function count(path) {
+  const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, Prefer: 'count=exact', Range: '0-0' } });
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  return Number(r.headers.get('content-range')?.split('/')[1] ?? 0);
+}
+const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
+
+const clubs = await (await fetch(`${URL_}/rest/v1/clubs?select=club_id,name`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } })).json();
+const titles = JSON.parse(gh('issue', 'list', '--repo', repo, '--state', 'all', '--limit', '500', '--search', 'in:title "Revisión de la fórmula:"', '--json', 'title')).map((i) => i.title);
+
+for (const c of clubs) {
+  const n = await count(`matches?select=match_id&club_id=eq.${Number(c.club_id)}`);
+  const prefix = `Revisión de la fórmula: ${c.name} llegó a `;
+  const last = Math.max(0, ...titles.filter((t) => t.startsWith(prefix)).map((t) => Number(t.slice(prefix.length).match(/^\d+/)?.[0] ?? 0)));
+  console.log(`${c.name}: ${n} partidos; última revisión con ${last || 'ninguna'}`);
+  if (!last || n - last < EVERY) continue; // sin revisión previa registrada: no se abre nada (la primera se registra a mano)
+  const body = `Este club sumó ${n - last} partidos desde la última revisión (${last} → ${n}). Regla del dueño: todo el algoritmo del mejor jugador se evalúa cada ${EVERY} partidos nuevos de un club.
+
+## Qué hacer
+
+1. Medir: \`node tools/evaluar-formula/datos.mjs <carpeta>\` y \`node tools/evaluar-formula/medir.mjs <carpeta>\` (solo la clave pública; la salida lleva nombres: no publicarla).
+2. Simular en una copia del dashboard (\`tools/evaluar-formula/README.md\`): quitar, agregar o cambiar el peso de cada criterio y dato; margen de error del orden.
+3. Proponer al dueño los cambios con sus efectos. **Nada se cambia sin su aprobación.**
+
+## Qué revisar
+
+- Cada criterio y cada dato: ¿se relaciona con ganar? ¿repite lo que ya mide otro? ¿es estable?
+- Correcciones: humanos propios, nivel del rival, rotación de posición (costo por criterio), escala de las notas, pocas personas de referencia.
+- Datos sin confirmar en la fórmula (código 212) y factor de nivel (apagado).`;
+  if (dry) { console.log(`[prueba] abriría: ${prefix}${n} partidos`); continue; }
+  console.log(gh('issue', 'create', '--repo', repo, '--title', `${prefix}${n} partidos`, '--label', 'fórmula', '--body', body).trim());
+}
