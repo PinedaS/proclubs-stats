@@ -66,7 +66,22 @@ Estas reglas salen de decisiones del equipo; el detalle está en `CLAUDE.md`.
 - **Sin dependencias:** HTML, CSS y JS sin compilar ni librerías externas.
 - **CSP:** `index.html` solo deja cargar código propio, conectarse a Supabase y mostrar imágenes de Supabase y de EA. Si necesitas otro origen, agrégalo ahí y explícalo en el PR.
 - **Acciones de GitHub:** el repo solo permite acciones oficiales de GitHub (`actions/*`); una de terceros no va a correr.
-- **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
+- **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente (ver "Versiones") y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
+
+### Versiones
+
+Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): `MAYOR.MENOR.PARCHE`.
+
+| Mientras dure la beta (`0.y.z`) | Sube | Ejemplo |
+|---|---|---|
+| Función o sección nueva; cambio de la fórmula de "Mejor jugador"; cambio en qué datos se muestran o cómo se calculan | **MENOR** (`0.55.3` → `0.56.0`) | Una gráfica nueva, un criterio nuevo |
+| Arreglo, corrección, texto, nombre, diseño o rendimiento | **PARCHE** (`0.55.3` → `0.55.4`) | Un dato mal mostrado, un texto más claro |
+
+- La **1.0.0** marca el fin de la beta: la fórmula queda congelada. Desde ahí, **MAYOR** sube con un cambio de la fórmula o con algo que se quita; MENOR, con una función nueva; PARCHE, con un arreglo.
+- Si un PR mezcla los dos tipos, manda el mayor (MENOR).
+- Una sola entrada en Novedades por versión publicada. Si dos PR se publican juntos, se agrupan.
+- Al publicar, el dueño crea la etiqueta de git `vX.Y.Z` en el commit de main.
+- Las versiones viejas (v1.0–v2.62) se renumeraron el 2026-12-01; cada entrada guarda su número anterior en `formerly`, que es el que usan los commits y `CLAUDE.md` hasta esa fecha.
 - **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` en `app.js`).
 
 ### Base de datos

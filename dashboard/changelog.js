@@ -1,9 +1,28 @@
 // Versiones del dashboard (la primera es la actual). Al publicar un cambio visible
 // para el equipo, agregar una entrada arriba: versión, fecha y cambios en lenguaje simple.
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
+//
+// Versionado semántico (SemVer 2.0.0), adoptado el 2026-12-01; ver CONTRIBUTING.md:
+//   - En beta, 0.MINOR.PATCH. MINOR: función o sección nueva, cambio de la fórmula de
+//     "Mejor jugador" o de qué datos se muestran o cómo se calculan. PATCH: arreglos,
+//     correcciones, textos, nombres, diseño y rendimiento.
+//   - 1.0.0 = fin de la beta (fórmula congelada). Desde ahí, MAJOR = cambio de la fórmula
+//     o algo que se quita; MINOR = función nueva; PATCH = arreglo.
+//   - "formerly" guarda el número viejo (v1.0–v2.62), que es el que usan los commits y
+//     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '2.62',
+    version: '0.55.3',
+    date: '2026-12-01',
+    title: 'Versiones con numeración estándar',
+    changes: [
+      'Las versiones ahora siguen el versionado semántico: empiezan con 0 mientras el dashboard está en beta, y la 1.0 será la primera estable. El segundo número sube con cada función nueva o cambio de la fórmula; el tercero, con cada arreglo.',
+      'Se renumeraron todas las versiones anteriores, y cada una muestra al lado su número de antes (por ejemplo, la v2.62 es ahora la v0.55.2).',
+      'El pie de página dice ahora, en una frase, que los datos se comparan todos los días con el original de EA, con el enlace para verificarlos.',
+    ],
+  },
+  {
+    version: '0.55.2', formerly: '2.62',
     date: '2026-12-01',
     title: '"¿Los datos son confiables?" más compacto',
     changes: [
@@ -11,7 +30,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.61',
+    version: '0.55.1', formerly: '2.61',
     date: '2026-12-01',
     title: 'Más seguridad',
     changes: [
@@ -20,7 +39,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.60',
+    version: '0.55.0', formerly: '2.60',
     date: '2026-12-01',
     title: '¿Los datos son confiables? Verifícalo',
     changes: [
@@ -30,7 +49,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.59',
+    version: '0.54.0', formerly: '2.59',
     date: '2026-12-01',
     title: 'Ranking: datos de "Con el balón"',
     changes: [
@@ -39,7 +58,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.58',
+    version: '0.53.0', formerly: '2.58',
     date: '2026-12-01',
     title: 'Mejor jugador: evolución del puntaje',
     changes: [
@@ -48,7 +67,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.57',
+    version: '0.52.3', formerly: '2.57',
     date: '2026-11-30',
     title: 'Todas las posiciones y arquetipos',
     changes: [
@@ -58,7 +77,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.56',
+    version: '0.52.2', formerly: '2.56',
     date: '2026-11-30',
     title: 'Arquetipos con su nombre en español',
     changes: [
@@ -67,7 +86,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.55',
+    version: '0.52.1', formerly: '2.55',
     date: '2026-11-30',
     title: 'División de los rivales corregida',
     changes: [
@@ -76,7 +95,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.54',
+    version: '0.52.0', formerly: '2.54',
     date: '2026-11-30',
     title: 'Club: sin "Logros en play-off"',
     changes: [
@@ -84,7 +103,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.53',
+    version: '0.51.0', formerly: '2.53',
     date: '2026-11-30',
     title: 'Filtro: últimos partidos',
     changes: [
@@ -93,7 +112,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.52',
+    version: '0.50.0', formerly: '2.52',
     date: '2026-11-30',
     title: 'Mejor jugador: la media del Pro ya no cuenta',
     changes: [
@@ -101,7 +120,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.51',
+    version: '0.49.0', formerly: '2.51',
     date: '2026-11-29',
     title: 'Mejor jugador: impacto más justo',
     changes: [
@@ -109,7 +128,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.50',
+    version: '0.48.0', formerly: '2.50',
     date: '2026-11-29',
     title: 'Cada club, solo sus datos',
     changes: [
@@ -118,7 +137,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.49',
+    version: '0.47.1', formerly: '2.49',
     date: '2026-11-29',
     title: 'División corregida',
     changes: [
@@ -126,7 +145,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.48',
+    version: '0.47.0', formerly: '2.48',
     date: '2026-11-29',
     title: 'La clave del partido y por dónde nos hacen daño',
     changes: [
@@ -135,7 +154,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.47',
+    version: '0.46.0', formerly: '2.47',
     date: '2026-11-29',
     title: 'Mejor jugador: cuida el balón',
     changes: [
@@ -145,7 +164,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.46.1',
+    version: '0.45.1', formerly: '2.46.1',
     date: '2026-11-25',
     title: 'Ajustes de diseño',
     changes: [
@@ -153,7 +172,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.46',
+    version: '0.45.0', formerly: '2.46',
     date: '2026-11-25',
     title: 'Nosotros contra los rivales',
     changes: [
@@ -162,7 +181,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.45',
+    version: '0.44.0', formerly: '2.45',
     date: '2026-11-25',
     title: 'Con el balón: comparado con jugadores de nuestro nivel',
     changes: [
@@ -171,7 +190,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.44',
+    version: '0.43.0', formerly: '2.44',
     date: '2026-11-25',
     title: 'Con el balón: eje a elección',
     changes: [
@@ -179,7 +198,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.43',
+    version: '0.42.0', formerly: '2.43',
     date: '2026-11-25',
     title: 'Con el balón: calidad del pase',
     changes: [
@@ -187,7 +206,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.42',
+    version: '0.41.0', formerly: '2.42',
     date: '2026-11-25',
     title: 'Mejor jugador: sin Regularidad',
     changes: [
@@ -195,7 +214,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.41',
+    version: '0.40.0', formerly: '2.41',
     date: '2026-11-25',
     title: 'Con el balón',
     changes: [
@@ -203,7 +222,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.40',
+    version: '0.39.0', formerly: '2.40',
     date: '2026-11-25',
     title: 'Mejor jugador: revisión con 91 partidos',
     changes: [
@@ -214,7 +233,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.39',
+    version: '0.38.0', formerly: '2.39',
     date: '2026-11-23',
     title: 'Datos de cada jugador en un partido',
     changes: [
@@ -222,7 +241,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.38',
+    version: '0.37.3', formerly: '2.38',
     date: '2026-11-22',
     title: 'Colores bien distintos en las gráficas',
     changes: [
@@ -231,7 +250,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.37',
+    version: '0.37.2', formerly: '2.37',
     date: '2026-11-22',
     title: 'Filtros de datos también para lo agregado',
     changes: [
@@ -239,7 +258,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.36',
+    version: '0.37.1', formerly: '2.36',
     date: '2026-11-22',
     title: 'Pantallas de carga',
     changes: [
@@ -248,7 +267,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.35',
+    version: '0.37.0', formerly: '2.35',
     date: '2026-11-22',
     title: 'Alineación sugerida (experimental)',
     changes: [
@@ -258,7 +277,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.34',
+    version: '0.36.0', formerly: '2.34',
     date: '2026-11-22',
     title: 'Más datos de EA a la vista',
     changes: [
@@ -269,7 +288,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.33',
+    version: '0.35.0', formerly: '2.33',
     date: '2026-11-22',
     title: 'Mejor jugador: selección de tiro',
     changes: [
@@ -277,7 +296,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.32',
+    version: '0.34.0', formerly: '2.32',
     date: '2026-11-22',
     title: 'Datos experimentales revisados',
     changes: [
@@ -286,7 +305,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.31',
+    version: '0.33.0', formerly: '2.31',
     date: '2026-11-22',
     title: 'Rivales repetidos',
     changes: [
@@ -294,7 +313,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.30',
+    version: '0.32.0', formerly: '2.30',
     date: '2026-11-22',
     title: 'Qué mejorar, en gráficas',
     changes: [
@@ -303,7 +322,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.29',
+    version: '0.31.0', formerly: '2.29',
     date: '2026-11-22',
     title: 'Qué mejorar, por jugador y por equipo',
     changes: [
@@ -312,7 +331,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.28',
+    version: '0.30.0', formerly: '2.28',
     date: '2026-11-22',
     title: 'División partido a partido y humanos rivales',
     changes: [
@@ -322,7 +341,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.27',
+    version: '0.29.0', formerly: '2.27',
     date: '2026-11-22',
     title: 'Mejor jugador: factor de nivel más suave',
     changes: [
@@ -330,7 +349,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.26',
+    version: '0.28.0', formerly: '2.26',
     date: '2026-11-22',
     title: 'Mejor jugador: MVP según los humanos de los dos equipos',
     changes: [
@@ -339,7 +358,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.25',
+    version: '0.27.0', formerly: '2.25',
     date: '2026-11-22',
     title: 'Mejor jugador: impacto según humanos en cancha',
     changes: [
@@ -347,7 +366,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.24',
+    version: '0.26.1', formerly: '2.24',
     date: '2026-11-18',
     title: 'Pestaña "Compañeros"',
     changes: [
@@ -355,7 +374,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.23',
+    version: '0.26.0', formerly: '2.23',
     date: '2026-11-18',
     title: 'Comparar con más datos',
     changes: [
@@ -364,7 +383,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.22',
+    version: '0.25.1', formerly: '2.22',
     date: '2026-11-18',
     title: '"Posición" en vez de "rol"',
     changes: [
@@ -372,7 +391,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.21',
+    version: '0.25.0', formerly: '2.21',
     date: '2026-11-18',
     title: 'Mejor jugador: calificación según humanos y promedios más justos',
     changes: [
@@ -381,7 +400,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.20',
+    version: '0.24.0', formerly: '2.20',
     date: '2026-11-18',
     title: 'Mejor jugador: impacto con empates',
     changes: [
@@ -389,7 +408,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.19',
+    version: '0.23.0', formerly: '2.19',
     date: '2026-11-18',
     title: 'Mejor jugador: MVP según humanos en cancha',
     changes: [
@@ -397,7 +416,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.18',
+    version: '0.22.0', formerly: '2.18',
     date: '2026-11-17',
     title: 'Mejor jugador: dificultad en todo, cancha y abandonos',
     changes: [
@@ -408,7 +427,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.17',
+    version: '0.21.0', formerly: '2.17',
     date: '2026-11-17',
     title: 'Mejor jugador: impacto y amistosos',
     changes: [
@@ -417,7 +436,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.16',
+    version: '0.20.0', formerly: '2.16',
     date: '2026-11-17',
     title: 'Mejor jugador: más justo con el rol y los pesos',
     changes: [
@@ -427,7 +446,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.15',
+    version: '0.19.0', formerly: '2.15',
     date: '2026-11-16',
     title: 'Mejor jugador: ubicación y más datos',
     changes: [
@@ -436,7 +455,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.14',
+    version: '0.18.0', formerly: '2.14',
     date: '2026-11-16',
     title: 'Media por arquetipo y arqueros',
     changes: [
@@ -447,7 +466,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.13',
+    version: '0.17.0', formerly: '2.13',
     date: '2026-11-16',
     title: 'Mejor jugador: nivel de cada jugador',
     changes: [
@@ -456,7 +475,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.12',
+    version: '0.16.0', formerly: '2.12',
     date: '2026-11-16',
     title: 'Mejor jugador: dificultad, juego limpio y más datos',
     changes: [
@@ -466,7 +485,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.11',
+    version: '0.15.0', formerly: '2.11',
     date: '2026-11-16',
     title: 'Gráficas a elección, app instalable y celular',
     changes: [
@@ -478,7 +497,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.10',
+    version: '0.14.0', formerly: '2.10',
     date: '2026-11-16',
     title: 'Mejor jugador (experimental) y versión beta',
     changes: [
@@ -488,7 +507,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.9',
+    version: '0.13.0', formerly: '2.9',
     date: '2026-11-16',
     title: 'Gráficas nuevas',
     changes: [
@@ -502,7 +521,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.8',
+    version: '0.12.0', formerly: '2.8',
     date: '2026-11-16',
     title: 'Temporadas, escudo y más datos',
     changes: [
@@ -514,7 +533,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.7',
+    version: '0.11.0', formerly: '2.7',
     date: '2026-11-16',
     title: 'Datos a elección, duplas y más gráficas',
     changes: [
@@ -530,7 +549,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.6',
+    version: '0.10.1', formerly: '2.6',
     date: '2026-11-15',
     title: 'División como en el juego',
     changes: [
@@ -539,7 +558,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.5',
+    version: '0.10.0', formerly: '2.5',
     date: '2026-11-15',
     title: 'Datos tal cual EA',
     changes: [
@@ -549,7 +568,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.4',
+    version: '0.9.0', formerly: '2.4',
     date: '2026-11-15',
     title: 'Banca, abandonos e IA',
     changes: [
@@ -561,7 +580,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.3',
+    version: '0.8.1', formerly: '2.3',
     date: '2026-11-15',
     title: 'Comparaciones más finas',
     changes: [
@@ -570,7 +589,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.2',
+    version: '0.8.0', formerly: '2.2',
     date: '2026-11-15',
     title: 'Más gráficas del jugador',
     changes: [
@@ -581,7 +600,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.1',
+    version: '0.7.0', formerly: '2.1',
     date: '2026-11-15',
     title: 'Fotos de los jugadores',
     changes: [
@@ -591,7 +610,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '2.0',
+    version: '0.6.0', formerly: '2.0',
     date: '2026-11-15',
     title: 'Rediseño',
     changes: [
@@ -608,7 +627,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '1.4',
+    version: '0.5.0', formerly: '1.4',
     date: '2026-11-15',
     title: 'Nuevo club y nivel de entrada',
     changes: [
@@ -617,7 +636,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '1.3',
+    version: '0.4.0', formerly: '1.3',
     date: '2026-11-11',
     title: 'Cara a cara',
     changes: [
@@ -627,7 +646,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '1.2',
+    version: '0.3.0', formerly: '1.2',
     date: '2026-11-11',
     title: 'Posición, división y química',
     changes: [
@@ -637,7 +656,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '1.1',
+    version: '0.2.0', formerly: '1.1',
     date: '2026-11-11',
     title: 'Comparaciones justas',
     changes: [
@@ -646,7 +665,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '1.0',
+    version: '0.1.0', formerly: '1.0',
     date: '2026-11-11',
     title: 'Primera versión',
     changes: ['Ranking, partidos y datos del club, capturados automáticamente desde EA.'],

@@ -79,7 +79,7 @@ Recordatorios:
 6. **Cambiar la temporada.** En *Variables*, `SEASON` = `FC28`.
    - Si el club cambia de nombre, actualizar también `EA_CLUB_NAMES`.
 7. **Ejecutar el colector a mano** y revisar el dashboard:
-   - **El selector de club** muestra "FC Aston Huila · FC28" y "FC Aston Huila · FC27". Sin `?club` en el enlace se abre el último usado en ese aparato (v2.50) o, si no hay, el más reciente.
+   - **El selector de club** muestra "FC Aston Huila · FC28" y "FC Aston Huila · FC27". Sin `?club` en el enlace se abre el último usado en ese aparato (v0.48.0, antes v2.50) o, si no hay, el más reciente.
    - **El título** dice "EA SPORTS FC 28", porque sale de la temporada.
    - **Las personas son globales:** las uniones de cuentas del paso A.4 se conservan, y cada temporada se ve por separado con el selector.
 8. **No borrar FC 27.** Es el historial; solo se borró el club de prueba en el paso A.5.

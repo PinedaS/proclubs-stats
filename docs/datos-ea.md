@@ -54,7 +54,7 @@ Trae nombre del jugador, partidos, % de victorias, goles, asistencias, vallas in
 
 Totales históricos por jugador: partidos, goles, asistencias, calificación y MVP.
 
-**Verificado el 2026-11-22:** es la carrera **total del jugador en el juego**, de todos sus clubes, no solo de este. PinedaDS: 56 partidos = 34 en 100 D CILANTRO + 22 en FC Aston Huila; goles 40 = 19 + 21; asistencias 33 = 21 + 12; MVP 12 = 8 + 4. Se muestra desde la v2.34 (vista `v_member_career`, migración 025), con la aclaración de que incluye partidos no capturados.
+**Verificado el 2026-11-22:** es la carrera **total del jugador en el juego**, de todos sus clubes, no solo de este. PinedaDS: 56 partidos = 34 en 100 D CILANTRO + 22 en FC Aston Huila; goles 40 = 19 + 21; asistencias 33 = 21 + 12; MVP 12 = 8 + 4. Se muestra desde la v0.36.0 (antes v2.34) (vista `v_member_career`, migración 025), con la aclaración de que incluye partidos no capturados.
 
 ### `clubs/overallStats`: el club en el tiempo ✅
 
@@ -100,12 +100,12 @@ Mejor resultado por temporada de play-off, con su división y posición final.
 
 **Campos de jugador guardados solo en el JSON crudo (`match_raw`):** `realtimeidle` (posible AFK), `realtimegame`, `vproattr`, `SCORE`, `cleansheetsany` y `vprohackreason`. También se guardan las estadísticas de los **jugadores rivales** y el `aggregate` del partido.
 
-**Hecho (2026-11-16, migración 019 y v2.7):**
+**Hecho (2026-11-16, migración 019 y v0.11.0, antes v2.7):**
 1. Tabla `ea_snapshots`: JSON completo de `clubs/info`, `club/playoffAchievements` y `members/career/stats` (una foto por día), y de cada **rival** (`clubs/overallStats` y su fila del ranking) al capturar el partido. anon no la lee. Lo crudo de nuestro `overallStats`, ranking y `members/stats` ya estaba en `club_snapshots.raw` y `member_snapshots.raw`.
 2. `matches.opponent_division`: división del rival, solo en partidos nuevos de menos de 6 h (como la nuestra). Se muestra en Partidos cuando esté en más de la mitad de los partidos; antes, la columna queda oculta. Con algunos faltantes, lleva la etiqueta "Parcial".
 3. La guía del dashboard ("Cómo leer esto") tiene la sección "Datos guardados que no se muestran".
 
-**Hecho (2026-11-22, migración 025 y v2.34):** vistas de solo lectura `v_member_career`, `v_member_profile` (nacionalidad desde `member_snapshots.raw`), `v_playoff_achievements` (hoy vacía) y `v_opponent_snapshots` (53 fotos de rivales). Exponen solo esas columnas; `ea_snapshots` y `member_snapshots.raw` siguen cerrados para anon (verificado: 401).
+**Hecho (2026-11-22, migración 025 y v0.36.0, antes v2.34):** vistas de solo lectura `v_member_career`, `v_member_profile` (nacionalidad desde `member_snapshots.raw`), `v_playoff_achievements` (hoy vacía) y `v_opponent_snapshots` (53 fotos de rivales). Exponen solo esas columnas; `ea_snapshots` y `member_snapshots.raw` siguen cerrados para anon (verificado: 401).
 
 **Pendiente (opcional):** mostrar las atajadas por tipo y algunos contadores nuevos (pases por distancia, entradas de pie y barridas, tiros dentro y fuera del área).
 
@@ -147,7 +147,7 @@ Mejor resultado por temporada de play-off, con su división y posición final.
 | **164** | "Entradas limpias" (comunidad, README) | **Igual a las entradas ganadas** (como dice el issue #1) | = entradas ganadas oficiales en 168/176; = código 0 en 169/176 |
 | **163** | "Entradas peligrosas" (comunidad, README) | **Una parte de las entradas perdidas**; significado exacto sin confirmar | ≤ código 1 en 175/176; ≤ faltas solo en 133/176 |
 
-Desde la v2.32 ninguno de los dos se muestra ni entra en la fórmula. Siguen en la vista con su nombre viejo (`clean_tackles_exp`, `dangerous_tackles_exp`), porque `create or replace view` no permite renombrar.
+Desde la v0.34.0 (antes v2.32) ninguno de los dos se muestra ni entra en la fórmula. Siguen en la vista con su nombre viejo (`clean_tackles_exp`, `dangerous_tackles_exp`), porque `create or replace view` no permite renombrar.
 
 ### Afirmaciones de la comunidad que nuestros datos NO confirman
 
@@ -159,7 +159,7 @@ Desde la v2.32 ninguno de los dos se muestra ni entra en la fórmula. Siguen en 
 - **Sin poder comprobar** (casi no aparecen en nuestros partidos): 125 goles de cabeza (0 casos), 203/46 penales (6 y 4), 5 bloqueos, 202 atajadas (1 registro de arquero), 179 "debió tirar".
 - **Sin respaldo en ninguna fuente:** ocasiones claras, pases clave, distancia recorrida, el xG que muestra el juego.
 
-### Qué se hizo con cada uno (migración 024 y v2.32)
+### Qué se hizo con cada uno (migración 024 y v0.34.0, antes v2.32)
 
 - **Se muestran** (Ranking → "+ Añadir dato"): goles de afuera*, goles en el área* (goles − goles de afuera), goles al primer toque*, asistencias de córner*, pases hacia adelante %* (de los completados), duelos aéreos en ataque* y en defensa*.
 - **Solo guardados con nombre en la vista** (no se muestran): 1, 123, 125, 203, 46, 157, 151, 96, 99–101, 175, 176, 179, 183, 207, 212, y la dirección de los pases fallidos (33, 35).

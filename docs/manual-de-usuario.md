@@ -41,7 +41,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - **Temporada:** victorias, empates y derrotas, puntos y goles.
 - **Forma:** los últimos 5 resultados y la racha actual.
 - **Captura automática:** hace cuánto fue la última. Se pone amarilla o roja si se atrasa.
-- **Cómo leer esto:** la guía dentro del dashboard. **Novedades:** qué cambió en cada versión.
+- **Cómo leer esto:** la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
 
 ## 3. Filtros (franja de arriba)
 
@@ -235,7 +235,7 @@ Se guarda **todo** lo que da EA, para poder usarlo después:
 - los jugadores de cada rival (su ficha de club sí se muestra en Partidos);
 - la ficha del club.
 
-Desde la v2.34 se muestran la carrera de cada miembro, el perfil del Pro, los logros de play-off y la ficha de cada rival.
+Desde la v0.36.0 (antes v2.34) se muestran la carrera de cada miembro, el perfil del Pro, los logros de play-off y la ficha de cada rival.
 
 EA **no** da:
 - goles de penal (solo penales cometidos);
@@ -246,7 +246,7 @@ EA **no** da:
 
 ## 6. El mejor jugador
 
-Desde la v2.10 hay una fórmula **experimental**, en la pestaña "Mejor jugador" (ver arriba). Es transparente y no castiga a quien rota de posición ni a quien juega de portero. También se guarda, para poder afinarla después:
+Desde la v0.14.0 (antes v2.10) hay una fórmula **experimental**, en la pestaña "Mejor jugador" (ver arriba). Es transparente y no castiga a quien rota de posición ni a quien juega de portero. También se guarda, para poder afinarla después:
 - la posición y el arquetipo de cada partido;
 - la división de cada partido;
 - el nivel del rival;

@@ -11,7 +11,7 @@
 - [ ] La CI está en verde (incluida la "Revisión de código").
 - [ ] Probé el dashboard en local con los dos clubes (si toqué `dashboard/`).
 - [ ] Revisé el celular a 375 px: nada desborda (si toqué `dashboard/`).
-- [ ] Agregué la entrada de Novedades en `dashboard/changelog.js` (si hay un cambio visible).
+- [ ] Agregué la entrada de Novedades en `dashboard/changelog.js` con la versión siguiente según SemVer: MENOR para funciones o cambios de la fórmula, PARCHE para arreglos (si hay un cambio visible).
 - [ ] Ningún texto del dashboard nombra a otro club ni a sus jugadores.
 - [ ] Los datos experimentales llevan `*`.
 - [ ] Sin claves, `.env`, respaldos sin cifrar ni datos de terceros.

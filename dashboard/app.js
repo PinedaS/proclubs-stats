@@ -5026,12 +5026,13 @@ function renderChangelog() {
   // aquí se reconoce el commit por su forma (hexadecimal), no comparando con el marcador.
   const commit = new URL(import.meta.url).searchParams.get('v');
   $('#changelog-body').replaceChildren(...[
-    el('p', { class: 'beta-note' }, el('span', { class: 'beta-tag' }, 'Beta'), ' Las pestañas, gráficas y cálculos todavía cambian y pueden moverse o desaparecer. Los datos de EA no: se guardan completos y tal cual, y no se pierden con estos cambios.'),
+    el('p', { class: 'beta-note' }, el('span', { class: 'beta-tag' }, 'Beta'), ' Las pestañas, gráficas y cálculos todavía cambian y pueden moverse o desaparecer. Los datos de EA no: se guardan completos y tal cual, y no se pierden con estos cambios. Por eso las versiones empiezan con 0; la 1.0 será la primera estable.'),
     ...CHANGELOG.map((v, i) => el('details', { class: 'release', open: i === 0 },
       el('summary', {},
         el('span', { class: 'release-version' }, `v${v.version}`),
         el('span', { class: 'release-title' }, v.title),
-        el('span', { class: 'muted small' }, fmtDate(`${v.date}T12:00:00`, false))),
+        // Versionado semántico desde el 2026-12-01: el número de antes queda a la vista.
+        el('span', { class: 'muted small' }, fmtDate(`${v.date}T12:00:00`, false), v.formerly ? ` · antes v${v.formerly}` : '')),
       el('ul', {}, v.changes.map((c) => el('li', {}, c))))),
     commit && /^[0-9a-f]{7,40}$/.test(commit) ? el('p', { class: 'muted small' }, `Publicación ${commit}`) : null,
   ].filter(Boolean));

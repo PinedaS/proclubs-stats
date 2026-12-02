@@ -216,7 +216,7 @@ Todas reciben los mismos filtros: tipos de partido, fechas, club y excluir aband
 | `v_member_latest`, `v_reconciliation` | Última foto de members/stats y conciliación EA vs. capturado. |
 | `dispatch_status()` | Estado del disparo desde Supabase (sin exponer el token). |
 
-`pair_stats` y `with_without_stats` siguen en la base, pero desde la v2.7 la pestaña Compañeros (antes "Duplas") se calcula en el navegador a partir de `v_player_match_stats`.
+`pair_stats` y `with_without_stats` siguen en la base, pero desde la v0.11.0 (antes v2.7) la pestaña Compañeros (antes "Duplas") se calcula en el navegador a partir de `v_player_match_stats`.
 
 ## 4. Seguridad
 
@@ -274,7 +274,7 @@ flowchart LR
 - **Datos parciales:** `coverage()` mide en cuántos partidos existe un dato. Por debajo del 50 % la columna no se muestra; si falta en algunos, lleva la etiqueta "Parcial".
 - **Gráficas:** SVG o HTML propios, sin librerías. Usan un color por serie; para dos series, el par azul y naranja validado para daltonismo (`--pa`, `--pb`). Siempre llevan texto o leyenda además del color.
 - **Caché:** `pages.yml` reemplaza `__V__` por el commit en cada publicación, para no mezclar archivos viejos y nuevos.
-- **Versiones:** al publicar un cambio visible, agregar una entrada arriba en `changelog.js`, con la fecha de Colombia.
+- **Versiones:** versionado semántico (`0.y.z` en beta; ver `CONTRIBUTING.md`). Al publicar un cambio visible, agregar una entrada arriba en `changelog.js`, con la fecha de Colombia, y la etiqueta de git `vX.Y.Z`.
 
 ## 6. Workflows de GitHub Actions
 
