@@ -64,6 +64,7 @@
       <button type="button" class="tab" data-view="pairs" aria-pressed="false">Compañeros</button>
       <button type="button" class="tab" data-view="matches" aria-pressed="false">Partidos</button>
       <button type="button" class="tab" data-view="club" aria-pressed="false">Club</button>
+      <button type="button" class="tab" data-view="findings" aria-pressed="false">Hallazgos <span class="tab-tag">exp.</span></button>
     </div>
   </nav>
 
@@ -363,6 +364,10 @@
       </div>
     </section>
 
+    <section id="view-findings" class="view" hidden>
+      <div class="card"><div class="card-head"><h2>Hallazgos <span class="tag tag-exp">Experimental</span></h2><p class="muted small">Lo que dicen nuestros partidos sobre qué nos hace ganar, como equipo y por jugador. Todo se calcula en vivo con los filtros de arriba y cambia con cada partido. Son relaciones, no causas. También sirve para revisar la fórmula del mejor jugador.</p></div></div>
+      <div id="findings" class="find-grid"></div>
+    </section>
     <section id="view-club" class="view" hidden>
       <div class="grid-2">
         <div class="card"><div class="card-head"><h2>Temporada actual</h2></div><div id="club-season-card"></div></div>
