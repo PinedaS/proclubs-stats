@@ -248,6 +248,13 @@
         </div>
         <div class="table-wrap"><table id="positions-table" class="data"></table></div>
       </div>
+      <div class="card table-card" id="rotation-card">
+        <div class="card-head">
+          <h2>Quién rota de posición</h2>
+          <p class="muted small">Cuántos partidos jugó cada uno fuera de su posición principal (la de más minutos) y si en esos partidos un compañero estaba ocupando la suya, o sea, si se movió para acomodar al equipo. Rotar no es bueno ni malo. En nuestros partidos, fuera de su posición principal la calificación de EA baja en promedio medio punto; la fórmula del mejor jugador descuenta esa baja para no castigar a quien rota. Con los filtros de arriba; partidos de 30+ minutos sin abandonos.</p>
+        </div>
+        <div class="table-wrap"><table id="rotation-table" class="data"></table></div>
+      </div>
     </section>
 
     <section id="view-h2h" class="view" hidden>
@@ -385,7 +392,7 @@
       <p>Cada gráfica tiene un botón para ocultarla o mostrarla, y en "Vista" puedes apagar todas a la vez; se recuerda en este navegador. El dashboard también se puede instalar como app: en Chrome, menú ⋮ → "Instalar app" (o "Agregar a la pantalla principal"). Siempre muestra la última versión y necesita conexión.</p>
 
       <h3>Mejor jugador (experimental)</h3>
-      <p>Un puntaje de 0 a 100 con 9 criterios (pesos relativos; suman 105 y cada uno vale su peso ÷ 105): calificación frente a su posición (25), ataque y defensa frente a su posición (30 entre los dos, repartido según su arquetipo: ofensivo 20/10, equilibrado 15/15, defensivo 10/20), pase frente a su posición (10), cuida el balón* (10, pérdidas por cada vez que tiene el balón frente a su posición: conducir mucho no resta, solo perderla), impacto en el equipo (10), MVP (10), juego limpio (5) y ubicación* (5, su % de veces en posición, tal cual). La regularidad se quitó el 25/11/2026: los datos mostraron que era ruido. Casi todo se compara con el promedio de los demás en su posición (la general que da EA: delantero, medio, defensa o arquero), cada partido vale más si fue en una división más alta o contra un rival más difícil, y con pocos partidos el resultado se acerca al promedio. Para entrar hace falta jugar al menos el 30 % de los partidos del club. La explicación completa está en la misma pestaña.</p>
+      <p>Un puntaje de 0 a 100 con 9 criterios (pesos relativos; suman 110 y cada uno vale su peso ÷ 110): calificación frente a su posición (25), ataque y defensa frente a su posición (30 entre los dos, repartido según su arquetipo: ofensivo 20/10, equilibrado 15/15, defensivo 10/20), pase frente a su posición (10), cuida el balón* (15, pérdidas y "amarra y la pierde*" —⚠ dato sin confirmar— por cada vez que tiene el balón frente a su posición: conducir mucho no resta, solo perderla), impacto en el equipo (10), MVP (10), juego limpio (5) y ubicación* (5, su % de veces en posición, tal cual). La regularidad se quitó el 25/11/2026: los datos mostraron que era ruido. Casi todo se compara con el promedio de los demás en su posición (la general que da EA: delantero, medio, defensa o arquero), cada partido vale más si fue en una división más alta o contra un rival más difícil, y con pocos partidos el resultado se acerca al promedio. Para entrar hace falta jugar al menos el 30 % de los partidos del club. La explicación completa está en la misma pestaña.</p>
 
       <h3>De dónde salen los datos</h3>
       <p>De la web pública de Clubes de EA, que se consulta sola cada 15 minutos. Nadie carga nada a mano. EA solo guarda los <strong>últimos 10 partidos</strong> de cada tipo, por eso hay que capturarlos seguido. Cuentan liga, play-off y amistosos; arriba puedes filtrar por tipo, fechas y un mínimo de partidos.</p>

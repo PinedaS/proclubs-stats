@@ -87,23 +87,29 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - Cada jugador tiene siempre el mismo color en todas las gráficas, con su nombre al lado.
 - En el celular, la tabla se ve como tarjetas con un selector "Ordenar por".
 
+### Quién rota de posición
+
+Al final de "Por posición": por jugador, cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo) y su calificación en su posición y fuera de ella. Rotar no es bueno ni malo; la fórmula del mejor jugador descuenta la baja de calificación que trae rotar.
+
 ### Mejor jugador (experimental)
 
-- **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos suman 105: cada criterio vale su peso ÷ 105 (en la tabla, el % real):
+- **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos suman 110: cada criterio vale su peso ÷ 110 (en la tabla, el % real):
 
   | Criterio | Peso | % real |
   |---|---|---|
-  | Calificación frente a su posición | 25 | 23,8 % |
-  | Ataque frente a su posición | 15 | 14,3 % |
-  | Defensa frente a su posición | 15 | 14,3 % |
-  | Pase frente a su posición | 10 | 9,5 % |
-  | Cuida el balón* | 10 | 9,5 % |
-  | Impacto en el equipo | 10 | 9,5 % |
-  | MVP | 10 | 9,5 % |
-  | Juego limpio | 5 | 4,8 % |
-  | Ubicación* | 5 | 4,8 % |
+  | Calificación frente a su posición | 25 | 22,7 % |
+  | Ataque frente a su posición | 15 | 13,6 % |
+  | Defensa frente a su posición | 15 | 13,6 % |
+  | Pase frente a su posición | 10 | 9,1 % |
+  | Cuida el balón* | 15 | 13,6 % |
+  | Impacto en el equipo | 10 | 9,1 % |
+  | MVP | 10 | 9,1 % |
+  | Juego limpio | 5 | 4,5 % |
+  | Ubicación* | 5 | 4,5 % |
 
-  **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada.
+  **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada. Desde el 02/12/2026 vale 15 (antes 10): un tercio es **"Amarra y la pierde\*"**, las veces que pierde el balón por quedarse con él (código 212 de EA, **⚠ sin confirmar**: con nuestros partidos encaja, pero falta compararlo con el juego).
+
+  **Rotar de posición no se castiga** (desde el 02/12/2026): en nuestros partidos, fuera de su posición principal la calificación de EA baja en promedio medio punto (un 6,5 %). En esos minutos, la calificación se compara con los demás de esa posición descontando esa baja. En ataque también hay una baja, pero todavía no se sabe bien de qué tamaño; en defensa y pase no se ve. Se vuelve a medir en cada revisión de la fórmula.
 
   La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
 
