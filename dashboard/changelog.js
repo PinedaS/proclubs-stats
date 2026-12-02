@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.70.0',
+    date: '2026-12-02',
+    title: 'Mejor jugador: valores en evaluación',
+    changes: [
+      'Mejor jugador → "Valores en evaluación": lo que se revisa en cada revisión periódica de la fórmula, con el valor de hoy y el dato que lo sustenta calculado en vivo. Si los datos ya piden un cambio, se marca con ⚠ y aparece un aviso arriba.',
+      '"Para la fórmula: qué se relaciona con ganar" pasó de Hallazgos a esta sección.',
+      'Texto de Mejor jugador más corto.',
+    ],
+  },
+  {
     version: '0.69.1',
     date: '2026-12-02',
     title: 'Hallazgos y Compañeros más claros; desplegables por tema',
