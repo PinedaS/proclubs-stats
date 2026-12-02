@@ -34,11 +34,12 @@ jobs:
             echo "PR de Dependabot: no necesita tarea."
             exit 0
           fi
-          # Las referencias que GitHub reconoce ("Closes #N", "Closes #N", "Fixes #N"…) a issues de este repo.
+          # Las referencias que GitHub reconoce a issues de este repo. Solo entiende palabras en
+          # inglés (Closes, Fixes, Resolves…): "Cierra #N" no vincula la tarea.
           refs=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json closingIssuesReferences \
             --jq "[.closingIssuesReferences[] | select(.repository.nameWithOwner == \"$GITHUB_REPOSITORY\") | .number] | join(\" \")")
           if [ -z "$refs" ]; then
-            echo "::error::Este PR no cierra ninguna tarea. Escribe \"Closes #N\" en la descripción con la issue del tablero (si no existe, ábrela primero). Ver CONTRIBUTING.md."
+            echo "::error::Este PR no cierra ninguna tarea. Escribe \"Closes #N\" en la descripción con la issue del tablero (en inglés: \"Cierra #N\" no lo reconoce GitHub; si la tarea no existe, ábrela primero). Ver CONTRIBUTING.md."
             exit 1
           fi
           for n in $refs; do
