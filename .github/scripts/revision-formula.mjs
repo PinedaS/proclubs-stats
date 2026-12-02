@@ -52,7 +52,7 @@ Decidido por el dueño el 2026-12-02: no se votan con el equipo; se deciden en e
 - [ ] **Unir las correcciones de humanos y rival en una sola** (contexto conjunto).
 - [ ] **Factor de nivel (media del Pro), apagado:** medir con el paso de las semanas como control.
 - [ ] **MVP:** ¿se sostiene que valga más con más humanos en cancha? (es la mejor calificación del partido).
-- [ ] **Ubicación\*** absoluta o frente a la posición; **defensa:** cantidad o eficacia; **conducciones y regates** (farmeo).
+- [ ] **Ubicación\*** (0.66.0: frente a la posición, peso 5): ¿salir de posición sigue sin efecto para el equipo, o ya se ve (como con un medio en CILANTRO)? ¿subir el peso o pesar más el nivel grave? **Defensa:** cantidad o eficacia; **conducciones y regates** (farmeo).
 - [ ] **"Amarra y la pierde\*" (212):** peso dentro de "Cuida el balón" y si ya se confirmó con el juego.
 - [ ] **Disponibilidad** (jugar con pocos humanos): hoy no se premia; revisar si los datos dicen otra cosa.
 - [ ] **Respetar la posición:** ¿al equipo le va mejor (puntos, goles a favor y en contra) cuando cada uno no sale de su posición? Medir el % fuera de posición* sobre lo normal de su posición (y el "fuera grave"*), por partido y cada jugador contra sí mismo. Si se confirma, proponer un castigo que reste a quien sale (no subir Ubicación*, que sube a todos). 2026-12-02: sin efecto en los puntos; solo baja la calificación de EA.

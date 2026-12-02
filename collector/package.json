@@ -1,6 +1,6 @@
 {
   "name": "proclubs-stats-collector",
-  "version": "0.65.0",
+  "version": "0.66.0",
   "private": true,
   "description": "Colector de partidos de Clubes (EA FC) hacia Supabase",
   "type": "module",
