@@ -219,6 +219,8 @@ export const EXTRA_COUNTERS = [
   'backward_passes_failed_exp', 'sideways_passes_failed_exp', 'bad_passes_exp', 'penalties_taken_exp', 'penalty_goals_exp', 'headed_goals_exp',
   // v2.35: centros (36/37), para el perfil de extremo de la alineación sugerida.
   'crosses_ok_exp', 'crosses_failed_exp',
+  // 0.58.0 (pedido del usuario): código 212, aviso "Use the ball" según la comunidad. SIN CONFIRMAR.
+  'fb_use_the_ball_exp',
 ];
 
 /** Perfil del Pro de cada miembro (nombre, altura, posición favorita, nacionalidad), 025. */

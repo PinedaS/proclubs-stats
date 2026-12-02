@@ -12,6 +12,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.58.0',
+    date: '2026-12-02',
+    title: 'Comparaciones con pocas personas y un dato nuevo sin confirmar',
+    changes: [
+      'Mejor jugador: cada dato se compara con los demás de tu posición. Si ese promedio sale de muy pocas personas, ahora cuenta menos (con una sola persona, la mitad; con dos, dos tercios), para que el buen o mal momento de una sola persona no mueva a los demás. Ningún puesto cambió con los datos de hoy.',
+      '"+ Añadir dato" → "⚠ Amarra y la pierde" (en total, por 90 y por cada 100 toques), con un aviso visible en la tabla. SIN CONFIRMAR: con nuestros partidos encaja con perder el balón por quedarse con él, pero falta compararlo con el juego. No entra en la fórmula.',
+    ],
+  },
+  {
     version: '0.57.0',
     date: '2026-12-02',
     title: 'Mejor jugador: qué tan seguro es el orden',

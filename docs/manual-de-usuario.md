@@ -127,7 +127,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
   | Vallas invictas | 15 % |
 - **Juego limpio:** puntos de sanción por 90 minutos (roja 3, amarilla* 1, penal cometido* 1, falta* 0,25) frente al promedio del equipo. Menos sanciones = más puntos.
 
-- **Contra los demás:** cada uno se compara con los **demás** jugadores de su posición que tienen al menos el 15 % de los partidos del club y 5 partidos, nunca consigo mismo. Si nadie más jugó esa posición, esos minutos no cuentan (si pasa en todas, el criterio queda en 100); si los demás jugaron pocos partidos ahí, la comparación cuenta menos.
+- **Contra los demás:** cada uno se compara con los **demás** jugadores de su posición que tienen al menos el 15 % de los partidos del club y 5 partidos, nunca consigo mismo. Si nadie más jugó esa posición, esos minutos no cuentan (si pasa en todas, el criterio queda en 100); si los demás jugaron pocos partidos ahí, o son pocas personas, la comparación cuenta menos (con una sola persona de referencia cuenta la mitad; con dos, dos tercios), porque el buen o mal momento de una sola persona no debe mover el índice de los demás.
 - **Amistosos:** en esta fórmula, cada amistoso vale la mitad que un partido de liga o de play-off.
 - **Abandonos:** un partido abandonado cuenta según los minutos que duró.
 - **Jugadores en cancha:** la calificación y los datos por 90 minutos se ajustan según cuántos humanos jugaron, porque con menos humanos cada uno toca más el balón.

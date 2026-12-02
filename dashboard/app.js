@@ -525,6 +525,15 @@ const RANKING_COLUMNS = [
   { theme: 'Pase', key: 'pass_attempts', label: 'Pases intentados', kind: 'abs', title: 'Pases intentados (completados + fallados)' },
   { theme: 'Pase', key: 'should_have_passed_exp', label: 'Elige un pase peor*', kind: 'abs', title: 'Avisos del juego de "debió pasar a otro": después de un pase, había un compañero en mejor posición. No mide quedarse con el balón.', exp: true, better: 'low' },
   { theme: 'Pase', key: 'should_have_passed_pct_exp', label: 'Elige un pase peor %*', kind: 'rate', title: 'Avisos de "debió pasar a otro" por cada 100 pases intentados (solo partidos con este dato)', digits: 1, exp: true, better: 'low' },
+  // 0.58.0 (pedido del usuario): código 212, SIN CONFIRMAR y así de visible. Nuestros datos encajan con
+  // "perdió el balón por quedarse con él" (nunca sin una pérdida, ~39 % de las pérdidas, nunca en
+  // arqueros), pero no se ha comparado con el juego. No entra en la fórmula.
+  ...[['fb_use_the_ball_exp', 'abs', '', 'en total'], ['use_the_ball_p90_exp', 'rate', '/90', 'por cada 90 minutos'], ['use_the_ball_touch_exp', 'rate', ' /100 toques', 'por cada 100 veces que tiene el balón (pases completados + conducciones)']].map(([key, kind, suf, how]) => ({
+    theme: 'Pase', key, kind, exp: true, better: 'low', unconfirmed: true, digits: kind === 'rate' ? 2 : undefined,
+    pick: `Amarra y la pierde: pierde el balón por quedarse con él, ${how} (código 212)`,
+    label: `⚠ Amarra y la pierde${suf}* (sin confirmar)`,
+    title: `⚠ SIN CONFIRMAR. Código 212 de EA, que la comunidad identifica como el aviso del juego "Use the ball", ${how}. Con nuestros partidos encaja con "perdió el balón por quedarse con él": nunca aparece sin una pérdida, es cerca del 39 % de las pérdidas y nunca le sale a un arquero. Pero falta compararlo con el juego (contar los avisos "Use the ball" en un video), así que puede significar otra cosa. No entra en la fórmula.`,
+  })),
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
   // v2.32: sin "Entradas limpias*" (164 = entradas ganadas) ni "Entradas peligrosas*" (163 =
@@ -610,6 +619,13 @@ function addExtraCounters(rows, timeline) {
       s.should_have_passed_exp = (s.should_have_passed_exp ?? 0) + Number(t.should_have_passed_exp);
       s.shp_attempts = (s.shp_attempts ?? 0) + Number(t.pass_attempts ?? 0);
     }
+    // 0.58.0: código 212 (sin confirmar), con los segundos y los toques (pases completados +
+    // conducciones) de esos mismos partidos.
+    if (t.fb_use_the_ball_exp != null && t.carries_exp != null) {
+      s.ub_sec = (s.ub_sec ?? 0) + Number(t.seconds_played ?? 0);
+      s.ub_touches = (s.ub_touches ?? 0) + Number(t.passes_made ?? 0) + Number(t.carries_exp);
+      s.ub_n = (s.ub_n ?? 0) + Number(t.fb_use_the_ball_exp);
+    }
   }
   const add = (a, b) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
   const pct = (ok, ko) => (ok == null || ok + (ko ?? 0) === 0 ? null : Math.round((1000 * ok) / (ok + (ko ?? 0))) / 10);
@@ -631,6 +647,8 @@ function addExtraCounters(rows, timeline) {
       sideways_pass_pct_exp: pct(s.sideways_passes_ok_exp, s.sideways_passes_failed_exp),
       carries_exp_p90: s.carries_exp == null || !s.carries_sec ? null : (5400 * s.carries_exp) / s.carries_sec,
       should_have_passed_pct_exp: s.should_have_passed_exp == null || !s.shp_attempts ? null : (100 * s.should_have_passed_exp) / s.shp_attempts,
+      use_the_ball_p90_exp: s.ub_n == null || !s.ub_sec ? null : (5400 * s.ub_n) / s.ub_sec,
+      use_the_ball_touch_exp: s.ub_n == null || !s.ub_touches ? null : (100 * s.ub_n) / s.ub_touches,
     };
   });
 }
@@ -656,7 +674,7 @@ const passesKinds = (c) => {
 function visibleColumns() {
   return RANKING_COLUMNS.filter((c) => c.kind === 'base' || ((c.important || isAdded(c)) && passesKinds(c)));
 }
-const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
+const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', c.unconfirmed ? 'unconfirmed' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
 
 function setAddedCols(keys) {
   state.addedCols = [...new Set(keys)].filter((k) => RANKING_COLUMNS.some((c) => c.key === k));
@@ -681,9 +699,9 @@ function renderColumnPicker() {
     rest.length ? null : el('p', { class: 'muted small' }, 'No hay más datos para agregar con los filtros de "Datos" actuales.'),
     ...themes.map((t) => el('div', { class: 'picker-group' }, el('p', { class: 'picker-title' }, t),
       rest.filter((c) => c.theme === t).map((c) => el('button', {
-        type: 'button', class: `picker-item${c.exp ? ' exp' : ''}`, title: c.exp ? `${c.title.replace(/\.$/, '')}. ${EXP_NOTE}.` : c.title,
+        type: 'button', class: `picker-item${c.exp ? ' exp' : ''}${c.unconfirmed ? ' unconfirmed' : ''}`, title: c.exp ? `${c.title.replace(/\.$/, '')}. ${EXP_NOTE}.` : c.title,
         onclick: () => setAddedCols([...state.addedCols, c.key]),
-      }, el('span', {}, `+ ${c.title}`), el('span', { class: 'picker-tags' }, c.kind === 'abs' ? 'Total' : 'Proporción', c.exp ? ' · Experimental' : ' · Oficial'))))),
+      }, el('span', {}, `+ ${c.pick ?? c.title}`), el('span', { class: 'picker-tags' }, c.kind === 'abs' ? 'Total' : 'Proporción', c.exp ? ' · Experimental' : ' · Oficial', c.unconfirmed ? el('strong', { class: 'warn-tag' }, ' · ⚠ SIN CONFIRMAR') : null))))),
     state.addedCols.length ? el('button', { type: 'button', class: 'link-btn', onclick: () => setAddedCols([]) }, 'Quitar todo lo agregado') : null].filter(Boolean));
 }
 
@@ -853,6 +871,15 @@ function renderRanking() {
     : [emptyRow(columns.length + 1)];
   // La columna "#" va primero y es la fija; el nombre queda justo después.
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
+  // 0.58.0: si hay un dato SIN CONFIRMAR en la tabla (o se ordena por él en el celular), un aviso
+  // visible arriba: el tooltip del encabezado no existe en el celular.
+  document.getElementById('unconfirmed-note')?.remove();
+  const unconf = columns.filter((c) => c.unconfirmed);
+  if (unconf.length) {
+    table.closest('.table-wrap, .card')?.before(el('p', { id: 'unconfirmed-note', class: 'unconfirmed-note', role: 'note' },
+      el('strong', {}, '⚠ Sin confirmar: '),
+      '"Amarra y la pierde" es el código 212 de EA, que la comunidad llama aviso "Use the ball". Con nuestros partidos encaja con perder el balón por quedarse con él (nunca aparece sin una pérdida y nunca le sale a un arquero), pero todavía no se ha comparado con el juego: puede significar otra cosa. No entra en la fórmula.'));
+  }
 
   // Gráficas del ranking (se dibujan al ancho real; ocultas no tienen ancho).
   if (state.view === 'ranking') { renderScatter(rows); renderHeatmap(rows); renderRace(rows); }
@@ -4241,7 +4268,7 @@ const LEVEL_FACTOR_ON = false;
 // que se ve al pasar el cursor (title).
 const BEST_COLS = [
   ['Criterio', 'Qué se mide. Los datos pequeños de abajo son los que forman el criterio, cada uno con su índice (100 = promedio de los demás en su posición). Los marcados con * son experimentales.'],
-  ['Índice', 'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí, la comparación pesa menos). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación es su % en posición, tal cual, y no se corrige. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.'],
+  ['Índice', 'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí o son pocas personas, la comparación pesa menos: con una sola persona de referencia, la mitad). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación es su % en posición, tal cual, y no se corrige. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.'],
   ['Con corrección', `El índice acercado a 100 según cuántos partidos jugó, para que pocos partidos no den un número extremo por suerte: 100 + (índice − 100) × PJ / (PJ + ${BEST_SHRINK_K}), donde un amistoso cuenta como medio partido. En Impacto, PJ es el menor entre partidos con él y sin él. Con muchos partidos casi no cambia.`],
   ['Nota', `El índice corregido pasado a una nota de 0 a 100: 50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea. 50 = promedio; se recorta a 0 y 100. En Ubicación, la nota es el % tal cual.`],
   ['Peso', 'Cuánto vale este criterio en el puntaje final. Son fijos, salvo ataque y defensa (30 % entre los dos), que se reparten según la familia de su arquetipo: ofensivo 20/10, equilibrado 15/15, defensivo 10/20.'],
@@ -4369,7 +4396,8 @@ function roleIndex(rows, all, spec, peers = all) {
   // v2.21: el promedio de la posición sale solo de los jugadores del ranking (peers).
   for (const t of peers) {
     if (!valid(t) || !t.position || t.person_id === self) continue;
-    const b = base.get(t.position) ?? { num: 0, den: 0, n: 0 };
+    const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Set() };
+    b.people.add(t.person_id);
     const mw = t._mw ?? 1; // v2.17: amistoso = ½
     // v2.40 (corrección de un error): el promedio de los demás se ajusta por la dificultad
     // y el nivel igual que los partidos del jugador. Antes solo se ajustaban los del
@@ -4396,7 +4424,7 @@ function roleIndex(rows, all, spec, peers = all) {
     if (spec.low) r = mv === 0 ? (bv === 0 ? 1 : 2.5) : bv / mv;
     else r = bv === 0 ? (mv === 0 ? 1 : 2.5) : mv / bv;
     r = Math.min(2.5, Math.max(0.25, r));
-    acc += m.sec * (1 + (r - 1) * peerTrust(b.n)); w += m.sec;
+    acc += m.sec * (1 + (r - 1) * peerTrust(b.n, b.people.size)); w += m.sec;
   }
   return w ? 100 * (acc / w) : null;
 }
@@ -4437,9 +4465,17 @@ function teamSizeFactors(all, spec, valid) {
   return (t) => f.get(Number(t.team_size) || 0) ?? 1;
 }
 
-/** Confianza en el promedio de los demás en una posición: partidos de ellos ÷ (partidos + 5). */
-function peerTrust(peerMatches) {
-  return peerMatches > 0 ? peerMatches / (peerMatches + BEST_SHRINK_K) : 0;
+/**
+ * Confianza en el promedio de los demás en una posición: partidos de ellos ÷ (partidos + 5).
+ * 0.58.0 (aprobado por el usuario en la revisión de los 50 partidos): además × personas ÷
+ * (personas + 1). Si el promedio sale de una sola persona, su buen o mal momento movía el
+ * índice de los demás: con 1 persona la comparación cuenta la mitad, con 2 dos tercios…
+ * Simulado antes con datos reales: ningún puesto cambió.
+ */
+const BEST_PEER_PEOPLE_K = 1;
+function peerTrust(peerMatches, peerPeople) {
+  if (!(peerMatches > 0) || !(peerPeople > 0)) return 0;
+  return (peerMatches / (peerMatches + BEST_SHRINK_K)) * (peerPeople / (peerPeople + BEST_PEER_PEOPLE_K));
 }
 
 /** Índice compuesto de un criterio: promedio ponderado de sus datos (los que faltan se omiten). */
@@ -4510,7 +4546,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
   for (const t of peerRows) {
     if (t.rating == null || !t.position) continue;
     // v2.40: el promedio se ajusta igual que el jugador (calificación × dificultad y nivel).
-    const e = posAvg.get(t.position) ?? { s: 0, n: 0 }; e.s += t._mw * t._rat * t._d; e.n += t._mw; posAvg.set(t.position, e);
+    const e = posAvg.get(t.position) ?? { s: 0, n: 0, people: new Set() }; e.people.add(t.person_id); e.s += t._mw * t._rat * t._d; e.n += t._mw; posAvg.set(t.position, e);
   }
   for (const p of people) {
     const mine = byPerson.get(p.person_id) ?? [];
@@ -4528,7 +4564,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
       if (peerN <= 1e-9) continue; // nadie más jugó esa posición: no cuenta
       const r = (t._rat * t._d) / ((pa.s - o.s) / peerN);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
-      num += w * (1 + (r - 1) * peerTrust(peerN)); den += w;
+      num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0))); den += w;
     }
     const o = out.get(p.person_id);
     o.rating = den ? 100 * (num / den) : null;

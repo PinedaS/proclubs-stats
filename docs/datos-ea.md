@@ -162,7 +162,8 @@ Desde la v0.34.0 (antes v2.32) ninguno de los dos se muestra ni entra en la fór
 ### Qué se hizo con cada uno (migración 024 y v0.34.0, antes v2.32)
 
 - **Se muestran** (Ranking → "+ Añadir dato"): goles de afuera*, goles en el área* (goles − goles de afuera), goles al primer toque*, asistencias de córner*, pases hacia adelante %* (de los completados), duelos aéreos en ataque* y en defensa*.
-- **Solo guardados con nombre en la vista** (no se muestran): 1, 123, 125, 203, 46, 157, 151, 96, 99–101, 175, 176, 179, 183, 207, 212, y la dirección de los pases fallidos (33, 35).
+- **212 ("Use the ball" según la comunidad), en "+ Añadir dato" desde la v0.58.0, marcado SIN CONFIRMAR:** con 324 registros encaja con "perdió el balón por quedarse con él": nunca aparece sin una pérdida (12/12 registros sin pérdidas tienen 0), es ≤ pérdidas en 320/324 (≈ 39 % de las pérdidas), ≤ conducciones en 323/324, se relaciona con las pérdidas (r 0,65 dentro de cada persona) y no con los pases fallados (0,12), nunca en arqueros, y con más 212 el equipo recibe más goles (+0,18 ± 0,06 por cada uno de más por 90). Falta compararlo con el juego (contar los avisos "Use the ball" en un video).
+- **Solo guardados con nombre en la vista** (no se muestran): 1, 123, 125, 203, 46, 157, 151, 96, 99–101, 175, 176, 179, 183, 207, y la dirección de los pases fallidos (33, 35).
 - **Todo** sigue además en `player_match_stats.event_counts` y en el JSON crudo, así que si la comunidad confirma algo después se puede calcular para todos los partidos ya guardados.
 
 ## 3. Lo que EA no expone (✅ verificado)
