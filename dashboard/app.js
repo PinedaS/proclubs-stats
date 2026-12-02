@@ -5287,6 +5287,7 @@ async function renderBest() {
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
   $('#best-weights').replaceChildren(...BEST_CRITERIA.map((c) => el('tr', {}, el('td', { class: 'left' }, c.label), el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)), el('td', { class: 'left muted small wrap' }, c.help))));
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
+  renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
   $('#best-min').textContent = `${min} partidos (30 % de los ${clubMatches} del club con los filtros actuales)`;
   if (!rows.length) {
     box.replaceChildren(el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, `Nadie tiene todavía el mínimo de ${min} partidos (30 % de los ${clubMatches} del club con estos filtros).`));
@@ -5846,7 +5847,8 @@ function findGames() {
 function renderFindings() {
   const box = $('#findings');
   if (!box) return;
-  box.replaceChildren(...[findDecide(), findWhenMore(), findCombos(), findTrends(), findFormula()].filter(Boolean));
+  // 0.70.0: "Para la fórmula" se movió a Mejor jugador → Valores en evaluación.
+  box.replaceChildren(...[findDecide(), findWhenMore(), findCombos(), findTrends()].filter(Boolean));
 }
 
 /** 1. Qué decide nuestros partidos. */
@@ -5983,4 +5985,120 @@ function findFormula() {
       return el('div', { class: `find-row${clear ? '' : ' muted'}` }, el('div', { class: 'fr-label' }, r.label, clear ? el('span', { class: 'badge find-clear' }, 'claro') : null),
         el('div', { class: 'fr-divwrap' }, el('div', { class: 'fr-div' }, el('i', { style: `left:${50 + Math.min(0, r.b) / max * 50}%;width:${Math.abs(r.b) / max * 50}%;background:${r.b >= 0 ? 'var(--good)' : 'var(--loss)'}` })), el('span', { class: 'fr-val' }, `${r.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(r.b), 2)} ± ${fmtNum(r.se, 2)} pts`))); })),
     el('p', { class: 'muted small' }, 'Verde: va con más puntos; rojo: con menos. Atenuado = sin efecto claro todavía. * = experimental.'));
+}
+
+// ===========================================================================
+// 0.70.0 (pedido del usuario): "Valores en evaluación" en Mejor jugador. Cada tema de la revisión
+// periódica con su valor actual (parámetro decidido), el dato que lo sustenta (calculado en vivo con
+// los partidos del club y los filtros) y una alerta si los datos ya piden revisarlo. Nada medido se
+// escribe a mano: si cambia un partido, cambia lo que se ve.
+// ===========================================================================
+const EVAL_MIN_ROWS = 20;   // registros mínimos para medir algo
+const EVAL_CLEAR = 2;       // "claro" = el efecto pasa de 2 errores típicos
+const evalSign = (v, d = 2) => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), d)}`;
+function evalFit(data, controls = ['sk', 'own']) {
+  if (data.length < EVAL_MIN_ROWS) return null;
+  const f = olsFE(data, 'y', ['x', ...controls], (r) => r.g);
+  return f && f.se > 0 ? { b: f.b, se: f.se, n: f.n, clear: Math.abs(f.b) >= EVAL_CLEAR * f.se } : null;
+}
+/** Registros jugador-partido de campo, 30+ min, sin abandonos, con nivel del rival. */
+const evalPlayerRows = () => (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+/** Un registro por partido: nuestros humanos de campo y los tiros rivales desde el área. */
+function evalMatches() {
+  const oppBox = new Map();
+  for (const o of state.oppPlayers ?? []) oppBox.set(o.played_at, (oppBox.get(o.played_at) ?? 0) + Number(o.box_shots_on_exp ?? 0) + Number(o.box_shots_off_exp ?? 0));
+  const by = new Map();
+  for (const t of state.timeline ?? []) {
+    if (t.incomplete || !(Number(t.seconds_played) > 0)) continue;
+    const g = by.get(t.match_id) ?? { at: t.played_at, outcome: t.outcome, ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), rows: [] };
+    g.rows.push(t); by.set(t.match_id, g);
+  }
+  return [...by.values()].filter((g) => Number.isFinite(g.sk)).map((g) => ({ ...g, pts: POINTS_OF[g.outcome] ?? 0, box: oppBox.get(g.at) ?? null, field: g.rows.filter((t) => t.position !== 'goalkeeper') }));
+}
+/** Efecto de +1 desviación típica de un dato en los puntos, cada jugador contra sí mismo. */
+function evalPerSd(f, y = (t) => POINTS_OF[t.outcome] ?? 0) {
+  const rows = evalPlayerRows().map((t) => ({ x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id })).filter((r) => r.x != null && Number.isFinite(r.x));
+  if (rows.length < EVAL_MIN_ROWS) return null;
+  const m = rows.reduce((a, r) => a + r.x, 0) / rows.length, sd = Math.sqrt(rows.reduce((a, r) => a + (r.x - m) ** 2, 0) / (rows.length - 1));
+  const f2 = evalFit(rows);
+  return f2 ? { ...f2, b: f2.b * sd, se: f2.se * sd } : null;
+}
+const p90of = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+function evalItems() {
+  const items = [];
+  const ev = (label, fit, unit) => ({ label, fit, unit });
+  const matches = evalMatches();
+  const mrow = (x, y) => matches.map((g) => ({ x: x(g), y: y(g), sk: g.sk / 100, own: g.rows.length, g: 0 })).filter((r) => r.x != null && Number.isFinite(r.x) && r.y != null);
+  const tackPct = (g) => { const a = g.field.reduce((s, t) => s + Number(t.tackle_attempts ?? 0), 0); return a >= 3 ? (100 * g.field.reduce((s, t) => s + Number(t.tackles_made ?? 0), 0)) / a / 10 : null; };
+  const defVol = (g) => { const sec = g.field.reduce((s, t) => s + Number(t.seconds_played), 0); return sec ? (g.field.reduce((s, t) => s + Number(t.tackle_attempts ?? 0) + Number(t.interceptions_exp ?? 0), 0) * 5400) / sec : null; };
+
+  // 1. Defensa: eficacia o cantidad.
+  const dEffPts = evalFit(mrow(tackPct, (g) => g.pts)), dEffBox = evalFit(mrow(tackPct, (g) => g.box)), dVolPts = evalFit(mrow(defVol, (g) => g.pts)), dVolGa = evalFit(mrow(defVol, (g) => g.ga));
+  let alert = null;
+  if ((dVolPts?.clear && dVolPts.b > 0) || (dVolGa?.clear && dVolGa.b < 0)) alert = 'La cantidad de acciones defensivas ya se relaciona con los resultados: revisar si vuelve a pesar más.';
+  else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar subir la eficacia a 60.';
+  items.push({ title: 'Defensa: eficacia o cantidad', current: '% de entradas ganadas 45 · cantidad 45 (de 90)', since: '0.68.0', alert, evidence: [
+    ev('+10 puntos de % de entradas ganadas → puntos', dEffPts, 'pts'), ev('+10 puntos de % de entradas ganadas → tiros rivales desde el área', dEffBox, 'tiros'),
+    ev('+1 acción defensiva por humano/90 → puntos', dVolPts, 'pts'), ev('+1 acción defensiva por humano/90 → goles recibidos', dVolGa, 'goles')] });
+
+  // 2. Ataque: terminar o conducir (efecto de una desviación típica en los puntos).
+  const A = [['Tiros por 90', p90of('shots'), 15], ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null), 15], ['Regates* por 90', p90of('dribbles_exp'), 5], ['Rival superado* por 90', p90of('beats_exp'), 5], ['Conducciones* por 90', p90of('carries_exp'), 5], ['Faltas recibidas* por 90', p90of('fouls_won_exp'), 5]];
+  const aFits = A.map(([l, f, w]) => ({ l, w, fit: evalPerSd(f) }));
+  const rising = aFits.filter((x) => x.w <= 5 && x.fit?.clear && x.fit.b > 0).map((x) => x.l);
+  // "Ya no se relaciona" solo si el efecto es claramente débil (menor que su margen), para que la alerta no parpadee en el borde.
+  const falling = aFits.filter((x) => x.w >= 15 && x.fit && Math.abs(x.fit.b) < x.fit.se).map((x) => x.l);
+  items.push({ title: 'Ataque: terminar o conducir', current: 'tiros 15 · conversión 15 · regates 5 · rival superado 5 · conducciones 5 · faltas recibidas 5 (de 100)', since: '0.69.0',
+    alert: rising.length ? `${rising.join(', ')} ya se relaciona con sumar puntos: evaluar subirlo.` : falling.length ? `${falling.join(', ')} ya no muestra una relación clara con los puntos: revisar su peso.` : null,
+    evidence: aFits.map((x) => ev(`${x.l} (+1 desviación típica) → puntos`, x.fit, 'pts')) });
+
+  // 3. Humanos en cancha.
+  const hRating = evalFit(evalPlayerRows().map((t) => ({ x: Number(t.team_size) || 0, y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100, own: 0, g: t.person_id })), ['sk']);
+  const hPts = evalFit(matches.map((g) => ({ x: g.rows.length, y: g.pts, sk: g.sk / 100, own: 0, g: 0 })), ['sk']);
+  items.push({ title: 'Jugadores en cancha', current: 'la calificación y los datos por 90 se ajustan por los humanos de cada partido', since: '0.21',
+    alert: hPts?.clear ? 'Jugar con más o menos humanos ya cambia claramente el resultado: revisar la corrección.' : hRating && Math.abs(hRating.b) < hRating.se ? 'La calificación ya no sube claramente con menos humanos: revisar si la corrección sigue haciendo falta.' : null,
+    evidence: [ev('+1 humano propio → calificación de cada jugador', hRating, 'de calificación'), ev('+1 humano propio → puntos del equipo', hPts, 'pts')] });
+
+  // 4. Ubicación.
+  const oop = (t) => { const a = Number(t.in_position_exp ?? NaN), b = Number(t.out_of_position_exp ?? 0); return a + b > 0 ? (100 * b) / (a + b) / 10 : null; };
+  const pl = (f, y) => evalPlayerRows().map((t) => ({ x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id })).filter((r) => r.x != null && Number.isFinite(r.x));
+  const uGa = evalFit(pl(oop, (t) => Number(t.goals_against))), uPts = evalFit(pl(oop, (t) => POINTS_OF[t.outcome] ?? 0));
+  items.push({ title: 'Ubicación: salir de posición', current: 'peso 5, frente a los demás de la posición', since: '0.66.0',
+    alert: (uGa?.clear && uGa.b > 0) || (uPts?.clear && uPts.b < 0) ? 'Salir de posición ya se relaciona claramente con peores resultados: evaluar subir su peso.' : null,
+    evidence: [ev('+10 puntos de % fuera de posición → goles recibidos', uGa, 'goles'), ev('+10 puntos de % fuera de posición → puntos', uPts, 'pts')] });
+
+  // 5. Tarjetas.
+  const cards = (g) => g.field.reduce((s, t) => s + Number(t.yellow_cards_exp ?? 0) + 3 * Number(t.red_cards ?? 0), 0);
+  const cPts = evalFit(mrow(cards, (g) => g.pts)), cGa = evalFit(mrow(cards, (g) => g.ga));
+  items.push({ title: 'Tarjetas y faltas', current: 'Juego limpio, peso 5', since: '0.18',
+    alert: (cPts?.clear && cPts.b < 0) || (cGa?.clear && cGa.b > 0) ? 'Las tarjetas ya se relacionan claramente con peores resultados: evaluar que cada tarjeta reste.' : null,
+    evidence: [ev('+1 tarjeta del equipo (roja = 3) → puntos', cPts, 'pts'), ev('+1 tarjeta del equipo (roja = 3) → goles recibidos', cGa, 'goles')] });
+
+  // 6. Media del Pro (factor de nivel, apagado), con el paso de las semanas como control.
+  const t0 = Math.min(...(state.timeline ?? []).map((t) => Date.parse(t.played_at)).filter(Number.isFinite));
+  const lvl = evalFit(evalPlayerRows().filter((t) => t.pro_overall != null).map((t) => ({ x: Number(t.pro_overall), y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, wk: (Date.parse(t.played_at) - t0) / 6048e5, g: t.person_id })), ['sk', 'own', 'wk']);
+  items.push({ title: 'Media del Pro (factor de nivel)', current: LEVEL_FACTOR_ON ? 'encendido' : 'apagado', since: '0.52',
+    alert: !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media más alta ya se relaciona claramente con mejor calificación: evaluar encender el factor.' : null,
+    evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')] });
+  return items;
+}
+
+function renderBestEval() {
+  const box = $('#best-eval');
+  if (!box) return;
+  const items = evalItems();
+  const alerts = items.filter((i) => i.alert).length;
+  const fitText = (e) => (e.fit ? `${evalSign(e.fit.b)} ± ${fmtNum(e.fit.se, 2)} ${e.unit}` : 'sin datos suficientes');
+  box.replaceChildren(
+    el('div', { class: 'card' },
+      el('div', { class: 'card-head' }, el('h2', {}, 'Valores en evaluación'),
+        el('p', { class: 'muted small' }, 'Lo que se revisa en cada revisión periódica, con su sustento en vivo. Si los datos ya piden un cambio, aparece una alerta. Nada cambia sin aprobación.')),
+      el('div', { class: 'eval-list' }, items.map((i) => el('div', { class: `eval-item${i.alert ? ' eval-alert' : ''}` },
+        el('div', { class: 'eval-head' }, el('strong', {}, i.title), el('span', { class: 'muted small' }, ` · hoy: ${i.current}`)),
+        i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : el('p', { class: 'eval-ok muted small' }, '✓ Los datos no piden cambios por ahora.'),
+        el('ul', { class: 'eval-ev small' }, i.evidence.map((e) => el('li', { class: e.fit?.clear ? null : 'muted' }, `${e.label}: `, el('strong', {}, fitText(e)), e.fit?.clear ? el('span', { class: 'badge find-clear' }, 'claro') : null)))))),
+      el('details', { class: 'small muted eval-how' }, el('summary', {}, '¿Cómo se calcula?'),
+        el('p', {}, 'Cada jugador comparado consigo mismo (o el equipo partido a partido), contra rivales de nivel parecido y con los mismos humanos. "Claro" = el efecto pasa de dos veces su margen de error. Son relaciones, no causas. * = experimental.'))),
+    findFormula());
+  const flag = $('#best-eval-alert');
+  if (flag) flag.replaceChildren(alerts ? el('a', { class: 'eval-flag', href: '#best-eval' }, `⚠ ${alerts} valor${alerts === 1 ? '' : 'es'} de la fórmula para revisar`) : '');
 }

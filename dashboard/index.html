@@ -165,7 +165,8 @@
       <div class="card">
         <div class="card-head">
           <h2>Mejor jugador <span class="tag tag-exp">experimental</span></h2>
-          <p class="muted small">Un puntaje de 0 a 100 que combina varios criterios con pesos fijos (ataque y defensa se reparten según el arquetipo). Cada criterio compara a cada uno con el promedio de <strong>los demás en su posición</strong>, así nadie pierde por jugar de defensa o por rotar. Los amistosos cuentan la mitad. No cambia ningún dato de EA: es un cálculo encima. Toca un jugador para ver cuánto aporta cada criterio. Respeta los filtros de arriba (tipo de partido, fechas y temporada).</p>
+          <p class="muted small">Un puntaje de 0 a 100 que combina varios criterios. Cada uno se compara con <strong>los demás en su posición</strong>, así nadie pierde por jugar de defensa o por rotar. Toca un jugador para ver cuánto aporta cada criterio.</p>
+          <div id="best-eval-alert"></div>
         </div>
         <div id="best-body"></div>
         <details class="best-how">
@@ -190,6 +191,7 @@
           <p class="muted small">Criterios y pesos aprobados el 16/11/2026 (ampliados después: dificultad, juego limpio, ubicación, más datos, arquetipo, comparación con los demás y nota según la dispersión; revisados con 91 partidos el 25/11/2026). * = dato experimental.</p>
         </details>
       </div>
+      <div id="best-eval" class="find-grid"></div>
     </section>
 
     <section id="view-roles" class="view" hidden>
