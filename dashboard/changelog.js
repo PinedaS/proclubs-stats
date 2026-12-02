@@ -12,6 +12,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.63.1',
+    date: '2026-12-02',
+    title: '"Qué cambia al rotar": hacia dónde va, aunque falten partidos',
+    changes: [
+      'Cuando un dato todavía no es claro pero ya va en una dirección (pasa de una vez su margen de error), la tabla dice "Parece que empeora" o "Parece que mejora" y, debajo, "faltan partidos para confirmarlo". Antes decía solo "Sin efecto claro".',
+    ],
+  },
+  {
     version: '0.63.0',
     date: '2026-12-02',
     title: 'Rotar también de arquetipo',
