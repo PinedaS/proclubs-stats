@@ -861,6 +861,11 @@ dialog.guide::backdrop { background: rgb(0 0 0 / .55); }
 .best-bar i { display: block; height: 100%; background: var(--series); border-radius: 0 4px 4px 0; }
 .best-score { font-size: 1.25rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .best-detail { padding: 8px 12px 12px; }
+.best-name .best-sure-line { display: block; font-weight: 400; white-space: normal; }
+.best-tie { margin: -2px 0; padding: 4px 10px; border-radius: 8px; font-size: .85rem; font-weight: 600; text-align: center; color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--warning) 45%, var(--border)); }
+.best-sure { margin: 0 18px 12px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.best-sure summary { cursor: pointer; }
+.best-sure p { margin: 8px 0 2px; }
 .best-others { padding: 0 18px; }
 .best-how { margin: 0 18px 18px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; }
 .best-how summary { cursor: pointer; font-weight: 700; }
@@ -870,6 +875,7 @@ dialog.guide::backdrop { background: rgb(0 0 0 / .55); }
   .best-row { grid-template-columns: 26px auto 1fr 52px; gap: 8px; }
   .best-bar { display: none; }
   .best-how { margin: 0 8px 12px; }
+  .best-sure { margin: 0 8px 10px; }
 }
 
 /* v2.11 · Mostrar/ocultar gráficas, mensajes vacíos legibles y Partidos en el celular */

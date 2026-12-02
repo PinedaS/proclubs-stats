@@ -107,6 +107,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
   La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
 
+- **¿Qué tan seguro es el orden?** Debajo de cada nombre dice en qué % de las repeticiones queda en ese puesto: el cálculo se repite 100 veces, cada vez con el 80 % de los partidos elegidos al azar (siempre los mismos, así que no cambia al recargar). Si dos jugadores seguidos cambian de lugar el 25 % de las veces o más, sale **"Empate técnico"** entre los dos: con los partidos que hay, no se puede decir quién va delante. No cambia el puntaje; solo dice qué tan firme es la diferencia.
 - **Cómo ha cambiado su puntaje:** al tocar un jugador, arriba del desglose sale una gráfica con su puntaje día a día. Cada punto es el puntaje con todos los partidos jugados hasta ese día (con los filtros elegidos), así que el último es el de hoy. Al pasar el cursor se ve su puesto y cuántos partidos tenía. El puntaje también se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Los días en que aún no tenía el mínimo de partidos no aparecen.
 
 - **Ubicación\*:** el % de veces en posición, según los avisos del juego. Es el único criterio que no se compara con la posición: la nota es el % tal cual. Ojo: los delanteros suelen tener un % más bajo que los medios y defensas.

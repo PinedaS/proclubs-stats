@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.57.0',
+    date: '2026-12-02',
+    title: 'Mejor jugador: qué tan seguro es el orden',
+    changes: [
+      'Debajo de cada jugador se ve en qué % de las repeticiones queda en ese puesto: el cálculo se repite 100 veces, cada vez con el 80 % de los partidos elegidos al azar.',
+      'Si dos jugadores seguidos cambian de lugar el 25 % de las veces o más, aparece "Empate técnico" entre los dos: con estos partidos la diferencia puede ser suerte.',
+      'No cambia la fórmula ni el puntaje. La explicación está en "¿Qué tan seguro es este orden?".',
+    ],
+  },
+  {
     version: '0.56.1',
     date: '2026-12-01',
     title: '"Con el balón" más claro',
