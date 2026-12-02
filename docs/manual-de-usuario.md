@@ -87,11 +87,11 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - Cada jugador tiene siempre el mismo color en todas las gráficas, con su nombre al lado.
 - En el celular, la tabla se ve como tarjetas con un selector "Ordenar por".
 
-### Quién rota de posición
+### Quién rota de posición o de arquetipo
 
-Al final de "Por posición": por jugador, cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo) y su calificación en su posición y fuera de ella. Rotar no es bueno ni malo; la fórmula del mejor jugador descuenta la baja de calificación que trae rotar.
+Al final de "Por posición": por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo), cuántos jugó en su posición principal **con otro arquetipo** que el habitual ahí, y su calificación en cada caso. Rotar no es bueno ni malo; si rotar (de posición o de arquetipo) baja la calificación, la fórmula del mejor jugador descuenta esa baja.
 
-Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error y qué hace la fórmula con cada parte. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla). Hacen falta al menos 5 partidos fuera de la posición para el equipo y 3 para un jugador. En Mejor jugador → "¿Cómo se calcula?" está la medición fija del 02/12/2026 en que se basa la fórmula.
+Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error y qué hace la fórmula con cada parte. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador. La misma tabla, para todo el equipo, está en Mejor jugador → "¿Cómo se calcula?".
 
 ### Mejor jugador (experimental)
 
