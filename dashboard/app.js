@@ -475,7 +475,9 @@ const RANKING_COLUMNS = [
   { theme: 'Defensa', key: 'possession_won_exp_p90', label: 'Recup./90*', kind: 'rate', important: true, title: 'Posesiones recuperadas por cada 90 minutos', digits: 2, exp: true },
   { theme: 'Defensa', key: 'aerial_duels_won_exp', label: 'Aéreos*', kind: 'abs', title: 'Duelos aéreos ganados', exp: true },
   { theme: 'Defensa', key: 'aerial_duels_won_exp_p90', label: 'Aéreos/90*', kind: 'rate', title: 'Duelos aéreos ganados por cada 90 minutos', digits: 2, exp: true },
-  { theme: 'Defensa', key: 'in_position_pct_exp', label: 'En posición %*', kind: 'rate', title: 'Veces bien ubicado frente a fuera de posición, según los avisos del juego', digits: 1, exp: true },
+  // 0.65.0 (pedido del usuario): cuánto sale de su posición y cuánto lo hace en el nivel más alejado.
+  { theme: 'Defensa', key: 'out_of_position_pct_exp', label: 'Fuera de posición %*', kind: 'rate', important: true, title: 'De los avisos del juego sobre su ubicación, qué parte fue "fuera de posición" (el resto, bien ubicado). Los delanteros salen algo más por naturaleza.', digits: 1, exp: true, better: 'low' },
+  { theme: 'Defensa', key: 'oop_sev3_p90_exp', label: 'Fuera grave/90*', kind: 'rate', important: true, title: 'Avisos de "fuera de posición" del nivel más alejado (nivel 3) por cada 90 minutos: dejó su zona por completo', digits: 2, exp: true, better: 'low' },
   { theme: 'Defensa', key: 'clean_sheets', label: 'Vallas', kind: 'abs', title: 'Vallas invictas (defensa + portero)' },
   { theme: 'Defensa', key: 'saves', label: 'Atajadas', kind: 'abs', important: true, title: 'Atajadas' },
   { theme: 'Defensa', key: 'save_pct', label: '% Atajadas', kind: 'rate', important: true, title: 'Porteros: atajadas / (atajadas + goles recibidos)', digits: 1 },
@@ -621,6 +623,9 @@ function addExtraCounters(rows, timeline) {
       s.should_have_passed_exp = (s.should_have_passed_exp ?? 0) + Number(t.should_have_passed_exp);
       s.shp_attempts = (s.shp_attempts ?? 0) + Number(t.pass_attempts ?? 0);
     }
+    // 0.65.0: ubicación (en / fuera de posición) y fuera de posición de nivel 3, con sus segundos.
+    if (t.in_position_exp != null) { s.pos_in = (s.pos_in ?? 0) + Number(t.in_position_exp); s.pos_out = (s.pos_out ?? 0) + Number(t.out_of_position_exp ?? 0); }
+    if (t.out_of_position_sev3_exp != null) s.sev3_sec = (s.sev3_sec ?? 0) + Number(t.seconds_played ?? 0);
     // 0.58.0: código 212 (sin confirmar), con los segundos y los toques (pases completados +
     // conducciones) de esos mismos partidos.
     if (t.fb_use_the_ball_exp != null && t.carries_exp != null) {
@@ -651,6 +656,8 @@ function addExtraCounters(rows, timeline) {
       should_have_passed_pct_exp: s.should_have_passed_exp == null || !s.shp_attempts ? null : (100 * s.should_have_passed_exp) / s.shp_attempts,
       use_the_ball_p90_exp: s.ub_n == null || !s.ub_sec ? null : (5400 * s.ub_n) / s.ub_sec,
       use_the_ball_touch_exp: s.ub_n == null || !s.ub_touches ? null : (100 * s.ub_n) / s.ub_touches,
+      out_of_position_pct_exp: s.pos_in == null || s.pos_in + s.pos_out === 0 ? null : (100 * s.pos_out) / (s.pos_in + s.pos_out),
+      oop_sev3_p90_exp: s.out_of_position_sev3_exp == null || !s.sev3_sec ? null : (5400 * s.out_of_position_sev3_exp) / s.sev3_sec,
     };
   });
 }
@@ -2141,7 +2148,8 @@ const H2H_GROUPS = [
       { label: 'Intercepciones por 90*', value: (r) => per90(r, 'interceptions_exp'), better: 'high', digits: 2, exp: true },
       { label: 'Posesiones ganadas por 90*', value: (r) => per90(r, 'possession_won_exp'), better: 'high', digits: 2, exp: true },
       { label: 'Duelos aéreos ganados por 90*', value: (r) => per90(r, 'aerial_duels_won_exp'), better: 'high', digits: 2, exp: true },
-      { label: 'En posición %*', key: 'in_position_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
+      { label: 'Fuera de posición %*', key: 'out_of_position_pct_exp', better: 'low', digits: 1, pct: true, exp: true, winLabel: 'Sale menos' },
+      { label: 'Fuera grave por 90*', key: 'oop_sev3_p90_exp', better: 'low', digits: 2, exp: true, winLabel: 'Sale menos' },
       { label: 'Atajadas %', key: 'save_pct', better: 'high', digits: 1, pct: true },
       // Equipo y disciplina
       { label: 'Dif. de goles por partido', value: (r) => perMatch(r, 'goal_diff'), better: 'high', digits: 2, signed: true },
@@ -2364,6 +2372,8 @@ const METRIC = {
   tackle_pct: { label: '% de entradas', digits: 1, theme: 'Defensa', num: n0('tackles_made'), den: n0('tackle_attempts') },
   interceptions_p90: { label: 'Intercepciones / 90*', digits: 2, theme: 'Defensa', p90: n0('interceptions_exp'), exp: 'interceptions_exp' },
   recoveries_p90: { label: 'Recuperaciones / 90*', digits: 2, theme: 'Defensa', p90: n0('possession_won_exp'), exp: 'possession_won_exp' },
+  oop_pct: { label: 'Fuera de posición %* (menos es mejor)', digits: 1, theme: 'Ubicación', num: n0('out_of_position_exp'), den: (t) => Number(t.in_position_exp ?? 0) + Number(t.out_of_position_exp ?? 0), exp: 'in_position_exp', low: true },
+  oop_sev3_p90: { label: 'Fuera grave / 90* (menos es mejor)', digits: 2, theme: 'Ubicación', p90: n0('out_of_position_sev3_exp'), exp: 'out_of_position_sev3_exp', low: true },
 };
 
 /** Grupo de un partido, igual que person_split_stats en la base (misma etiqueta). */
@@ -2981,6 +2991,8 @@ function matchPlayerDetail(d) {
       has('interceptions_exp') ? xt('Intercepciones', num('interceptions_exp')) : null,
       has('possession_won_exp') ? xt('Balones recuperados', num('possession_won_exp')) : null,
       has('aerial_won_def_exp') ? xt('Aéreos ganados', num('aerial_won_def_exp')) : null,
+      exp && has('in_position_exp') && sumK('in_position_exp', 'out_of_position_exp') ? tile('Fuera de posición*', ratio(v('out_of_position_exp') ?? 0, sumK('in_position_exp', 'out_of_position_exp')), 'exp') : null,
+      has('out_of_position_sev3_exp') ? xt('Fuera grave (nivel 3)', num('out_of_position_sev3_exp')) : null,
     ]),
     group('Disciplina', [
       has('fouls_exp') ? xt('Faltas', num('fouls_exp')) : null,
