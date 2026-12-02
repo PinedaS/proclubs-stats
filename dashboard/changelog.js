@@ -12,6 +12,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.69.1',
+    date: '2026-12-02',
+    title: 'Hallazgos y Compañeros más claros; desplegables por tema',
+    changes: [
+      'Hallazgos → "Cuando él hace más…": cada hallazgo es una tarjeta con el jugador, la situación y el efecto en grande (verde si es mejor para el equipo, rojo si es peor). La explicación del cálculo quedó en "¿Cómo se calcula?".',
+      'Hallazgos → "Qué decide nuestros partidos": la nota explica que lo atenuado todavía no tiene una diferencia clara.',
+      'Compañeros → "El equipo con y sin cada jugador": diferencia de goles por partido con y sin él, y cuánto cambia.',
+      'Ranking: los desplegables de datos ("Dos datos a la vez" y "Ordenar por" en el celular) están agrupados por tema, como en Comparar.',
+    ],
+  },
+  {
     version: '0.69.0',
     date: '2026-12-02',
     title: 'Mejor jugador: en Ataque pesa más terminar las jugadas',
