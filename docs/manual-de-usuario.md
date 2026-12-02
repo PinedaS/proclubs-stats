@@ -91,6 +91,8 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 Al final de "Por posición": por jugador, cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo) y su calificación en su posición y fuera de ella. Rotar no es bueno ni malo; la fórmula del mejor jugador descuenta la baja de calificación que trae rotar.
 
+Debajo, **"Qué cambia al rotar"**: lo medido dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error y qué hace la fórmula con cada parte. La misma tabla está en Mejor jugador → "¿Cómo se calcula?". Se vuelve a medir en cada revisión de la fórmula.
+
 ### Mejor jugador (experimental)
 
 - **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos suman 110: cada criterio vale su peso ÷ 110 (en la tabla, el % real):

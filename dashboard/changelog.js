@@ -12,6 +12,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.60.0',
+    date: '2026-12-02',
+    title: 'Qué cambia al rotar de posición',
+    changes: [
+      'Nueva tabla "Qué cambia al rotar": lo bueno y lo malo de jugar fuera de tu posición principal, medido dato por dato con nuestros partidos, con su margen de error y qué hace la fórmula con cada parte. Está en Por posición → "Quién rota de posición" y en Mejor jugador → "¿Cómo se calcula?".',
+      'Mejor jugador: al tocar a un jugador que rotó, el desglose dice qué parte de sus minutos jugó fuera de su posición principal y cómo lo trata la fórmula.',
+    ],
+  },
+  {
     version: '0.59.0',
     date: '2026-12-02',
     title: 'Cuida el balón más fuerte, rotar no se castiga y tabla de quién rota',
