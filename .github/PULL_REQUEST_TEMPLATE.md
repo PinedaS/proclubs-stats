@@ -1,11 +1,11 @@
 ## Tarea
 
-<!-- Obligatorio si es una función nueva, un cambio de la fórmula o el arreglo de un error:
-     escribe "Cierra #N" con la issue del tablero (así pasa sola a "Hecho" al hacer merge).
-     Si no hay issue, ábrela primero. Para textos, documentación o retoques menores puedes
-     escribir "Sin tarea: <motivo>". -->
+<!-- Obligatorio en TODO PR (la CI lo verifica): escribe "Closes #N" con la tarea del tablero.
+     Va en inglés porque GitHub solo reconoce Closes, Fixes o Resolves (no "Cierra").
+     Si no existe, ábrela primero (también para un texto o un arreglo pequeño). Al hacer merge,
+     la tarea pasa sola a "Hecho". -->
 
-Cierra #
+Closes #
 
 ## Qué cambia
 
@@ -17,8 +17,8 @@ Cierra #
 
 ## Lista de revisión
 
-- [ ] Si es una función, un cambio de la fórmula o un arreglo: el PR cierra su issue del tablero ("Cierra #N").
-- [ ] La CI está en verde (incluida la "Revisión de código").
+- [ ] El PR cierra su tarea del tablero ("Closes #N").
+- [ ] La CI está en verde (incluidas la "Revisión de código" y la "Tarea del PR").
 - [ ] Probé el dashboard en local con los dos clubes (si toqué `dashboard/`).
 - [ ] Revisé el celular a 375 px: nada desborda (si toqué `dashboard/`).
 - [ ] Agregué la entrada de Novedades en `dashboard/changelog.js` con la versión siguiente según SemVer: MENOR para funciones o cambios de la fórmula, PARCHE para arreglos (si hay un cambio visible).

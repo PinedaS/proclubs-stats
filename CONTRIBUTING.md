@@ -23,11 +23,13 @@ flowchart LR
 2. **Haz tus cambios** y pruébalos (sección 3).
 3. **Abre un *pull request* (PR)** a `main` y completa la plantilla.
 4. **Espera la revisión.** `main` está protegida: nada entra sin un PR aprobado por el dueño del repo (`CODEOWNERS`), y no se permite borrar `main` ni reescribir su historia (*force push*).
-5. Al hacer *merge*, el dashboard se publica solo en unos segundos.
+5. Al hacer *merge* (con la CI en verde, que es obligatoria), el dashboard se publica solo en unos segundos.
 
 Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
 
-**Cada PR de una función nueva, un cambio de la fórmula o el arreglo de un error debe cerrar su issue del tablero:** escribe "Cierra #N" en la descripción. Así la tarea pasa sola a "En revisión" al abrir el PR y a "Hecho" al hacer merge, y el equipo ve qué viene antes de que alguien trabaje en algo que no se va a aceptar. Si no hay issue, ábrela primero. Los retoques de textos, la documentación, los arreglos de una línea y los PR de Dependabot no la necesitan ("Sin tarea: <motivo>").
+**Todo PR cierra una tarea del tablero, sin excepciones** (salvo los de Dependabot, que la CI exime sola): escribe "Closes #N" en la descripción (en inglés: GitHub solo reconoce *Closes*, *Fixes* o *Resolves*; "Cierra #N" no vincula la tarea). Si la tarea no existe, ábrela primero, también para un texto o un arreglo pequeño: así no hay que decidir caso por caso. La CI lo verifica ("Tarea del PR") y la tarea pasa sola a "En revisión" al abrir el PR y a "Hecho" al hacer merge.
+
+**La regla es para todos, también para el dueño del repo:** nadie sube cambios directo a `main`. El dueño solo puede hacer merge de su propio PR sin una segunda aprobación (nadie puede aprobar su propio PR), y siempre con la CI en verde.
 
 ## 2. Preparar el entorno
 
