@@ -679,6 +679,18 @@ end $$;
 reset role;
 select pg_temp.assert_eq('031: anon sin TRUNCATE en las vistas', has_table_privilege('anon', 'public.v_opponent_player_stats', 'TRUNCATE'), false);
 
+-- 032: huellas públicas del JSON original (sin su contenido).
+set role anon;
+select pg_temp.assert_eq('032: anon ve la huella de cada partido', (select length(sha256) from public.raw_match_hashes(1330384) where match_id = 'mint'), 64);
+select pg_temp.assert_eq('032: solo match_id, club y huella', (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'raw_match_hashes'), 0::bigint);
+reset role;
+select pg_temp.assert_eq('032: la huella es estable', (select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint') = (select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint'), true);
+create temp table h032 as select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint';
+update public.match_raw set payload = jsonb_set(payload, '{players,1330384,55501,goals}', '"2"') where match_id = 'mint';
+select pg_temp.assert_eq('032: si cambia el JSON, cambia la huella', (select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint') <> (select sha256 from h032), true);
+update public.match_raw set payload = jsonb_set(payload, '{players,1330384,55501,goals}', '"1"') where match_id = 'mint';
+select pg_temp.assert_eq('032: al volver al original, vuelve la huella', (select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint') = (select sha256 from h032), true);
+
 -- =============================================================================
 -- 5. Borrar el club de prueba
 -- =============================================================================

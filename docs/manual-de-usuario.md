@@ -226,6 +226,7 @@ Al pie de la página está el enlace **"¿Los datos son confiables? Verifícalo"
 - **Qué garantiza:** el JSON original solo lo escribe el colector automático; ni el dashboard ni quien aporta código lo pueden modificar, y el chequeo es un código aparte del que guarda los datos.
 - **Qué no:** no detectaría que alguien con la clave de la base cambiara a mano el JSON y las tablas a la vez.
 - En la misma página está la conciliación con los totales que lleva EA de cada jugador.
+- **¿Quieres comprobarlo tú, sin depender de nadie?** Sigue la guía [Cómo auditar los datos](auditoria.md): comparar con la web de EA o correr el script de auditoría en tu PC.
 
 ## 5. Lo que se guarda pero no se muestra
 

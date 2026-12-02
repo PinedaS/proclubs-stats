@@ -244,6 +244,7 @@ flowchart TB
 - **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. En la rama quedan los últimos 12, y cada respaldo es un commit nuevo: la rama está protegida (*ruleset* "Proteger backups": no se puede borrar ni reescribir), así que los anteriores siguen en el historial.
 - **Integridad de los datos (030):** `integrity_mismatches()` vuelve a leer cada dato del JSON crudo (`match_raw`) con una implementación independiente de `transform.ts` y lo compara con `matches` y `player_match_stats`. `integrity_report(p_club_id)` la resume y la puede ejecutar la clave pública: el dashboard la muestra en `#verificacion` ("¿Los datos son confiables?", enlazado al pie) para que cualquiera la corra. `integrity.yml` la corre a diario y falla (correo) si algo no cuadra. Al aplicarla el 2026-12-01: 124 partidos, 328 registros, 0 diferencias.
 - **Endurecimiento (031, 2026-12-01, tras una auditoría):** `integrity_report` guarda su resultado en `integrity_cache` (RLS sin políticas: nadie la lee directo) y lo reutiliza 5 minutos por club, así llamarlo en bucle no satura el cómputo gratuito (~0,5 s por cálculo); se quitaron permisos sobrantes (`TRUNCATE`, `TRIGGER`, `REFERENCES`) de 5 vistas. El dashboard tiene una CSP (*Content Security Policy*) en `index.html`: solo código propio, conexiones a Supabase e imágenes de Supabase y de EA; si se agrega otro origen, hay que sumarlo ahí. En GitHub: los workflows de PR desde forks necesitan aprobación siempre, y solo se permiten acciones de GitHub.
+- **Auditoría independiente (032, 2026-12-01):** `raw_match_hashes()` (clave pública) da la huella SHA-256 de `match_raw.payload::text` (jsonb normalizado, así que es estable), sin su contenido. `huellas.yml` las publica en la rama `huellas` (solo crece; ruleset sin borrado ni *force push*). `collector/scripts/auditar.ts` (`npm run auditar`, sin claves) compara EA en vivo con la base y las huellas de hoy con las publicadas. Guía: `docs/auditoria.md`.
 - **Revisión automática de PR (`.github/scripts/check-code.mjs`, job "Revisión de código" de la CI):** falla si el código del dashboard o del colector trae nombres o IDs de cuenta de jugadores escritos a mano (los lee de la base con la clave pública, no están en el repo), comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas.
 - **Datos de terceros:** los fixtures de prueba se anonimizan (`scripts/anonymize.ts`).
 
@@ -286,6 +287,7 @@ flowchart LR
 | `backup.yml` | Domingos | Exporta, comprime, cifra y publica en la rama `backups` (entorno `produccion`). Cada respaldo se abre solo con la contraseña con que se cifró: si `BACKUP_PASSPHRASE` cambia, los anteriores necesitan la vieja. |
 | `integrity.yml` | Todos los días | Compara cada dato guardado con el JSON crudo de EA (030); falla y avisa por correo si algo no cuadra. |
 | `release.yml` | Cada etiqueta `vX.Y.Z` | Publica la *Release* de GitHub con las notas de esa versión (de `changelog.js`); *pre-release* mientras la versión empiece con 0. |
+| `huellas.yml` | Todos los días | Publica la huella SHA-256 del JSON original de cada partido nuevo (032, `raw_match_hashes`) en la rama `huellas` (protegida, solo crece); falla si una huella ya publicada no coincide. Sin secretos. |
 | `ea-drift.yml` | Lunes | Compara las respuestas reales de EA con los contratos del SDK, para detectar cambios de la API. |
 
 ## 7. Pruebas y desarrollo local
@@ -312,6 +314,6 @@ npm run test:integration
 
 - **Dashboard en local:** `python3 -m http.server 8778 -d dashboard` y abrir http://127.0.0.1:8778/. Lee la base real con la clave pública de `config.js`; no hace falta ninguna clave.
 
-**Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–031). Las aplica el dueño del repo después del merge.
+**Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–032). Las aplica el dueño del repo después del merge.
 
 Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).

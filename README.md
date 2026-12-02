@@ -19,6 +19,7 @@ flowchart LR
 |---|---|
 | El equipo: qué muestra cada pestaña y cómo leerlo | [docs/manual-de-usuario.md](docs/manual-de-usuario.md) |
 | Aportar: cómo trabajar, probar y abrir un pull request | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Auditar que los datos del dashboard son los de EA, sin depender de nadie | [docs/auditoria.md](docs/auditoria.md) |
 | Desarrollo: arquitectura, modelo de datos, seguridad y diagramas | [docs/arquitectura.md](docs/arquitectura.md) |
 | Qué datos da EA y cuáles se usan | [docs/datos-ea.md](docs/datos-ea.md) |
 | Cambiar de club o de juego (FC 28) | [docs/cambio-de-temporada.md](docs/cambio-de-temporada.md) |
@@ -33,6 +34,10 @@ dashboard/   Web estática (HTML, CSS y JS sin dependencias)
 docs/        Documentación
 .github/     Workflows: colector, dashboard, CI, respaldos y detección de cambios de EA
 ```
+
+## Auditar los datos
+
+Cualquiera puede comprobar, sin claves y sin depender del dueño del repo, que lo que muestra el dashboard es lo que mandó EA: comparando con la web de EA, con el panel "verificar los datos" o corriendo `npm run auditar` en `collector/`, que pide los partidos directo a EA y revisa las [huellas](https://github.com/PinedaS/proclubs-stats/tree/huellas) publicadas de cada partido. Guía: [docs/auditoria.md](docs/auditoria.md).
 
 ## Aportar
 

@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.56.0',
+    date: '2026-12-01',
+    title: 'Audita los datos tú mismo',
+    changes: [
+      'Nueva guía "Cómo auditar los datos del dashboard", enlazada desde "verificar los datos": cuatro formas de comprobar, sin depender de nadie, que lo que se muestra es lo que mandó EA.',
+      'Cualquiera puede correr en su PC un script que pide los últimos partidos directo a EA y los compara dato por dato con el dashboard, sin necesitar ninguna clave.',
+      'Cada día se publica en el repositorio la huella de cada partido nuevo. Esas huellas no se pueden borrar ni cambiar, así que si un partido viejo se modificara, el script lo detectaría.',
+    ],
+  },
+  {
     version: '0.55.3',
     date: '2026-12-01',
     title: 'Versiones con numeración estándar',
