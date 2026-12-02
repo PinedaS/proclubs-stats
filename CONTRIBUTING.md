@@ -27,7 +27,7 @@ flowchart LR
 
 Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
 
-**Todo PR cierra una tarea del tablero, sin excepciones** (salvo los de Dependabot, que la CI exime sola): escribe "Cierra #N" en la descripción. Si la tarea no existe, ábrela primero, también para un texto o un arreglo pequeño: así no hay que decidir caso por caso. La CI lo verifica ("Tarea del PR") y la tarea pasa sola a "En revisión" al abrir el PR y a "Hecho" al hacer merge.
+**Todo PR cierra una tarea del tablero, sin excepciones** (salvo los de Dependabot, que la CI exime sola): escribe "Closes #N" en la descripción (en inglés: GitHub solo reconoce *Closes*, *Fixes* o *Resolves*; "Cierra #N" no vincula la tarea). Si la tarea no existe, ábrela primero, también para un texto o un arreglo pequeño: así no hay que decidir caso por caso. La CI lo verifica ("Tarea del PR") y la tarea pasa sola a "En revisión" al abrir el PR y a "Hecho" al hacer merge.
 
 **La regla es para todos, también para el dueño del repo:** nadie sube cambios directo a `main`. El dueño solo puede hacer merge de su propio PR sin una segunda aprobación (nadie puede aprobar su propio PR), y siempre con la CI en verde.
 

@@ -1,10 +1,11 @@
 ## Tarea
 
-<!-- Obligatorio en TODO PR (la CI lo verifica): escribe "Cierra #N" con la tarea del tablero.
+<!-- Obligatorio en TODO PR (la CI lo verifica): escribe "Closes #N" con la tarea del tablero.
+     Va en inglés porque GitHub solo reconoce Closes, Fixes o Resolves (no "Cierra").
      Si no existe, ábrela primero (también para un texto o un arreglo pequeño). Al hacer merge,
      la tarea pasa sola a "Hecho". -->
 
-Cierra #
+Closes #
 
 ## Qué cambia
 
@@ -16,7 +17,7 @@ Cierra #
 
 ## Lista de revisión
 
-- [ ] El PR cierra su tarea del tablero ("Cierra #N").
+- [ ] El PR cierra su tarea del tablero ("Closes #N").
 - [ ] La CI está en verde (incluidas la "Revisión de código" y la "Tarea del PR").
 - [ ] Probé el dashboard en local con los dos clubes (si toqué `dashboard/`).
 - [ ] Revisé el celular a 375 px: nada desborda (si toqué `dashboard/`).
