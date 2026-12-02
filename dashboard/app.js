@@ -88,7 +88,8 @@ function el(tag, props = {}, ...children) {
   }
   for (const c of children.flat(Infinity)) {
     if (c == null || c === false) continue;
-    node.append(c instanceof Node ? c : String(c));
+    // 0.64.1: "25 %" no se parte en dos líneas (espacio duro antes de %).
+    node.append(c instanceof Node ? c : String(c).replace(/ %/g, '\u00a0%'));
   }
   return node;
 }
@@ -1437,7 +1438,7 @@ function rotationEffectsTable(list, intro, kind = 'position') {
         const list2 = list.filter((r) => r.part === p);
         return list2.map((r, i) => el('tr', {},
           i === 0 ? el('th', { scope: 'row', class: 'left', rowspan: String(list2.length) }, p) : null,
-          el('td', { class: 'left' }, r.item),
+          el('td', { class: 'left wrap' }, r.item),
           el('td', {}, r.value),
           r.effect ? el('td', { class: `rot-${r.effect}` }, ROTATION_EFFECT_LABEL[r.effect])
             : r.lean ? el('td', { class: `rot-lean-${r.lean}` }, ROTATION_LEAN_LABEL[r.lean], el('br'), el('span', { class: 'small muted' }, 'faltan partidos para confirmarlo'))
@@ -1489,8 +1490,8 @@ function renderRotation(table) {
     .map(([h, cls, tip]) => el('th', { scope: 'col', class: cls ? `${cls}${tip ? ' has-tip' : ''}` : tip ? 'has-tip' : null, title: tip ?? null }, h)));
   const body = rows.length ? rows.map((r) => el('tr', { class: r.off.length || r.archOff.length ? null : 'muted' },
     el('td', { class: 'left' }, playerCell(r.name)),
-    el('td', { class: 'left' }, Object.entries(r.cnt).sort((a, b) => b[1] - a[1]).map(([p, k]) => [el('span', { title: `${k} PJ` }, posBadge(p), ` ${fmtNum((100 * k) / r.n, 0)} %`), ' '])),
-    el('td', { class: 'left small' }, Object.entries(r.acnt).sort((a, b) => b[1] - a[1]).map(([a, k], i) => [i ? ' · ' : '', el('span', { title: `${archetypeTitle(a)} · ${k} PJ${String(a) === String(r.mainArch) ? ' · habitual en su posición principal' : ''}` }, `${archetypeName(a)} ${fmtNum((100 * k) / r.n, 0)} %`)])),
+    el('td', { class: 'left wrap' }, Object.entries(r.cnt).sort((a, b) => b[1] - a[1]).map(([p, k]) => [el('span', { title: `${k} PJ`, class: 'nowrap' }, posBadge(p), ` ${fmtNum((100 * k) / r.n, 0)} %`), ' '])),
+    el('td', { class: 'left small wrap' }, Object.entries(r.acnt).sort((a, b) => b[1] - a[1]).map(([a, k], i) => [i ? ' · ' : '', el('span', { title: `${archetypeTitle(a)} · ${k} PJ${String(a) === String(r.mainArch) ? ' · habitual en su posición principal' : ''}` }, `${archetypeName(a)} ${fmtNum((100 * k) / r.n, 0)} %`)])),
     el('td', {}, fmtNum(r.n)),
     el('td', {}, r.off.length ? `${fmtNum(r.off.length)} (${fmtNum((100 * r.off.length) / r.n, 0)} %)` : 'Nunca'),
     el('td', {}, r.off.length ? `${fmtNum(r.forTeam)} de ${fmtNum(r.off.length)}` : '—'),
@@ -4307,7 +4308,9 @@ function niceRange(vals, pad = 0.1) {
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (lo === hi) { lo -= 1; hi += 1; }
   const p = (hi - lo) * pad;
-  return [lo - p, hi + p];
+  // 0.64.1: un dato que no puede ser negativo no muestra un eje negativo.
+  const min = Math.min(...vals);
+  return [min >= 0 ? Math.max(0, lo - p) : lo - p, hi + p];
 }
 const colLabel = (key) => { const c = RANKING_COLUMNS.find((x) => x.key === key); return c ? `${c.title ?? c.label}${c.exp ? ' *' : ''}` : key; };
 const colValue = (key, r) => { const c = RANKING_COLUMNS.find((x) => x.key === key); return c?.render ? null : fmtNum(r[key], c?.digits ?? 0); };
@@ -4392,7 +4395,8 @@ function renderRace(rows) {
     return { r, pts: v.map((x, i) => (sum += x) / (i + 1)) };
   }).filter((s) => s.pts.length >= 2);
   if (!series.length) { box.replaceChildren(el('p', { class: 'muted small' }, 'Hacen falta jugadores con al menos 2 partidos.')); return; }
-  const W = widthOf(box), H = 260, L = 34, R = 110, T = 12, B = 30;
+  const W = widthOf(box), H = 260, L = 34, T = 12, B = 30;
+  const narrow = W < 520, R = narrow ? 96 : 130; // 0.64.1: margen para los nombres
   const maxN = Math.max(...series.map((s) => s.pts.length));
   const [y0, y1] = niceRange(series.flatMap((s) => s.pts), 0.15);
   const sx = (i) => L + (maxN === 1 ? 0 : (i / (maxN - 1)) * (W - L - R)), sy = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
@@ -4407,7 +4411,11 @@ function renderRace(rows) {
     const g = svg('g', { class: 'race-line', tabindex: '0' });
     g.append(svg('polyline', { points: se.pts.map((v, i) => `${sx(i)},${sy(v)}`).join(' '), style: `stroke:${color}` }));
     g.append(svg('circle', { cx: sx(se.pts.length - 1), cy: sy(se.pts.at(-1)), r: 4, style: `fill:${color}` }));
-    g.append(svgText(sx(se.pts.length - 1) + 8, ly + 4, `${se.r.person_name} ${fmtNum(se.pts.at(-1), 2)}`, { class: 'dot-label' }));
+    // 0.64.1: el nombre va en el margen derecho, con una guía desde el final de su línea.
+    const ex = sx(se.pts.length - 1), ey = sy(se.pts.at(-1)), lx = W - R + 10;
+    if (lx - ex > 12 || Math.abs(ly - ey) > 2) g.append(svg('polyline', { points: `${ex + 5},${ey} ${lx - 4},${ly}`, class: 'race-guide', style: `stroke:${color}` }));
+    const name = narrow && se.r.person_name.length > 10 ? `${se.r.person_name.slice(0, 9)}…` : se.r.person_name;
+    g.append(svgText(lx, ly + 4, `${name} ${fmtNum(se.pts.at(-1), 2)}`, { class: 'dot-label' }));
     svgTitle(g, `${se.r.person_name}: ${se.pts.map((v) => fmtNum(v, 2)).join(' → ')}`);
     g.addEventListener('click', () => openPerson(se.r.person_id));
     s.append(g);
@@ -5239,7 +5247,7 @@ async function renderBest() {
   // se muestran en % del total. 0.59.0: suman 110 ("Cuida el balón" 15).
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
-  $('#best-weights').replaceChildren(...BEST_CRITERIA.map((c) => el('tr', {}, el('td', { class: 'left' }, c.label), el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)), el('td', { class: 'left muted small' }, c.help))));
+  $('#best-weights').replaceChildren(...BEST_CRITERIA.map((c) => el('tr', {}, el('td', { class: 'left' }, c.label), el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)), el('td', { class: 'left muted small wrap' }, c.help))));
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   $('#best-min').textContent = `${min} partidos (30 % de los ${clubMatches} del club con los filtros actuales)`;
   if (!rows.length) {
@@ -5267,11 +5275,11 @@ async function renderBest() {
       r.neutral?.length ? el('p', { class: 'muted small' }, `Nadie más jugó sus posiciones en estos partidos, así que no hay con quién compararlo en: ${r.neutral.join(', ')}. Quedan en 100 (el promedio): ni premian ni castigan.`) : null,
       r.families && Object.values(r.families).some((s) => s > 0) ? el('p', { class: 'muted small' }, `Ataque y defensa según su arquetipo: ${Object.entries(r.families).filter(([, s]) => s > 0).map(([f, s]) => `${ARCH_FAMILY_LABEL[f]} ${fmtNum(100 * s, 0)} %`).join(', ')} de sus minutos de campo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20).`) : null,
       el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
-        el('thead', {}, el('tr', {}, BEST_COLS.map(([h, tip], k) => el('th', { scope: 'col', class: k === 0 ? 'left has-tip' : 'has-tip', title: tip }, h)))),
+        el('thead', {}, el('tr', {}, BEST_COLS.map(([h, tip], k) => el('th', { scope: 'col', class: k === 0 ? 'left has-tip wrap' : k === 1 || k === 2 ? 'has-tip m-hide' : 'has-tip', title: tip }, h)))),
         el('tbody', {}, r.parts.map((x) => el('tr', { title: x.c.help },
-          el('td', { class: 'left' }, x.c.label, subLine(x.sub)),
-          el('td', {}, x.idx == null ? '—' : fmtNum(x.idx, 0)),
-          el('td', {}, x.adj == null ? '—' : fmtNum(x.adj, 0)),
+          el('td', { class: 'left wrap' }, x.c.label, subLine(x.sub)),
+          el('td', { class: 'm-hide' }, x.idx == null ? '—' : fmtNum(x.idx, 0)),
+          el('td', { class: 'm-hide' }, x.adj == null ? '—' : fmtNum(x.adj, 0)),
           el('td', {}, x.score == null ? '—' : fmtNum(x.score, 0)),
           el('td', {}, x.share == null ? '—' : `${fmtNum(x.share, 1)} %`),
           el('td', {}, el('strong', {}, x.points == null ? '—' : fmtNum(x.points, 1)))))))),
@@ -5281,6 +5289,7 @@ async function renderBest() {
       // el mismo texto, en un desplegable que se abre tocando.
       el('details', { class: 'col-help small' },
         el('summary', {}, '¿Qué significa cada columna y cada criterio?'),
+        el('p', { class: 'm-only-block muted' }, 'En el celular se ocultan las columnas Índice y Con corrección; se ven en la computadora o con la pantalla horizontal.'),
         el('dl', {}, BEST_COLS.flatMap(([h, tip]) => [el('dt', {}, h), el('dd', {}, tip)])),
         el('dl', {}, r.parts.flatMap((x) => [el('dt', {}, x.c.label), el('dd', {}, x.c.help)]))));
     const head = el('button', { type: 'button', class: 'best-row', 'aria-expanded': 'false', onclick: () => {

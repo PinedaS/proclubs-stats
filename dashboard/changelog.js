@@ -12,6 +12,18 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.64.1',
+    date: '2026-12-02',
+    title: 'Arreglos visuales, sobre todo en el celular',
+    changes: [
+      'Tablas: los encabezados largos y los textos de explicación se parten en líneas, en vez de ensanchar la tabla (la de pesos de Mejor jugador llegaba a medir más de 2.000 px de ancho).',
+      'Mejor jugador: en el celular la tabla de criterios cabe en la pantalla (se ocultan Índice y Con corrección; se ven en la computadora).',
+      '"Carrera por el mejor": los nombres van en el margen derecho, con una guía hasta el final de cada línea; ya no se montan sobre las líneas de los demás.',
+      'Gráficas: un dato que no puede ser negativo ya no muestra un eje por debajo de 0.',
+      'El signo "%" ya no queda solo al comienzo de una línea.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-12-02',
     title: 'Rotar: compensación según cuántos rotan, también en ataque',
