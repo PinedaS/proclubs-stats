@@ -14,16 +14,20 @@ El [tablero público](https://github.com/users/PinedaS/projects/1) tiene las tar
 
 ## 1. Cómo se trabaja
 
+Se usa **GitHub Flow**: una sola rama permanente, `main`, siempre lista para publicar, y una rama corta por cada tarea, que entra por *pull request* y se borra al terminar. No se usa Git Flow (`develop`, `release/*`, `hotfix/*`): aquí hay un solo dashboard, que se publica en cada merge, y las versiones se marcan con etiquetas (`vX.Y.Z`), no con ramas.
+
 ```mermaid
 flowchart LR
-  B["Rama tuya<br/>(o fork)"] --> PR["Pull request<br/>a main"] --> CI["CI en verde"] --> R["Aprobación<br/>del dueño"] --> M["Merge a main"] --> P["Se publica solo<br/>(dashboard)"]
+  T["Tarea<br/>(issue #N)"] --> B["Rama<br/>tarea-N-tema"] --> PR["Pull request<br/>Closes #N"] --> CI["CI en verde"] --> R["Aprobación<br/>del dueño"] --> M["Squash merge<br/>a main"] --> P["Se publica solo<br/>(dashboard)"]
 ```
 
-1. **Crea una rama** desde `main` con un nombre corto que diga qué hace, por ejemplo `grafica-goles-por-semana` o `arreglo-division-rival`. Si no eres colaborador, haz un *fork* (copia) y trabaja ahí.
+1. **Crea una rama** desde `main` con el nombre **`tarea-<N>-<tema>`**: el número de la tarea y dos o tres palabras en minúscula, separadas por guiones. Por ejemplo `tarea-21-grafica-goles-por-semana` o `tarea-34-arreglo-division-rival`. Si no eres colaborador, haz un *fork* (copia) y crea la rama ahí.
 2. **Haz tus cambios** y pruébalos (sección 3).
 3. **Abre un *pull request* (PR)** a `main` y completa la plantilla.
 4. **Espera la revisión.** `main` está protegida: nada entra sin un PR aprobado por el dueño del repo (`CODEOWNERS`), y no se permite borrar `main` ni reescribir su historia (*force push*).
 5. Al hacer *merge* (con la CI en verde, que es obligatoria), el dashboard se publica solo en unos segundos.
+
+**Cómo se hace el merge:** siempre *squash* (GitHub junta todos los commits del PR en uno solo en `main`, con el título del PR); el repo no permite otro tipo. La rama se borra sola después. Así el historial de `main` queda con un commit por PR, fácil de leer y de revertir. Dentro de tu rama puedes hacer los commits que quieras.
 
 Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
 
