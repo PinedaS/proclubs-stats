@@ -12,6 +12,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.68.0',
+    date: '2026-12-02',
+    title: 'Mejor jugador: en Defensa pesa más ganar las entradas',
+    changes: [
+      'Mejor jugador → Defensa: el % de entradas ganadas pasa a pesar la mitad del criterio (antes una sexta parte). La cantidad (entradas, intercepciones*, recuperaciones*, balones quitados* y aéreos* por 90) pesa la otra mitad (antes cinco sextas partes).',
+      'Por qué: con nuestros partidos, ir más veces a cortar no se relaciona con sumar más puntos ni con recibir menos goles; ganar más las entradas apunta a que el rival tire menos desde el área. Se vuelve a medir en cada revisión periódica.',
+    ],
+  },
+  {
     version: '0.67.0',
     date: '2026-12-02',
     title: 'Pestaña nueva: Hallazgos',

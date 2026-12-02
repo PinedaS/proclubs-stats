@@ -4709,12 +4709,16 @@ const SUB = {
     { label: 'Tiros desde el área %*', w: 5, kind: 'ratio', num: sum('box_shots_on_exp', 'box_shots_off_exp'), den: sum('box_shots_on_exp', 'box_shots_off_exp', 'outside_shots_on_exp', 'outside_shots_off_exp'), ok: has('box_shots_on_exp') },
   ],
   defense: [
-    { label: 'Entradas por 90', w: 20, kind: 'p90', num: n('tackles_made') },
-    { label: '% de entradas', w: 15, kind: 'ratio', num: n('tackles_made'), den: n('tackle_attempts') },
-    { label: 'Intercepciones por 90*', w: 20, kind: 'p90', num: n('interceptions_exp'), ok: has('interceptions_exp') },
-    { label: 'Recuperaciones por 90*', w: 15, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
-    { label: 'Balones quitados por 90*', w: 10, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
-    { label: 'Duelos aéreos por 90*', w: 10, kind: 'p90', num: n('aerial_duels_won_exp'), ok: has('aerial_duels_won_exp') },
+    // 0.68.0 (aprobado por el usuario: "aplica con 45"): la eficacia pesa 45 de 90 (antes 15) y la
+    // cantidad 45 (antes 75). Medido el 2026-12-02: ir más a cortar no se relaciona con puntos ni con
+    // goles recibidos; ganar más las entradas apunta a menos tiros rivales desde el área (no claro aún).
+    // Se revisa en cada revisión periódica.
+    { label: 'Entradas por 90', w: 10, kind: 'p90', num: n('tackles_made') },
+    { label: '% de entradas', w: 45, kind: 'ratio', num: n('tackles_made'), den: n('tackle_attempts') },
+    { label: 'Intercepciones por 90*', w: 15, kind: 'p90', num: n('interceptions_exp'), ok: has('interceptions_exp') },
+    { label: 'Recuperaciones por 90*', w: 10, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
+    { label: 'Balones quitados por 90*', w: 5, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
+    { label: 'Duelos aéreos por 90*', w: 5, kind: 'p90', num: n('aerial_duels_won_exp'), ok: has('aerial_duels_won_exp') },
     // v2.32: quitados "% de entradas limpias*" (código 164) y "Entradas peligrosas por 90*"
     // (163). Verificado el 2026-11-22 con los datos oficiales: 164 es igual a las entradas
     // ganadas (168 de 176 registros), así que el % daba ~100 % para todos; 163 es siempre
