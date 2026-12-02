@@ -213,6 +213,16 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 - **La clave del partido (experimental):** en cada partido se mira quién tuvo mejor cada dato (nosotros o el rival, por humano y por 90 minutos o en %), y se comparan los puntos por partido cuando se lo ganamos frente a cuando nos lo ganó. Arriba queda lo que más se relaciona con sumar puntos: en lo que conviene enfocarse. Al 29/11/2026, en los dos clubes, lo primero es **tirar más que el rival desde el área**; tener más el balón o completar más pases no se relaciona con ganar. Son relaciones, no causas.
 - **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
 
+### Hallazgos (experimental)
+
+Lo que dicen nuestros partidos sobre qué nos hace ganar. Todo se calcula en vivo con los filtros de arriba y cambia con cada partido; son relaciones, no causas.
+
+- **Qué decide nuestros partidos:** para cada dato (tiros, tiros desde el área, pases, entradas…), los puntos por partido cuando se lo ganamos al rival (por humano y por 90 minutos, o en proporción) frente a cuando nos lo gana. "Claro" = la diferencia pasa de dos veces su margen de error, con 5+ partidos de cada lado.
+- **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con el nivel del rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar".
+- **Con quién nos va mejor:** cada combinación de humanos que jugaron 60+ minutos (3+ partidos), con sus puntos, goles y el nivel medio de los rivales (contra rivales más débiles es más fácil sumar).
+- **Cómo está cambiando el equipo:** semana a semana (de lunes a domingo): puntos, goles recibidos, balones perdidos, fuera de posición, tiros desde el área y nivel de los rivales.
+- **Para la fórmula:** cuántos puntos más (o menos) suma el equipo cuando un jugador hace "una vez más de lo normal" en cada dato. Sirve para la revisión periódica de la fórmula; por sí solo no cambia nada.
+
 ### Detalle de un jugador
 
 Se abre al tocar un jugador. Tiene cuatro pestañas:

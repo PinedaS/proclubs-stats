@@ -12,6 +12,18 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.67.0',
+    date: '2026-12-02',
+    title: 'Pestaña nueva: Hallazgos',
+    changes: [
+      'Hallazgos (experimental): lo que dicen nuestros partidos sobre qué nos hace ganar, calculado en vivo con los filtros de arriba.',
+      'Qué decide nuestros partidos: puntos por partido cuando le ganamos cada dato al rival frente a cuando nos lo gana.',
+      'Cuando él hace más…, al equipo le va…: cada jugador comparado consigo mismo. Solo se muestra lo que pasa un filtro estricto contra casualidades; lo demás aparece como "pistas sin confirmar".',
+      'Con quién nos va mejor: resultados de cada combinación de humanos, con el nivel de los rivales.',
+      'Cómo está cambiando el equipo (semana a semana) y Para la fórmula (qué datos se relacionan con ganar).',
+    ],
+  },
+  {
     version: '0.66.0',
     date: '2026-12-02',
     title: 'Mejor jugador: Ubicación frente a tu posición',

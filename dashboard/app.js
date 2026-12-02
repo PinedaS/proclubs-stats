@@ -5506,6 +5506,7 @@ async function refreshData() {
     if (state.view === 'matches') tasks.push(renderMatches(filters, requestId));
     if (state.view === 'members') tasks.push(renderMembers());
     if (state.view === 'club') renderClub();
+    if (state.view === 'findings') renderFindings();
     if (state.personId != null) tasks.push(renderPerson(filters, requestId));
     await Promise.all(tasks);
   } catch (err) {
@@ -5524,7 +5525,7 @@ function setView(view) {
       history.replaceState(null, '', url);
     }
   }
-  for (const v of ['ranking', 'best', 'roles', 'h2h', 'compare', 'pairs', 'matches', 'members', 'club']) $(`#view-${v}`).hidden = v !== view;
+  for (const v of ['ranking', 'best', 'roles', 'h2h', 'compare', 'pairs', 'matches', 'members', 'club', 'findings']) $(`#view-${v}`).hidden = v !== view;
   refresh();
 }
 
@@ -5805,3 +5806,158 @@ async function init() {
 
 // Si el arranque falla antes de pedir datos, que no quede el esqueleto de carga para siempre.
 init().finally(() => { if (!loadingCount) document.body.classList.remove('first-load', 'is-loading'); });
+
+// ===========================================================================
+// 0.67.0 (pedido del usuario): pestaña "Hallazgos". Todo se calcula en vivo con los partidos del
+// club y los filtros de arriba; en el código solo van parámetros decididos (mínimos y el filtro de
+// casualidades), nunca resultados medidos. Son correlaciones, no causas.
+// ===========================================================================
+const FIND_MIN_PJ = 10;      // partidos de un jugador para el bloque 2
+const FIND_FDR = 0.10;       // filtro de casualidades (Benjamini-Hochberg)
+const FIND_COMBO_MIN = 3;    // partidos de una combinación de humanos
+const colDay = (iso) => new Date(new Date(iso).getTime() - 5 * 3600e3).toISOString().slice(0, 10);
+const pOf = (b, se) => { const z = Math.abs(b / se); const t = 1 / (1 + 0.2316419 * z); const p = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return 2 * p; };
+const fcard = (title, sub, ...body) => el('div', { class: 'card find-card' }, el('div', { class: 'card-head' }, el('h2', {}, title), sub ? el('p', { class: 'muted small' }, sub) : null), el('div', { class: 'find-body' }, body));
+function findGames() {
+  const g = new Map();
+  for (const t of state.timeline) {
+    if (t.incomplete) continue;
+    const e = g.get(t.match_id) ?? { id: t.match_id, at: t.played_at, outcome: t.outcome, gf: Number(t.goals_for), ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), rows: [] };
+    e.rows.push(t); g.set(t.match_id, e);
+  }
+  return [...g.values()];
+}
+
+function renderFindings() {
+  const box = $('#findings');
+  if (!box) return;
+  box.replaceChildren(findDecide(), findWhenMore(), findCombos(), findTrends(), findFormula());
+}
+
+/** 1. Qué decide nuestros partidos. */
+function findDecide() {
+  const games = rivalGames();
+  const rows = KEY_METRICS.map((m) => {
+    const win = [], lose = [];
+    for (const g of games) {
+      const side = (list) => { const L = list.filter((t) => t.position !== 'goalkeeper' && (!m.ok || m.ok(t))); if (!L.length) return null; const num = L.reduce((a, t) => a + m.num(t), 0); const den = m.kind === 'p90' ? L.reduce((a, t) => a + Number(t.seconds_played), 0) / 5400 : L.reduce((a, t) => a + m.den(t), 0); return den > 0 ? num / den : null; };
+      const a = side(g.us), b = side(g.them); if (a == null || b == null || a === b) continue;
+      ((m.low ? a < b : a > b) ? win : lose).push(POINTS_OF[g.outcome] ?? 0);
+    }
+    const mean = (x) => x.reduce((s, v) => s + v, 0) / (x.length || 1), sd = (x) => Math.sqrt(x.reduce((s, v) => s + (v - mean(x)) ** 2, 0) / Math.max(1, x.length - 1));
+    const diff = mean(win) - mean(lose), se = Math.sqrt(sd(win) ** 2 / (win.length || 1) + sd(lose) ** 2 / (lose.length || 1));
+    return { m, win: mean(win), lose: mean(lose), nw: win.length, nl: lose.length, diff, clear: win.length >= 5 && lose.length >= 5 && Math.abs(diff) >= 2 * se };
+  }).filter((r) => r.nw + r.nl >= 10).sort((a, b) => b.diff - a.diff);
+  const max = Math.max(...rows.map((r) => Math.max(r.win, r.lose)), 1);
+  return fcard('Qué decide nuestros partidos', `En cada partido, ¿quién tuvo más de cada dato, nosotros o el rival (por humano y por 90 min, o en proporción)? Puntos por partido cuando lo ganamos frente a cuando lo gana el rival. ${games.length} partidos sin abandonos.`,
+    el('div', { class: 'find-rows' }, rows.map((r) => el('div', { class: `find-row${r.clear ? '' : ' muted'}` },
+      el('div', { class: 'fr-label' }, r.m.label, r.clear ? el('span', { class: 'badge find-clear' }, 'claro') : null),
+      el('div', { class: 'fr-bars' },
+        el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.win) / max}%;background:var(--good)` }), el('span', {}, `Lo ganamos: ${fmtNum(r.win, 2)} pts (${r.nw})`)),
+        el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.lose) / max}%;background:var(--loss)` }), el('span', {}, `Lo gana el rival: ${fmtNum(r.lose, 2)} pts (${r.nl})`))))) ),
+    el('p', { class: 'muted small' }, '"Claro" = la diferencia pasa de dos veces su margen de error y hay 5+ partidos de cada lado. Lo que hace cada lado lo hace contra el otro: es una relación, no una causa. * = experimental.'));
+}
+
+/** 2. Cuando él hace más X, el equipo… (cada uno contra sí mismo, con filtro de casualidades). */
+const FIND_X = [
+  { label: 'sale de posición*', unit: '+10 puntos de %', step: 10, f: (t) => { const a = Number(t.in_position_exp ?? NaN), b = Number(t.out_of_position_exp ?? 0); return a + b > 0 ? (100 * b) / (a + b) : null; } },
+  { label: 'va a cortar (entradas intentadas)', unit: '+1 por 90', step: 1, f: (t) => (Number(t.tackle_attempts) * 5400) / Number(t.seconds_played) },
+  { label: 'pierde balones*', unit: '+1 por 90', step: 1, f: (t) => (t.possession_lost_exp == null ? null : (Number(t.possession_lost_exp) * 5400) / Number(t.seconds_played)) },
+  { label: 'conduce el balón*', unit: '+5 por 90', step: 5, f: (t) => (t.carries_exp == null ? null : (Number(t.carries_exp) * 5400) / Number(t.seconds_played)) },
+  { label: 'pasa el balón', unit: '+10 pases por 90', step: 10, f: (t) => (Number(t.passes_made) * 5400) / Number(t.seconds_played) },
+  { label: 'comete faltas*', unit: '+1 por 90', step: 1, f: (t) => (t.fouls_exp == null ? null : (Number(t.fouls_exp) * 5400) / Number(t.seconds_played)) },
+];
+const FIND_Y = [{ label: 'puntos del equipo', good: 'high', f: (t) => POINTS_OF[t.outcome] ?? 0 }, { label: 'goles recibidos', good: 'low', f: (t) => Number(t.goals_against) }];
+function findWhenMore() {
+  const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const by = new Map(); for (const t of base) { if (!by.has(t.person_id)) by.set(t.person_id, []); by.get(t.person_id).push(t); }
+  const tests = [];
+  for (const [, list] of by) {
+    if (list.length < FIND_MIN_PJ) continue;
+    for (const X of FIND_X) for (const Y of FIND_Y) {
+      const data = list.map((t) => ({ x: X.f(t), y: Y.f(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: 0 })).filter((r) => r.x != null && Number.isFinite(r.x));
+      if (data.length < FIND_MIN_PJ) continue;
+      const fit = olsFE(data, 'y', ['x', 'sk', 'own'], (r) => r.g);
+      if (!fit || !(fit.se > 0)) continue;
+      tests.push({ who: list[0].person_name, id: list[0].person_id, X, Y, b: fit.b * X.step, se: fit.se * X.step, n: data.length, p: pOf(fit.b, fit.se) });
+    }
+  }
+  // Benjamini-Hochberg: se queda con los que sobreviven al filtro de casualidades.
+  const sorted = [...tests].sort((a, b) => a.p - b.p); let k = 0;
+  sorted.forEach((t, i) => { if (t.p <= ((i + 1) / sorted.length) * FIND_FDR) k = i + 1; });
+  const keep = sorted.slice(0, k);
+  const nearly = sorted.slice(k).filter((t) => Math.abs(t.b) >= 2 * t.se);
+  const line = (t, faint) => {
+    const better = t.Y.good === 'high' ? t.b > 0 : t.b < 0;
+    return el('li', { class: faint ? 'muted' : null }, el('strong', {}, t.who), ` — cuando ${t.X.label} (${t.X.unit}), ${t.Y.label} `, el('span', { class: better ? 'rot-good' : 'rot-bad' }, `${t.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(t.b), 2)} ± ${fmtNum(t.se, 2)}`), ` (${t.n} PJ)`);
+  };
+  return fcard('Cuando él hace más…, al equipo le va…', `Cada jugador comparado consigo mismo (${FIND_MIN_PJ}+ partidos de 30+ min), contra rivales de nivel parecido y con los mismos humanos. Se probaron ${tests.length} combinaciones de jugador, dato y resultado; con tantas pruebas, algunas salen "claras" por casualidad, así que solo se muestran las que pasan un filtro estricto (Benjamini-Hochberg al ${Math.round(FIND_FDR * 100)} %).`,
+    keep.length ? el('ul', { class: 'find-list' }, keep.map((t) => line(t, false))) : el('p', { class: 'muted' }, 'Con estos partidos ninguna relación pasa el filtro estricto.'),
+    nearly.length ? el('details', { class: 'small' }, el('summary', {}, `Pistas sin confirmar (${nearly.length}): claras por sí solas, pero no pasan el filtro`), el('ul', { class: 'find-list' }, nearly.map((t) => line(t, true)))) : null,
+    el('p', { class: 'muted small' }, 'Es una relación, no una causa: puede que cuando el partido va mal él haga más de eso, y no al revés. * = experimental.'));
+}
+
+/** 3. Combinaciones de humanos. */
+function findCombos() {
+  const games = findGames();
+  const meanSk = games.reduce((a, g) => a + (Number.isFinite(g.sk) ? g.sk : 0), 0) / (games.filter((g) => Number.isFinite(g.sk)).length || 1);
+  const by = new Map();
+  for (const g of games) { const who = g.rows.filter((t) => Number(t.seconds_played) >= 3600).map((t) => t.person_name).sort(); if (!who.length) continue; const k = who.join(' + '); const e = by.get(k) ?? { who, n: 0, p: 0, gf: 0, ga: 0, sk: 0 }; e.n++; e.p += POINTS_OF[g.outcome] ?? 0; e.gf += g.gf; e.ga += g.ga; e.sk += Number.isFinite(g.sk) ? g.sk : meanSk; by.set(k, e); }
+  const rows = [...by.values()].filter((e) => e.n >= FIND_COMBO_MIN).sort((a, b) => b.p / b.n - a.p / a.n);
+  return fcard('Con quién nos va mejor', `Resultados de cada combinación de humanos que jugaron 60+ minutos (${FIND_COMBO_MIN}+ partidos). Ojo con el nivel del rival: contra rivales más débiles es más fácil sumar.`,
+    el('div', { class: 'table-wrap' }, el('table', { class: 'data wrap-head' },
+      el('thead', {}, el('tr', {}, [['Humanos', 'left'], ['PJ'], ['Pts/partido'], ['Goles'], ['Nivel rival']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)))),
+      el('tbody', {}, rows.map((e) => el('tr', {},
+        el('td', { class: 'left wrap' }, e.who.map((w, i) => [i ? ' + ' : '', el('span', { class: 'nowrap', style: `border-bottom:3px solid ${personColor(state.timeline.find((t) => t.person_name === w)?.person_id)}` }, w)])),
+        el('td', {}, fmtNum(e.n)), el('td', {}, el('strong', {}, fmtNum(e.p / e.n, 2))), el('td', {}, `${fmtNum(e.gf / e.n, 1)} – ${fmtNum(e.ga / e.n, 1)}`),
+        el('td', {}, fmtNum(e.sk / e.n), ' ', el('span', { class: 'muted small' }, e.sk / e.n < meanSk - 50 ? '(más débiles)' : e.sk / e.n > meanSk + 50 ? '(más fuertes)' : ''))))))));
+}
+
+/** 4. Cómo está cambiando el equipo (por semana, de lunes a domingo, hora de Colombia). */
+function findTrends() {
+  const games = findGames();
+  const wk = (iso) => { const d = new Date(colDay(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const by = new Map();
+  for (const g of games) { const k = wk(g.at); if (!by.has(k)) by.set(k, []); by.get(k).push(g); }
+  const weeks = [...by].sort((a, b) => a[0].localeCompare(b[0]));
+  const M = [
+    { label: 'Puntos por partido', dg: 2, good: 'high', f: (gs) => gs.reduce((a, g) => a + (POINTS_OF[g.outcome] ?? 0), 0) / gs.length },
+    { label: 'Goles recibidos por partido', dg: 1, good: 'low', f: (gs) => gs.reduce((a, g) => a + g.ga, 0) / gs.length },
+    { label: 'Balones perdidos por 90*', dg: 1, good: 'low', f: (gs) => { const r = gs.flatMap((g) => g.rows).filter((t) => t.possession_lost_exp != null && t.position !== 'goalkeeper'); return (r.reduce((a, t) => a + Number(t.possession_lost_exp), 0) * 5400) / r.reduce((a, t) => a + Number(t.seconds_played), 0); } },
+    { label: 'Fuera de posición*', dg: 1, unit: ' %', good: 'low', f: (gs) => { const r = gs.flatMap((g) => g.rows).filter((t) => t.in_position_exp != null); const i = r.reduce((a, t) => a + Number(t.in_position_exp), 0), o = r.reduce((a, t) => a + Number(t.out_of_position_exp ?? 0), 0); return (100 * o) / (i + o); } },
+    { label: 'Tiros desde el área*', dg: 0, unit: ' %', good: 'high', f: (gs) => { const r = gs.flatMap((g) => g.rows).filter((t) => t.box_shots_on_exp != null); const b = r.reduce((a, t) => a + Number(t.box_shots_on_exp) + Number(t.box_shots_off_exp ?? 0), 0), o = r.reduce((a, t) => a + Number(t.outside_shots_on_exp ?? 0) + Number(t.outside_shots_off_exp ?? 0), 0); return (100 * b) / (b + o); } },
+    { label: 'Nivel medio del rival', dg: 0, good: null, f: (gs) => { const s = gs.filter((g) => Number.isFinite(g.sk)); return s.reduce((a, g) => a + g.sk, 0) / s.length; } },
+  ];
+  const lbl = (k) => { const d = new Date(k + 'T00:00:00Z'), e = new Date(d); e.setUTCDate(e.getUTCDate() + 6); const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']; return d.getUTCMonth() === e.getUTCMonth() ? `${d.getUTCDate()}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}` : `${d.getUTCDate()} ${MES[d.getUTCMonth()]}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}`; };
+  return fcard('Cómo está cambiando el equipo', 'Semana a semana (de lunes a domingo), partidos completos. Que dos cosas cambien al mismo tiempo no prueba que una cause la otra.',
+    el('div', { class: 'table-wrap' }, el('table', { class: 'data wrap-head' },
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'left' }, 'Dato'), weeks.map(([k, gs]) => el('th', { scope: 'col' }, lbl(k), el('br'), el('span', { class: 'muted small' }, `${gs.length} PJ`))), el('th', { scope: 'col' }, 'Tendencia'))),
+      el('tbody', {}, M.map((m) => { const v = weeks.map(([, gs]) => m.f(gs)); const d = v.at(-1) - v[0]; const good = m.good == null ? null : m.good === 'high' ? d > 0 : d < 0;
+        return el('tr', {}, el('td', { class: 'left' }, m.label), v.map((x) => el('td', {}, Number.isFinite(x) ? `${fmtNum(x, m.dg)}${m.unit ?? ''}` : '—')),
+          el('td', { class: good == null ? 'muted' : good ? 'rot-good' : 'rot-bad' }, v.length < 2 ? '—' : `${d >= 0 ? '▲' : '▼'} ${good == null ? '' : good ? 'mejor' : 'peor'}`)); })))));
+}
+
+/** 5. Para la fórmula: qué tanto se relaciona cada dato con ganar (cada uno contra sí mismo). */
+function findFormula() {
+  const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const p90 = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+  const D = [
+    ['Calificación', (t) => Number(t.rating)], ['G+A por 90', (t) => ((Number(t.goals) + Number(t.assists)) * 5400) / Number(t.seconds_played)], ['Tiros por 90', p90('shots')],
+    ['Tiros desde el área %*', (t) => { const b = Number(t.box_shots_on_exp ?? NaN) + Number(t.box_shots_off_exp ?? 0), o = Number(t.outside_shots_on_exp ?? 0) + Number(t.outside_shots_off_exp ?? 0); return b + o > 0 ? (100 * b) / (b + o) : null; }],
+    ['Precisión de pase', (t) => (Number(t.pass_attempts) > 0 ? (100 * Number(t.passes_made)) / Number(t.pass_attempts) : null)], ['Pases por 90', p90('passes_made')],
+    ['Entradas ganadas %', (t) => (Number(t.tackle_attempts) > 0 ? (100 * Number(t.tackles_made)) / Number(t.tackle_attempts) : null)], ['Entradas intentadas por 90', p90('tackle_attempts')],
+    ['Intercepciones por 90*', p90('interceptions_exp')], ['Pérdidas por 90*', p90('possession_lost_exp')], ['Fuera de posición %*', FIND_X[0].f],
+  ];
+  const rows = D.map(([label, f]) => {
+    const data = base.map((t) => ({ x: f(t), y: POINTS_OF[t.outcome] ?? 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id })).filter((r) => r.x != null && Number.isFinite(r.x));
+    const xs = data.map((r) => r.x), m = xs.reduce((a, v) => a + v, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length - 1));
+    const fit = olsFE(data, 'y', ['x', 'sk', 'own'], (r) => r.g);
+    return fit ? { label, b: fit.b * sd, se: fit.se * sd, n: data.length } : null;
+  }).filter(Boolean).sort((a, b) => b.b - a.b);
+  const max = Math.max(...rows.map((r) => Math.abs(r.b) + r.se), 0.1);
+  return fcard('Para la fórmula: qué se relaciona con ganar', 'Cuántos puntos más (o menos) suma el equipo cuando un jugador hace "una vez más de lo normal" en cada dato (una desviación típica), comparado consigo mismo, con nivel del rival y humanos. Sirve para la revisión periódica de la fórmula: no cambia nada por sí solo.',
+    el('div', { class: 'find-rows' }, rows.map((r) => { const clear = Math.abs(r.b) >= 2 * r.se;
+      return el('div', { class: `find-row${clear ? '' : ' muted'}` }, el('div', { class: 'fr-label' }, r.label, clear ? el('span', { class: 'badge find-clear' }, 'claro') : null),
+        el('div', { class: 'fr-divwrap' }, el('div', { class: 'fr-div' }, el('i', { style: `left:${50 + Math.min(0, r.b) / max * 50}%;width:${Math.abs(r.b) / max * 50}%;background:${r.b >= 0 ? 'var(--good)' : 'var(--loss)'}` })), el('span', { class: 'fr-val' }, `${r.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(r.b), 2)} ± ${fmtNum(r.se, 2)} pts`))); })),
+    el('p', { class: 'muted small' }, 'Verde: va con más puntos; rojo: con menos. Atenuado = sin efecto claro todavía. * = experimental.'));
+}
