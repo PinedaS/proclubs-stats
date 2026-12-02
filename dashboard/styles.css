@@ -1102,3 +1102,7 @@ body.first-load main .view { display: none; }
 .integrity-meta { display: inline-block; }
 .integrity-help { margin: 0 18px 14px; }
 .integrity-help p { margin: 6px 0; }
+
+/* v0.56.1: "Con el balón" más claro. */
+.ball-explain { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
+.chart .axis-strong { font-weight: 700; fill: var(--ink-2); }

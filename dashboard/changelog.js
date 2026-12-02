@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.56.1',
+    date: '2026-12-01',
+    title: '"Con el balón" más claro',
+    changes: [
+      'Los botones del eje vertical ahora son preguntas: "¿Cuánto peligro crea?", "¿Elige bien a quién pasar?" y "¿Cuida el balón?". En los tres, arriba siempre es mejor.',
+      'Debajo de los botones, una explicación corta del eje elegido: qué mide, cómo se calcula y un ejemplo con un jugador del gráfico.',
+      'El eje vertical dice hacia dónde es mejor, la línea del 100 dice "jugador típico" y al pasar el cursor por un punto se ven sus números en palabras ("1,7 veces", "un 31 % menos"). Las fórmulas pasaron al desplegable "¿Cómo se calcula?".',
+    ],
+  },
+  {
     version: '0.56.0',
     date: '2026-12-01',
     title: 'Audita los datos tú mismo',

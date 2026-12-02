@@ -207,7 +207,19 @@
       <div class="card chart-card">
         <div class="card-head">
           <h2>Con el balón <span class="tag tag-exp">experimental*</span></h2>
-          <p class="muted small">Quién se queda con el balón y qué saca de él, frente a un jugador típico de su posición (100 = igual): por defecto, todos los humanos de nuestros partidos, nuestros y rivales; o solo los compañeros. <strong>Retención</strong>: conducciones* por cada pase completado. <strong>Peligro por toque</strong>: tiros, goles y asistencias (dobles), filtrados*, rivales superados* y 2ª asistencias* por cada vez que tiene el balón. El tamaño del punto es cuánto toca el balón. Solo partidos de 45+ min sin abandonos, en delantera y medio, con 5+ partidos ahí. No entra en la fórmula del mejor jugador.</p>
+          <p class="muted small">Quién se queda con el balón y qué hace con él, comparado con un jugador típico de su posición (100). Elige qué ver en el eje vertical: arriba siempre es mejor.</p>
+          <details class="col-help small">
+            <summary>¿Cómo se calcula?</summary>
+            <ul>
+              <li><strong>Eje horizontal, retención:</strong> conducciones* por cada pase completado. A la derecha, quien conduce más de lo que pasa; a la izquierda, quien la suelta rápido. No es bueno ni malo: depende de qué haga con el balón.</li>
+              <li><strong>¿Cuánto peligro crea?:</strong> tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón.</li>
+              <li><strong>¿Elige bien a quién pasar?*:</strong> avisos del juego de "debió pasar a otro" por cada pase intentado (menos es mejor, por eso el eje va al revés).</li>
+              <li><strong>¿Cuida el balón?*:</strong> balones perdidos por cada vez que toca el balón (menos es mejor, por eso el eje va al revés).</li>
+              <li><strong>100 = un jugador típico de su posición:</strong> por defecto, todos los humanos que jugaron esa posición en nuestros partidos, nuestros y rivales (un jugador de nuestro nivel); con "Compañeros", solo los del club. 200 es el doble y 50 la mitad.</li>
+              <li><strong>Tamaño del punto:</strong> cuántas veces toca el balón por 90 minutos.</li>
+              <li><strong>Qué partidos entran:</strong> de 45+ minutos, sin abandonos, jugados de delantero o de medio, con 5+ partidos en esa posición. No entra en la fórmula del mejor jugador.</li>
+            </ul>
+          </details>
         </div>
         <div id="ball-use" data-chart class="chart"></div>
       </div>
