@@ -68,6 +68,13 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
         run: node .github/scripts/check-code.mjs "$BASE"
+      # Versión única del proyecto (SemVer): la misma en el dashboard y el colector, y debe
+      # subir si cambia algo que usa el equipo. Ver CONTRIBUTING.md → "Versiones".
+      - name: Revisar la versión
+        if: always()
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+        run: node .github/scripts/check-version.mjs "$BASE"
 
   dashboard:
     name: Dashboard (sintaxis)

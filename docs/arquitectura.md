@@ -282,9 +282,10 @@ flowchart LR
 |---|---|---|
 | `collect.yml` | Disparo desde Supabase cada 15 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
 | `pages.yml` | Cada push a `main` | Publica `dashboard/` en GitHub Pages. |
-| `ci.yml` | Cada push y PR | Tipos y tests unitarios; migraciones y pruebas SQL en Postgres 17 (Docker); integración colector → PostgREST → Postgres; prueba de restauración; sintaxis del dashboard. |
+| `ci.yml` | Cada push y PR | Revisión de código y de la versión (`check-code.mjs`, `check-version.mjs`); tipos y tests unitarios; migraciones y pruebas SQL en Postgres 17 (Docker); integración colector → PostgREST → Postgres; prueba de restauración; sintaxis del dashboard. |
 | `backup.yml` | Domingos | Exporta, comprime, cifra y publica en la rama `backups` (entorno `produccion`). Cada respaldo se abre solo con la contraseña con que se cifró: si `BACKUP_PASSPHRASE` cambia, los anteriores necesitan la vieja. |
 | `integrity.yml` | Todos los días | Compara cada dato guardado con el JSON crudo de EA (030); falla y avisa por correo si algo no cuadra. |
+| `release.yml` | Cada etiqueta `vX.Y.Z` | Publica la *Release* de GitHub con las notas de esa versión (de `changelog.js`); *pre-release* mientras la versión empiece con 0. |
 | `ea-drift.yml` | Lunes | Compara las respuestas reales de EA con los contratos del SDK, para detectar cambios de la API. |
 
 ## 7. Pruebas y desarrollo local

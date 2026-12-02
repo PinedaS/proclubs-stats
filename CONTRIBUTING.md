@@ -80,7 +80,10 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 - La **1.0.0** marca el fin de la beta: la fórmula queda congelada. Desde ahí, **MAYOR** sube con un cambio de la fórmula o con algo que se quita; MENOR, con una función nueva; PARCHE, con un arreglo.
 - Si un PR mezcla los dos tipos, manda el mayor (MENOR).
 - Una sola entrada en Novedades por versión publicada. Si dos PR se publican juntos, se agrupan.
-- Al publicar, el dueño crea la etiqueta de git `vX.Y.Z` en el commit de main.
+- **Una sola versión para todo el proyecto** (dashboard, colector y base se publican juntos desde `main`). La actual es la primera entrada de `dashboard/changelog.js`; `collector/package.json` debe decir lo mismo (`cd collector && npm version X.Y.Z --no-git-tag-version`).
+- **La CI lo revisa** (`.github/scripts/check-version.mjs`): falla si las dos versiones no coinciden, si el formato no es X.Y.Z o si el PR cambia `dashboard/`, `collector/src/` o una migración sin subir la versión. Los cambios solo de documentación, pruebas o CI no necesitan versión. Qué parte subir (MENOR o PARCHE) lo decide quien revisa.
+- **Publicar:** después del merge, el dueño crea la etiqueta `vX.Y.Z` en el commit de `main` (`git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z`). `release.yml` publica sola la *Release* de GitHub con las notas de Novedades (como *pre-release* mientras empiece con 0). Las etiquetas `v*` están protegidas: solo el administrador las crea, mueve o borra.
+- Las migraciones de la base tienen su propia numeración (001, 002…): es el orden de los cambios del esquema, no una versión. Si una versión trae una migración, sus notas lo dicen.
 - Las versiones viejas (v1.0–v2.62) se renumeraron el 2026-12-01; cada entrada guarda su número anterior en `formerly`, que es el que usan los commits y `CLAUDE.md` hasta esa fecha.
 - **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` en `app.js`).
 

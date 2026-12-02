@@ -1,0 +1,53 @@
+# Publica una Release de GitHub por cada etiqueta de versión vX.Y.Z (SemVer), con las
+# notas de esa versión tomadas del dashboard/changelog.js DE ESA ETIQUETA. Mientras la
+# versión empiece con 0 (beta), se marca como pre-release. Sin acciones de terceros: solo gh.
+# Para una etiqueta que ya existía: Actions → Release → Run workflow (desde main).
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Etiqueta ya existente (por ejemplo v0.55.3)'
+        required: true
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+      - name: Comprobar la etiqueta y la versión
+        run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "La etiqueta $TAG no es vX.Y.Z"; exit 1; }
+          git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "No existe la etiqueta $TAG"; exit 1; }
+          TOP=$(node .github/scripts/check-version.mjs --top "$TAG")
+          [ "v$TOP" = "$TAG" ] || { echo "La etiqueta $TAG no coincide con la versión de su código (v$TOP)"; exit 1; }
+      - name: Publicar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/check-version.mjs --notes "$TAG" "$TAG" > "$RUNNER_TEMP/notas.md"
+          TITLE="$TAG — $(head -1 "$RUNNER_TEMP/notas.md" | sed 's/^## //')"
+          PRE=""; [[ "$TAG" == v0.* ]] && PRE="--prerelease"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file "$RUNNER_TEMP/notas.md" $PRE
+          else
+            gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/notas.md" $PRE
+          fi
