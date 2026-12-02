@@ -5835,7 +5835,7 @@ function findGames() {
 function renderFindings() {
   const box = $('#findings');
   if (!box) return;
-  box.replaceChildren(findDecide(), findWhenMore(), findCombos(), findTrends(), findFormula());
+  box.replaceChildren(...[findDecide(), findWhenMore(), findCombos(), findTrends(), findFormula()].filter(Boolean));
 }
 
 /** 1. Qué decide nuestros partidos. */
@@ -5890,13 +5890,15 @@ function findWhenMore() {
   const sorted = [...tests].sort((a, b) => a.p - b.p); let k = 0;
   sorted.forEach((t, i) => { if (t.p <= ((i + 1) / sorted.length) * FIND_FDR) k = i + 1; });
   const keep = sorted.slice(0, k);
+  // 0.68.1 (pedido del usuario): si nada pasa el filtro estricto, el bloque no se muestra.
+  if (!keep.length) return null;
   const nearly = sorted.slice(k).filter((t) => Math.abs(t.b) >= 2 * t.se);
   const line = (t, faint) => {
     const better = t.Y.good === 'high' ? t.b > 0 : t.b < 0;
     return el('li', { class: faint ? 'muted' : null }, el('strong', {}, t.who), ` — cuando ${t.X.label} (${t.X.unit}), ${t.Y.label} `, el('span', { class: better ? 'rot-good' : 'rot-bad' }, `${t.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(t.b), 2)} ± ${fmtNum(t.se, 2)}`), ` (${t.n} PJ)`);
   };
   return fcard('Cuando él hace más…, al equipo le va…', `Cada jugador comparado consigo mismo (${FIND_MIN_PJ}+ partidos de 30+ min), contra rivales de nivel parecido y con los mismos humanos. Se probaron ${tests.length} combinaciones de jugador, dato y resultado; con tantas pruebas, algunas salen "claras" por casualidad, así que solo se muestran las que pasan un filtro estricto (Benjamini-Hochberg al ${Math.round(FIND_FDR * 100)} %).`,
-    keep.length ? el('ul', { class: 'find-list' }, keep.map((t) => line(t, false))) : el('p', { class: 'muted' }, 'Con estos partidos ninguna relación pasa el filtro estricto.'),
+    el('ul', { class: 'find-list' }, keep.map((t) => line(t, false))),
     nearly.length ? el('details', { class: 'small' }, el('summary', {}, `Pistas sin confirmar (${nearly.length}): claras por sí solas, pero no pasan el filtro`), el('ul', { class: 'find-list' }, nearly.map((t) => line(t, true)))) : null,
     el('p', { class: 'muted small' }, 'Es una relación, no una causa: puede que cuando el partido va mal él haga más de eso, y no al revés. * = experimental.'));
 }

@@ -12,6 +12,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.68.1',
+    date: '2026-12-02',
+    title: 'Hallazgos: sin bloques vacíos',
+    changes: [
+      '"Cuando él hace más…, al equipo le va…" solo aparece cuando al menos una relación pasa el filtro estricto contra casualidades.',
+    ],
+  },
+  {
     version: '0.68.0',
     date: '2026-12-02',
     title: 'Mejor jugador: en Defensa pesa más ganar las entradas',
