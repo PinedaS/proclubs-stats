@@ -1158,6 +1158,7 @@ async function renderRoles(filters, requestId) {
 const ROTATION_MIN_PJ = 5;
 
 const ROTATION_EFFECT_LABEL = { good: 'Mejora', bad: 'Empeora' };
+const ROTATION_LEAN_LABEL = { good: 'Parece que mejora', bad: 'Parece que empeora' };
 const ROTATION_FORMULA_TEXT = {
   attack: 'No se ajusta todavía: el costo en ataque cambia mucho entre jugadores y su tamaño aún es incierto.',
   none: 'No se ajusta en la fórmula.',
@@ -1208,7 +1209,7 @@ function rotationEffectsBlock() {
     : rotationEffectsTable(res.rows, `Calculado en vivo con los partidos del club y los filtros de arriba: cada jugador comparado consigo mismo ${K.home} y ${K.off}, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} ${K.off}). En Por posición → "Quién rota" se puede ver también por jugador. ${rotationUnitsNote(kind)}`, kind));
   return box;
 }
-const rotationUnitsNote = (kind = 'position') => `Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, ${ROTATION_KINDS[kind].off}, queda 50 puntos más abajo frente a los demás que ${kind === 'archetype' ? 'con su arquetipo habitual' : 'cuando juega en la suya'}. "±" es el margen de error: si el número no pasa de unas dos veces su margen, puede ser casualidad ("sin efecto claro"). * = dato experimental.`;
+const rotationUnitsNote = (kind = 'position') => `Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, ${ROTATION_KINDS[kind].off}, queda 50 puntos más abajo frente a los demás que ${kind === 'archetype' ? 'con su arquetipo habitual' : 'cuando juega en la suya'}. "±" es el margen de error: si el número pasa de dos veces su margen, el efecto es claro ("Mejora" o "Empeora"); si pasa de una vez, va en esa dirección pero todavía podría ser casualidad ("Parece que…": faltan partidos para confirmarlo); si no, "sin efecto claro". * = dato experimental.`;
 
 /**
  * 0.61.0 (pedido del usuario): la misma medición, en vivo, con los partidos del club y los filtros
@@ -1338,7 +1339,10 @@ function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = f
         ? (f < 1 ? `Se descuenta: con estos partidos, en sus minutos ${K.off} la calificación se divide por ${fmtNum(f, 3)} (así ${K.what} no la baja frente a los demás). Nunca suma.` : `Con estos partidos no baja: no hay nada que descontar (si un día baja, se descuenta solo; nunca suma).`)
         : `Se descuenta con lo que baja todo el equipo (ver "Todo el equipo"), no con lo de cada uno.`;
     }
-    return { ...m, value, formula, b: fit.b, se: fit.se, mean: meanRating, effect: clear ? (better ? 'good' : 'bad') : null };
+    // 0.63.1 (pedido del usuario): sin llegar a "claro", si pasa de una vez su margen se dice hacia
+    // dónde va y que faltan partidos para confirmarlo (las dos cosas a la vez).
+    const lean = !clear && Math.abs(fit.b) >= fit.se ? (better ? 'good' : 'bad') : null;
+    return { ...m, value, formula, b: fit.b, se: fit.se, mean: meanRating, effect: clear ? (better ? 'good' : 'bad') : null, lean };
   });
   return { off, n: mine.length, rows, minOff };
 }
@@ -1356,7 +1360,9 @@ function rotationEffectsTable(list, intro, kind = 'position') {
           i === 0 ? el('th', { scope: 'row', class: 'left', rowspan: String(list2.length) }, p) : null,
           el('td', { class: 'left' }, r.item),
           el('td', {}, r.value),
-          el('td', { class: r.effect ? `rot-${r.effect}` : 'muted' }, r.effect ? ROTATION_EFFECT_LABEL[r.effect] : `Sin efecto claro${r.note ? ` (${r.note})` : ''}`),
+          r.effect ? el('td', { class: `rot-${r.effect}` }, ROTATION_EFFECT_LABEL[r.effect])
+            : r.lean ? el('td', { class: `rot-lean-${r.lean}` }, ROTATION_LEAN_LABEL[r.lean], el('br'), el('span', { class: 'small muted' }, 'faltan partidos para confirmarlo'))
+            : el('td', { class: 'muted' }, `Sin efecto claro${r.note ? ` (${r.note})` : ' · faltan partidos para saberlo'}`),
           i === 0 ? el('td', { class: 'left small', rowspan: String(list2.length) }, list2.find((x) => x.formula)?.formula ?? '') : null));
       })))));
 }
@@ -1376,7 +1382,7 @@ function renderRotationEffects(box, people) {
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Ver los efectos de' },
       opts.map(([id, label]) => el('button', { type: 'button', 'aria-pressed': String(id === sel), onclick: () => { state.rotFxPerson = id; renderRotationEffects(box, people); } }, label))),
     res.rows
-      ? rotationEffectsTable(res.rows, `${sel == null ? 'Todo el equipo: cada jugador comparado consigo mismo' : `${who}: sus partidos`} ${K.home} y ${K.off}, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} ${K.off}; con los filtros de arriba). Se calcula en vivo: cambia con cada partido. ${rotationUnitsNote(kind)}${sel != null ? ' Con pocos partidos de una sola persona el margen de error es grande: casi todo saldrá "sin efecto claro".' : ''}`, kind)
+      ? rotationEffectsTable(res.rows, `${sel == null ? 'Todo el equipo: cada jugador comparado consigo mismo' : `${who}: sus partidos`} ${K.home} y ${K.off}, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} ${K.off}; con los filtros de arriba). Se calcula en vivo: cambia con cada partido. ${rotationUnitsNote(kind)}${sel != null ? ' Con pocos partidos de una sola persona el margen de error es grande: muchos datos saldrán "Parece que…" o "sin efecto claro" hasta que juegue más partidos así.' : ''}`, kind)
       : el('p', { class: 'muted small' }, `Con estos filtros, ${who} tiene ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos ${K.off} y ${res.n - res.off} ${K.home}; hacen falta al menos ${res.minOff} de cada uno para medirlo.`));
 }
 

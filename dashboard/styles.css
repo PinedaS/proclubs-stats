@@ -335,6 +335,8 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 .rotation-effects .data td.left.small { vertical-align: top; color: var(--ink-2); max-width: 280px; white-space: normal; }
 .rotation-effects .rot-good { color: var(--good); font-weight: 700; }
 .rotation-effects .rot-bad { color: var(--loss); font-weight: 700; }
+.rotation-effects .rot-lean-good { color: var(--good); }
+.rotation-effects .rot-lean-bad { color: var(--loss); }
 .best-how .rotation-effects { margin-top: 8px; }
 .unconfirmed-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: .88rem; color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--warning) 55%, var(--border)); }
 .unconfirmed-note strong { color: var(--warning); }
