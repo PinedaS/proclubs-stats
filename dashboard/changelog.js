@@ -12,6 +12,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.69.0',
+    date: '2026-12-02',
+    title: 'Mejor jugador: en Ataque pesa más terminar las jugadas',
+    changes: [
+      'Mejor jugador → Ataque: tiros por 90 pasa de 10 a 15; regates* y rival superado* bajan de 10 a 5 cada uno. Con nuestros partidos, tirar se relaciona con sumar puntos y los regates no.',
+    ],
+  },
+  {
     version: '0.68.1',
     date: '2026-12-02',
     title: 'Hallazgos: sin bloques vacíos',

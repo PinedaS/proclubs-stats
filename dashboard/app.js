@@ -4696,10 +4696,12 @@ const SUB = {
   attack: [
     { label: 'G+A por 90', w: 30, kind: 'p90', num: sum('goals', 'assists') },
     { label: 'Conversión', w: 15, kind: 'ratio', num: n('goals'), den: n('shots') },
-    { label: 'Regates por 90*', w: 10, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
-    { label: 'Rival superado por 90*', w: 10, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
+    // 0.69.0 (aprobado por el usuario: variante A): regates y rival superado no se relacionan con los
+    // puntos (medido el 2026-12-02, cada uno contra sí mismo); los tiros sí. Se revisa periódicamente.
+    { label: 'Regates por 90*', w: 5, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
+    { label: 'Rival superado por 90*', w: 5, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
     { label: '2ª asistencias por 90*', w: 10, kind: 'p90', num: n('second_assists_exp'), ok: has('second_assists_exp') },
-    { label: 'Tiros por 90', w: 10, kind: 'p90', num: n('shots') },
+    { label: 'Tiros por 90', w: 15, kind: 'p90', num: n('shots') },
     { label: 'Tiros a puerta %*', w: 5, kind: 'ratio', num: n('shots_on_target_exp'), den: sum('shots_on_target_exp', 'shots_off_target_exp'), ok: has('shots_on_target_exp') },
     { label: 'Conducciones por 90*', w: 5, kind: 'p90', num: n('carries_exp'), ok: has('carries_exp') },
     { label: 'Faltas recibidas por 90*', w: 5, kind: 'p90', num: n('fouls_won_exp'), ok: has('fouls_won_exp') },
