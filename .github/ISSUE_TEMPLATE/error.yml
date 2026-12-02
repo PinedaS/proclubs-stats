@@ -1,0 +1,43 @@
+name: Reportar un error
+description: Algo del dashboard se ve mal, un dato no coincide con el juego o algo no funciona.
+title: "[Error] "
+labels: ["error"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. Cuanto más concreto, más rápido se arregla.
+        Si el problema es un dato que no coincide con EA, mira antes la guía [Cómo auditar los datos](https://github.com/PinedaS/proclubs-stats/blob/main/docs/auditoria.md).
+  - type: textarea
+    id: que
+    attributes:
+      label: ¿Qué pasó?
+      description: Qué viste y qué esperabas ver.
+      placeholder: "En Partidos, el partido contra X dice 2-1, pero en el juego fue 3-1."
+    validations:
+      required: true
+  - type: input
+    id: donde
+    attributes:
+      label: ¿Dónde?
+      description: Pestaña, club y, si aplica, jugador o partido.
+      placeholder: "Partidos · club · partido del 30/11"
+    validations:
+      required: true
+  - type: dropdown
+    id: aparato
+    attributes:
+      label: Aparato
+      options: ["Computadora", "Celular", "Los dos"]
+    validations:
+      required: true
+  - type: textarea
+    id: captura
+    attributes:
+      label: Captura de pantalla
+      description: Arrástrala aquí. Si es un dato del juego, una captura del juego también ayuda.
+  - type: input
+    id: version
+    attributes:
+      label: Versión del dashboard
+      description: Arriba, al lado de "Novedades" (por ejemplo v0.56.0).

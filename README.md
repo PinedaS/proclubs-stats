@@ -35,6 +35,10 @@ docs/        Documentación
 .github/     Workflows: colector, dashboard, CI, respaldos y detección de cambios de EA
 ```
 
+## Tareas, errores e ideas
+
+Lo pendiente está en el [tablero público](https://github.com/users/PinedaS/projects/1). Para reportar un error o proponer una idea, [abre una issue](https://github.com/PinedaS/proclubs-stats/issues/new/choose) con su plantilla: no hace falta ser colaborador, solo tener cuenta de GitHub.
+
 ## Auditar los datos
 
 Cualquiera puede comprobar, sin claves y sin depender del dueño del repo, que lo que muestra el dashboard es lo que mandó EA: comparando con la web de EA, con el panel "verificar los datos" o corriendo `npm run auditar` en `collector/`, que pide los partidos directo a EA y revisa las [huellas](https://github.com/PinedaS/proclubs-stats/tree/huellas) publicadas de cada partido. Guía: [docs/auditoria.md](docs/auditoria.md).

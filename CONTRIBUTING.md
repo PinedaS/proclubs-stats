@@ -8,6 +8,10 @@ Antes de empezar, lee:
 - [docs/arquitectura.md](docs/arquitectura.md): colector, base, dashboard y seguridad.
 - [CLAUDE.md](CLAUDE.md): todas las decisiones tomadas, con su porqué. Si algo parece raro en el código, casi seguro está explicado ahí.
 
+## 0. Qué hay para hacer
+
+El [tablero público](https://github.com/users/PinedaS/projects/1) tiene las tareas pendientes, los errores reportados y las ideas, en cuatro columnas: Pendiente, En curso, En revisión y Hecho. Antes de empezar algo, mira si ya hay una issue; si no, ábrela con su plantilla ("Reportar un error" o "Idea o mejora") y comenta que la vas a tomar.
+
 ## 1. Cómo se trabaja
 
 ```mermaid

@@ -1,0 +1,25 @@
+name: Idea o mejora
+description: Una gráfica, un dato o una función que te gustaría ver, o algo que se podría hacer mejor.
+title: "[Idea] "
+labels: ["mejora"]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: ¿Qué te gustaría?
+      placeholder: "Ver los goles de cada jugador por minuto del partido."
+    validations:
+      required: true
+  - type: textarea
+    id: para
+    attributes:
+      label: ¿Para qué te serviría?
+      description: Qué decisión o pregunta te ayudaría a responder.
+  - type: dropdown
+    id: formula
+    attributes:
+      label: ¿Cambia la fórmula de "Mejor jugador"?
+      description: Los cambios de la fórmula se deciden con datos y con el equipo, y siempre con una simulación antes.
+      options: ["No", "Sí", "No sé"]
+    validations:
+      required: true
