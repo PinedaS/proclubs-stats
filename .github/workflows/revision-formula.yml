@@ -1,0 +1,30 @@
+# Abre una tarea de "Revisión de la fórmula" cuando un club suma 15 partidos desde la última
+# revisión (regla del dueño, 2026-12-02). Solo usa la clave pública del dashboard.
+name: Revisión de la fórmula
+
+on:
+  schedule:
+    - cron: '23 11 * * *' # todos los días, 11:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: revision-formula
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+      - name: Contar partidos y abrir la tarea si toca
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/revision-formula.mjs
