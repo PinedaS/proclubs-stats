@@ -1170,3 +1170,16 @@ body.first-load main .view { display: none; }
   .find-body { padding: 0 12px 12px; }
   .fr-divwrap { grid-template-columns: 1fr 8.5em; }
 }
+
+/* 0.69.1 · Hallazgos: tarjetas de "Cuando él hace más…" */
+.fw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 4px 0 10px; }
+.fw-card { background: var(--surface-2); border: 1px solid var(--grid); border-left: 4px solid var(--grid); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.fw-card.fw-good { border-left-color: var(--good); }
+.fw-card.fw-bad { border-left-color: var(--loss); }
+.fw-card.fw-faint { opacity: .7; }
+.fw-when { font-weight: 600; }
+.fw-effect strong { font-size: 1.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.fw-good .fw-effect strong { color: var(--good); }
+.fw-bad .fw-effect strong { color: var(--loss); }
+.fw-effect span { color: var(--ink-2); }
+.fw-more summary, .find-card details summary { cursor: pointer; }

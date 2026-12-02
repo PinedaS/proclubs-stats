@@ -895,7 +895,7 @@ function renderRanking() {
 
   // Selector "Ordenar por" (solo celular): mismas columnas que la tabla, sin las de texto.
   const sel = $('#sort-select');
-  sel.replaceChildren(...columns.filter((c) => !c.text).map((c) => el('option', { value: c.key }, c.title ?? c.label)));
+  sel.replaceChildren(...groupedOptions(columns.filter((c) => !c.text), (c) => c.title ?? c.label));
   sel.value = state.sort.key;
   sel.onchange = () => { const c = RANKING_COLUMNS.find((x) => x.key === sel.value); state.sort = { key: c.key, dir: betterOf(c) === 'low' ? 1 : -1 }; renderRanking(); };
 
@@ -2557,7 +2557,7 @@ function renderPairs() {
     const a = teamResults(withP), b = teamResults(withoutP);
     return { p, a, b, delta: a.winPct != null && b.winPct != null ? a.winPct - b.winPct : null };
   }).filter((x) => x.a.n >= state.minMatches);
-  const cols = ['Jugador', 'PJ con / sin', '% Vic. con', '% Vic. sin', 'Δ % Vic.', 'Goles a favor / PJ (con / sin)', 'Goles en contra / PJ (con / sin)'];
+  const cols = ['Jugador', 'PJ con / sin', '% Vic. con', '% Vic. sin', 'Δ % Vic.', 'Goles a favor / PJ (con / sin)', 'Goles en contra / PJ (con / sin)', 'Dif. de goles / PJ (con / sin)', 'Δ dif. de goles'];
   $('#impact-table').replaceChildren(
     el('thead', {}, el('tr', {}, cols.map((h, i) => el('th', { scope: 'col', class: i === 0 ? 'left' : null }, h)))),
     el('tbody', {}, impact.length ? impact.map(({ p, a, b, delta }) => el('tr', { class: `clickable${lowNote(Math.min(a.n, b.n))}`, title: fewMatches(b.n) ? `Pocos partidos sin ${p.person_name}: la diferencia no es confiable` : null, ...onActivate(() => openPerson(p.person_id)) },
@@ -2566,7 +2566,10 @@ function renderPairs() {
       el('td', {}, fmtPct(a.winPct, 0)), el('td', {}, fmtPct(b.winPct, 0)),
       deltaCell(delta, 0, ' pts'),
       el('td', {}, `${fmtNum(a.gf, 2)} / ${fmtNum(b.gf, 2)}`),
-      el('td', {}, `${fmtNum(a.ga, 2)} / ${fmtNum(b.ga, 2)}`)))
+      el('td', {}, `${fmtNum(a.ga, 2)} / ${fmtNum(b.ga, 2)}`),
+      // 0.69.1 (pedido del usuario): diferencia de goles por partido con y sin él.
+      el('td', {}, `${fmtSigned2(a.gf - a.ga)} / ${b.n ? fmtSigned2(b.gf - b.ga) : '—'}`),
+      deltaCell(b.n ? (a.gf - a.ga) - (b.gf - b.ga) : null, 2)))
       : [emptyRow(cols.length, 'Sin datos para estos filtros.')]));
   renderImpactChart(impact.filter((x) => x.delta != null && x.b.n > 0));
   renderPairMatrix(all, people.filter((p) => p.matches >= state.minMatches));
@@ -4326,6 +4329,12 @@ function niceRange(vals, pad = 0.1) {
 }
 const colLabel = (key) => { const c = RANKING_COLUMNS.find((x) => x.key === key); return c ? `${c.title ?? c.label}${c.exp ? ' *' : ''}` : key; };
 const colValue = (key, r) => { const c = RANKING_COLUMNS.find((x) => x.key === key); return c?.render ? null : fmtNum(r[key], c?.digits ?? 0); };
+/** 0.69.1 (pedido del usuario): opciones de un desplegable agrupadas por tema, como en Comparar. */
+function groupedOptions(cols, labelOf) {
+  const groups = new Map();
+  for (const c of cols) { const g = c.theme ?? 'General'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+  return [...groups].map(([g, list]) => el('optgroup', { label: g }, list.map((c) => el('option', { value: c.key }, labelOf(c)))));
+}
 /** Datos numéricos que tienen sentido en un eje o en el mapa de calor. */
 const numericColumns = () => RANKING_COLUMNS.filter((c) => !c.text && c.key !== 'wins');
 
@@ -4335,7 +4344,7 @@ function renderScatter(rows) {
   const cols = numericColumns();
   for (const [sel, key] of [['#sc-x', 'x'], ['#sc-y', 'y']]) {
     const s = $(sel);
-    if (!s.options.length) s.replaceChildren(...cols.map((c) => el('option', { value: c.key }, `${c.title ?? c.label}${c.exp ? ' *' : ''}`)));
+    if (!s.options.length) s.replaceChildren(...groupedOptions(cols, (c) => `${c.title ?? c.label}${c.exp ? ' *' : ''}`));
     s.value = state.scatter[key];
   }
   const { x: kx, y: ky } = state.scatter;
@@ -5861,7 +5870,7 @@ function findDecide() {
       el('div', { class: 'fr-bars' },
         el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.win) / max}%;background:var(--good)` }), el('span', {}, `Lo ganamos: ${fmtNum(r.win, 2)} pts (${r.nw})`)),
         el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.lose) / max}%;background:var(--loss)` }), el('span', {}, `Lo gana el rival: ${fmtNum(r.lose, 2)} pts (${r.nl})`))))) ),
-    el('p', { class: 'muted small' }, '"Claro" = la diferencia pasa de dos veces su margen de error y hay 5+ partidos de cada lado. Lo que hace cada lado lo hace contra el otro: es una relación, no una causa. * = experimental.'));
+    el('p', { class: 'muted small' }, 'Atenuado = todavía sin diferencia clara (puede ser casualidad). "Claro" = pasa de dos veces su margen de error, con 5+ partidos de cada lado. Es una relación, no una causa. * = experimental.'));
 }
 
 /** 2. Cuando él hace más X, el equipo… (cada uno contra sí mismo, con filtro de casualidades). */
@@ -5895,14 +5904,20 @@ function findWhenMore() {
   // 0.68.1 (pedido del usuario): si nada pasa el filtro estricto, el bloque no se muestra.
   if (!keep.length) return null;
   const nearly = sorted.slice(k).filter((t) => Math.abs(t.b) >= 2 * t.se);
-  const line = (t, faint) => {
+  // 0.69.1 (pedido del usuario: "este diseño es muy mediocre"): una tarjeta por hallazgo.
+  const card = (t, faint) => {
     const better = t.Y.good === 'high' ? t.b > 0 : t.b < 0;
-    return el('li', { class: faint ? 'muted' : null }, el('strong', {}, t.who), ` — cuando ${t.X.label} (${t.X.unit}), ${t.Y.label} `, el('span', { class: better ? 'rot-good' : 'rot-bad' }, `${t.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(t.b), 2)} ± ${fmtNum(t.se, 2)}`), ` (${t.n} PJ)`);
+    return el('div', { class: `fw-card ${better ? 'fw-good' : 'fw-bad'}${faint ? ' fw-faint' : ''}` },
+      el('div', { class: 'fw-who' }, playerCell(t.who)),
+      el('div', { class: 'fw-when' }, `Cuando ${t.X.label}`, el('span', { class: 'muted small' }, ` (${t.X.unit})`)),
+      el('div', { class: 'fw-effect' }, el('strong', {}, `${t.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(t.b), 2)}`), el('span', {}, ` ${t.Y.label} por partido`)),
+      el('div', { class: 'fw-foot muted small' }, `${better ? 'Mejor para el equipo' : 'Peor para el equipo'} · ± ${fmtNum(t.se, 2)} · ${t.n} PJ`));
   };
-  return fcard('Cuando él hace más…, al equipo le va…', `Cada jugador comparado consigo mismo (${FIND_MIN_PJ}+ partidos de 30+ min), contra rivales de nivel parecido y con los mismos humanos. Se probaron ${tests.length} combinaciones de jugador, dato y resultado; con tantas pruebas, algunas salen "claras" por casualidad, así que solo se muestran las que pasan un filtro estricto (Benjamini-Hochberg al ${Math.round(FIND_FDR * 100)} %).`,
-    el('ul', { class: 'find-list' }, keep.map((t) => line(t, false))),
-    nearly.length ? el('details', { class: 'small' }, el('summary', {}, `Pistas sin confirmar (${nearly.length}): claras por sí solas, pero no pasan el filtro`), el('ul', { class: 'find-list' }, nearly.map((t) => line(t, true)))) : null,
-    el('p', { class: 'muted small' }, 'Es una relación, no una causa: puede que cuando el partido va mal él haga más de eso, y no al revés. * = experimental.'));
+  return fcard('Cuando él hace más…, al equipo le va…', 'Cada jugador comparado consigo mismo. Solo aparece lo que pasa un filtro estricto contra casualidades.',
+    el('div', { class: 'fw-grid' }, keep.map((t) => card(t, false))),
+    nearly.length ? el('details', { class: 'small fw-more' }, el('summary', {}, `Pistas sin confirmar (${nearly.length})`), el('div', { class: 'fw-grid' }, nearly.map((t) => card(t, true)))) : null,
+    el('details', { class: 'small muted' }, el('summary', {}, '¿Cómo se calcula?'),
+      el('p', {}, `Jugadores con ${FIND_MIN_PJ}+ partidos de 30+ minutos, contra rivales de nivel parecido y con los mismos humanos. Se probaron ${tests.length} combinaciones de jugador, dato y resultado; para no mostrar casualidades se usa el filtro de Benjamini-Hochberg al ${Math.round(FIND_FDR * 100)} %. Es una relación, no una causa: puede que cuando el partido va mal él haga más de eso. * = experimental.`)));
 }
 
 /** 3. Combinaciones de humanos. */
