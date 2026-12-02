@@ -328,6 +328,14 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 .data td.unconfirmed { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--warning) 55%, transparent); }
 .picker-item.unconfirmed { border-left: 3px solid var(--warning); }
 .warn-tag { color: var(--warning); }
+/* 0.60.0: qué cambia al rotar */
+.rotation-effects-head { padding-top: 14px; }
+.rotation-effects-head h3 { margin: 0 0 4px; font-size: 1rem; }
+.rotation-effects .data th[scope="row"] { vertical-align: top; font-weight: 700; }
+.rotation-effects .data td.left.small { vertical-align: top; color: var(--ink-2); max-width: 280px; white-space: normal; }
+.rotation-effects .rot-good { color: var(--good); font-weight: 700; }
+.rotation-effects .rot-bad { color: var(--loss); font-weight: 700; }
+.best-how .rotation-effects { margin-top: 8px; }
 .unconfirmed-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: .88rem; color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--warning) 55%, var(--border)); }
 .unconfirmed-note strong { color: var(--warning); }
 .data th.adv, .data td.adv { background-image: linear-gradient(var(--adv-tint), var(--adv-tint)); }

@@ -174,6 +174,8 @@
             <li><strong>Dificultad:</strong> en calificación, ataque, defensa y pase, cada partido vale según el <strong>nivel del rival</strong>: la raíz de su nivel dividido por el nivel medio de los rivales, entre ×0,85 y ×1,15. Lo bueno (goles, entradas, pases…) se multiplica; lo malo (pérdidas, pases a fuera de juego) se divide. El promedio de los demás se ajusta igual, así que se compara parejo. <strong>La división no cuenta</strong>: con 91 partidos, jugar más arriba no bajó la calificación de nadie.</li>
             <li><strong>La media del Pro no cuenta</strong> (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles y jugando otros modos, se congela en el tope de la temporada y, con nuestros partidos, no se ve que cambie el rendimiento. Se volverá a revisar con más partidos.</li>
             <li><strong>Arqueros:</strong> los minutos jugados de arquero se miden con una defensa propia (% de atajadas 50 %, goles recibidos por 90 —menos es mejor— 20 %, atajadas por 90 15 %, vallas invictas por partido 15 %) frente a otros arqueros, y no cuentan en el ataque. Si alguien jugó de arquero y de campo, su defensa combina las dos según sus minutos. Con un solo arquero en el club no hay con quién compararlo y esos minutos no cuentan en la defensa.</li>
+            <li><strong>Rotar de posición:</strong> la posición principal de cada uno es la de más minutos con los filtros de arriba. En los minutos que juega fuera de ella, su calificación se compara con los demás de esa posición descontando lo que baja cualquiera al rotar (−6,5 %, medido), para no castigar a quien se mueve por el equipo. Esto es lo que se midió, dato por dato, y qué hace la fórmula con cada parte:
+              <div id="rotation-effects-best"></div></li>
             <li><strong>Arquetipo:</strong> ataque y defensa suman 30 % y se reparten según la familia del arquetipo de cada partido de campo, por minutos: <strong>ofensivo</strong> (Chispa, Mago, Creador, Rematador, Objetivo) ataque 20 % / defensa 10 %; <strong>equilibrado</strong> (Maestro, Acechador) 15 / 15; <strong>defensivo</strong> (Jefe, Disruptor, Reciclador, Precursor) 10 / 20. Así cada uno se mide más en lo que su arquetipo está hecho para hacer.</li>
             <li><strong>Amistosos y abandonos:</strong> en esta fórmula, cada amistoso vale la mitad que un partido de liga o de play-off, porque el rival puede ser más débil, y un partido abandonado cuenta según los minutos que duró (cortado a los 45' = medio partido). Los datos y las demás pestañas no cambian.</li>
             <li><strong>Jugadores en cancha:</strong> con menos humanos, cada uno toca más el balón y sus datos por 90 minutos suben. Por eso cada dato por 90, y también la calificación, se divide por lo que el club produce con ese número de humanos frente a lo que produce en general (la calificación, entre ×0,8 y ×1,25) (con pocos partidos de ese tamaño, el ajuste se acerca a 1; entre ×0,5 y ×2). Los porcentajes no se ajustan.</li>
@@ -254,6 +256,11 @@
           <p class="muted small">Cuántos partidos jugó cada uno fuera de su posición principal (la de más minutos) y si en esos partidos un compañero estaba ocupando la suya, o sea, si se movió para acomodar al equipo. Rotar no es bueno ni malo. En nuestros partidos, fuera de su posición principal la calificación de EA baja en promedio medio punto; la fórmula del mejor jugador descuenta esa baja para no castigar a quien rota. Con los filtros de arriba; partidos de 30+ minutos sin abandonos.</p>
         </div>
         <div class="table-wrap"><table id="rotation-table" class="data"></table></div>
+        <div class="card-head rotation-effects-head">
+          <h3>Qué cambia al rotar</h3>
+          <p class="muted small">Lo bueno y lo malo de jugar fuera de la posición principal, medido con nuestros partidos, y qué hace con eso la fórmula del mejor jugador.</p>
+          <div id="rotation-effects"></div>
+        </div>
       </div>
     </section>
 
