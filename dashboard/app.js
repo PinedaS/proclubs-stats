@@ -1147,6 +1147,42 @@ async function renderRoles(filters, requestId) {
   renderRoleDots(list);
   renderLineup($('#lineup'));
   renderBallUse($('#ball-use'));
+  renderRotation($('#rotation-table'));
+}
+
+/**
+ * 0.59.0 (pedido del usuario): quién rota de posición y quién se queda fijo. "Con un compañero
+ * en la suya" = en ese partido otro del club jugó su posición principal (se movió para acomodar).
+ */
+const ROTATION_MIN_PJ = 5;
+function renderRotation(table) {
+  if (!table) return;
+  const tl = (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position);
+  const byMatch = new Map();
+  for (const t of tl) { if (!byMatch.has(t.match_id)) byMatch.set(t.match_id, []); byMatch.get(t.match_id).push(t); }
+  const byPerson = new Map();
+  for (const t of tl) { if (!byPerson.has(t.person_id)) byPerson.set(t.person_id, []); byPerson.get(t.person_id).push(t); }
+  const avgRating = (list) => { const v = list.filter((t) => t.rating != null).map((t) => Number(t.rating)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const rows = [...byPerson].filter(([, list]) => list.length >= ROTATION_MIN_PJ).map(([id, list]) => {
+    const sec = {}, cnt = {};
+    for (const t of list) { sec[t.position] = (sec[t.position] ?? 0) + Number(t.seconds_played); cnt[t.position] = (cnt[t.position] ?? 0) + 1; }
+    const main = Object.entries(sec).sort((a, b) => b[1] - a[1])[0][0];
+    const off = list.filter((t) => t.position !== main);
+    const forTeam = off.filter((t) => byMatch.get(t.match_id).some((o) => o.person_id !== id && o.position === main)).length;
+    return { name: list[0].person_name, n: list.length, cnt, main, off, forTeam, inMain: avgRating(list.filter((t) => t.position === main)), outMain: avgRating(off) };
+  }).sort((a, b) => b.off.length / b.n - a.off.length / a.n || b.n - a.n);
+  const head = el('tr', {}, [['Jugador', 'left'], ['Posiciones', 'left'], ['PJ'], ['Fuera de su posición', null, 'Partidos jugados fuera de su posición principal (la de más minutos)'], ['Con un compañero en la suya', null, 'De esos, en cuántos otro jugador del club ocupaba su posición principal: se movió para acomodar al equipo'], ['Calif. en la suya'], ['Calif. fuera', null, 'Calificación media de EA cuando jugó fuera de su posición principal']]
+    .map(([h, cls, tip]) => el('th', { scope: 'col', class: cls ? `${cls}${tip ? ' has-tip' : ''}` : tip ? 'has-tip' : null, title: tip ?? null }, h)));
+  const body = rows.length ? rows.map((r) => el('tr', { class: r.off.length ? null : 'muted' },
+    el('td', { class: 'left' }, playerCell(r.name)),
+    el('td', { class: 'left' }, Object.entries(r.cnt).sort((a, b) => b[1] - a[1]).map(([p, k]) => [el('span', { title: `${k} PJ` }, posBadge(p), ` ${fmtNum((100 * k) / r.n, 0)} %`), ' '])),
+    el('td', {}, fmtNum(r.n)),
+    el('td', {}, r.off.length ? `${fmtNum(r.off.length)} (${fmtNum((100 * r.off.length) / r.n, 0)} %)` : 'Nunca'),
+    el('td', {}, r.off.length ? `${fmtNum(r.forTeam)} de ${fmtNum(r.off.length)}` : '—'),
+    el('td', {}, fmtNum(r.inMain, 2)),
+    el('td', {}, r.off.length ? fmtNum(r.outMain, 2) : '—')))
+    : [emptyRow(7)];
+  table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
 }
 
 // ---------------------------------------------------------------------------
@@ -4297,7 +4333,10 @@ const BEST_CRITERIA = [
   // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
   // y la termina perdiendo. Castiga perderla, no conducir: quien conduce mucho sin perderla no
   // pierde nada. Simulado antes con datos reales: ningún puesto cambió.
-  { key: 'ballcare', label: 'Cuida el balón*', weight: 10, help: 'Pérdidas* por cada vez que tiene el balón (pases completados + conducciones*) frente a su posición, ajustadas por dificultad. Menos pérdidas = más puntos. Conducir mucho no resta: solo perderla.' },
+  // 0.59.0 (aprobado por el usuario, opción 3 de 4 simuladas): suma "Amarra y la pierde*" (código 212,
+  // SIN CONFIRMAR) y el criterio pasa de 10 a 15. Motivo del usuario: castigar a quien se queda con el
+  // balón y lo pierde. Con nuestros partidos, más 212 va con más goles en contra (+0,18 ± 0,06 por 90).
+  { key: 'ballcare', label: 'Cuida el balón*', weight: 15, help: 'Pérdidas* por cada vez que tiene el balón (pases completados + conducciones*), y "Amarra y la pierde*": veces que pierde el balón por quedarse con él (⚠ dato sin confirmar), frente a su posición y ajustadas por dificultad. Menos = más puntos. Conducir mucho no resta: solo perderla.' },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
   { key: 'positioning', label: 'Ubicación*', weight: 5, absolute: true, help: 'Su % de veces en posición frente a fuera de posición, según los avisos del juego. Se mide por su cuenta, sin compararlo con los demás de su posición: la nota es el % tal cual (98 % en posición = nota 98).' },
@@ -4366,7 +4405,9 @@ const SUB = {
   // que tiene el balón (pases completados + conducciones*), no por 90 min, para no castigar a
   // quien participa más (v2.40).
   ballcare: [
-    { label: 'Pérdidas por toque*', w: 100, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
+    { label: 'Pérdidas por toque*', w: 67, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
+    // 0.59.0: código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
+    { label: '⚠ Amarra y la pierde por toque* (sin confirmar)', w: 33, kind: 'ratio', low: true, num: n('fb_use_the_ball_exp'), den: sum('passes_made', 'carries_exp'), ok: has('fb_use_the_ball_exp', 'carries_exp') },
   ],
 };
 
@@ -4473,6 +4514,15 @@ function teamSizeFactors(all, spec, valid) {
  * Simulado antes con datos reales: ningún puesto cambió.
  */
 const BEST_PEER_PEOPLE_K = 1;
+/**
+ * 0.59.0 (aprobado por el usuario): rotar de posición no se castiga en la calificación. Medido el
+ * 2026-12-02 dentro de cada jugador (321 registros de campo de 30+ min, con nivel del rival y
+ * humanos): fuera de su posición principal la calificación de EA baja −0,52 ± 0,17 (≈ 6,5 % de
+ * 7,9). En esos minutos, su calificación se compara con los demás de esa posición dividida por
+ * este factor. En ataque también hay costo, pero su tamaño todavía es incierto; en defensa y pase
+ * no se ve: no se ajustan. Se vuelve a medir en cada revisión de la fórmula (cada 15 partidos).
+ */
+const ROTATION_RATING_FACTOR = 0.935;
 function peerTrust(peerMatches, peerPeople) {
   if (!(peerMatches > 0) || !(peerPeople > 0)) return 0;
   return (peerMatches / (peerMatches + BEST_SHRINK_K)) * (peerPeople / (peerPeople + BEST_PEER_PEOPLE_K));
@@ -4536,6 +4586,13 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
   const diffOf = new Map(rows.map((t) => [t.match_id, t._diff])); // división × rival del partido
   const byPerson = new Map();
   for (const t of rows) { if (!byPerson.has(t.person_id)) byPerson.set(t.person_id, []); byPerson.get(t.person_id).push(t); }
+  // 0.59.0: posición principal de cada uno (la de más minutos en el rango); las demás son "rotó".
+  for (const list of byPerson.values()) {
+    const sec = {};
+    for (const t of list) sec[t.position] = (sec[t.position] ?? 0) + Number(t.seconds_played ?? 0);
+    const main = Object.entries(sec).sort((a, b) => b[1] - a[1])[0]?.[0];
+    for (const t of list) t._rotated = t.position !== main;
+  }
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
@@ -4562,7 +4619,8 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
       if (t.rating == null || !pa || !o) continue;
       const peerN = pa.n - o.n;
       if (peerN <= 1e-9) continue; // nadie más jugó esa posición: no cuenta
-      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN);
+      // 0.59.0: fuera de su posición principal se descuenta lo que baja cualquiera al rotar.
+      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? ROTATION_RATING_FACTOR : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0))); den += w;
     }
@@ -4854,7 +4912,7 @@ async function renderBest() {
   const { rows, others, min, clubMatches } = computeBest();
   const box = $('#best-body');
   // v2.42: los pesos no suman 100 (95 sin Regularidad, 105 con "Cuida el balón" desde la v2.47);
-  // se muestran en % del total (25 de 105 = 23,8 %).
+  // se muestran en % del total. 0.59.0: suman 110 ("Cuida el balón" 15).
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
   $('#best-weights').replaceChildren(...BEST_CRITERIA.map((c) => el('tr', {}, el('td', { class: 'left' }, c.label), el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)), el('td', { class: 'left muted small' }, c.help))));

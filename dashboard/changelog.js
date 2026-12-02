@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.59.0',
+    date: '2026-12-02',
+    title: 'Cuida el balón más fuerte, rotar no se castiga y tabla de quién rota',
+    changes: [
+      'Mejor jugador → "Cuida el balón*" vale 15 (antes 10): ahora también cuenta "Amarra y la pierde*", las veces que pierde el balón por quedarse con él. ⚠ Ese dato sigue SIN CONFIRMAR.',
+      'Mejor jugador: jugar fuera de tu posición principal ya no te baja la calificación frente a los demás. Con nuestros partidos, quien rota califica en promedio medio punto menos fuera de su posición, y ahora esa baja se descuenta.',
+      'Por posición → "Quién rota de posición": partidos de cada uno fuera de su posición principal, cuántos con un compañero ocupando la suya y su calificación dentro y fuera de ella.',
+    ],
+  },
+  {
     version: '0.58.0',
     date: '2026-12-02',
     title: 'Comparaciones con pocas personas y un dato nuevo sin confirmar',
