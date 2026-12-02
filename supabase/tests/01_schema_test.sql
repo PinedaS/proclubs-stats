@@ -679,6 +679,18 @@ end $$;
 reset role;
 select pg_temp.assert_eq('031: anon sin TRUNCATE en las vistas', has_table_privilege('anon', 'public.v_opponent_player_stats', 'TRUNCATE'), false);
 
+-- 033: código 212 de los rivales.
+update public.match_raw set payload = jsonb_set(payload, '{players,888,9001}', (payload #> '{players,888,9001}') || '{"match_event_aggregate_3": "212:2"}'::jsonb)
+ where match_id = 'm26';
+set role anon;
+select pg_temp.assert_eq('033: 212 del medio rival', (select fb_use_the_ball_exp from public.v_opponent_player_stats where position = 'midfielder' and played_at = '2026-11-06T20:00:00Z'), 2);
+select pg_temp.assert_eq('033: sin contadores, 212 en null', (select fb_use_the_ball_exp from public.v_opponent_player_stats where position = 'forward' and played_at = '2026-11-06T20:00:00Z'), null::integer);
+select pg_temp.assert_eq('033: los contadores anteriores siguen iguales', (select carries_exp || '/' || possession_lost_exp || '/' || interceptions_exp from public.v_opponent_player_stats where position = 'midfielder' and played_at = '2026-11-06T20:00:00Z'), '7/3/5');
+reset role;
+select pg_temp.assert_eq('033: sigue sin nombres, cuentas ni club rival',
+  (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'v_opponent_player_stats'
+     and column_name in ('playername', 'player_id', 'person_id', 'person_name', 'opponent_club_id', 'opponent_name', 'match_id')), 0::bigint);
+
 -- 032: huellas públicas del JSON original (sin su contenido).
 set role anon;
 select pg_temp.assert_eq('032: anon ve la huella de cada partido', (select length(sha256) from public.raw_match_hashes(1330384) where match_id = 'mint'), 64);
