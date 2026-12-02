@@ -48,7 +48,7 @@ Decidido por el dueño el 2026-12-02: no se votan con el equipo; se deciden en e
 
 - [ ] **Escala de las notas:** A "agrandar menos" (dispersión mínima 10) o B "regla fija" (estar 10 % por encima = +15), frente a la de hoy. Simular puntajes con las dos.
 - [ ] **Corrección por el nivel del rival:** hoy 0,5 para todo; medido el 2026-12-02 por dato: calificación ~0,3, pase ~0,4, ataque y defensa ~1,1–1,6. ¿Una por criterio? Casi no movía puestos.
-- [ ] **Costo de rotar en ataque:** hoy no se ajusta (solo la calificación, en vivo). ¿Ya es estable para corregirlo?
+- [ ] **Compensación por rotar** (0.64.0: calificación y ataque, en vivo, a medias según personas que rotan): ¿los factores son estables? ¿cuántas personas rotan? ¿conviene otra regla (más o menos fuerte, defensa y pase)?
 - [ ] **Unir las correcciones de humanos y rival en una sola** (contexto conjunto).
 - [ ] **Factor de nivel (media del Pro), apagado:** medir con el paso de las semanas como control.
 - [ ] **MVP:** ¿se sostiene que valga más con más humanos en cancha? (es la mejor calificación del partido).

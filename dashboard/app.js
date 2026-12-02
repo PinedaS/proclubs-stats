@@ -1160,7 +1160,7 @@ const ROTATION_MIN_PJ = 5;
 const ROTATION_EFFECT_LABEL = { good: 'Mejora', bad: 'Empeora' };
 const ROTATION_LEAN_LABEL = { good: 'Parece que mejora', bad: 'Parece que empeora' };
 const ROTATION_FORMULA_TEXT = {
-  attack: 'No se ajusta todavía: el costo en ataque cambia mucho entre jugadores y su tamaño aún es incierto.',
+  attack: 'Ataque: se compensa en vivo (ver rotationAttackFactors).',
   none: 'No se ajusta en la fórmula.',
   ballcare: 'No se compensa: perderla depende de cada jugador, no de dónde juegue.',
 };
@@ -1183,12 +1183,80 @@ const ROTATION_KINDS = {
   position: { off: 'fuera de su posición', offShort: 'Fuera de su posición', home: 'en su posición principal', what: 'jugar fuera de su posición principal', tab: 'Cambiar de posición' },
   archetype: { off: 'con otro arquetipo', offShort: 'Con otro arquetipo', home: 'con su arquetipo habitual (en su posición principal)', what: 'cambiar de arquetipo sin cambiar de posición', tab: 'Cambiar de arquetipo' },
 };
+/**
+ * 0.64.0 (aprobado por el usuario: "a medias + ataque"; se evalúa en cada revisión periódica):
+ * el descuento cuenta según cuántas PERSONAS rotan (con 3+ partidos fuera de lo habitual),
+ * personas ÷ (personas + 1), como la referencia de pocas personas: con una sola, la mitad. Así
+ * quien rota solo nunca queda sin compensar, pero tampoco se le compensa con su propia baja entera.
+ */
+const ROTATION_PEOPLE_MIN_OFF = 3;
+const ROTATION_ATTACK_MIN = 0.5; // un dato de ataque vale como mucho el doble fuera de su posición
+/** Partidos de campo de 30+ min sin abandonos, con su posición principal y su arquetipo habitual. */
+function rotationBase(timeline) {
+  const base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  return { base, ...mainPositionAndArchetype(base) };
+}
+function rotationPeople(timeline, kind = 'position') {
+  const { base, mainPos, mainArch } = rotationBase(timeline);
+  const isOff = kind === 'archetype' ? (t) => isArchRotated(t, mainPos, mainArch) : (t) => t.position !== mainPos.get(t.person_id);
+  const c = new Map();
+  for (const t of base) if (isOff(t)) c.set(t.person_id, (c.get(t.person_id) ?? 0) + 1);
+  return [...c.values()].filter((v) => v >= ROTATION_PEOPLE_MIN_OFF).length;
+}
+// Con menos de una persona con 3+ partidos fuera (rotaciones sueltas), cuenta como una: la mitad.
+const rotationTrust = (people) => Math.max(1, people) / (Math.max(1, people) + 1);
+const rotationTrustText = (people) => (people <= 1
+  ? `a la mitad, porque ${people === 1 ? 'solo una persona rota' : 'nadie rota'} 3+ partidos (personas ÷ (personas + 1))`
+  : `al ${fmtNum(100 * rotationTrust(people), 0)} %, porque rotan ${people} personas con 3+ partidos (personas ÷ (personas + 1))`);
 function rotationRatingCost(timeline, kind = 'position') {
   const res = rotationEffectsLive(null, timeline, true, kind);
   const r = res.rows?.[0];
-  if (!r || r.b == null) return { factor: 1, off: res.off, n: res.n, b: null, se: null, pct: null };
+  const people = rotationPeople(timeline, kind), trust = rotationTrust(people);
+  if (!r || r.b == null) return { factor: 1, off: res.off, n: res.n, b: null, se: null, pct: null, people, trust };
   const pct = r.b / r.mean;
-  return { factor: Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + pct)), off: res.off, n: res.n, b: r.b, se: r.se, pct };
+  return { factor: Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + pct * trust)), off: res.off, n: res.n, b: r.b, se: r.se, pct, people, trust };
+}
+
+/**
+ * 0.64.0: factor de cada dato de Ataque (SUB.attack) en los minutos fuera de la posición
+ * principal. Solo si la baja del equipo es clara (|b| ≥ 2 errores típicos) y va en contra;
+ * factor = 1 + baja ÷ índice medio en la posición principal × confianza por personas, ≥ ×0,5.
+ * Defensa y pase no se ajustan (con nuestros datos, rotar no les cambia nada claro).
+ */
+function rotationAttackFactors(timeline) {
+  const out = new Map();
+  const { base, mainPos } = rotationBase(timeline);
+  const off = base.filter((t) => t.position !== mainPos.get(t.person_id)).length;
+  if (off < ROTATION_FX_MIN_OFF || base.length - off < ROTATION_FX_MIN_OFF) return out;
+  const trust = rotationTrust(rotationPeople(timeline));
+  for (const spec of SUB.attack) {
+    const val = (t) => {
+      if (spec.ok && !spec.ok(t)) return null;
+      const nn = spec.num(t);
+      if (spec.kind === 'p90') return (nn * 5400) / Number(t.seconds_played);
+      const d = spec.den(t); return d > 0 ? nn / d : null;
+    };
+    const vals = base.map((t) => ({ t, v: val(t) })).filter((x) => x.v != null && Number.isFinite(x.v));
+    const sums = new Map();
+    for (const { t, v } of vals) {
+      const a = sums.get(t.position) ?? { s: 0, n: 0, per: new Map() };
+      a.s += v; a.n++; const pp = a.per.get(t.person_id) ?? { s: 0, n: 0 }; pp.s += v; pp.n++; a.per.set(t.person_id, pp); sums.set(t.position, a);
+    }
+    const data = vals.map(({ t, v }) => {
+      const a = sums.get(t.position), me = a.per.get(t.person_id);
+      const others = a.n - me.n ? (a.s - me.s) / (a.n - me.n) : null;
+      if (!(others > 0)) return null;
+      return { y: (100 * v) / others, off: t.position !== mainPos.get(t.person_id) ? 1 : 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id };
+    }).filter(Boolean);
+    const fit = olsFE(data, 'y', ['off', 'sk', 'own'], (r) => r.g);
+    if (!fit) continue;
+    const home = data.filter((r) => !r.off), mean = home.reduce((a, r) => a + r.y, 0) / (home.length || 1);
+    const cost = spec.low ? fit.b > 0 : fit.b < 0;
+    if (!cost || Math.abs(fit.b) < 2 * fit.se || !(mean > 0)) continue;
+    const f = spec.low ? Math.min(1 / ROTATION_ATTACK_MIN, 1 + (fit.b / mean) * trust) : Math.max(ROTATION_ATTACK_MIN, 1 + (fit.b / mean) * trust);
+    out.set(spec, { f, b: fit.b, se: fit.se, label: spec.label });
+  }
+  return out;
 }
 
 /** Selector "Cambiar de posición / Cambiar de arquetipo" (compartido por las dos tablas). */
@@ -1333,11 +1401,22 @@ function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = f
     let formula = m.formula;
     if (kind === 'archetype' && formula && (m.part === 'Ataque' || m.part === 'Defensa')) formula = 'No se ajusta aquí: ataque y defensa ya pesan según el arquetipo de cada partido (ofensivo, equilibrado o defensivo).';
     if (m.rating) {
-      const f = Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + fit.b / meanRating));
+      const people = rotationPeople(timeline, kind), trust = rotationTrust(people);
+      const f = Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + (fit.b / meanRating) * trust));
       const K = ROTATION_KINDS[kind];
       formula = personId == null
-        ? (f < 1 ? `Se descuenta: con estos partidos, en sus minutos ${K.off} la calificación se divide por ${fmtNum(f, 3)} (así ${K.what} no la baja frente a los demás). Nunca suma.` : `Con estos partidos no baja: no hay nada que descontar (si un día baja, se descuenta solo; nunca suma).`)
+        ? (f < 1 ? `Se descuenta: en sus minutos ${K.off} la calificación se divide por ${fmtNum(f, 3)}. Es la baja del equipo contada ${rotationTrustText(people)}. Nunca suma.` : `Con estos partidos no baja: no hay nada que descontar (si un día baja, se descuenta solo; nunca suma).`)
         : `Se descuenta con lo que baja todo el equipo (ver "Todo el equipo"), no con lo de cada uno.`;
+    }
+    // 0.64.0: Ataque, en vivo: qué datos se compensan al rotar de posición y con qué factor.
+    if (kind === 'position' && m.formula === ROTATION_FORMULA_TEXT.attack) {
+      if (personId != null) formula = 'Se compensa con lo del equipo (ver "Todo el equipo"), no con lo de cada uno.';
+      else {
+        const fx = [...rotationAttackFactors(timeline).values()];
+        formula = fx.length
+          ? `Se compensa en sus minutos fuera de su posición, solo en los datos con baja clara del equipo (contada ${rotationTrustText(rotationPeople(timeline))}): ${fx.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')} (como mucho, el doble). Los demás, tal cual.`
+          : 'Se compensaría solo en los datos con una baja clara del equipo; con estos partidos no hay ninguno, así que no se ajusta.';
+      }
     }
     // 0.63.1 (pedido del usuario): sin llegar a "claro", si pasa de una vez su margen se dice hacia
     // dónde va y que faltan partidos para confirmarlo (las dos cosas a la vez).
@@ -4664,7 +4743,8 @@ function difficultyOf(t, meanSkill) {
  * dificultad de cada partido) dividido por el promedio del club en esa posición;
  * luego se promedian las posiciones por sus minutos. Recortado a ×0,25–×2,5 por dato.
  */
-function roleIndex(rows, all, spec, peers = all) {
+function roleIndex(rows, all, spec, peers = all, rotF = null) {
+  const rf = rotF?.get(spec)?.f ?? 1; // 0.64.0: compensación por rotar (solo Ataque)
   const valid = (t) => (spec.ok ? spec.ok(t) : true) && Number(t.seconds_played ?? 0) > 0;
   // v2.16: el promedio de la posición es el de los DEMÁS (sin él). Sin nadie más en
   // esa posición, sus minutos ahí no cuentan; con pocos partidos de los demás, la
@@ -4690,7 +4770,8 @@ function roleIndex(rows, all, spec, peers = all) {
     if (!valid(t) || !t.position) continue;
     const m = mine.get(t.position) ?? { num: 0, den: 0, sec: 0 };
     const mw = t._mw ?? 1;
-    m.num += mw * (spec.low ? num(t) / t._d : num(t) * t._d);
+    const fr = t._rotated ? rf : 1;
+    m.num += mw * (spec.low ? num(t) / fr / t._d : (num(t) / fr) * t._d);
     m.den += mw * (spec.kind === 'p90' ? Number(t.seconds_played) : spec.den(t));
     m.sec += mw * Number(t.seconds_played);
     mine.set(t.position, m);
@@ -4762,8 +4843,8 @@ function peerTrust(peerMatches, peerPeople) {
 }
 
 /** Índice compuesto de un criterio: promedio ponderado de sus datos (los que faltan se omiten). */
-function compositeIndex(rows, all, specs, peers = all) {
-  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers) }));
+function compositeIndex(rows, all, specs, peers = all, rotF = null) {
+  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF) }));
   const ok = parts.filter((x) => x.v != null);
   const ws = ok.reduce((a, x) => a + x.w, 0);
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
@@ -4826,8 +4907,10 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     for (const t of rows) { t._rotated = t.position !== mainPos.get(t.person_id); t._archRotated = isArchRotated(t, mainPos, mainArch); }
   }
   // 0.61.1: cuánto se descuenta al rotar, calculado con estos mismos partidos (ver rotationRatingCost).
-  const rotFactor = rotationRatingCost(timeline).factor;
+  const rotCost = rotationRatingCost(timeline);
+  const rotFactor = rotCost.factor;
   const archFactor = rotationRatingCost(timeline, 'archetype').factor;
+  const atkF = rotationAttackFactors(timeline); // 0.64.0: datos de Ataque con baja clara al rotar
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
@@ -4875,7 +4958,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     const secs = (list) => list.reduce((a, t) => a + t._mw * Number(t.seconds_played ?? 0), 0);
     // Partidos efectivos (amistoso = ½) para la corrección por pocos partidos.
     o.effMatches = [...new Map(mine.map((t) => [t.match_id, t._mw])).values()].reduce((a, v) => a + v, 0);
-    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows) : null;
+    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF) : null;
     o.attack = att?.v ?? null; o.sub.attack = att?.parts;
     const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows) : null;
     const defK = keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows) : null;
@@ -4886,6 +4969,8 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     o.keeperShare = mine.length ? secs(keeper) / (secs(mine) || 1) : 0;
     o.rotatedShare = mine.length ? secs(mine.filter((t) => t._rotated)) / (secs(mine) || 1) : 0; // 0.60.0
     o.rotFactor = rotFactor;
+    o.rotPeople = rotCost.people;
+    o.rotAttack = [...atkF.values()];
     o.archRotatedShare = mine.length ? secs(mine.filter((t) => t._archRotated)) / (secs(mine) || 1) : 0; // 0.63.0
     o.archFactor = archFactor;
     // v2.16: ataque y defensa (30 % entre los dos) se reparten según la familia del
@@ -5045,7 +5130,7 @@ function computeBest(ranking = state.ranking, timeline = state.timeline) {
       x.points = x.score == null || !wsum ? null : (x.score * x.weight) / wsum;
       x.share = x.score == null || !wsum ? null : (100 * x.weight) / wsum; // peso efectivo en % (los pesos ya no suman 100)
     }
-    return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, rotatedShare: raw.rotatedShare, rotFactor: raw.rotFactor, archRotatedShare: raw.archRotatedShare, archFactor: raw.archFactor, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
+    return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, rotatedShare: raw.rotatedShare, rotFactor: raw.rotFactor, rotPeople: raw.rotPeople, rotAttack: raw.rotAttack, archRotatedShare: raw.archRotatedShare, archFactor: raw.archFactor, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   return { rows, others, min, clubMatches };
 }
@@ -5176,7 +5261,7 @@ async function renderBest() {
         : `Media del Pro exacta del partido en ${r.exactLevels} de ${r.levelRows}; en el resto, aproximada con la foto del día (puede ser la de otro arquetipo).`) : null,
       r.keeperShare > 0 ? el('p', { class: 'muted small' }, `Jugó de arquero el ${fmtNum(100 * r.keeperShare, 0)} % de sus minutos: esos minutos se miden con la defensa de arquero y no cuentan en el ataque.${r.onlyKeeper ? ' Es el único arquero del club en estos partidos: sin nadie con quién compararlo, esos minutos no cuentan en la defensa.' : ''}`) : null,
       // 0.60.0: qué hace la fórmula con sus minutos fuera de su posición principal.
-      r.rotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos su calificación se compara con los demás de esa posición dividida por ${fmtNum(r.rotFactor, 3)}: lo que baja el equipo al rotar, calculado con estos mismos partidos.` : 'Con estos partidos, rotar no baja la calificación del equipo: no se descuenta nada.'} Ataque, defensa y pase no se ajustan. Qué cambia al rotar, dato por dato: "¿Cómo se calcula?", abajo.`) : null,
+      r.rotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos su calificación se compara con los demás de esa posición dividida por ${fmtNum(r.rotFactor, 3)}: lo que baja el equipo al rotar, contado ${rotationTrustText(r.rotPeople)}.` : 'Con estos partidos, rotar no baja la calificación del equipo: no se descuenta nada.'} ${r.rotAttack?.length ? `En ataque se compensan los datos con baja clara: ${r.rotAttack.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}.` : 'En ataque no se compensa nada (ningún dato baja de forma clara).'} Defensa y pase no se ajustan. Qué cambia al rotar, dato por dato: "¿Cómo se calcula?", abajo.`) : null,
       r.archRotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.archRotatedShare, 0)} % de sus minutos en su posición principal con otro arquetipo que el habitual. ${r.archFactor < 1 ? `En esos minutos su calificación se divide por ${fmtNum(r.archFactor, 3)}: lo que baja el equipo al cambiar de arquetipo, calculado con estos mismos partidos.` : 'Con estos partidos, cambiar de arquetipo no baja la calificación del equipo: no se descuenta nada.'} Ataque y defensa ya se reparten según el arquetipo de cada partido.`) : null,
       r.impactNeutral ? el('p', { class: 'muted small' }, `Impacto en el equipo no cuenta para él: el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partido${(r.impactWithout ?? 0) === 1 ? '' : 's'} sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar. Su peso se repartió entre sus demás criterios.`) : null,
       r.neutral?.length ? el('p', { class: 'muted small' }, `Nadie más jugó sus posiciones en estos partidos, así que no hay con quién compararlo en: ${r.neutral.join(', ')}. Quedan en 100 (el promedio): ni premian ni castigan.`) : null,
