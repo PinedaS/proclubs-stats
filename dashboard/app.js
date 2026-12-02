@@ -4766,6 +4766,44 @@ function bestHistoryChart(personId) {
   return box;
 }
 
+/**
+ * 0.57.0 (pedido del usuario en la revisión de los 50 partidos): qué tan firme es el orden.
+ * Repite la fórmula BEST_SURE_RUNS veces, cada una con el 80 % de los partidos elegidos al
+ * azar (semilla fija: el resultado no cambia al recargar), y cuenta en qué puesto queda
+ * cada uno y cuántas veces cada par de puestos seguidos se invierte. No cambia el puntaje.
+ * Se calcula por tandas para no congelar la página; `alive()` corta si se volvió a dibujar.
+ */
+const BEST_SURE_RUNS = 100;
+const BEST_SURE_SHARE = 0.8;
+const BEST_TIE_SWAP = 0.25; // empate técnico: el orden de dos puestos seguidos se invierte el 25 % o más
+async function bestUncertainty(order, alive) {
+  const tl = state.timeline ?? [];
+  const ids = [...new Set(tl.map((t) => t.match_id))].sort();
+  const names = new Map(state.ranking.map((r) => [r.person_id, r.person_name]));
+  let seed = 20261202 + ids.length;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const place = new Map(order.map((id) => [id, new Array(order.length).fill(0)]));
+  const above = order.slice(1).map(() => 0); // veces que el puesto i queda por encima del i+1
+  let runs = 0;
+  for (let b = 0; b < BEST_SURE_RUNS; b++) {
+    if (b % 10 === 0) { await new Promise((r) => setTimeout(r, 0)); if (!alive()) return null; }
+    const keep = new Set(ids.filter(() => rnd() < BEST_SURE_SHARE));
+    const sub = tl.filter((t) => keep.has(t.match_id));
+    const per = new Map();
+    for (const t of sub) { if (!per.has(t.person_id)) per.set(t.person_id, new Set()); per.get(t.person_id).add(t.match_id); }
+    const ranking = [...per].map(([id, s]) => ({ person_id: id, person_name: names.get(id) ?? '', matches: s.size, club_matches: keep.size }));
+    const pos = new Map(computeBest(ranking, sub).rows.map((r, i) => [r.p.person_id, i]));
+    runs++;
+    for (const id of order) { const i = pos.get(id); if (i != null && i < order.length) place.get(id)[i]++; }
+    // Quien no llega al mínimo en una repetición cuenta como "debajo".
+    for (let i = 0; i < order.length - 1; i++) {
+      const a = pos.get(order[i]) ?? Infinity, c = pos.get(order[i + 1]) ?? Infinity;
+      if (a < c) above[i]++; else if (a === c) above[i] += 0.5;
+    }
+  }
+  return { runs, place, above: above.map((v) => v / runs) };
+}
+
 async function renderBest() {
   // Medias del Pro día a día del club (factor de nivel); se piden una vez por club.
   if (state.levelsClub !== state.clubId) {
@@ -4833,10 +4871,32 @@ async function renderBest() {
       el('span', { class: 'best-name' }, r.p.person_name, el('span', { class: 'muted small' }, ` ${r.p.matches} PJ`)),
       el('span', { class: 'best-bar' }, el('i', { style: `width:${Math.max(2, r.total ?? 0)}%` })),
       el('span', { class: 'best-score' }, r.total == null ? '—' : fmtNum(r.total, 1)));
-    return el('div', { class: 'best-item' }, head, detail);
+    return el('div', { class: 'best-item', 'data-person': String(r.p.person_id) }, head, detail);
   }));
+  // 0.57.0: qué tan firme es el orden (se completa cuando termina el cálculo).
+  const sure = el('details', { class: 'best-sure' },
+    el('summary', {}, el('strong', {}, '¿Qué tan seguro es este orden?'), el('span', { class: 'muted small best-sure-state' }, ' Calculando…')),
+    el('p', { class: 'muted small' }, `Repetimos el cálculo ${BEST_SURE_RUNS} veces, cada vez con el ${Math.round(100 * BEST_SURE_SHARE)} % de los partidos elegidos al azar. Si el orden casi no cambia, la diferencia es firme. Si dos jugadores seguidos cambian de lugar seguido (${Math.round(100 * BEST_TIE_SWAP)} % de las veces o más), es un empate técnico: con estos partidos no se puede decir quién va delante, la diferencia puede ser suerte. No cambia el puntaje: solo dice qué tan firme es.`));
+  const token = (state.bestSureToken = (state.bestSureToken ?? 0) + 1);
+  if (rows.length > 1) {
+    bestUncertainty(rows.map((r) => r.p.person_id), () => state.bestSureToken === token && sure.isConnected).then((u) => {
+      if (!u) return;
+      rows.forEach((r, i) => {
+        const item = list.querySelector(`[data-person="${r.p.person_id}"]`);
+        const pct = Math.round((100 * u.place.get(r.p.person_id)[i]) / u.runs);
+        item?.querySelector('.best-name')?.append(el('span', { class: 'best-sure-line muted small' }, `${i + 1}.º en el ${pct} % de las repeticiones`));
+        if (i > 0 && 1 - u.above[i - 1] >= BEST_TIE_SWAP) {
+          const swap = Math.round(100 * (1 - u.above[i - 1]));
+          item?.before(el('div', { class: 'best-tie', title: `Con otros partidos al azar, ${r.p.person_name} queda por encima del ${i}.º el ${swap} % de las veces.` }, `≈ Empate técnico entre el ${i}.º y el ${i + 1}.º: el orden se invierte el ${swap} % de las veces`));
+        }
+      });
+      const ties = u.above.filter((p) => 1 - p >= BEST_TIE_SWAP).length;
+      sure.querySelector('.best-sure-state').textContent = ties ? ` Hay ${ties === 1 ? 'un empate técnico' : `${ties} empates técnicos`}.` : ' El orden es firme.';
+    }).catch(() => { sure.querySelector('.best-sure-state').textContent = ' No se pudo calcular.'; });
+  }
   box.replaceChildren(...[
     list,
+    rows.length > 1 ? sure : null,
     others.length ? el('p', { class: 'muted small best-others' }, `Todavía sin el mínimo de ${min} partidos: ${others.map((o) => `${o.person_name} (${o.matches} PJ)`).join(', ')}.`) : null,
     clubMatches < FEW_MATCHES ? el('p', { class: 'few-data' }, `Con ${clubMatches} partidos del club, este ranking todavía puede cambiar mucho.`) : null,
   ].filter(Boolean));
