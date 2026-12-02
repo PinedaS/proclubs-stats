@@ -4642,9 +4642,9 @@ const LEVEL_FACTOR_ON = false;
 // que se ve al pasar el cursor (title).
 const BEST_COLS = [
   ['Criterio', 'Qué se mide. Los datos pequeños de abajo son los que forman el criterio, cada uno con su índice (100 = promedio de los demás en su posición). Los marcados con * son experimentales.'],
-  ['Índice', 'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí o son pocas personas, la comparación pesa menos: con una sola persona de referencia, la mitad). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación es su % en posición, tal cual, y no se corrige. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.'],
+  ['Índice', 'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí o son pocas personas, la comparación pesa menos: con una sola persona de referencia, la mitad). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación, menos salidas de posición que los demás de su posición = más de 100. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.'],
   ['Con corrección', `El índice acercado a 100 según cuántos partidos jugó, para que pocos partidos no den un número extremo por suerte: 100 + (índice − 100) × PJ / (PJ + ${BEST_SHRINK_K}), donde un amistoso cuenta como medio partido. En Impacto, PJ es el menor entre partidos con él y sin él. Con muchos partidos casi no cambia.`],
-  ['Nota', `El índice corregido pasado a una nota de 0 a 100: 50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea. 50 = promedio; se recorta a 0 y 100. En Ubicación, la nota es el % tal cual.`],
+  ['Nota', `El índice corregido pasado a una nota de 0 a 100: 50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea. 50 = promedio; se recorta a 0 y 100.`],
   ['Peso', 'Cuánto vale este criterio en el puntaje final. Son fijos, salvo ataque y defensa (30 % entre los dos), que se reparten según la familia de su arquetipo: ofensivo 20/10, equilibrado 15/15, defensivo 10/20.'],
   ['Aporta', 'Puntos que suma este criterio al puntaje final: nota × peso. Si falta algún criterio, su peso se reparte entre los demás, por eso puede dar algo más que nota × peso. La suma de esta columna es el puntaje.'],
 ];
@@ -4677,7 +4677,7 @@ const BEST_CRITERIA = [
   { key: 'ballcare', label: 'Cuida el balón*', weight: 15, help: 'Pérdidas* por cada vez que tiene el balón (pases completados + conducciones*), y "Amarra y la pierde*": veces que pierde el balón por quedarse con él (⚠ dato sin confirmar), frente a su posición y ajustadas por dificultad. Menos = más puntos. Conducir mucho no resta: solo perderla.' },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
-  { key: 'positioning', label: 'Ubicación*', weight: 5, absolute: true, help: 'Su % de veces en posición frente a fuera de posición, según los avisos del juego. Se mide por su cuenta, sin compararlo con los demás de su posición: la nota es el % tal cual (98 % en posición = nota 98).' },
+  { key: 'positioning', label: 'Ubicación*', weight: 5, help: 'Cuánto sale de su posición (avisos del juego de "fuera de posición" ÷ todos los avisos sobre su ubicación) frente a los DEMÁS en su misma posición: quien sale menos que lo normal de su posición sube y quien sale más baja. Los delanteros no quedan abajo por salir algo más por naturaleza. Desde la 0.66.0; antes era el % tal cual.' },
   { key: 'impact', label: 'Impacto en el equipo', weight: 10, help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.' },
   { key: 'mvp', label: 'MVP', weight: 10, help: 'Su % de MVP frente al promedio de los jugadores que entran al ranking. Cada MVP vale según la dificultad del partido y los humanos en cancha de los dos equipos: el MVP se elige entre todos ellos, así que ganarlo entre 8 humanos vale el doble que entre 4.' },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
@@ -4862,6 +4862,14 @@ function peerTrust(peerMatches, peerPeople) {
   return (peerMatches / (peerMatches + BEST_SHRINK_K)) * (peerPeople / (peerPeople + BEST_PEER_PEOPLE_K));
 }
 
+/** 0.66.0: dato de Ubicación* (ver bestIndices): avisos fuera de posición ÷ todos los avisos de ubicación. */
+const POSITIONING_SPEC = {
+  label: 'Fuera de posición %*', w: 1, kind: 'ratio', low: true,
+  num: (t) => Number(t.out_of_position_exp ?? 0),
+  den: (t) => Number(t.in_position_exp ?? 0) + Number(t.out_of_position_exp ?? 0),
+  ok: (t) => t.in_position_exp != null,
+};
+
 /** Índice compuesto de un criterio: promedio ponderado de sus datos (los que faltan se omiten). */
 function compositeIndex(rows, all, specs, peers = all, rotF = null) {
   const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF) }));
@@ -5014,12 +5022,15 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     o.neutral = Object.keys(can).filter((k) => can[k] && o[k] == null);
     for (const k of o.neutral) o[k] = 100;
   }
-  // Ubicación*: su propio % en posición (en / (en + fuera)), tal cual, sin comparar con la posición ni dificultad.
+  // Ubicación* (0.66.0, aprobado por el usuario: "Aplica la A"): % de avisos "fuera de posición"
+  // frente a los DEMÁS en su misma posición (como los otros criterios; menos es mejor), solo minutos
+  // de campo. Antes (hasta la 0.65.0) era su % en posición tal cual: todos sacaban 79–99 y castigaba
+  // a los delanteros, que salen más por naturaleza. Medido el 2026-12-02: con AlxCampu de medio, salir
+  // más va con más goles recibidos; para todo el equipo aún no se ve (se revisa en cada revisión).
+  const fieldPeers = peerRows.filter((t) => t.position !== 'goalkeeper');
   for (const p of people) {
-    const mine = (byPerson.get(p.person_id) ?? []).filter((t) => t.in_position_exp != null);
-    const inPos = mine.reduce((a, t) => a + t._mw * Number(t.in_position_exp), 0);
-    const outPos = mine.reduce((a, t) => a + t._mw * Number(t.out_of_position_exp ?? 0), 0);
-    out.get(p.person_id).positioning = inPos + outPos > 0 ? (100 * inPos) / (inPos + outPos) : null;
+    const mine = (byPerson.get(p.person_id) ?? []).filter((t) => t.position !== 'goalkeeper');
+    out.get(p.person_id).positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers) : null;
   }
   // Arqueros del club en el rango: con uno solo, sus índices de arquero dan 100 (no hay con quién compararlo).
   const keepers = new Set(rows.filter((t) => t.position === 'goalkeeper').map((t) => t.person_id));
@@ -5140,7 +5151,7 @@ function computeBest(ranking = state.ranking, timeline = state.timeline) {
   const rows = pre.map(({ p, raw, parts }) => {
     for (const x of parts) {
       if (x.adj == null) { x.score = null; continue; }
-      // Absoluto (Ubicación): la nota es el % tal cual. El resto: 50 + 15 por cada
+      // Absoluto (ningún criterio hoy; Ubicación lo fue hasta la 0.65.0): la nota es el valor tal cual. El resto: 50 + 15 por cada
       // desviación típica sobre 100 (el promedio), recortada a 0–100.
       x.score = Math.max(0, Math.min(100, x.c.absolute ? x.adj : 50 + (BEST_NOTE_PER_SD * (x.adj - 100)) / spread.get(x.c.key)));
     }

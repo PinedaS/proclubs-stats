@@ -12,6 +12,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.66.0',
+    date: '2026-12-02',
+    title: 'Mejor jugador: Ubicación frente a tu posición',
+    changes: [
+      'Mejor jugador → Ubicación* (5 %): ya no es tu % de veces en posición tal cual (todos sacaban entre 79 y 99), sino cuánto sales de tu posición frente a los demás en tu misma posición. Quien sale menos que lo normal sube y quien sale más baja; los delanteros ya no quedan abajo por salir algo más por naturaleza.',
+      'Ningún puesto cambia. Los puntajes bajan un poco para todos, porque la nota de este criterio ahora se centra en 50 (el promedio) como las demás.',
+    ],
+  },
+  {
     version: '0.65.0',
     date: '2026-12-02',
     title: 'Fuera de posición, a la vista',
