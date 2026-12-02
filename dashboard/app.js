@@ -532,7 +532,7 @@ const RANKING_COLUMNS = [
     theme: 'Pase', key, kind, exp: true, better: 'low', unconfirmed: true, digits: kind === 'rate' ? 2 : undefined,
     pick: `Amarra y la pierde: pierde el balón por quedarse con él, ${how} (código 212)`,
     label: `⚠ Amarra y la pierde${suf}* (sin confirmar)`,
-    title: `⚠ SIN CONFIRMAR. Código 212 de EA, que la comunidad identifica como el aviso del juego "Use the ball", ${how}. Con nuestros partidos encaja con "perdió el balón por quedarse con él": nunca aparece sin una pérdida, es cerca del 39 % de las pérdidas y nunca le sale a un arquero. Pero falta compararlo con el juego (contar los avisos "Use the ball" en un video), así que puede significar otra cosa. No entra en la fórmula.`,
+    title: `⚠ SIN CONFIRMAR. Código 212 de EA, que la comunidad identifica como el aviso del juego "Use the ball", ${how}. Con nuestros partidos y con los de cientos de jugadores rivales encaja con "perdió el balón por quedarse con él": nunca aparece sin una pérdida, casi nunca pasa de las pérdidas ni de las conducciones, va con las pérdidas y no con los pases fallados, y casi nunca le sale a un arquero. Pero no se ha comparado con lo que muestra el juego, así que puede significar otra cosa. Cuenta en "Cuida el balón*" del mejor jugador (un tercio).`,
   })),
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
@@ -878,7 +878,7 @@ function renderRanking() {
   if (unconf.length) {
     table.closest('.table-wrap, .card')?.before(el('p', { id: 'unconfirmed-note', class: 'unconfirmed-note', role: 'note' },
       el('strong', {}, '⚠ Sin confirmar: '),
-      '"Amarra y la pierde" es el código 212 de EA, que la comunidad llama aviso "Use the ball". Con nuestros partidos encaja con perder el balón por quedarse con él (nunca aparece sin una pérdida y nunca le sale a un arquero), pero todavía no se ha comparado con el juego: puede significar otra cosa. No entra en la fórmula.'));
+      '"Amarra y la pierde" es el código 212 de EA, que la comunidad llama aviso "Use the ball". Con nuestros partidos y con los de cientos de jugadores rivales encaja con perder el balón por quedarse con él (nunca aparece sin una pérdida y va con las pérdidas, no con los pases fallados), pero todavía no se ha comparado con lo que muestra el juego: puede significar otra cosa. Cuenta en "Cuida el balón*" del mejor jugador (un tercio).'));
   }
 
   // Gráficas del ranking (se dibujan al ancho real; ocultas no tienen ancho).

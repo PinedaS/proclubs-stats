@@ -12,6 +12,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.60.1',
+    date: '2026-12-02',
+    title: '"Amarra y la pierde": comprobado también con los rivales',
+    changes: [
+      'El dato "⚠ Amarra y la pierde" se comprobó con cientos de jugadores rivales y se comporta igual que con los nuestros: es perder el balón con él en los pies, no por un pase. Sigue marcado sin confirmar porque no se ha comparado con lo que muestra el juego.',
+      'Se corrigió su explicación: desde la 0.59.0 sí cuenta en "Cuida el balón*" del mejor jugador.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-12-02',
     title: 'Qué cambia al rotar de posición',
