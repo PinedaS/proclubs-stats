@@ -1219,17 +1219,35 @@ function ballOutcome(timeline, key) {
 
 // v2.44 (pedido del usuario, opción A): el eje vertical se elige. En los datos donde menos
 // es mejor (pase peor, pérdidas) el eje va invertido para que arriba siga siendo "bien".
+// v0.56.1 (pedido del usuario: "más claro qué significa cada eje"): botones como preguntas,
+// una explicación por eje (qué mide, cómo se calcula, ejemplo con un jugador del gráfico) y
+// el título del eje con la dirección. Los cálculos no cambian.
 const BALL_Y = {
-  danger: { label: 'Peligro por toque', axis: 'Peligro por toque →', key: 'danger', invert: false,
+  danger: { label: '¿Cuánto peligro crea?', axis: '↑ crea más peligro por toque', key: 'danger', invert: false,
     quads: ['Conduce y genera', 'Juega simple y genera', 'Amarra sin generar', 'Juega simple, genera poco'],
-    note: 'Lo ideal es estar arriba: generar peligro con el balón, lo retenga mucho o poco. Abajo a la derecha está quien se queda con el balón sin sacarle provecho.' },
-  worse: { label: 'Elige un pase peor*', axis: 'Elige mejor el pase ↑', key: 'worseIdx', invert: true,
+    what: 'Tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón (pase completado o conducción*).',
+    up: 'Arriba = crea más peligro que un jugador típico de su posición.',
+    example: (v, t = 'un jugador típico de su posición') => ballRel(v, `crea casi el mismo peligro por toque que ${t}`,
+      (x) => `crea ${x} el peligro por toque de ${t}`, (p) => `crea ${p} menos de peligro por toque que ${t}`) },
+  worse: { label: '¿Elige bien a quién pasar?*', axis: '↑ elige mejor a quién pasar', key: 'worseIdx', invert: true,
     quads: ['Conduce y elige bien', 'Suelta rápido y elige bien', 'Amarra y elige mal', 'Suelta rápido y elige mal'],
-    note: 'Eje invertido: arriba elige mejor el pase (menos avisos de "debió pasar a otro" que los demás de su posición). Abajo a la derecha está quien se queda con el balón y, al soltarlo, elige un compañero peor ubicado.' },
-  loss: { label: 'Pérdidas por toque*', axis: 'Pierde menos el balón ↑', key: 'lossIdx', invert: true,
+    what: 'Cuántas veces el juego avisa "debió pasar a otro" (pasó, pero había un compañero mejor ubicado), por cada pase intentado. Mide la elección del pase, no si se quedó con el balón.',
+    up: 'Arriba = recibe ese aviso menos que un jugador típico de su posición, o sea, elige mejor.',
+    example: (v, t = 'un jugador típico de su posición') => ballRel(v, `recibe el aviso casi tanto como ${t}`,
+      (x) => `recibe el aviso ${x} más que ${t} (elige peor)`, (p) => `recibe el aviso ${p} menos que ${t} (elige mejor)`) },
+  loss: { label: '¿Cuida el balón?*', axis: '↑ pierde menos el balón', key: 'lossIdx', invert: true,
     quads: ['Conduce y no la pierde', 'Suelta rápido y no la pierde', 'Amarra y la pierde', 'Suelta rápido y la pierde'],
-    note: 'Eje invertido: arriba pierde menos balones por cada vez que lo tiene que los demás de su posición. Abajo a la derecha está quien se queda con el balón y lo pierde más.' },
+    what: 'Balones perdidos por cada vez que toca el balón (pase completado o conducción*).',
+    up: 'Arriba = pierde menos balones que un jugador típico de su posición.',
+    example: (v, t = 'un jugador típico de su posición') => ballRel(v, `pierde casi los mismos balones que ${t}`,
+      (x) => `pierde ${x} los balones de ${t}`, (p) => `pierde ${p} menos balones que ${t}`) },
 };
+const BALL_POS = { forward: 'delantero', midfielder: 'medio' };
+/** Índice (100 = típico) en palabras: "casi igual" (±5), "1,7 veces" o "un 31 %" menos. */
+function ballRel(v, same, more, less) {
+  if (Math.abs(v - 100) < 5) return same;
+  return v > 100 ? more(`${fmtNum(v / 100, 1)} veces`) : less(`un ${Math.round(100 - v)} %`);
+}
 
 function renderBallUse(box) {
   if (!box) return;
@@ -1253,6 +1271,11 @@ function renderBallUse(box) {
           title: k === 'all' ? 'Promedio de todos los humanos que jugaron esa posición en nuestros partidos, nuestros y rivales: un jugador de nuestro nivel (el juego nos empareja por nivel)' : 'Promedio de los demás jugadores del club en esa posición',
           onclick: () => { state.ballRef = k; renderBallUse(box); },
         }, label)))));
+  // v0.56.1: qué significa el eje elegido, con un ejemplo real (el que está más arriba).
+  const top = [...data].sort((a, b) => (Y.invert ? yOf(a) - yOf(b) : yOf(b) - yOf(a)))[0];
+  const explain = el('p', { class: 'ball-explain small' },
+    el('strong', {}, `${Y.label.replace('*', '')} `), `${Y.what} `, el('strong', {}, Y.up),
+    top ? ` Por ejemplo, ${top.name}${top.label !== top.name ? ` (de ${BALL_POS[top.position] ?? 'jugador'})` : ''} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top))}.` : '');
   // v2.45: lo que dicen nuestros resultados del dato elegido y de la retención.
   const outY = ballOutcome(state.timeline, state.ballY in BALL_METRIC ? (state.ballY ?? 'danger') : 'danger');
   const outR = ballOutcome(state.timeline, 'retention');
@@ -1270,7 +1293,7 @@ function renderBallUse(box) {
   const span = Math.max(1, ...data.flatMap((d) => [Math.abs(lg(d.retention)), Math.abs(lg(yOf(d)))])) * 1.08;
   const sx = (v) => L + ((lg(v) + span) / (2 * span)) * (W - L - R);
   const sy = (v) => { const f = (lg(v) + span) / (2 * span); return T + (Y.invert ? f : 1 - f) * (H - T - B); };
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg ball-svg', role: 'img', 'aria-label': `Retención frente a ${Y.label.replace('*', '').toLowerCase()} de cada jugador` });
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg ball-svg', role: 'img', 'aria-label': `Cada jugador según su retención (horizontal) y ${Y.label.replace('*', '')} (vertical; arriba = mejor)` });
   // Cuadrantes y su nombre.
   s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
   const q = (x, y, text, anchor) => s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
@@ -1284,15 +1307,24 @@ function renderBallUse(box) {
     s.append(svgText(sx(v), H - B + 16, String(v), { class: 'axis', 'text-anchor': 'middle' }));
     s.append(svgText(L - 6, sy(v) + 4, String(v), { class: 'axis', 'text-anchor': 'end' }));
   }
-  s.append(svgText((L + W - R) / 2, H - 6, 'Retención → (más conduce que pasa)', { class: 'axis', 'text-anchor': 'middle' }));
-  s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
+  s.append(svgText((L + W - R) / 2, H - 6, 'Retención → (conduce más de lo que pasa)', { class: 'axis', 'text-anchor': 'middle' }));
+  s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
+  // v0.56.1: la línea del 100 dice qué es.
+  s.append(svgText(W - R - 4, sy(100) - 5, 'jugador típico (100)', { class: 'quad-label', 'text-anchor': 'end' }));
   // Puntos: tamaño según toques por 90; color propio de cada jugador; nombre al lado.
   const tMax = Math.max(...data.map((d) => d.touches90));
   for (const d of [...data].sort((a, b) => b.touches90 - a.touches90)) {
     const x = sx(d.retention), y = sy(yOf(d)), r = 5 + 8 * Math.sqrt(d.touches90 / tMax);
     const fmtP = (v) => (v == null ? '—' : fmtNum(v, 2));
-    const tip = `${d.label}: retención ${fmtNum(d.retention, 0)}, peligro por toque ${fmtNum(d.danger, 0)}${d.lossIdx != null ? `, pérdidas por toque ${fmtNum(d.lossIdx, 0)}` : ''}${d.worseIdx != null ? `, elige un pase peor ${fmtNum(d.worseIdx, 0)}` : ''} (100 = los demás de su posición). `
-      + `${fmtNum(d.touches90, 0)} toques por 90 en ${d.n} PJ. Equipo: ${fmtP(d.hiPts)} pts por partido cuando retiene más que de costumbre (${d.hiN} PJ) y ${fmtP(d.loPts)} cuando retiene menos (${d.loN} PJ); con pocos partidos puede ser casualidad.`;
+    // v0.56.1: los números en palabras ("1,8 veces…"), frente a un jugador típico de su posición.
+    const pos = BALL_POS[d.position] ?? 'jugador';
+    const typ = `un ${pos} típico`;
+    const parts = [BALL_Y.danger.example(d.danger, typ),
+      ballRel(d.retention, `conduce y pasa casi como ${typ}`, (x) => `conduce ${x} más que ${typ} en relación con lo que pasa`, (p) => `conduce ${p} menos que ${typ} en relación con lo que pasa`),
+      d.lossIdx != null ? BALL_Y.loss.example(d.lossIdx, typ) : null,
+      d.worseIdx != null ? BALL_Y.worse.example(d.worseIdx, typ) : null].filter(Boolean);
+    const tip = `${d.name} (de ${pos}): ${parts.join('; ')}. `
+      + `Toca el balón ${fmtNum(d.touches90, 0)} veces por 90 min, en ${d.n} PJ. Equipo: ${fmtP(d.hiPts)} pts por partido cuando retiene más que de costumbre (${d.hiN} PJ) y ${fmtP(d.loPts)} cuando retiene menos (${d.loN} PJ); con pocos partidos puede ser casualidad.`;
     const g = svg('g', { class: 'sc-dot', tabindex: '0', role: 'button', 'aria-label': tip });
     g.append(svgTitle(svg('circle', { cx: x, cy: y, r, style: `fill: ${personColor(d.id)}` }), tip));
     const right = x < W - R - 90;
@@ -1315,7 +1347,7 @@ function renderBallUse(box) {
   const refNote = ref === 'all'
     ? `100 = un jugador típico de esa posición en nuestros partidos, nuestros y rivales (${data[0] ? `${fmtNum(Math.max(...data.map((d) => d.rivalRefN)))} registros de rivales` : 'rivales'}; el juego nos empareja con rivales de nuestro nivel).`
     : '100 = los demás jugadores del club en esa posición.';
-  box.replaceChildren(picker, s, evidence, el('p', { class: 'muted small' }, `${Y.note} ${refNote} Son datos experimentales. Toca un punto para ver al jugador.`,
+  box.replaceChildren(picker, explain, s, evidence, el('p', { class: 'muted small' }, `${refNote} Son datos experimentales. Pasa el cursor por un punto para ver sus números; tócalo para ver al jugador.`,
     missing.length ? ` Sin este dato: ${missing.join(', ')}.` : ''), table);
 }
 
