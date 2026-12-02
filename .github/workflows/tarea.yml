@@ -1,0 +1,51 @@
+# Toda PR cierra una tarea (decisión del usuario, 2026-12-01; ver CONTRIBUTING.md).
+# Comprueba que la descripción del PR diga "Cierra #N" con una issue abierta de este repo.
+# Excepción automática: los PR de Dependabot. Va aparte de ci.yml para volver a correr
+# cuando se edita la descripción, sin repetir todas las pruebas. Es un chequeo obligatorio
+# para hacer merge en main.
+name: Tarea
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: tarea-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tarea:
+    name: Tarea del PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Comprobar que el PR cierra una tarea
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then
+            echo "PR de Dependabot: no necesita tarea."
+            exit 0
+          fi
+          # Las referencias que GitHub reconoce ("Cierra #N", "Closes #N", "Fixes #N"…) a issues de este repo.
+          refs=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json closingIssuesReferences \
+            --jq "[.closingIssuesReferences[] | select(.repository.nameWithOwner == \"$GITHUB_REPOSITORY\") | .number] | join(\" \")")
+          if [ -z "$refs" ]; then
+            echo "::error::Este PR no cierra ninguna tarea. Escribe \"Cierra #N\" en la descripción con la issue del tablero (si no existe, ábrela primero). Ver CONTRIBUTING.md."
+            exit 1
+          fi
+          for n in $refs; do
+            state=$(gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+            if [ "$state" != "OPEN" ]; then
+              echo "::error::La tarea #$n está cerrada. Un PR debe cerrar una tarea abierta."
+              exit 1
+            fi
+            echo "Cierra la tarea #$n ($(gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json title --jq .title))."
+          done
