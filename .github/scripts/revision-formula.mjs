@@ -39,9 +39,22 @@ for (const c of clubs) {
 
 ## Qué revisar
 
-- Cada criterio y cada dato: ¿se relaciona con ganar? ¿repite lo que ya mide otro? ¿es estable?
-- Correcciones: humanos propios, nivel del rival, rotación de posición (costo por criterio), escala de las notas, pocas personas de referencia.
-- Datos sin confirmar en la fórmula (código 212) y factor de nivel (apagado).`;
+- Cada criterio y cada dato: ¿se relaciona con ganar? ¿repite lo que ya mide otro? ¿es estable? ¿conviene agregar, quitar o cambiar su peso?
+- Pocas personas de referencia (aplicado en la 0.58.0): ¿sigue haciendo falta?
+
+## Decisiones pendientes del dueño (volver a medir y proponer)
+
+Decidido por el dueño el 2026-12-02: no se votan con el equipo; se deciden en estas revisiones.
+
+- [ ] **Escala de las notas:** A "agrandar menos" (dispersión mínima 10) o B "regla fija" (estar 10 % por encima = +15), frente a la de hoy. Simular puntajes con las dos.
+- [ ] **Corrección por el nivel del rival:** hoy 0,5 para todo; medido el 2026-12-02 por dato: calificación ~0,3, pase ~0,4, ataque y defensa ~1,1–1,6. ¿Una por criterio? Casi no movía puestos.
+- [ ] **Costo de rotar en ataque:** hoy no se ajusta (solo la calificación, en vivo). ¿Ya es estable para corregirlo?
+- [ ] **Unir las correcciones de humanos y rival en una sola** (contexto conjunto).
+- [ ] **Factor de nivel (media del Pro), apagado:** medir con el paso de las semanas como control.
+- [ ] **MVP:** ¿se sostiene que valga más con más humanos en cancha? (es la mejor calificación del partido).
+- [ ] **Ubicación\*** absoluta o frente a la posición; **defensa:** cantidad o eficacia; **conducciones y regates** (farmeo).
+- [ ] **"Amarra y la pierde\*" (212):** peso dentro de "Cuida el balón" y si ya se confirmó con el juego.
+- [ ] **Disponibilidad** (jugar con pocos humanos): hoy no se premia; revisar si los datos dicen otra cosa.`;
   if (dry) { console.log(`[prueba] abriría: ${prefix}${n} partidos`); continue; }
   console.log(gh('issue', 'create', '--repo', repo, '--title', `${prefix}${n} partidos`, '--label', 'fórmula', '--body', body).trim());
 }
