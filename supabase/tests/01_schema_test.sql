@@ -666,6 +666,19 @@ exception when insufficient_privilege then raise notice 'PASS 030 anon no ejecut
 end $$;
 reset role;
 
+-- 031: el reporte se reutiliza 5 minutos y nadie lee la caché directo.
+select pg_temp.assert_eq('031: la primera llamada calcula', (select (public.integrity_report(424242) ->> 'cached')::boolean), false);
+select pg_temp.assert_eq('031: la segunda llamada reutiliza el resultado', (select (public.integrity_report(424242) ->> 'cached')::boolean), true);
+set role anon;
+do $$
+begin
+  perform 1 from public.integrity_cache limit 1;
+  raise exception 'FAIL: anon leyó integrity_cache';
+exception when insufficient_privilege then raise notice 'PASS 031 anon no lee la caché del chequeo';
+end $$;
+reset role;
+select pg_temp.assert_eq('031: anon sin TRUNCATE en las vistas', has_table_privilege('anon', 'public.v_opponent_player_stats', 'TRUNCATE'), false);
+
 -- =============================================================================
 -- 5. Borrar el club de prueba
 -- =============================================================================

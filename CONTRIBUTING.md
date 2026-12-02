@@ -64,6 +64,8 @@ Estas reglas salen de decisiones del equipo; el detalle está en `CLAUDE.md`.
 - **Textos para el equipo, en español** y sin códigos de EA. Los términos técnicos en inglés van traducidos entre paréntesis.
 - **Colores:** nunca dos colores parecidos en una gráfica. Usa `personColor()` o la paleta validada (`--s1`…`--s5`, `--pa`/`--pb`); no inventes tonos. Siempre texto o leyenda además del color.
 - **Sin dependencias:** HTML, CSS y JS sin compilar ni librerías externas.
+- **CSP:** `index.html` solo deja cargar código propio, conectarse a Supabase y mostrar imágenes de Supabase y de EA. Si necesitas otro origen, agrégalo ahí y explícalo en el PR.
+- **Acciones de GitHub:** el repo solo permite acciones oficiales de GitHub (`actions/*`); una de terceros no va a correr.
 - **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
 - **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` en `app.js`).
 

@@ -3,6 +3,15 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.61',
+    date: '2026-12-01',
+    title: 'Más seguridad',
+    changes: [
+      'El chequeo "¿Los datos son confiables?" se vuelve a calcular como máximo cada 5 minutos, para que nadie pueda saturar la base llamándolo una y otra vez.',
+      'La página solo puede cargar su propio código y conectarse a la base de datos: una protección extra contra código malicioso.',
+    ],
+  },
+  {
     version: '2.60',
     date: '2026-12-01',
     title: '¿Los datos son confiables? Verifícalo',

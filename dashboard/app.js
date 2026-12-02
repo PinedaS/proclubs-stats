@@ -2635,7 +2635,8 @@ async function renderIntegrity() {
       box.replaceChildren(el('p', { class: 'few-data' }, `No se pudo correr el chequeo: ${err.message}`), again());
       return;
     }
-    const when = fmtDate(r.checked_at);
+    // 031: el resultado se reutiliza hasta 5 minutos (límite de costo para la base gratuita).
+    const when = `${fmtDate(r.checked_at)}${r.cached ? ' (se vuelve a calcular como máximo cada 5 minutos)' : ''}`;
     const scope = `${fmtNum(r.matches)} partidos y ${fmtNum(r.player_rows)} registros de jugadores`;
     const missingRaw = r.matches - r.raw_matches;
     if (!r.mismatch_count) {
