@@ -12,6 +12,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.63.0',
+    date: '2026-12-02',
+    title: 'Rotar también de arquetipo',
+    changes: [
+      'Por posición → "Quién rota de posición o de arquetipo": los arquetipos de cada uno, cuántos partidos jugó en su posición principal con otro arquetipo que el habitual y su calificación así.',
+      '"Qué cambia al rotar" (en Por posición y en Mejor jugador → "¿Cómo se calcula?"): selector "Cambiar de posición / Cambiar de arquetipo", calculado en vivo para el equipo o para un jugador.',
+      'Mejor jugador: si cambiar de arquetipo bajara la calificación del equipo, esos minutos se descuentan igual que al rotar de posición (en vivo, entre 0 % y 15 %, nunca suma). Con los partidos de hoy no baja: no se descuenta nada y los puntajes no cambian.',
+    ],
+  },
+  {
     version: '0.62.0',
     date: '2026-12-02',
     title: 'Rotar: todo en vivo; arquetipos por uso',

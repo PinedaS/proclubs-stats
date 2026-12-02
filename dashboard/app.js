@@ -1172,21 +1172,43 @@ const ROTATION_FORMULA_TEXT = {
  * suma), y sin ajuste con menos de ROTATION_FX_MIN_OFF partidos fuera de posición.
  */
 const ROTATION_FACTOR_MIN = 0.85;
-function rotationRatingCost(timeline) {
-  const res = rotationEffectsLive(null, timeline, true);
+/**
+ * 0.63.0 (pedido del usuario: "que las rotaciones no solo sean por posición sino también en
+ * arquetipo"): kind 'position' = fuera de la posición principal; 'archetype' = en su posición
+ * principal, pero con otro arquetipo que el habitual ahí (el de más minutos). Si cambia de
+ * posición, cuenta como rotar de posición (el arquetipo casi siempre cambia con ella).
+ */
+const ROTATION_KINDS = {
+  position: { off: 'fuera de su posición', offShort: 'Fuera de su posición', home: 'en su posición principal', what: 'jugar fuera de su posición principal', tab: 'Cambiar de posición' },
+  archetype: { off: 'con otro arquetipo', offShort: 'Con otro arquetipo', home: 'con su arquetipo habitual (en su posición principal)', what: 'cambiar de arquetipo sin cambiar de posición', tab: 'Cambiar de arquetipo' },
+};
+function rotationRatingCost(timeline, kind = 'position') {
+  const res = rotationEffectsLive(null, timeline, true, kind);
   const r = res.rows?.[0];
   if (!r || r.b == null) return { factor: 1, off: res.off, n: res.n, b: null, se: null, pct: null };
   const pct = r.b / r.mean;
   return { factor: Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + pct)), off: res.off, n: res.n, b: r.b, se: r.se, pct };
 }
 
+/** Selector "Cambiar de posición / Cambiar de arquetipo" (compartido por las dos tablas). */
+function rotationKindSwitch(onChange) {
+  const kind = state.rotFxKind ?? 'position';
+  return el('div', { class: 'segmented', role: 'group', 'aria-label': 'Qué tipo de rotación' },
+    Object.entries(ROTATION_KINDS).map(([k, v]) => el('button', { type: 'button', 'aria-pressed': String(k === kind), onclick: () => { state.rotFxKind = k; onChange(); } }, v.tab)));
+}
+
 /** Tabla "Qué cambia al rotar" en vivo para todo el equipo (Mejor jugador → ¿Cómo se calcula?). */
 function rotationEffectsBlock() {
-  const res = rotationEffectsLive(null);
-  if (!res.rows) return el('p', { class: 'muted small' }, `Con estos filtros hay ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos fuera de la posición principal; hacen falta al menos ${res.minOff} para medirlo. Mientras tanto, la fórmula no ajusta nada por rotar.`);
-  return rotationEffectsTable(res.rows, `Calculado en vivo con los partidos del club y los filtros de arriba: cada jugador comparado consigo mismo en su posición principal y fuera de ella, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} fuera de su posición). En Por posición → "Quién rota de posición" se puede ver también por jugador. ${ROTATION_UNITS_NOTE}`);
+  const kind = state.rotFxKind ?? 'position', K = ROTATION_KINDS[kind];
+  const res = rotationEffectsLive(null, state.timeline, false, kind);
+  const box = el('div', {});
+  const redraw = () => box.replaceWith(rotationEffectsBlock());
+  box.append(rotationKindSwitch(redraw), !res.rows
+    ? el('p', { class: 'muted small' }, `Con estos filtros hay ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos ${K.off}; hacen falta al menos ${res.minOff} para medirlo. Mientras tanto, la fórmula no ajusta nada por ${K.what}.`)
+    : rotationEffectsTable(res.rows, `Calculado en vivo con los partidos del club y los filtros de arriba: cada jugador comparado consigo mismo ${K.home} y ${K.off}, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} ${K.off}). En Por posición → "Quién rota" se puede ver también por jugador. ${rotationUnitsNote(kind)}`, kind));
+  return box;
 }
-const ROTATION_UNITS_NOTE = 'Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, fuera de su posición, queda 50 puntos más abajo frente a los demás que cuando juega en la suya. "±" es el margen de error: si el número no pasa de unas dos veces su margen, puede ser casualidad ("sin efecto claro"). * = dato experimental.';
+const rotationUnitsNote = (kind = 'position') => `Los números están en puntos de índice: 100 = el promedio de los demás en esa posición; −50 quiere decir que, ${ROTATION_KINDS[kind].off}, queda 50 puntos más abajo frente a los demás que ${kind === 'archetype' ? 'con su arquetipo habitual' : 'cuando juega en la suya'}. "±" es el margen de error: si el número no pasa de unas dos veces su margen, puede ser casualidad ("sin efecto claro"). * = dato experimental.`;
 
 /**
  * 0.61.0 (pedido del usuario): la misma medición, en vivo, con los partidos del club y los filtros
@@ -1256,13 +1278,32 @@ function olsFE(rows, y, xs, gk) {
  * Filas de "Qué cambia al rotar" calculadas con los partidos recibidos (por defecto state.timeline;
  * personId null = todo el equipo). ratingOnly: solo la calificación (lo que usa la fórmula).
  */
-function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = false) {
-  const base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
-  const sec = new Map();
-  for (const t of base) { const s = sec.get(t.person_id) ?? {}; s[t.position] = (s[t.position] ?? 0) + Number(t.seconds_played); sec.set(t.person_id, s); }
-  const main = new Map([...sec].map(([id, s]) => [id, Object.entries(s).sort((a, b) => b[1] - a[1])[0][0]]));
+/** Posición principal de cada persona y, en ella, su arquetipo habitual (los de más minutos). */
+function mainPositionAndArchetype(list) {
+  const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const pos = new Map(), arch = new Map();
+  for (const t of list) {
+    const s = pos.get(t.person_id) ?? {}; s[t.position] = (s[t.position] ?? 0) + Number(t.seconds_played ?? 0); pos.set(t.person_id, s);
+  }
+  const mainPos = new Map([...pos].map(([id, s]) => [id, top(s)]));
+  for (const t of list) {
+    if (t.position !== mainPos.get(t.person_id) || t.archetype_id == null) continue;
+    const s = arch.get(t.person_id) ?? {}; s[t.archetype_id] = (s[t.archetype_id] ?? 0) + Number(t.seconds_played ?? 0); arch.set(t.person_id, s);
+  }
+  return { mainPos, mainArch: new Map([...arch].map(([id, s]) => [id, top(s)])) };
+}
+/** ¿Este partido cuenta como "con otro arquetipo"? (en su posición principal y con otro arquetipo). */
+const isArchRotated = (t, mainPos, mainArch) => t.position === mainPos.get(t.person_id) && t.archetype_id != null
+  && mainArch.get(t.person_id) != null && String(t.archetype_id) !== String(mainArch.get(t.person_id));
+
+function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = false, kind = 'position') {
+  let base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const { mainPos, mainArch } = mainPositionAndArchetype(base);
+  // Arquetipo: solo los partidos en su posición principal (fuera de ella ya es rotar de posición).
+  if (kind === 'archetype') base = base.filter((t) => t.position === mainPos.get(t.person_id) && t.archetype_id != null);
+  const isOff = kind === 'archetype' ? (t) => isArchRotated(t, mainPos, mainArch) : (t) => t.position !== mainPos.get(t.person_id);
   const mine = personId == null ? base : base.filter((t) => t.person_id === personId);
-  const off = mine.filter((t) => t.position !== main.get(t.person_id)).length;
+  const off = mine.filter(isOff).length;
   const minOff = personId == null ? ROTATION_FX_MIN_OFF : ROTATION_FX_MIN_OFF_PLAYER;
   if (off < minOff || mine.length - off < minOff) return { off, n: mine.length, rows: null, minOff };
   const rows = (ratingOnly ? ROTATION_METRICS.slice(0, 1) : ROTATION_METRICS).map((m) => {
@@ -1276,7 +1317,7 @@ function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = f
       const a = sums.get(t.position), me = a.per.get(t.person_id);
       const others = a.n - me.n ? (a.s - me.s) / (a.n - me.n) : null;
       if (!m.rating && !(others > 0)) return null;
-      return { y: m.rating ? v : (100 * v) / others, off: t.position !== main.get(t.person_id) ? 1 : 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: personId == null ? t.person_id : 0 };
+      return { y: m.rating ? v : (100 * v) / others, off: isOff(t) ? 1 : 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: personId == null ? t.person_id : 0 };
     }).filter(Boolean);
     const fit = olsFE(data, 'y', ['off', 'sk', 'own'], (r) => r.g);
     if (!fit) return { ...m, value: '—', effect: null, note: 'sin datos suficientes' };
@@ -1289,11 +1330,13 @@ function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = f
       : `${sign(fit.b, 0)} ± ${fmtNum(fit.se, 0)}${m.low && clear && fit.b > 0 ? ' (la pierde más)' : ''}`;
     // La calificación es la única que ajusta la fórmula: su texto dice con qué factor, calculado aquí mismo.
     let formula = m.formula;
+    if (kind === 'archetype' && formula && (m.part === 'Ataque' || m.part === 'Defensa')) formula = 'No se ajusta aquí: ataque y defensa ya pesan según el arquetipo de cada partido (ofensivo, equilibrado o defensivo).';
     if (m.rating) {
       const f = Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + fit.b / meanRating));
+      const K = ROTATION_KINDS[kind];
       formula = personId == null
-        ? (f < 1 ? `Se descuenta: con estos partidos, en sus minutos fuera de su posición la calificación se divide por ${fmtNum(f, 3)} (rotar no la baja frente a los demás). Rotar nunca suma.` : 'Con estos partidos no baja: no hay nada que descontar.')
-        : 'Se descuenta con lo que baja todo el equipo al rotar (ver "Todo el equipo"), no con lo de cada uno.';
+        ? (f < 1 ? `Se descuenta: con estos partidos, en sus minutos ${K.off} la calificación se divide por ${fmtNum(f, 3)} (así ${K.what} no la baja frente a los demás). Nunca suma.` : `Con estos partidos no baja: no hay nada que descontar (si un día baja, se descuenta solo; nunca suma).`)
+        : `Se descuenta con lo que baja todo el equipo (ver "Todo el equipo"), no con lo de cada uno.`;
     }
     return { ...m, value, formula, b: fit.b, se: fit.se, mean: meanRating, effect: clear ? (better ? 'good' : 'bad') : null };
   });
@@ -1301,12 +1344,12 @@ function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = f
 }
 
 /** Tabla de efectos (fija o en vivo) con su explicación. */
-function rotationEffectsTable(list, intro) {
+function rotationEffectsTable(list, intro, kind = 'position') {
   const parts = [...new Set(list.map((r) => r.part))];
   return el('div', { class: 'rotation-effects' },
     intro ? el('p', { class: 'muted small' }, intro) : null,
     el('div', { class: 'table-wrap' }, el('table', { class: 'data' },
-      el('thead', {}, el('tr', {}, [['Parte', 'left'], ['Dato', 'left'], ['Fuera de su posición'], ['Efecto'], ['En la fórmula', 'left']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)))),
+      el('thead', {}, el('tr', {}, [['Parte', 'left'], ['Dato', 'left'], [ROTATION_KINDS[kind].offShort], ['Efecto'], ['En la fórmula', 'left']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)))),
       el('tbody', {}, parts.flatMap((p) => {
         const list2 = list.filter((r) => r.part === p);
         return list2.map((r, i) => el('tr', {},
@@ -1321,17 +1364,20 @@ function rotationEffectsTable(list, intro) {
 /** "Qué cambia al rotar" en vivo, con el selector equipo / jugador. */
 function renderRotationEffects(box, people) {
   if (!box) return;
-  const opts = [[null, 'Todo el equipo'], ...people.filter((p) => p.off.length > 0).map((p) => [p.id, p.name])];
+  const kind = state.rotFxKind ?? 'position', K = ROTATION_KINDS[kind];
+  const offOf = (p) => (kind === 'archetype' ? p.archOff : p.off);
+  const opts = [[null, 'Todo el equipo'], ...people.filter((p) => offOf(p).length > 0).map((p) => [p.id, p.name])];
   if (state.rotFxPerson != null && !opts.some(([id]) => id === state.rotFxPerson)) state.rotFxPerson = null;
   const sel = state.rotFxPerson ?? null;
-  const res = rotationEffectsLive(sel);
+  const res = rotationEffectsLive(sel, state.timeline, false, kind);
   const who = sel == null ? 'el equipo' : opts.find(([id]) => id === sel)[1];
   box.replaceChildren(
+    rotationKindSwitch(() => renderRotationEffects(box, people)),
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Ver los efectos de' },
       opts.map(([id, label]) => el('button', { type: 'button', 'aria-pressed': String(id === sel), onclick: () => { state.rotFxPerson = id; renderRotationEffects(box, people); } }, label))),
     res.rows
-      ? rotationEffectsTable(res.rows, `${sel == null ? 'Todo el equipo: cada jugador comparado consigo mismo' : `${who}: sus partidos`} en su posición principal y fuera de ella, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} fuera de su posición; con los filtros de arriba). Se calcula en vivo: cambia con cada partido. ${ROTATION_UNITS_NOTE}${sel != null ? ' Con pocos partidos de una sola persona el margen de error es grande: casi todo saldrá "sin efecto claro".' : ''}`)
-      : el('p', { class: 'muted small' }, `Con estos filtros, ${who} tiene ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos fuera de su posición principal y ${res.n - res.off} en ella; hacen falta al menos ${res.minOff} de cada uno para medirlo.`));
+      ? rotationEffectsTable(res.rows, `${sel == null ? 'Todo el equipo: cada jugador comparado consigo mismo' : `${who}: sus partidos`} ${K.home} y ${K.off}, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} ${K.off}; con los filtros de arriba). Se calcula en vivo: cambia con cada partido. ${rotationUnitsNote(kind)}${sel != null ? ' Con pocos partidos de una sola persona el margen de error es grande: casi todo saldrá "sin efecto claro".' : ''}`, kind)
+      : el('p', { class: 'muted small' }, `Con estos filtros, ${who} tiene ${res.off} partido${res.off === 1 ? '' : 's'} de 30+ minutos ${K.off} y ${res.n - res.off} ${K.home}; hacen falta al menos ${res.minOff} de cada uno para medirlo.`));
 }
 
 function renderRotation(table) {
@@ -1342,25 +1388,32 @@ function renderRotation(table) {
   const byPerson = new Map();
   for (const t of tl) { if (!byPerson.has(t.person_id)) byPerson.set(t.person_id, []); byPerson.get(t.person_id).push(t); }
   const avgRating = (list) => { const v = list.filter((t) => t.rating != null).map((t) => Number(t.rating)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const { mainPos, mainArch } = mainPositionAndArchetype(tl);
   const rows = [...byPerson].filter(([, list]) => list.length >= ROTATION_MIN_PJ).map(([id, list]) => {
-    const sec = {}, cnt = {};
-    for (const t of list) { sec[t.position] = (sec[t.position] ?? 0) + Number(t.seconds_played); cnt[t.position] = (cnt[t.position] ?? 0) + 1; }
-    const main = Object.entries(sec).sort((a, b) => b[1] - a[1])[0][0];
+    const cnt = {}, acnt = {};
+    for (const t of list) { cnt[t.position] = (cnt[t.position] ?? 0) + 1; if (t.archetype_id != null) acnt[t.archetype_id] = (acnt[t.archetype_id] ?? 0) + 1; }
+    const main = mainPos.get(id);
     const off = list.filter((t) => t.position !== main);
+    // 0.63.0: en su posición principal, con otro arquetipo que el habitual ahí.
+    const archOff = list.filter((t) => isArchRotated(t, mainPos, mainArch));
+    const archHome = list.filter((t) => t.position === main && !isArchRotated(t, mainPos, mainArch));
     const forTeam = off.filter((t) => byMatch.get(t.match_id).some((o) => o.person_id !== id && o.position === main)).length;
-    return { id, name: list[0].person_name, n: list.length, cnt, main, off, forTeam, inMain: avgRating(list.filter((t) => t.position === main)), outMain: avgRating(off) };
-  }).sort((a, b) => b.off.length / b.n - a.off.length / a.n || b.n - a.n);
-  const head = el('tr', {}, [['Jugador', 'left'], ['Posiciones', 'left'], ['PJ'], ['Fuera de su posición', null, 'Partidos jugados fuera de su posición principal (la de más minutos)'], ['Con un compañero en la suya', null, 'De esos, en cuántos otro jugador del club ocupaba su posición principal: se movió para acomodar al equipo'], ['Calif. en la suya'], ['Calif. fuera', null, 'Calificación media de EA cuando jugó fuera de su posición principal']]
+    return { id, name: list[0].person_name, n: list.length, cnt, acnt, main, mainArch: mainArch.get(id), off, archOff, forTeam, inMain: avgRating(archHome), outMain: avgRating(off), archRating: avgRating(archOff) };
+  }).sort((a, b) => (b.off.length + b.archOff.length) / b.n - (a.off.length + a.archOff.length) / a.n || b.n - a.n);
+  const head = el('tr', {}, [['Jugador', 'left'], ['Posiciones', 'left'], ['Arquetipos', 'left', 'Partidos con cada arquetipo, del más usado al menos usado'], ['PJ'], ['Fuera de su posición', null, 'Partidos jugados fuera de su posición principal (la de más minutos)'], ['Con un compañero en la suya', null, 'De esos, en cuántos otro jugador del club ocupaba su posición principal: se movió para acomodar al equipo'], ['Con otro arquetipo', null, 'Partidos en su posición principal, pero con otro arquetipo que el habitual ahí (el de más minutos)'], ['Calif. habitual', null, 'Calificación media de EA en su posición principal y con su arquetipo habitual'], ['Calif. fuera', null, 'Calificación media de EA cuando jugó fuera de su posición principal'], ['Calif. otro arquetipo', null, 'Calificación media de EA en su posición principal con otro arquetipo']]
     .map(([h, cls, tip]) => el('th', { scope: 'col', class: cls ? `${cls}${tip ? ' has-tip' : ''}` : tip ? 'has-tip' : null, title: tip ?? null }, h)));
-  const body = rows.length ? rows.map((r) => el('tr', { class: r.off.length ? null : 'muted' },
+  const body = rows.length ? rows.map((r) => el('tr', { class: r.off.length || r.archOff.length ? null : 'muted' },
     el('td', { class: 'left' }, playerCell(r.name)),
     el('td', { class: 'left' }, Object.entries(r.cnt).sort((a, b) => b[1] - a[1]).map(([p, k]) => [el('span', { title: `${k} PJ` }, posBadge(p), ` ${fmtNum((100 * k) / r.n, 0)} %`), ' '])),
+    el('td', { class: 'left small' }, Object.entries(r.acnt).sort((a, b) => b[1] - a[1]).map(([a, k], i) => [i ? ' · ' : '', el('span', { title: `${archetypeTitle(a)} · ${k} PJ${String(a) === String(r.mainArch) ? ' · habitual en su posición principal' : ''}` }, `${archetypeName(a)} ${fmtNum((100 * k) / r.n, 0)} %`)])),
     el('td', {}, fmtNum(r.n)),
     el('td', {}, r.off.length ? `${fmtNum(r.off.length)} (${fmtNum((100 * r.off.length) / r.n, 0)} %)` : 'Nunca'),
     el('td', {}, r.off.length ? `${fmtNum(r.forTeam)} de ${fmtNum(r.off.length)}` : '—'),
+    el('td', {}, r.archOff.length ? `${fmtNum(r.archOff.length)} (${fmtNum((100 * r.archOff.length) / r.n, 0)} %)` : 'Nunca'),
     el('td', {}, fmtNum(r.inMain, 2)),
-    el('td', {}, r.off.length ? fmtNum(r.outMain, 2) : '—')))
-    : [emptyRow(7)];
+    el('td', {}, r.off.length ? fmtNum(r.outMain, 2) : '—'),
+    el('td', {}, r.archOff.length ? fmtNum(r.archRating, 2) : '—')))
+    : [emptyRow(10)];
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
   renderRotationEffects($('#rotation-effects'), rows);
 }
@@ -4761,14 +4814,14 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
   const byPerson = new Map();
   for (const t of rows) { if (!byPerson.has(t.person_id)) byPerson.set(t.person_id, []); byPerson.get(t.person_id).push(t); }
   // 0.59.0: posición principal de cada uno (la de más minutos en el rango); las demás son "rotó".
-  for (const list of byPerson.values()) {
-    const sec = {};
-    for (const t of list) sec[t.position] = (sec[t.position] ?? 0) + Number(t.seconds_played ?? 0);
-    const main = Object.entries(sec).sort((a, b) => b[1] - a[1])[0]?.[0];
-    for (const t of list) t._rotated = t.position !== main;
+  // 0.63.0: en la posición principal, otro arquetipo que el habitual ahí = "rotó de arquetipo".
+  {
+    const { mainPos, mainArch } = mainPositionAndArchetype(rows);
+    for (const t of rows) { t._rotated = t.position !== mainPos.get(t.person_id); t._archRotated = isArchRotated(t, mainPos, mainArch); }
   }
   // 0.61.1: cuánto se descuenta al rotar, calculado con estos mismos partidos (ver rotationRatingCost).
   const rotFactor = rotationRatingCost(timeline).factor;
+  const archFactor = rotationRatingCost(timeline, 'archetype').factor;
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
@@ -4796,7 +4849,7 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
       const peerN = pa.n - o.n;
       if (peerN <= 1e-9) continue; // nadie más jugó esa posición: no cuenta
       // 0.59.0: fuera de su posición principal se descuenta lo que baja cualquiera al rotar.
-      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : 1);
+      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0))); den += w;
     }
@@ -4827,6 +4880,8 @@ function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.per
     o.keeperShare = mine.length ? secs(keeper) / (secs(mine) || 1) : 0;
     o.rotatedShare = mine.length ? secs(mine.filter((t) => t._rotated)) / (secs(mine) || 1) : 0; // 0.60.0
     o.rotFactor = rotFactor;
+    o.archRotatedShare = mine.length ? secs(mine.filter((t) => t._archRotated)) / (secs(mine) || 1) : 0; // 0.63.0
+    o.archFactor = archFactor;
     // v2.16: ataque y defensa (30 % entre los dos) se reparten según la familia del
     // arquetipo de cada partido de campo, por minutos. Sin arquetipo conocido: 15/15.
     const fs = secs(field);
@@ -4984,7 +5039,7 @@ function computeBest(ranking = state.ranking, timeline = state.timeline) {
       x.points = x.score == null || !wsum ? null : (x.score * x.weight) / wsum;
       x.share = x.score == null || !wsum ? null : (100 * x.weight) / wsum; // peso efectivo en % (los pesos ya no suman 100)
     }
-    return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, rotatedShare: raw.rotatedShare, rotFactor: raw.rotFactor, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
+    return { p, parts, impactNeutral: raw.impactNeutral, impactWithout: raw.impactWithout, families: raw.families, neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label), difficulty: raw.difficulty, level: raw.level, ovr: raw.ovr, meanOvr: raw.meanOvr, exactLevels: raw.exactLevels, levelRows: raw.levelRows, keeperShare: raw.keeperShare, rotatedShare: raw.rotatedShare, rotFactor: raw.rotFactor, archRotatedShare: raw.archRotatedShare, archFactor: raw.archFactor, onlyKeeper: raw.onlyKeeper, total: wsum ? used.reduce((a, x) => a + x.points, 0) : null, missing: parts.filter((x) => x.score == null).map((x) => x.c.label) };
   }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   return { rows, others, min, clubMatches };
 }
@@ -5116,6 +5171,7 @@ async function renderBest() {
       r.keeperShare > 0 ? el('p', { class: 'muted small' }, `Jugó de arquero el ${fmtNum(100 * r.keeperShare, 0)} % de sus minutos: esos minutos se miden con la defensa de arquero y no cuentan en el ataque.${r.onlyKeeper ? ' Es el único arquero del club en estos partidos: sin nadie con quién compararlo, esos minutos no cuentan en la defensa.' : ''}`) : null,
       // 0.60.0: qué hace la fórmula con sus minutos fuera de su posición principal.
       r.rotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos su calificación se compara con los demás de esa posición dividida por ${fmtNum(r.rotFactor, 3)}: lo que baja el equipo al rotar, calculado con estos mismos partidos.` : 'Con estos partidos, rotar no baja la calificación del equipo: no se descuenta nada.'} Ataque, defensa y pase no se ajustan. Qué cambia al rotar, dato por dato: "¿Cómo se calcula?", abajo.`) : null,
+      r.archRotatedShare > 0.005 ? el('p', { class: 'muted small' }, `Jugó el ${fmtNum(100 * r.archRotatedShare, 0)} % de sus minutos en su posición principal con otro arquetipo que el habitual. ${r.archFactor < 1 ? `En esos minutos su calificación se divide por ${fmtNum(r.archFactor, 3)}: lo que baja el equipo al cambiar de arquetipo, calculado con estos mismos partidos.` : 'Con estos partidos, cambiar de arquetipo no baja la calificación del equipo: no se descuenta nada.'} Ataque y defensa ya se reparten según el arquetipo de cada partido.`) : null,
       r.impactNeutral ? el('p', { class: 'muted small' }, `Impacto en el equipo no cuenta para él: el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partido${(r.impactWithout ?? 0) === 1 ? '' : 's'} sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar. Su peso se repartió entre sus demás criterios.`) : null,
       r.neutral?.length ? el('p', { class: 'muted small' }, `Nadie más jugó sus posiciones en estos partidos, así que no hay con quién compararlo en: ${r.neutral.join(', ')}. Quedan en 100 (el promedio): ni premian ni castigan.`) : null,
       r.families && Object.values(r.families).some((s) => s > 0) ? el('p', { class: 'muted small' }, `Ataque y defensa según su arquetipo: ${Object.entries(r.families).filter(([, s]) => s > 0).map(([f, s]) => `${ARCH_FAMILY_LABEL[f]} ${fmtNum(100 * s, 0)} %`).join(', ')} de sus minutos de campo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20).`) : null,
