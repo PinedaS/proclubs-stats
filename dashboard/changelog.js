@@ -12,6 +12,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.65.0',
+    date: '2026-12-02',
+    title: 'Fuera de posición, a la vista',
+    changes: [
+      'Ranking (Defensa, visibles por defecto): "Fuera de posición %*" (qué parte de los avisos del juego sobre su ubicación fue "fuera de posición"; reemplaza a "En posición %*", que era lo mismo al revés) y "Fuera grave/90*" (veces por 90 minutos que dejó su zona por completo, el nivel más alejado). En los dos, menos es mejor.',
+      'Los mismos dos datos en Cara a cara, en Comparar (tema Ubicación) y al tocar a un jugador en un partido.',
+    ],
+  },
+  {
     version: '0.64.1',
     date: '2026-12-02',
     title: 'Arreglos visuales, sobre todo en el celular',
