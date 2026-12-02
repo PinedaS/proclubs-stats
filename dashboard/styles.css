@@ -1098,3 +1098,7 @@ body.first-load main .view { display: none; }
 .integrity { padding: 0 18px 16px; }
 .integrity-ok strong { color: var(--win, #3fb950); }
 .integrity-bad strong { color: var(--loss, #f85149); }
+.integrity p { margin: 0 0 6px; }
+.integrity-meta { display: inline-block; }
+.integrity-help { margin: 0 18px 14px; }
+.integrity-help p { margin: 6px 0; }

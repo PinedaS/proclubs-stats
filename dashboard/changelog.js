@@ -3,6 +3,14 @@
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 export const CHANGELOG = [
   {
+    version: '2.62',
+    date: '2026-12-01',
+    title: '"¿Los datos son confiables?" más compacto',
+    changes: [
+      'El resultado del chequeo cabe en una línea. La explicación de cómo funciona y qué garantiza sigue ahí, en el desplegable "¿Cómo funciona y qué garantiza?".',
+    ],
+  },
+  {
     version: '2.61',
     date: '2026-12-01',
     title: 'Más seguridad',

@@ -2639,11 +2639,13 @@ async function renderIntegrity() {
     const when = `${fmtDate(r.checked_at)}${r.cached ? ' (se vuelve a calcular como máximo cada 5 minutos)' : ''}`;
     const scope = `${fmtNum(r.matches)} partidos y ${fmtNum(r.player_rows)} registros de jugadores`;
     const missingRaw = r.matches - r.raw_matches;
+    // v2.62 (pedido del usuario: "ocupa mucho espacio"): todo en una línea; la explicación,
+    // en el desplegable de index.html.
+    const meta = () => el('span', { class: 'muted small integrity-meta' }, `Revisado: ${when} · `, again());
     if (!r.mismatch_count) {
       box.replaceChildren(...[
-        el('p', { class: 'integrity-ok' }, el('strong', {}, '✔ Todo cuadra con EA. '), `Se compararon ${scope} con el JSON original de EA y no hay ninguna diferencia.`),
-        missingRaw > 0 ? el('p', { class: 'muted small' }, `${missingRaw} partido(s) no tienen JSON de EA para comparar.`) : null,
-        el('p', { class: 'muted small' }, `Revisado: ${when}`), again()].filter(Boolean));
+        el('p', { class: 'integrity-ok' }, el('strong', {}, '✔ Todo cuadra con EA'), el('span', { class: 'muted' }, ` · ${scope}, sin diferencias.`), ' ', meta()),
+        missingRaw > 0 ? el('p', { class: 'muted small' }, `${missingRaw} partido(s) no tienen JSON de EA para comparar.`) : null].filter(Boolean));
       return;
     }
     const label = (f) => f.replaceAll('_', ' ');
@@ -2658,7 +2660,7 @@ async function renderIntegrity() {
           el('td', {}, m.stored ?? '—'),
           el('td', {}, m.from_ea ?? '—')))))),
       r.mismatch_count > r.mismatches.length ? el('p', { class: 'muted small' }, `Se muestran las primeras ${r.mismatches.length}.`) : null,
-      el('p', { class: 'muted small' }, `Revisado: ${when}`), again()].filter(Boolean));
+      el('p', {}, meta())].filter(Boolean));
   };
   const again = () => el('button', { type: 'button', class: 'link-btn', onclick: run }, 'Verificar de nuevo');
   await run();

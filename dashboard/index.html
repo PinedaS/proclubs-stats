@@ -312,10 +312,13 @@
       <div class="card">
         <div class="card-head">
           <h2>¿Los datos son confiables? <span class="tag tag-ea">EA vs. guardado</span></h2>
-          <p class="muted small">Cada partido se guarda dos veces: el <strong>JSON original que manda EA</strong>, tal cual, y las tablas que usa el dashboard. Este chequeo vuelve a leer cada dato del JSON de EA (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado…) y lo compara con lo guardado. Si alguien hubiera cambiado un número, aparece aquí. Lo puede correr cualquiera, cuando quiera, y también corre solo todos los días.</p>
-          <p class="muted small"><strong>Qué garantiza y qué no:</strong> el JSON original solo lo escribe el colector automático; ni el dashboard ni quien aporta código al repositorio lo pueden modificar. El chequeo es un código aparte del que guarda los datos, así que un cambio en el colector no lo engaña. Lo único que no detectaría es que alguien con la clave de la base modificara a mano el JSON y las tablas a la vez. <a href="https://github.com/PinedaS/proclubs-stats/blob/main/supabase/migrations/20261201000030_integrity_check.sql">Ver el código del chequeo</a> · <a href="https://github.com/PinedaS/proclubs-stats/actions/workflows/integrity.yml">Ver los chequeos diarios</a></p>
         </div>
         <div id="integrity-body" class="integrity"></div>
+        <details class="col-help small integrity-help">
+          <summary>¿Cómo funciona y qué garantiza?</summary>
+          <p class="muted">Cada partido se guarda dos veces: el <strong>JSON original que manda EA</strong>, tal cual, y las tablas que usa el dashboard. Este chequeo vuelve a leer cada dato del JSON de EA (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado…) y lo compara con lo guardado. Si alguien hubiera cambiado un número, aparece aquí. Lo puede correr cualquiera, cuando quiera, y también corre solo todos los días.</p>
+          <p class="muted"><strong>Qué garantiza y qué no:</strong> el JSON original solo lo escribe el colector automático; ni el dashboard ni quien aporta código al repositorio lo pueden modificar. El chequeo es un código aparte del que guarda los datos, así que un cambio en el colector no lo engaña. Lo único que no detectaría es que alguien con la clave de la base modificara a mano el JSON y las tablas a la vez. <a href="https://github.com/PinedaS/proclubs-stats/blob/main/supabase/migrations/20261201000030_integrity_check.sql">Ver el código del chequeo</a> · <a href="https://github.com/PinedaS/proclubs-stats/actions/workflows/integrity.yml">Ver los chequeos diarios</a></p>
+        </details>
       </div>
       <div class="card table-card">
         <div class="card-head">
