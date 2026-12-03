@@ -52,8 +52,8 @@ Decidido por el dueño el 2026-12-02: no se votan con el equipo; se deciden en e
 - [ ] **Unir las correcciones de humanos y rival en una sola** (contexto conjunto).
 - [ ] **Factor de nivel (media del Pro), apagado:** medir con el paso de las semanas como control.
 - [ ] **MVP:** ¿se sostiene que valga más con más humanos en cancha? (es la mejor calificación del partido).
-- [ ] **Ubicación\*** (0.66.0: frente a la posición, peso 5): ¿salir de posición sigue sin efecto para el equipo, o ya se ve (como con un medio en CILANTRO)? ¿subir el peso o pesar más el nivel grave? **Defensa:** cantidad o eficacia; **conducciones y regates** (farmeo).
-- [ ] **"Amarra y la pierde\*" (212):** peso dentro de "Cuida el balón" y si ya se confirmó con el juego.
+- [ ] **Ubicación\\*** (0.66.0: frente a la posición, peso 5): ¿salir de posición sigue sin efecto para el equipo, o ya se ve (como con un medio en CILANTRO)? ¿subir el peso o pesar más el nivel grave? **Defensa:** cantidad o eficacia; **conducciones y regates** (farmeo).
+- [ ] **"Amarra y la pierde\\*" (212):** peso dentro de "Cuida el balón" y si ya se confirmó con el juego.
 - [ ] **Disponibilidad** (jugar con pocos humanos): hoy no se premia; revisar si los datos dicen otra cosa.
 - [ ] **Respetar la posición:** ¿al equipo le va mejor (puntos, goles a favor y en contra) cuando cada uno no sale de su posición? Medir el % fuera de posición* sobre lo normal de su posición (y el "fuera grave"*), por partido y cada jugador contra sí mismo. Si se confirma, proponer un castigo que reste a quien sale (no subir Ubicación*, que sube a todos). 2026-12-02: sin efecto en los puntos; solo baja la calificación de EA.
 - [ ] **Defensa: cantidad o eficacia** (0.68.0: % de entradas ganadas 45 de 90, cantidad 45; antes 15 y 75). ¿Se confirma que la eficacia va con menos goles y tiros rivales? ¿Subir a 60 o volver atrás? Medido el 2026-12-02 (cada uno contra sí mismo): más acciones defensivas no cambian goles recibidos, tiros rivales del área ni puntos; ganar más las entradas va con menos tiros rivales desde el área. Simular variantes (eficacia 45 % o 60 %) y proponer.
@@ -62,6 +62,9 @@ Decidido por el dueño el 2026-12-02: no se votan con el equipo; se deciden en e
 - [ ] **Precisión de pase sin centros:** EA cuenta los centros como pases (verificado el 2026-12-02); usar los pases cortos, medios y largos*. Simulado: efecto ≤ 0,2 puntos.
 - [ ] **Pesos según lo que hace ganar:** relación de cada criterio y dato con los puntos, validada con partidos que no se usaron para calcularla y en los dos clubes; mover los pesos con moderación. Solo evaluar y proponer.
 - [ ] **Tarjetas y faltas:** ¿perjudican al equipo? Medir amarillas*, rojas, faltas* y penales* frente a puntos y goles recibidos, y quién las concentra. Si se confirma, que cada tarjeta reste directamente en Juego limpio (subir su peso no castiga más al que abusa: sube a los demás). 2026-12-02: muy pocas (30 amarillas, 3 rojas en 323 actuaciones), casi todas de una persona; sin efecto medible.`;
-  if (dry) { console.log(`[prueba] abriría: ${prefix}${n} partidos`); continue; }
+  if (dry) {
+    console.log(`[prueba] abriría: ${prefix}${n} partidos`);
+    continue;
+  }
   console.log(gh('issue', 'create', '--repo', repo, '--title', `${prefix}${n} partidos`, '--label', 'fórmula', '--body', body).trim());
 }

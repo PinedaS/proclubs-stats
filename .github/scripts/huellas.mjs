@@ -9,22 +9,38 @@ import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const dir = process.argv[2];
-if (!dir) { console.error('Falta la carpeta de la rama huellas'); process.exit(1); }
+if (!dir) {
+  console.error('Falta la carpeta de la rama huellas');
+  process.exit(1);
+}
 const file = path.join(dir, 'huellas.csv');
 
 const cfg = fs.readFileSync(path.join(ROOT, 'dashboard/config.js'), 'utf8');
 const url = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
 const key = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
 const res = await fetch(`${url}/rest/v1/rpc/raw_match_hashes`, {
-  method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: '{}',
+  method: 'POST',
+  headers: { apikey: key, 'Content-Type': 'application/json' },
+  body: '{}',
 });
-if (!res.ok) { console.error(`No se pudieron leer las huellas: HTTP ${res.status}`); process.exit(1); }
+if (!res.ok) {
+  console.error(`No se pudieron leer las huellas: HTTP ${res.status}`);
+  process.exit(1);
+}
 const now = new Map((await res.json()).map((h) => [h.match_id, h]));
 
 const HEADER = 'match_id,club_id,sha256,publicada';
 const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [HEADER];
-if (lines[0] !== HEADER) { console.error('huellas.csv no tiene el encabezado esperado'); process.exit(1); }
-const published = new Map(lines.slice(1).map((l) => { const [m, c, s, d] = l.split(','); return [m, { club: c, sha: s, date: d }]; }));
+if (lines[0] !== HEADER) {
+  console.error('huellas.csv no tiene el encabezado esperado');
+  process.exit(1);
+}
+const published = new Map(
+  lines.slice(1).map((l) => {
+    const [m, c, s, d] = l.split(',');
+    return [m, { club: c, sha: s, date: d }];
+  }),
+);
 
 const problems = [];
 for (const [m, p] of published) {

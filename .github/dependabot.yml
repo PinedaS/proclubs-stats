@@ -16,6 +16,16 @@ updates:
       dependencias:
         patterns: ['*']
 
+  # Herramientas de calidad del repo (ESLint y Prettier), en la raíz.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      herramientas:
+        patterns: ['*']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

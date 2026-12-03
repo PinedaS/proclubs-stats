@@ -12,9 +12,18 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const FILES = [
-  ...fs.readdirSync(path.join(ROOT, 'dashboard')).filter((f) => f.endsWith('.js') || f.endsWith('.html')).map((f) => `dashboard/${f}`),
-  ...fs.readdirSync(path.join(ROOT, 'collector/src')).filter((f) => f.endsWith('.ts')).map((f) => `collector/src/${f}`),
-  ...fs.readdirSync(path.join(ROOT, 'collector/scripts')).filter((f) => f.endsWith('.ts')).map((f) => `collector/scripts/${f}`),
+  ...fs
+    .readdirSync(path.join(ROOT, 'dashboard'))
+    .filter((f) => f.endsWith('.js') || f.endsWith('.html'))
+    .map((f) => `dashboard/${f}`),
+  ...fs
+    .readdirSync(path.join(ROOT, 'collector/src'))
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => `collector/src/${f}`),
+  ...fs
+    .readdirSync(path.join(ROOT, 'collector/scripts'))
+    .filter((f) => f.endsWith('.ts'))
+    .map((f) => `collector/scripts/${f}`),
 ];
 const problems = [];
 const lineOf = (text, idx) => text.slice(0, idx).split('\n').length;
@@ -29,15 +38,16 @@ async function knownPlayers() {
     const res = await fetch(`${url}/rest/v1/accounts?select=player_id,last_known_name`, { headers: { apikey: key } });
     if (!res.ok) return null;
     return await res.json();
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // Textos del código: '…', "…" y `…` (sin las partes ${…}). Los comentarios no cuentan.
 function stringLiterals(src) {
   const out = [];
   const re = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g;
-  const noComments = src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:"'`\\])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length));
+  const noComments = src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:"'`\\])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length));
   for (const m of noComments.matchAll(re)) out.push({ text: m[0].replace(/\$\{[^}]*\}/g, ''), index: m.index });
   return out;
 }
@@ -69,7 +79,10 @@ for (const [file, src] of Object.entries(sources)) {
 // --- 3. Dependencias nuevas del colector -----------------------------------------------
 const base = process.argv[2];
 if (base) {
-  const deps = (json) => { const p = JSON.parse(json); return new Set([...Object.keys(p.dependencies ?? {}), ...Object.keys(p.devDependencies ?? {})]); };
+  const deps = (json) => {
+    const p = JSON.parse(json);
+    return new Set([...Object.keys(p.dependencies ?? {}), ...Object.keys(p.devDependencies ?? {})]);
+  };
   try {
     const before = deps(execFileSync('git', ['show', `${base}:collector/package.json`], { cwd: ROOT, encoding: 'utf8' }));
     const now = deps(fs.readFileSync(path.join(ROOT, 'collector/package.json'), 'utf8'));

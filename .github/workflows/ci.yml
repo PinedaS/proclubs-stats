@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Vulnerabilidades conocidas en las dependencias (falla con gravedad alta o crítica).
+      - run: npm audit --audit-level=high
 
   base-de-datos:
     name: Base de datos (esquema, integración y respaldo)
@@ -75,6 +77,23 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
         run: node .github/scripts/check-version.mjs "$BASE"
+
+  calidad:
+    # ESLint (errores comunes) y Prettier (formato uniforme). Configuración en eslint.config.mjs y .prettierrc.json.
+    name: Calidad del código (ESLint y formato)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm audit --audit-level=high
 
   dashboard:
     name: Dashboard (sintaxis)

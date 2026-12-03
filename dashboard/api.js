@@ -50,7 +50,13 @@ function lookup(map, id, day) {
   const list = map.get(String(id));
   if (!list?.length) return null;
   let best = null;
-  for (const [d, v] of list) { if (d <= day) best = v; else { if (best == null) best = v; break; } }
+  for (const [d, v] of list) {
+    if (d <= day) best = v;
+    else {
+      if (best == null) best = v;
+      break;
+    }
+  }
   return best;
 }
 export async function loadDivisionContext(clubId, maxAgeMs = 5 * 60 * 1000) {
@@ -72,7 +78,8 @@ export async function loadDivisionContext(clubId, maxAgeMs = 5 * 60 * 1000) {
   };
   divCtx.own = group(own, 'club_id', 'promotions', 'relegations');
   divCtx.opp = group(opp, 'opponent_club_id', 'season_promotions', 'season_relegations');
-  divCtx.clubId = clubId; divCtx.at = Date.now();
+  divCtx.clubId = clubId;
+  divCtx.at = Date.now();
 }
 
 /** Número de EA → división en la escala de siempre, usando los contadores si hace falta. */
@@ -97,8 +104,7 @@ function normalizeDivisions(row) {
     let expected = null;
     if (k === 'current_division') {
       // Rival (v_opponent_snapshots): contadores de la temporada; nuestro club (club_snapshots): los suyos.
-      expected = 'season_promotions' in row ? fromCounters(row.season_promotions, row.season_relegations)
-        : 'opponent_club_id' in row ? null : fromCounters(row.promotions, row.relegations);
+      expected = 'season_promotions' in row ? fromCounters(row.season_promotions, row.season_relegations) : 'opponent_club_id' in row ? null : fromCounters(row.promotions, row.relegations);
     } else if (k === 'club_division') {
       expected = lookup(divCtx.own, row.club_id ?? divCtx.clubId, day);
     } else if (k === 'opponent_division') {
@@ -155,9 +161,11 @@ export async function getPlayerPhotos() {
   });
   if (!res.ok) return new Map();
   const files = await res.json();
-  return new Map(files
-    .filter((f) => /^\d+\.webp$/.test(f.name))
-    .map((f) => [Number(f.name.split('.')[0]), `${STORAGE}/object/public/${PHOTO_BUCKET}/${f.name}?t=${encodeURIComponent(f.updated_at ?? f.created_at ?? '')}`]));
+  return new Map(
+    files
+      .filter((f) => /^\d+\.webp$/.test(f.name))
+      .map((f) => [Number(f.name.split('.')[0]), `${STORAGE}/object/public/${PHOTO_BUCKET}/${f.name}?t=${encodeURIComponent(f.updated_at ?? f.created_at ?? '')}`]),
+  );
 }
 
 async function storageCall(method, personId, body) {
@@ -180,7 +188,9 @@ export function getClubs() {
 }
 
 export function getClubSnapshots(clubId) {
-  return request(`club_snapshots?select=snapshot_date,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak&order=snapshot_date.asc${clubParam(clubId)}`);
+  return request(
+    `club_snapshots?select=snapshot_date,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak&order=snapshot_date.asc${clubParam(clubId)}`,
+  );
 }
 
 /** Estado del disparo desde Supabase (token presente, última respuesta de GitHub). */
@@ -204,21 +214,59 @@ export function getRecentMatches(clubId, limit = 30) {
  * (columnas de v_player_match_stats, migración 020). _exp = experimental.
  */
 export const EXTRA_COUNTERS = [
-  'short_passes_ok_exp', 'short_passes_failed_exp', 'medium_passes_ok_exp', 'medium_passes_failed_exp',
-  'long_passes_ok_exp', 'long_passes_failed_exp', 'first_time_passes_exp', 'switches_exp', 'flair_passes_exp',
-  'offside_passes_exp', 'through_ball_assists_exp', 'box_shots_on_exp', 'box_shots_off_exp', 'outside_shots_on_exp',
-  'outside_shots_off_exp', 'weak_foot_goals_exp', 'post_goals_exp', 'carries_exp', 'beats_exp', 'skill_beats_exp',
-  'standing_tackles_exp', 'sliding_tackles_exp', 'dispossessed_exp',
-  'crosses_blocked_exp', 'corners_conceded_exp', 'corners_taken_exp', 'out_of_position_severe_exp', 'out_of_position_sev3_exp',
-  'parry_saves', 'punch_saves', 'reflex_saves', 'cross_saves', 'ball_dive_saves', 'good_direction_saves',
+  'short_passes_ok_exp',
+  'short_passes_failed_exp',
+  'medium_passes_ok_exp',
+  'medium_passes_failed_exp',
+  'long_passes_ok_exp',
+  'long_passes_failed_exp',
+  'first_time_passes_exp',
+  'switches_exp',
+  'flair_passes_exp',
+  'offside_passes_exp',
+  'through_ball_assists_exp',
+  'box_shots_on_exp',
+  'box_shots_off_exp',
+  'outside_shots_on_exp',
+  'outside_shots_off_exp',
+  'weak_foot_goals_exp',
+  'post_goals_exp',
+  'carries_exp',
+  'beats_exp',
+  'skill_beats_exp',
+  'standing_tackles_exp',
+  'sliding_tackles_exp',
+  'dispossessed_exp',
+  'crosses_blocked_exp',
+  'corners_conceded_exp',
+  'corners_taken_exp',
+  'out_of_position_severe_exp',
+  'out_of_position_sev3_exp',
+  'parry_saves',
+  'punch_saves',
+  'reflex_saves',
+  'cross_saves',
+  'ball_dive_saves',
+  'good_direction_saves',
   // 024 (verificados contra los datos oficiales el 2026-11-22; ver docs/datos-ea.md)
-  'outside_goals_exp', 'first_time_goals_exp', 'corner_assists_exp', 'aerial_won_att_exp', 'aerial_won_def_exp',
-  'backward_passes_ok_exp', 'sideways_passes_ok_exp',
+  'outside_goals_exp',
+  'first_time_goals_exp',
+  'corner_assists_exp',
+  'aerial_won_att_exp',
+  'aerial_won_def_exp',
+  'backward_passes_ok_exp',
+  'sideways_passes_ok_exp',
   // 025 (pedido del usuario): pases fallidos por dirección (verificado) y datos SIN CONFIRMAR
   // que el usuario quiere ver igual: malos pases, penales y goles de cabeza.
-  'backward_passes_failed_exp', 'sideways_passes_failed_exp', 'bad_passes_exp', 'penalties_taken_exp', 'penalty_goals_exp', 'headed_goals_exp',
+  'backward_passes_failed_exp',
+  'sideways_passes_failed_exp',
+  'bad_passes_exp',
+  'penalties_taken_exp',
+  'penalty_goals_exp',
+  'headed_goals_exp',
   // v2.35: centros (36/37), para el perfil de extremo de la alineación sugerida.
-  'crosses_ok_exp', 'crosses_failed_exp',
+  'crosses_ok_exp',
+  'crosses_failed_exp',
   // 0.58.0 (pedido del usuario): código 212, aviso "Use the ball" según la comunidad. SIN CONFIRMAR.
   'fb_use_the_ball_exp',
 ];
@@ -228,18 +276,53 @@ export const getProfiles = (clubId) => request(`v_member_profile?select=member_n
 /** Foto de cada rival el día que lo enfrentamos, 025. */
 export function getOpponentSnapshots(clubId) {
   // 029: season_promotions/season_relegations para traducir current_division (ver normalizeDivisions).
-  const p = new URLSearchParams({ select: 'opponent_club_id,snapshot_date,name,skill_rating,current_division,season_points,games_played,wins,ties,losses,goals,goals_against,promotions,relegations,season_promotions,season_relegations', order: 'snapshot_date.asc' });
+  const p = new URLSearchParams({
+    select:
+      'opponent_club_id,snapshot_date,name,skill_rating,current_division,season_points,games_played,wins,ties,losses,goals,goals_against,promotions,relegations,season_promotions,season_relegations',
+    order: 'snapshot_date.asc',
+  });
   if (clubId != null) p.set('for_club_id', `eq.${clubId}`);
   return request(`v_opponent_snapshots?${p}`);
 }
 
 /** Datos por partido que usa la fórmula del mejor jugador (dificultad, criterios ampliados y juego limpio). */
 const BEST_FIELDS = [
-  'playername', 'archetype_id', 'pro_overall', 'clean_sheets_gk', 'club_division', 'shots', 'pass_attempts', 'passes_made', 'tackle_attempts', 'tackles_made', 'saves', 'goals_conceded', 'red_cards',
-  'dribbles_exp', 'interceptions_exp', 'possession_won_exp', 'possession_lost_exp', 'aerial_duels_won_exp', 'fouls_exp',
-  'yellow_cards_exp', 'second_assists_exp', 'shots_on_target_exp', 'shots_off_target_exp', 'through_passes_exp',
-  'forward_passes_ok_exp', 'forward_passes_failed_exp', 'best_option_exp', 'should_have_passed_exp', 'penalties_conceded_exp',
-  'in_position_exp', 'out_of_position_exp', 'fouls_won_exp', 'match_type', 'is_mom', 'team_size', 'opponent_humans',
+  'playername',
+  'archetype_id',
+  'pro_overall',
+  'clean_sheets_gk',
+  'club_division',
+  'shots',
+  'pass_attempts',
+  'passes_made',
+  'tackle_attempts',
+  'tackles_made',
+  'saves',
+  'goals_conceded',
+  'red_cards',
+  'dribbles_exp',
+  'interceptions_exp',
+  'possession_won_exp',
+  'possession_lost_exp',
+  'aerial_duels_won_exp',
+  'fouls_exp',
+  'yellow_cards_exp',
+  'second_assists_exp',
+  'shots_on_target_exp',
+  'shots_off_target_exp',
+  'through_passes_exp',
+  'forward_passes_ok_exp',
+  'forward_passes_failed_exp',
+  'best_option_exp',
+  'should_have_passed_exp',
+  'penalties_conceded_exp',
+  'in_position_exp',
+  'out_of_position_exp',
+  'fouls_won_exp',
+  'match_type',
+  'is_mom',
+  'team_size',
+  'opponent_humans',
 ];
 
 /** Temporadas del club (migración 020), de la más reciente a la más vieja. */
@@ -253,7 +336,12 @@ export function getSeasons(clubId) {
  */
 export function getRatingsTimeline(f) {
   const p = filterParams(f);
-  p.set('select', ['match_id,played_at,person_id,person_name,rating,incomplete,goals,assists,goals_for,goals_against,outcome,position,seconds_played,opponent_skill_rating', ...BEST_FIELDS, ...EXTRA_COUNTERS].join(','));
+  p.set(
+    'select',
+    ['match_id,played_at,person_id,person_name,rating,incomplete,goals,assists,goals_for,goals_against,outcome,position,seconds_played,opponent_skill_rating', ...BEST_FIELDS, ...EXTRA_COUNTERS].join(
+      ',',
+    ),
+  );
   p.set('order', 'played_at.asc');
   if (f.excludeIncomplete) p.set('incomplete', 'is.false');
   return request(`v_player_match_stats?${p}`);
@@ -309,7 +397,10 @@ export async function getMatchFlags(f) {
 
 export function getPersonMatches(personId, f) {
   const p = filterParams(f);
-  p.set('select', 'match_id,player_id,played_at,match_type,opponent_name,opponent_skill_rating,goals_for,goals_against,outcome,playername,position,platform,rating,goals,assists,is_mom,shots,passes_made,pass_attempts,tackles_made,saves,team_size,incomplete,club_division,seconds_played,dribbles_exp,interceptions_exp,possession_won_exp,possession_lost_exp');
+  p.set(
+    'select',
+    'match_id,player_id,played_at,match_type,opponent_name,opponent_skill_rating,goals_for,goals_against,outcome,playername,position,platform,rating,goals,assists,is_mom,shots,passes_made,pass_attempts,tackles_made,saves,team_size,incomplete,club_division,seconds_played,dribbles_exp,interceptions_exp,possession_won_exp,possession_lost_exp',
+  );
   p.set('person_id', `eq.${Number(personId)}`);
   p.set('order', 'played_at.asc');
   if (f.excludeIncomplete) p.set('incomplete', 'is.false');
