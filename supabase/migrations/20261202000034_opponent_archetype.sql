@@ -9,11 +9,6 @@
 -- club rival ni match_id. Los permisos de la vista se conservan.
 -- =============================================================================
 
-create or replace view exige
--- mantener las anteriores en el mismo orden). Sigue sin nombres, cuentas, club rival ni
--- match_id. Los permisos de la vista se conservan (031 incluida).
--- =============================================================================
-
 create or replace view public.v_opponent_player_stats as
 select
   m.club_id,
