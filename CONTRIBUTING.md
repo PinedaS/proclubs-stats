@@ -35,67 +35,9 @@ Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
 
 **La regla es para todos, también para el dueño del repo:** nadie sube cambios directo a `main`. El dueño solo puede hacer merge de su propio PR sin una segunda aprobación (nadie puede aprobar su propio PR), y siempre con la CI en verde.
 
-### Colaboración entre Claude Code y Codex
+### Si usas agentes de IA (opcional)
 
-- **Misma tarea, por turnos.** Mantén la misma rama y el mismo directorio de trabajo si el relevo incluye cambios sin commit. Solo un agente escribe a la vez. Al retomar, comprueba la rama, el commit actual, el estado de Git y las diferencias preparadas y sin preparar. Conserva los cambios existentes. Si continúas en otro directorio, comprueba qué cambios quedaron en el punto de control autorizado.
-- **Tareas en paralelo.** Usa una rama y un directorio de trabajo (`git worktree`) independientes por tarea, dentro de WSL. Coordina los cambios que coincidan en la fórmula, Novedades, la versión del colector o la numeración de migraciones. Ejecuta las pruebas SQL y de integración por turnos cuando se use el mismo Docker: los scripts comparten nombres fijos de recursos y la integración usa un puerto fijo.
-- **Integración.** Mantén el flujo de la sección 1: tarea, rama, PR, CI, revisión y *squash merge*. Pide autorización antes de crear o actualizar tareas remotas, hacer commits, subir cambios o abrir un PR.
-
-#### Traspaso local persistente
-
-Guarda un Markdown por tarea en `~/.local/state/proclubs-stats/handoff/`, fuera del repositorio y de los worktrees. Usa `issue-123.md` para una Issue y `tmp-integrar-agentes.md` para una tarea sin Issue. Acuerda un identificador temporal único y sigue usando ese registro mientras no haya número. Cuando se asigne una Issue, el agente con el turno pasa el contenido al identificador definitivo e indica de cuál viene.
-
-Actualiza al iniciar la tarea, al cerrar un bloque relevante, al completar pruebas importantes o al encontrar un bloqueo. Al retomar, lee el registro y comprueba el worktree indicado con `git status --short --branch`, `git diff` y `git diff --cached`. Si hay diferencias con el registro, prevalecen Git y los archivos actuales. Guarda resúmenes y rutas de archivos, sin credenciales, contenido de `.env`, datos personales, información sensible ni diffs completos.
-
-El bloque siguiente usa las utilidades de Bash en Ubuntu. Copia la función en la sesión, ejecútala desde el worktree de la tarea y pasa por entrada estándar el registro completo. Usa `Codex` o `Claude Code` como agente. Si el sandbox restringe la escritura fuera del repositorio, solicita aprobación.
-
-```bash
-guardar_traspaso() (
-  local id=${1-} agente=${2-} dir="$HOME/.local/state/proclubs-stats/handoff"
-  local raiz rama head fecha temporal=''
-  [[ $id =~ ^(issue-[1-9][0-9]*|tmp-[a-z0-9]+(-[a-z0-9]+)*)$ ]] || return 2
-  [[ $agente == Codex || $agente == "Claude Code" ]] || return 2
-  raiz=$(git rev-parse --show-toplevel) || return
-  rama=$(git symbolic-ref --quiet --short HEAD) || rama='HEAD separado'
-  head=$(git rev-parse --verify HEAD) || return
-  umask 077
-  mkdir -p -- "$dir" || return
-  if [[ -L $dir || ! -O $dir || $(stat -c %a -- "$dir") != 700 ]]; then
-    printf 'El directorio de traspaso debe ser propio y tener permisos 0700.\n' >&2
-    return 1
-  fi
-
-  # Bloqueo breve sobre el directorio, común a todos los worktrees.
-  exec 9<"$dir" || return
-  flock -n 9 || { printf 'Otro agente está guardando un traspaso. Reintenta.\n' >&2; return 1; }
-  trap '[[ -z $temporal ]] || rm -f -- "$temporal"' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  temporal=$(mktemp -- "$dir/.$id.XXXXXX") || return
-  fecha=$(date -u +%FT%TZ) || return
-  {
-    printf '# %s\n\n- Agente: %s\n- Actualizado (UTC): %s\n' "$id" "$agente" "$fecha" &&
-    printf '%s\n' "- Rama: $rama" "- HEAD: $head" "- Directorio de trabajo: $raiz" '' &&
-    cat
-  } >"$temporal" || return
-  mv -fT -- "$temporal" "$dir/$id.md" || return
-  temporal=''
-)
-
-guardar_traspaso tmp-integrar-agentes Codex <<'EOF'
-- Objetivo: …
-- Estado de implementación: …
-- Cambios locales sin commit: …
-- Decisiones y justificación: …
-- Pruebas y resultados: …
-- Bloqueos y pendientes: …
-- Siguiente paso: …
-EOF
-```
-
-Para leer el registro, abre el Markdown correspondiente en `~/.local/state/proclubs-stats/handoff/`. La función crea archivos con permisos `0600` y los reemplaza de forma atómica en el mismo directorio. Mientras se escribe, cualquier lector sigue viendo el registro anterior. Si una escritura encuentra el bloqueo ocupado, reintenta después de verificar que sigues teniendo el turno. El bloqueo protege el guardado, y el turno protege el trabajo. Una terminación forzada puede dejar un temporal oculto con permisos privados. El archivo que se usa para el relevo es el Markdown final.
-
-Para el resumen público, usa la tarea o el PR con aprobación del dueño y conserva las reglas de privacidad de este documento.
+Nadie está obligado a usarlos. Si trabajas con uno o varios: un solo escritor por rama y directorio a la vez, una rama y un `git worktree` por tarea en paralelo, y todo entra por el flujo de la sección 1 (tarea, rama, PR, CI, revisión y *squash merge*). Cómo coordinarlos o delegar entre ellos es configuración personal de cada quien y no se guarda en el repositorio.
 
 ## 2. Preparar el entorno
 

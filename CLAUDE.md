@@ -1,6 +1,6 @@
 # Stats de Clubes FC 27 — contexto del proyecto
 
-> Antes de trabajar, lee [CONTRIBUTING.md](CONTRIBUTING.md) y aplica el protocolo compartido de colaboración y traspaso con Codex.
+> Antes de trabajar, lee [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Documento de traspaso (handoff) desde un chat de diseño en claude.ai (2026-11-10).
 Contiene las decisiones tomadas, los hallazgos verificados y lo que falta. Léelo completo antes de escribir código.
