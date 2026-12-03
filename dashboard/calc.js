@@ -222,7 +222,7 @@ export const ROTATION_METRICS = [
 ];
 
 /** Mínimos cuadrados con efecto fijo por grupo (gk) o con constante (un solo grupo). null si no se puede. */
-export function olsFE(rows, y, xs, gk) {
+export function olsFE(rows, y, xs, gk, clusterKey = null) {
   const groups = new Map();
   for (const r of rows) {
     const k = gk(r);
@@ -230,7 +230,8 @@ export function olsFE(rows, y, xs, gk) {
     groups.get(k).push(r);
   }
   const Y = [],
-    X = [];
+    X = [],
+    clusters = [];
   for (const g of groups.values()) {
     if (g.length < 2) continue;
     const my = g.reduce((a, r) => a + r[y], 0) / g.length;
@@ -238,6 +239,7 @@ export function olsFE(rows, y, xs, gk) {
     for (const r of g) {
       Y.push(r[y] - my);
       X.push(xs.map((k, i) => r[k] - mx[i]));
+      if (clusterKey) clusters.push(clusterKey(r));
     }
   }
   // Se quitan los controles que no varían (por ejemplo, siempre con los mismos humanos).
@@ -266,7 +268,19 @@ export function olsFE(rows, y, xs, gk) {
   }
   const inv = M.map((r) => r.slice(p));
   const b = inv.map((r) => r.reduce((a, v, j) => a + v * bY[j], 0));
-  const sse = Y.reduce((a, yv, t) => a + (yv - idx.reduce((s, i, j) => s + X[t][i] * b[j], 0)) ** 2, 0);
+  const residuals = Y.map((yv, t) => yv - idx.reduce((s, i, j) => s + X[t][i] * b[j], 0));
+  if (clusterKey) {
+    const scores = new Map();
+    for (const [t, residual] of residuals.entries()) {
+      const key = clusters[t];
+      const influence = idx.reduce((sum, i, j) => sum + X[t][i] * inv[0][j], 0) * residual;
+      scores.set(key, (scores.get(key) ?? 0) + influence);
+    }
+    if (scores.size < 2) return null;
+    const variance = [...scores.values()].reduce((sum, score) => sum + score ** 2, 0) * (scores.size / (scores.size - 1)) * ((n - 1) / df);
+    return { b: b[0], se: Math.sqrt(variance), n };
+  }
+  const sse = residuals.reduce((a, residual) => a + residual ** 2, 0);
   return { b: b[0], se: Math.sqrt((sse / df) * inv[0][0]), n };
 }
 
@@ -976,12 +990,12 @@ export const BEST_CRITERIA = [
     key: 'impact',
     label: 'Impacto en el equipo',
     weight: 10,
-    help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.',
+    help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Los puntos se ponderan por el nivel del rival. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.',
   },
   {
     key: 'mvp',
     label: 'MVP',
-    weight: 10,
+    weight: 5,
     help: 'Su % de MVP frente al promedio de los jugadores que entran al ranking. Cada MVP vale según la dificultad del partido y los humanos en cancha de los dos equipos: el MVP se elige entre todos ellos, así que ganarlo entre 8 humanos vale el doble que entre 4.',
   },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
@@ -1094,7 +1108,7 @@ export function difficultyOf(t, meanSkill) {
  * dificultad de cada partido) dividido por el promedio del club en esa posición;
  * luego se promedian las posiciones por sus minutos. Recortado a ×0,25–×2,5 por dato.
  */
-export function roleIndex(rows, all, spec, peers = all, rotF = null) {
+export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = new Set()) {
   const rf = rotF?.get(spec)?.f ?? 1; // 0.64.0: compensación por rotar (solo Ataque)
   const valid = (t) => (spec.ok ? spec.ok(t) : true) && Number(t.seconds_played ?? 0) > 0;
   // v2.16: el promedio de la posición es el de los DEMÁS (sin él). Sin nadie más en
@@ -1142,6 +1156,7 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null) {
     r = Math.min(2.5, Math.max(0.25, r));
     acc += m.sec * (1 + (r - 1) * peerTrust(b.n, b.people.size));
     w += m.sec;
+    if (m.sec > 0) compared.add(pos);
   }
   return w ? 100 * (acc / w) : null;
 }
@@ -1226,8 +1241,8 @@ export const POSITIONING_SPEC = {
 };
 
 /** Índice compuesto de un criterio: promedio ponderado de sus datos (los que faltan se omiten). */
-export function compositeIndex(rows, all, specs, peers = all, rotF = null) {
-  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF) }));
+export function compositeIndex(rows, all, specs, peers = all, rotF = null, compared = new Set()) {
+  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF, compared) }));
   const ok = parts.filter((x) => x.v != null);
   const ws = ok.reduce((a, x) => a + x.w, 0);
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
@@ -1330,6 +1345,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   }
   for (const p of people) {
     const mine = byPerson.get(p.person_id) ?? [];
+    const compared = new Set();
     // v2.16: promedio de los DEMÁS en la posición (se le restan sus propios partidos).
     const own = new Map();
     for (const t of mine) {
@@ -1352,8 +1368,10 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0)));
       den += w;
+      compared.add(t.position);
     }
     const o = out.get(p.person_id);
+    o.compared = compared;
     o.rating = den ? 100 * (num / den) : null;
     o.difficulty = avg(mine.map((t) => t._diff));
     o.level = avg(mine.map((t) => t._lvl));
@@ -1369,11 +1387,11 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     const secs = (list) => list.reduce((a, t) => a + t._mw * Number(t.seconds_played ?? 0), 0);
     // Partidos efectivos (amistoso = ½) para la corrección por pocos partidos.
     o.effMatches = [...new Map(mine.map((t) => [t.match_id, t._mw])).values()].reduce((a, v) => a + v, 0);
-    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF) : null;
+    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF, compared) : null;
     o.attack = att?.v ?? null;
     o.sub.attack = att?.parts;
-    const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows) : null;
-    const defK = keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows) : null;
+    const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows, null, compared) : null;
+    const defK = keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows, null, compared) : null;
     const parts = [
       [defF, secs(field)],
       [defK, secs(keeper)],
@@ -1394,10 +1412,10 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     const share = (fam) => (fs ? secs(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
     o.families = Object.fromEntries(Object.keys(ARCH_SPLIT).map((f) => [f, share(f)]));
     o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * ARCH_SPLIT[f][k], 0)])) : null;
-    const pas = compositeIndex(mine, rows, SUB.passing, peerRows);
+    const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared);
     o.passing = pas.v;
     o.sub.passing = pas.parts;
-    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows);
+    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows, null, compared);
     o.ballcare = care.v;
     o.sub.ballcare = care.parts;
   }
@@ -1419,7 +1437,9 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   const fieldPeers = peerRows.filter((t) => t.position !== 'goalkeeper');
   for (const p of people) {
     const mine = (byPerson.get(p.person_id) ?? []).filter((t) => t.position !== 'goalkeeper');
-    out.get(p.person_id).positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers) : null;
+    const o = out.get(p.person_id);
+    o.positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers, null, o.compared) : null;
+    o.uncomparedPositions = [...new Set((byPerson.get(p.person_id) ?? []).map((t) => t.position).filter(Boolean))].filter((pos) => !o.compared.has(pos));
   }
   // Arqueros del club en el rango: con uno solo, sus índices de arquero dan 100 (no hay con quién compararlo).
   const keepers = new Set(rows.filter((t) => t.position === 'goalkeeper').map((t) => t.person_id));
@@ -1578,6 +1598,7 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline) 
         impactWithout: raw.impactWithout,
         families: raw.families,
         neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label),
+        uncomparedPositions: raw.uncomparedPositions,
         difficulty: raw.difficulty,
         level: raw.level,
         ovr: raw.ovr,

@@ -50,6 +50,26 @@ test('la API comparte lecturas por ruta y cuerpo e invalida incluso al volver al
   assert.equal(fetch.mock.callCount(), 4);
 });
 
+test('la línea de tiempo pagina en orden estable y permite reintentar si falla una página posterior', async (t) => {
+  const rows = Array.from({ length: 1001 }, (_, player_id) => ({ match_id: 'm', player_id }));
+  let failed = false;
+  const fetch = mockFetch(t, (url) => {
+    const p = url.searchParams;
+    assert.equal(p.get('order'), 'played_at.asc,match_id.asc,player_id.asc');
+    assert.equal(p.get('incomplete'), 'is.false');
+    const offset = Number(p.get('offset'));
+    if (offset === 1000 && !failed) {
+      failed = true;
+      return new Response('Sin servicio', { status: 503 });
+    }
+    return Response.json(rows.slice(offset, offset + Number(p.get('limit'))));
+  });
+  const query = { ...filters, excludeIncomplete: true };
+  await assert.rejects(api.getRatingsTimeline(query), /503/);
+  assert.deepEqual(await api.getRatingsTimeline(query), rows);
+  assert.equal(fetch.mock.callCount(), 3);
+});
+
 test('subir y quitar una foto invalidan las lecturas, y cada escritura llega a Storage', async (t) => {
   let file = null;
   const fetch = mockFetch(t, (url, { method }) => {
@@ -195,10 +215,12 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.equal(empty.photos, photos);
   assert.equal(empty.members, members);
   assert.deepEqual(empty.ranking, []);
+  assert.equal(empty.timelineFailed, false);
   assert.equal(fetch.mock.callCount(), 3);
   const failed = await loadRefreshData(api, { ...previous, lastN: 1 }, () => true);
   assert.equal(failed.lastFrom, null);
   assert.deepEqual(failed.timeline, []);
+  assert.equal(failed.timelineFailed, true);
   assert.equal(failed.photos.size, 0);
   assert.equal(failed.oppPlayers, null);
   assert.deepEqual(failed.members, []);

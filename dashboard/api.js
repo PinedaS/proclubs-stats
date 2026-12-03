@@ -379,7 +379,7 @@ export async function getSeasonStatus(clubId) {
  * Cada jugador en cada partido, con el resultado del equipo: tendencias, evolución
  * semanal, posiciones por minutos, "con y sin" y duplas se calculan con esto.
  */
-export function getRatingsTimeline(f) {
+export async function getRatingsTimeline(f) {
   const p = filterParams(f);
   p.set(
     'select',
@@ -387,9 +387,17 @@ export function getRatingsTimeline(f) {
       ',',
     ),
   );
-  p.set('order', 'played_at.asc');
+  p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
   if (f.excludeIncomplete) p.set('incomplete', 'is.false');
-  return request(`v_player_match_stats?${p}`);
+  p.set('limit', '1000');
+  const rows = [];
+  for (;;) {
+    p.set('offset', String(rows.length));
+    const page = await request(`v_player_match_stats?${p}`);
+    if (!page.length) return rows;
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
 }
 
 const inList = (ids) => `in.(${ids.map((id) => `"${String(id).replaceAll('"', '')}"`).join(',')})`;

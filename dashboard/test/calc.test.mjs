@@ -49,6 +49,34 @@ describe('olsFE (regresión con efecto fijo por grupo)', () => {
       null,
     );
   });
+  test('agrupa el error por partido sin cambiar la pendiente', () => {
+    const r = rng(34);
+    const rows = Array.from({ length: 30 }, (_, id) => {
+      const x = r() * 3,
+        residual = r() - 0.5;
+      return Array.from({ length: 4 }, (_, g) => ({ id, g, x, y: g + 2 * x + residual }));
+    }).flat();
+    const plain = C.olsFE(rows, 'y', ['x'], (q) => q.g);
+    const clustered = C.olsFE(
+      rows,
+      'y',
+      ['x'],
+      (q) => q.g,
+      (q) => q.id,
+    );
+    near(clustered.b, plain.b, 1e-12, 'pendiente');
+    assert.ok(clustered.se > plain.se);
+    assert.equal(
+      C.olsFE(
+        rows,
+        'y',
+        ['x'],
+        (q) => q.g,
+        () => 1,
+      ),
+      null,
+    );
+  });
   test('quita un control que no varía y sigue estimando', () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ g: i % 3, x: i, c: 5, y: 3 * i }));
     near(C.olsFE(rows, 'y', ['x', 'c'], (q) => q.g).b, 3, 1e-9, 'pendiente');

@@ -3,6 +3,7 @@
 // Todo es "cada jugador contra sí mismo" (efecto fijo por persona): ± es el error típico; |t| ≥ 2 ≈ claro.
 // La salida lleva nombres de jugadores: es para mirarla en la terminal, NO para publicarla.
 import fs from 'node:fs';
+import { olsFE } from '../../dashboard/calc.js';
 const S = process.argv[2];
 const { clubs, matches, pms, opp } = JSON.parse(fs.readFileSync(S + '/r50.json', 'utf8'));
 const N = (v) => (v == null || v === '' ? null : Number(v));
@@ -219,6 +220,52 @@ for (const [k, f] of Object.entries(metrics)) {
   const p = within(field, f, (r) => r.pts),
     q = within(field, f, (r) => r.rat);
   console.log(`   ${k.padEnd(24)} puntos r ${p.r.toFixed(2)}  calificación r ${q.r.toFixed(2)}  (n ${p.n})`);
+}
+
+console.log('\n== Solapamiento de G+A/90 con calificación y ataque');
+const groupedByPosition = (r) => r.grp + '|' + r.position;
+const redundant = field
+  .filter((r) => r.position && ['goals', 'assists', 'shots', 'own', 'sk'].every((k) => N(r[k]) != null))
+  .map((r) => ({
+    ...r,
+    gaa90: metrics['G+A/90'](r),
+    sh90: metrics['Tiros/90'](r),
+    conv: r.shots > 0 ? Number(r.goals) / Number(r.shots) : null,
+  }));
+function overlap(rows, includeConversion) {
+  const sample = includeConversion ? rows.filter((r) => r.conv != null) : rows;
+  const controls = includeConversion ? ['rat', 'sh90', 'conv', 'own', 'sk'] : ['rat', 'sh90', 'own', 'sk'];
+  const xs = ['gaa90', ...controls];
+  const fit = olsFE(sample, 'pts', xs, groupedByPosition, (r) => r.match_id + '|' + r.club_id);
+  if (!fit) return null;
+  const simpler = feOls(sample, 'pts', controls, groupedByPosition);
+  const full = feOls(sample, 'pts', xs, groupedByPosition);
+  const extra = Number.isFinite(full.r2 - simpler.r2) ? ((full.r2 - simpler.r2) * 100).toFixed(1) + ' pp' : 'indeterminado';
+  return 'n=' + fit.n + ', efecto adicional ' + fit.b.toFixed(3) + ' ±' + fit.se.toFixed(3) + ' pts por +1 G+A/90, ΔR² interno ' + extra;
+}
+const samples = [['Ambos clubes', redundant]];
+for (const club of clubs) {
+  const rows = redundant.filter((r) => r.club_id === club.club_id).sort((a, b) => Date.parse(a.played_at) - Date.parse(b.played_at));
+  const matches = [...new Set(rows.map((r) => r.match_id))];
+  const first = new Set(matches.slice(0, Math.floor(matches.length / 2)));
+  samples.push([club.name, rows], [club.name + ' / primera mitad', rows.filter((r) => first.has(r.match_id))], [club.name + ' / segunda mitad', rows.filter((r) => !first.has(r.match_id))]);
+}
+for (const [label, rows] of samples) {
+  const pairs = [
+    ['calificación', (r) => r.rat],
+    ['tiros/90', (r) => r.sh90],
+    ['conversión (con tiros)', (r) => r.conv],
+  ];
+  const results = pairs.map(([name, get]) => {
+    const { r, n } = within(
+      rows.filter((row) => get(row) != null),
+      (row) => row.gaa90,
+      get,
+    );
+    return name + ' r=' + r.toFixed(2) + ' (n=' + n + ')';
+  });
+  console.log('   ' + label + ': ' + results.join(' · '));
+  for (const includeConversion of [false, true]) console.log('      ' + (includeConversion ? 'Con conversión: ' : 'Sin conversión: ') + (overlap(rows, includeConversion) ?? 'muestra insuficiente'));
 }
 
 // --- 7. Calificación contada varias veces ---

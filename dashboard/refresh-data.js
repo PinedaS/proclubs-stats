@@ -31,12 +31,15 @@ export async function loadRefreshData(api, { base, lastN, photos: previousPhotos
           api.getPersonStats(filters),
           api.getPersonRecords(filters),
           api.getRelativeStats('position', filters),
-          api.getRatingsTimeline(filters).catch(() => []),
+          api.getRatingsTimeline(filters).then(
+            (rows) => ({ rows, failed: false }),
+            () => ({ rows: [], failed: true }),
+          ),
           api.getPlayerPhotos().catch(() => new Map()),
           api.getOpponentPlayers(filters).catch(() => null),
         ])
-      : [[], [], [], [], previousPhotos, []],
+      : [[], [], [], { rows: [], failed: false }, previousPhotos, []],
   ]);
   if (!isCurrent()) return;
-  return { filters, lastFrom, ranking, records, relative, timeline, photos, oppPlayers, members };
+  return { filters, lastFrom, ranking, records, relative, timeline: timeline.rows, timelineFailed: timeline.failed, photos, oppPlayers, members };
 }
