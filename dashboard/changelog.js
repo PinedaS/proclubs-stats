@@ -15,7 +15,7 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.74.0',
+    version: '0.75.0',
     date: '2026-12-03',
     title: 'Mejor jugador con evidencia a la vista',
     changes: [
@@ -24,6 +24,15 @@ export const CHANGELOG = [
       'Valores en evaluación muestra el tamaño de la muestra y pide que las señales se repitan en dos tramos antes de sugerir cambios.',
       'La pestaña distingue un rango sin partidos de una lectura fallida y permite reintentar.',
       'El desglose enlaza a la tabla de resultados del equipo con y sin cada jugador en Compañeros.',
+    ],
+  },
+  {
+    version: '0.74.0',
+    date: '2026-12-03',
+    title: 'Alineación sugerida con volumen y eficacia',
+    changes: [
+      'Al sugerir cada puesto, se tienen en cuenta el acierto, las pérdidas por toque y la ubicación, además de cuánto participa cada jugador.',
+      'Las fichas explican qué destaca en cada puesto y qué puede mejorar. Los pesos se ajustan si los partidos del filtro ofrecen evidencia consistente.',
     ],
   },
   {

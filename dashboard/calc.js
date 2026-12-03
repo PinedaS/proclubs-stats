@@ -221,8 +221,12 @@ export const ROTATION_METRICS = [
   },
 ];
 
-/** Mínimos cuadrados con efecto fijo por grupo (gk) o con constante (un solo grupo). null si no se puede. */
-export function olsFE(rows, y, xs, gk, clusterKey = null) {
+/**
+ * Mínimos cuadrados con efecto fijo por grupo (gk) o con constante (un solo grupo).
+ * Con clusterOf, agrupa los residuos para calcular el error típico.
+ * @param {(row: any) => any} [clusterOf]
+ */
+export function olsFE(rows, y, xs, gk, clusterOf) {
   const groups = new Map();
   for (const r of rows) {
     const k = gk(r);
@@ -238,8 +242,8 @@ export function olsFE(rows, y, xs, gk, clusterKey = null) {
     const mx = xs.map((k) => g.reduce((a, r) => a + r[k], 0) / g.length);
     for (const r of g) {
       Y.push(r[y] - my);
+      if (clusterOf) clusters.push(clusterOf(r));
       X.push(xs.map((k, i) => r[k] - mx[i]));
-      if (clusterKey) clusters.push(clusterKey(r));
     }
   }
   // Se quitan los controles que no varían (por ejemplo, siempre con los mismos humanos).
@@ -269,18 +273,18 @@ export function olsFE(rows, y, xs, gk, clusterKey = null) {
   const inv = M.map((r) => r.slice(p));
   const b = inv.map((r) => r.reduce((a, v, j) => a + v * bY[j], 0));
   const residuals = Y.map((yv, t) => yv - idx.reduce((s, i, j) => s + X[t][i] * b[j], 0));
-  if (clusterKey) {
+  if (clusterOf) {
     const scores = new Map();
-    for (const [t, residual] of residuals.entries()) {
-      const key = clusters[t];
-      const influence = idx.reduce((sum, i, j) => sum + X[t][i] * inv[0][j], 0) * residual;
-      scores.set(key, (scores.get(key) ?? 0) + influence);
+    for (const [i, cluster] of clusters.entries()) {
+      const influence = idx.reduce((sum, col, j) => sum + X[i][col] * inv[0][j], 0);
+      scores.set(cluster, (scores.get(cluster) ?? 0) + influence * residuals[i]);
     }
-    if (scores.size < 2) return null;
-    const variance = [...scores.values()].reduce((sum, score) => sum + score ** 2, 0) * (scores.size / (scores.size - 1)) * ((n - 1) / df);
-    return { b: b[0], se: Math.sqrt(variance), n };
+    const g = scores.size;
+    if (g < 2) return null;
+    const variance = [...scores.values()].reduce((sum, score) => sum + score ** 2, 0);
+    return { b: b[0], se: Math.sqrt(variance * (g / (g - 1)) * ((n - 1) / df)), n };
   }
-  const sse = residuals.reduce((a, residual) => a + residual ** 2, 0);
+  const sse = residuals.reduce((sum, residual) => sum + residual ** 2, 0);
   return { b: b[0], se: Math.sqrt((sse / df) * inv[0][0]), n };
 }
 
@@ -533,12 +537,9 @@ export function ballOutcome(timeline, key) {
 // v2.35 (pedido del usuario): alineación sugerida para el 4-3-3 (2).
 // Verificado el 2026-11-22: el JSON de EA no trae la formación, el puesto exacto ni
 // el lado de la cancha; solo 4 posiciones generales. Por eso:
-//  - la línea (delantera, medio, defensa, portero) sale de dónde rinde mejor cada uno
-//    frente a los DEMÁS que juegan ahí (calificación, con la corrección por pocos PJ);
-//  - el puesto dentro de la línea (extremo o 9; pivote o interior) es una deducción por
-//    perfil, sin confirmar: centros y % de tiros desde el área en la delantera;
-//    intercepciones*, entradas, tiros y centros en el medio, frente a sus compañeros
-//    de línea. No se puede saber izquierda o derecha.
+//  - la línea combina calificación ajustada, contexto del equipo y métricas del perfil
+//    medidos frente a compañeros de la línea, con corrección por pocos partidos;
+//  - extremo/9 y pivote/interior se infieren por perfil. EA no distingue el lado.
 // ---------------------------------------------------------------------------
 
 export const LINEUP_SLOTS = [
@@ -549,31 +550,71 @@ export const LINEUP_SLOTS = [
   { id: 'def', label: 'Defensa', short: 'DEF', line: 'defender', cap: 4, sub: 0 },
   { id: 'gk', label: 'Portero', short: 'POR', line: 'goalkeeper', cap: 1, sub: 0 },
 ];
-export const LINEUP_MIN = 3; // el juego no deja empezar un partido con menos humanos
+export const LINEUP_MIN = 3; // partidos observados en una línea para sugerirla
 export const LINEUP_CTX_WEIGHT = 8; // puntos de índice por cada punto por partido de diferencia del equipo con él en esa línea
 export const LINEUP_MIN_SD = 0.6;
 // Datos de cada puesto (pedido del usuario: volumen Y eficacia, todos los útiles).
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
 // k intentos de "peso"; low: menos es mejor; w: importancia. * = experimental (contador
 // sin documentar, ver docs/datos-ea.md).
-export const sumOf =
-  (...ks) =>
-  (s) =>
-    ks.reduce((x, k) => x + (s[k] ?? 0), 0);
+const lineupNumber = (value) => (value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+const sumOf =
+  (...keys) =>
+  (row) => {
+    const values = keys.map((key) => lineupNumber(row[key]));
+    return values.some((value) => value == null || value < 0) ? null : values.reduce((sum, value) => sum + value, 0);
+  };
+
+const TACKLE_ACCURACY = { key: 'tk_pct', label: 'Acierto en entradas', num: sumOf('tackles_made'), den: sumOf('tackle_attempts'), k: 20, unit: 'entradas' };
+const PASS_ACCURACY = { key: 'pass_pct', label: 'Pases completados', num: sumOf('passes_made'), den: sumOf('pass_attempts'), k: 50, unit: 'pases' };
+const FAILED_TACKLES = {
+  key: 'tk_fail90',
+  label: 'Entradas fallidas',
+  goodLabel: 'Pocas entradas fallidas',
+  p90: (row) => {
+    const made = sumOf('tackles_made')(row);
+    const attempts = sumOf('tackle_attempts')(row);
+    return made == null || attempts == null || made > attempts ? null : attempts - made;
+  },
+  low: true,
+};
+const LOST_PER_TOUCH = (w) => ({
+  key: 'lost_touch',
+  label: 'Balones perdidos por toque*',
+  goodLabel: 'Pocas pérdidas de balón por toque*',
+  num: sumOf('possession_lost_exp'),
+  // Usa las oportunidades de pase para que una menor precisión no eleve también esta tasa.
+  den: sumOf('pass_attempts', 'carries_exp'),
+  k: 100,
+  unit: 'toques aprox.',
+  low: true,
+  w,
+});
+const OUT_OF_POSITION = (w) => ({
+  key: 'oop_pct',
+  label: 'Fuera de posición*',
+  goodLabel: 'Pocas acciones fuera de posición*',
+  num: sumOf('out_of_position_exp'),
+  den: sumOf('in_position_exp', 'out_of_position_exp'),
+  k: 200,
+  unit: 'acciones',
+  low: true,
+  w,
+});
 export const LINEUP_METRICS = {
   wing: [
-    { key: 'cross_ok90', label: 'Centros completados*', p90: sumOf('crosses_ok_exp'), w: 2 },
+    { key: 'cross_ok90', label: 'Centros completados*', p90: sumOf('crosses_ok_exp'), guard: 'cross_pct', w: 1.5 },
     { key: 'cross_pct', label: 'Centros acertados*', num: sumOf('crosses_ok_exp'), den: sumOf('crosses_ok_exp', 'crosses_failed_exp'), k: 20, unit: 'centros', w: 1.5 },
-    { key: 'beats90', label: 'Rivales superados*', p90: sumOf('beats_exp'), w: 2 },
-    { key: 'carry90', label: 'Conducciones*', p90: sumOf('carries_exp'), w: 1 },
-    { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), w: 1.5 },
-    { key: 'thr90', label: 'Pases filtrados*', p90: sumOf('through_passes_exp'), w: 1 },
+    { key: 'beats90', label: 'Rivales superados*', p90: sumOf('beats_exp'), w: 1.5 },
+    { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), outcomeOverlap: true, w: 1.5 },
+    { key: 'thr90', label: 'Pases filtrados*', p90: sumOf('through_passes_exp'), w: 1.5 },
     { key: 'fwon90', label: 'Faltas recibidas*', p90: sumOf('fouls_won_exp'), w: 0.5 },
-    { key: 'lost90', label: 'Balones perdidos*', p90: sumOf('possession_lost_exp'), low: true, w: 1 },
+    LOST_PER_TOUCH(1.5),
+    OUT_OF_POSITION(0.75),
   ],
   st: [
-    { key: 'goals90', label: 'Goles', p90: sumOf('goals'), w: 2 },
-    { key: 'conv', label: 'Conversión', num: sumOf('goals'), den: sumOf('shots'), k: 15, unit: 'tiros', w: 2 },
+    { key: 'goals90', label: 'Goles', p90: sumOf('goals'), outcomeOverlap: true, w: 2 },
+    { key: 'conv', label: 'Conversión', num: sumOf('goals'), den: sumOf('shots'), k: 15, unit: 'tiros', outcomeOverlap: true, w: 2 },
     {
       key: 'ontarget',
       label: 'Tiros a puerta*',
@@ -592,24 +633,27 @@ export const LINEUP_METRICS = {
       unit: 'tiros',
       w: 1.5,
     },
-    { key: 'shots90', label: 'Tiros', p90: sumOf('shots'), w: 1 },
+    { key: 'shots90', label: 'Tiros', p90: sumOf('shots'), guard: 'ontarget', w: 0.75 },
     { key: 'aerAtt90', label: 'Aéreos ganados en ataque*', p90: sumOf('aerial_won_att_exp'), w: 1.5 },
-    { key: 'ftg90', label: 'Goles al primer toque*', p90: sumOf('first_time_goals_exp'), w: 0.5 },
-    { key: 'lost90', label: 'Balones perdidos*', p90: sumOf('possession_lost_exp'), low: true, w: 0.5 },
+    { key: 'ftg90', label: 'Goles al primer toque*', p90: sumOf('first_time_goals_exp'), outcomeOverlap: true, w: 0.5 },
+    LOST_PER_TOUCH(1),
+    OUT_OF_POSITION(0.5),
   ],
   cdm: [
-    { key: 'int90', label: 'Intercepciones*', p90: sumOf('interceptions_exp'), w: 2 },
-    { key: 'tk90', label: 'Entradas ganadas', p90: sumOf('tackles_made'), w: 1.5 },
-    { key: 'tk_pct', label: 'Entradas ganadas', num: sumOf('tackles_made'), den: sumOf('tackle_attempts'), k: 20, unit: 'entradas', w: 1.5 },
-    { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 1.5 },
-    { key: 'aerDef90', label: 'Aéreos ganados en defensa*', p90: sumOf('aerial_won_def_exp'), w: 1 },
-    { key: 'pass_pct', label: 'Pases completados', num: sumOf('passes_made'), den: sumOf('pass_attempts'), k: 50, unit: 'pases', w: 1 },
+    { key: 'int90', label: 'Intercepciones*', p90: sumOf('interceptions_exp'), w: 1.5 },
+    { key: 'tk90', label: 'Entradas ganadas', p90: sumOf('tackles_made'), guard: 'tk_pct', w: 0.5 },
+    { ...TACKLE_ACCURACY, w: 2 },
+    { ...FAILED_TACKLES, w: 1 },
+    { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 1 },
+    { key: 'aerDef90', label: 'Aéreos ganados en defensa*', p90: sumOf('aerial_won_def_exp'), w: 0.5 },
+    { ...PASS_ACCURACY, w: 1 },
     { key: 'long_pct', label: 'Pases largos completados*', num: sumOf('long_passes_ok_exp'), den: sumOf('long_passes_ok_exp', 'long_passes_failed_exp'), k: 20, unit: 'pases largos', w: 0.5 },
-    { key: 'lost90', label: 'Balones perdidos*', p90: sumOf('possession_lost_exp'), low: true, w: 1 },
-    { key: 'fouls90', label: 'Faltas cometidas*', p90: sumOf('fouls_exp'), low: true, w: 0.5 },
+    LOST_PER_TOUCH(1),
+    { key: 'fouls90', label: 'Faltas cometidas*', goodLabel: 'Pocas faltas cometidas*', p90: sumOf('fouls_exp'), low: true, w: 0.5 },
+    OUT_OF_POSITION(1.5),
   ],
   cm: [
-    { key: 'fwd90', label: 'Pases hacia adelante completados*', p90: sumOf('forward_passes_ok_exp'), w: 1.5 },
+    { key: 'fwd90', label: 'Pases hacia adelante completados*', p90: sumOf('forward_passes_ok_exp'), guard: 'fwd_pct', w: 1 },
     {
       key: 'fwd_pct',
       label: 'Pases hacia adelante acertados*',
@@ -619,50 +663,142 @@ export const LINEUP_METRICS = {
       unit: 'pases adelante',
       w: 1.5,
     },
-    { key: 'pass_pct', label: 'Pases completados', num: sumOf('passes_made'), den: sumOf('pass_attempts'), k: 50, unit: 'pases', w: 1 },
-    { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), w: 1 },
-    { key: 'ast2_90', label: '2ª asistencias*', p90: sumOf('second_assists_exp'), w: 1 },
+    { ...PASS_ACCURACY, w: 1 },
+    { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), outcomeOverlap: true, w: 1 },
+    { key: 'ast2_90', label: '2ª asistencias*', p90: sumOf('second_assists_exp'), outcomeOverlap: true, w: 1 },
     { key: 'thr90', label: 'Pases filtrados*', p90: sumOf('through_passes_exp'), w: 1 },
-    { key: 'goals90', label: 'Goles', p90: sumOf('goals'), w: 1 },
-    { key: 'shots90', label: 'Tiros', p90: sumOf('shots'), w: 1 },
+    { key: 'goals90', label: 'Goles', p90: sumOf('goals'), outcomeOverlap: true, w: 1 },
+    { key: 'pass90', label: 'Pases completados', p90: sumOf('passes_made'), guard: 'pass_pct', w: 0.5 },
     { key: 'beats90', label: 'Rivales superados*', p90: sumOf('beats_exp'), w: 0.5 },
     { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 0.5 },
-    { key: 'lost90', label: 'Balones perdidos*', p90: sumOf('possession_lost_exp'), low: true, w: 1 },
+    LOST_PER_TOUCH(1.5),
+    OUT_OF_POSITION(1),
+  ],
+  def: [
+    { ...TACKLE_ACCURACY, w: 2 },
+    { key: 'tk90', label: 'Entradas ganadas', p90: sumOf('tackles_made'), guard: 'tk_pct', w: 0.5 },
+    { ...FAILED_TACKLES, w: 1 },
+    { key: 'int90', label: 'Intercepciones*', p90: sumOf('interceptions_exp'), w: 1.5 },
+    { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 0.75 },
+    { key: 'aerDef90', label: 'Aéreos ganados en defensa*', p90: sumOf('aerial_won_def_exp'), w: 1 },
+    { ...PASS_ACCURACY, w: 1 },
+    { key: 'fouls90', label: 'Faltas cometidas*', goodLabel: 'Pocas faltas cometidas*', p90: sumOf('fouls_exp'), low: true, w: 0.5 },
+    LOST_PER_TOUCH(1.25),
+    OUT_OF_POSITION(2),
+  ],
+  gk: [
+    { key: 'save_pct', label: 'Acierto en atajadas', num: sumOf('saves'), den: sumOf('saves', 'goals_conceded'), k: 20, unit: 'tiros recibidos', outcomeOverlap: true, w: 3 },
+    { key: 'goals_conceded90', label: 'Goles recibidos', goodLabel: 'Pocos goles recibidos', p90: sumOf('goals_conceded'), low: true, outcomeOverlap: true, w: 0.75 },
+    { key: 'saves90', label: 'Atajadas', p90: sumOf('saves'), guard: 'save_pct', w: 0.5 },
+    { ...PASS_ACCURACY, w: 1.25 },
+    { key: 'long_pct', label: 'Pases largos completados*', num: sumOf('long_passes_ok_exp'), den: sumOf('long_passes_ok_exp', 'long_passes_failed_exp'), k: 20, unit: 'pases largos', w: 1 },
+    LOST_PER_TOUCH(1),
+    OUT_OF_POSITION(1),
   ],
 };
-// Sin 'dribbles_exp' (174): verificado el 2026-11-22 que no se comporta como regates
-// (19 por 90 min, más que los pases completados en 133 de 176 registros, r 0,82 con pases).
-export const LINEUP_FIELDS = [
-  'goals',
-  'assists',
-  'shots',
-  'passes_made',
-  'pass_attempts',
-  'tackles_made',
-  'tackle_attempts',
-  'interceptions_exp',
-  'possession_won_exp',
-  'possession_lost_exp',
-  'beats_exp',
-  'carries_exp',
-  'through_passes_exp',
-  'second_assists_exp',
-  'fouls_exp',
-  'fouls_won_exp',
-  'crosses_ok_exp',
-  'crosses_failed_exp',
-  'box_shots_on_exp',
-  'box_shots_off_exp',
-  'outside_shots_on_exp',
-  'outside_shots_off_exp',
-  'forward_passes_ok_exp',
-  'forward_passes_failed_exp',
-  'aerial_won_att_exp',
-  'aerial_won_def_exp',
-  'first_time_goals_exp',
-  'long_passes_ok_exp',
-  'long_passes_failed_exp',
-];
+
+const lineupMetricsByLine = new Map();
+for (const { id, line } of LINEUP_SLOTS) {
+  if (!lineupMetricsByLine.has(line)) lineupMetricsByLine.set(line, new Map());
+  for (const metric of LINEUP_METRICS[id]) lineupMetricsByLine.get(line).set(metric.key, metric);
+}
+
+// Un registro desconocido no se convierte en cero ni añade tiempo al denominador.
+export function lineupObservation(metric, row) {
+  const seconds = lineupNumber(row.seconds_played);
+  if (!(seconds > 0)) return null;
+  const num = (metric.p90 ?? metric.num)(row);
+  const den = metric.p90 ? seconds / 5400 : metric.den(row);
+  return num == null || !(den > 0) || (!metric.p90 && metric.key !== 'lost_touch' && num > den) ? null : { num, den };
+}
+
+const LINEUP_EVIDENCE_MATCHES = 40;
+const LINEUP_EVIDENCE_MIN_DEN = 5;
+const LINEUP_EVIDENCE_MAX_CHANGE = 0.2;
+const LINEUP_EVIDENCE_CONTROLS = ['x', 'sk', 'ts', 'oh'];
+
+export function lineupEvidence(timeline) {
+  const out = new Map();
+  const base = timeline.filter(
+    (row) =>
+      !row.incomplete &&
+      Number(row.seconds_played) >= 2700 &&
+      [row.goals_for, row.goals_against, row.opponent_skill_rating, row.team_size, row.opponent_humans].every((v) => lineupNumber(v) != null) &&
+      row.match_id != null &&
+      row.person_id != null,
+  );
+  // Umbral conservador para el conjunto de métricas, incluidas las pruebas bilaterales.
+  const tests = [...lineupMetricsByLine.values()].reduce((n, metrics) => n + [...metrics.values()].filter((m) => !m.outcomeOverlap).length, 0);
+  const threshold = 0.5 + Math.sqrt(2 * Math.log((2 * tests) / 0.05));
+  for (const [line, metrics] of lineupMetricsByLine) {
+    for (const mt of metrics.values()) {
+      const result = { b: null, se: null, factor: 1, contra: false, matches: 0, mt, line, status: 'insuficiente' };
+      out.set(`${line}|${mt.key}`, result);
+      if (mt.outcomeOverlap) {
+        result.status = 'marcador';
+        continue;
+      }
+      const rows = [];
+      for (const row of base) {
+        if (row.position !== line) continue;
+        const obs = lineupObservation(mt, row);
+        if (!obs || (!mt.p90 && obs.den < LINEUP_EVIDENCE_MIN_DEN)) continue;
+        rows.push({
+          x: obs.num / obs.den,
+          y: Number(row.goals_for) - Number(row.goals_against),
+          sk: Number(row.opponent_skill_rating) / 100,
+          ts: Number(row.team_size),
+          oh: Number(row.opponent_humans),
+          person: row.person_id,
+          match: row.match_id,
+          at: row.played_at ?? '',
+        });
+      }
+      const counts = new Map();
+      for (const row of rows) {
+        if (!counts.has(row.person)) counts.set(row.person, new Set());
+        counts.get(row.person).add(row.match);
+      }
+      const distinct = [...new Map(rows.filter((row) => counts.get(row.person).size >= 6).map((row) => [JSON.stringify([row.person, row.match]), row])).values()];
+      const matches = [...new Map(distinct.map((row) => [row.match, row.at]))]
+        .sort(([a, at], [b, bt]) => String(at).localeCompare(String(bt)) || String(a).localeCompare(String(b)))
+        .map(([match]) => match);
+      result.matches = matches.length;
+      if (matches.length < LINEUP_EVIDENCE_MATCHES || new Set(distinct.map((row) => row.person)).size < 2) continue;
+      const values = distinct.map((row) => row.x).sort((a, b) => a - b);
+      const lo = values[Math.floor(0.025 * values.length)];
+      const hi = values[Math.ceil(0.975 * (values.length - 1))];
+      if (!(hi > lo)) continue;
+      // Limita la influencia de observaciones extremas en los ajustes, sin cambiar las cifras mostradas.
+      for (const row of distinct) row.x = Math.max(lo, Math.min(hi, row.x));
+      const fit = (sample) =>
+        olsFE(
+          sample,
+          'y',
+          LINEUP_EVIDENCE_CONTROLS,
+          (r) => r.person,
+          (r) => r.match,
+        );
+      const full = fit(distinct);
+      if (!full || !(full.se > 1e-9)) continue;
+      result.b = full.b;
+      result.se = full.se;
+      result.status = 'sin_respaldo';
+      const t = (full.b / full.se) * (mt.low ? -1 : 1);
+      if (Math.abs(t) <= threshold) continue;
+      const first = new Set(matches.slice(0, Math.floor(matches.length / 2)));
+      const before = fit(distinct.filter((row) => first.has(row.match)));
+      const after = fit(distinct.filter((row) => !first.has(row.match)));
+      if (!before || !after || before.b * full.b <= 0 || after.b * full.b <= 0) continue;
+      const excess = Math.abs(t) - threshold;
+      const trust = matches.length / (matches.length + LINEUP_EVIDENCE_MATCHES);
+      result.factor = 1 + Math.sign(t) * LINEUP_EVIDENCE_MAX_CHANGE * trust * (excess / (1 + excess));
+      result.contra = t < 0;
+      result.status = 'estable';
+    }
+  }
+  return out;
+}
 
 /**
  * 0.72.0 (pedido del usuario: alineación más precisa, en vivo). Lo que no depende del
@@ -704,24 +840,32 @@ export function lineupContext(timeline) {
 }
 
 export function lineupData(timeline) {
-  const n = (t, k) => Number(t[k] ?? 0);
   const ctx = lineupContext(timeline);
+  const evidence = lineupEvidence(timeline);
   const per = new Map(); // person_id -> { name, lines: Map(line -> acc) }
   for (const t of timeline) {
     if (!t.position || !(Number(t.seconds_played) > 0)) continue;
     const p = per.get(t.person_id) ?? { name: t.person_name, lines: new Map(), ids: new Set() };
     p.ids.add(t.match_id);
-    const a = p.lines.get(t.position) ?? { n: 0, sec: 0, r: 0, r2: 0, rn: 0, raw: 0, s: {}, over: 0 };
-    a.n++;
-    a.sec += n(t, 'seconds_played');
-    if (t.rating != null) {
+    const a = p.lines.get(t.position) ?? { n: 0, r: 0, r2: 0, rn: 0, raw: 0, metrics: new Map(), matches: new Set(), over: 0 };
+    if (t.match_id == null || !a.matches.has(t.match_id)) a.n++;
+    if (t.match_id != null) a.matches.add(t.match_id);
+    if (lineupNumber(t.rating) > 0) {
       const r = ctx.adjRating(t);
       a.r += r;
       a.r2 += r ** 2;
       a.raw += Number(t.rating);
       a.rn++;
     }
-    for (const k of LINEUP_FIELDS) a.s[k] = (a.s[k] ?? 0) + n(t, k);
+    for (const mt of lineupMetricsByLine.get(t.position)?.values() ?? []) {
+      const obs = lineupObservation(mt, t);
+      if (!obs) continue;
+      const agg = a.metrics.get(mt.key) ?? { num: 0, den: 0, n: 0 };
+      agg.num += obs.num;
+      agg.den += obs.den;
+      agg.n++;
+      a.metrics.set(mt.key, agg);
+    }
     // Contexto: cómo le fue al equipo con él en esa línea (puntos 3/1/0) y frente a lo esperado por el rival.
     a.w = (a.w ?? 0) + (t.outcome === 'win' ? 1 : 0);
     a.d = (a.d ?? 0) + (t.outcome === 'draw' ? 1 : 0);
@@ -754,65 +898,104 @@ export function lineupData(timeline) {
       // Estimación prudente: el índice menos un error típico. Así, con el mismo índice,
       // gana la línea donde tiene más partidos (con 5 PJ el margen es mayor que con 25).
       const sd = a.rn > 1 ? Math.sqrt(Math.max(0, (a.r2 - (a.r * a.r) / a.rn) / (a.rn - 1))) : 0;
-      a.se = own ? (100 * Math.max(sd, LINEUP_MIN_SD)) / (others ?? own) / Math.sqrt(Math.max(a.rn, 1)) : 0;
+      a.se = (100 * Math.max(sd, LINEUP_MIN_SD)) / (others ?? own ?? 7) / Math.sqrt(Math.max(a.rn || a.n, 1));
       // Contexto (pedido del usuario): puntos por partido del equipo con él en esa línea
-      // frente al promedio del club, acercado a 0 con pocos partidos (n / (n + 5)). Cada
+      // frente al promedio del club, acercado a 0 con pocos partidos (n / (n + 15)). Cada
       // punto por partido de diferencia vale LINEUP_CTX_WEIGHT puntos de índice.
       const played = a.w + a.d + a.l;
       a.ppm = played ? (3 * a.w + a.d) / played : null;
       // 0.72.0: puntos sobre lo esperado por el nivel del rival, no sobre el promedio.
       a.overPpm = played ? a.over / played : null;
-      a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 5)) : 0;
-      a.score = a.idx - a.se + a.ctx;
+      a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 15)) : 0;
+      a.score = 100 + 0.55 * (a.rn / (a.rn + 8)) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
     }
-  // Ajuste al puesto (extremo/9, pivote/interior): cada dato del puesto frente a los
-  // compañeros de línea con LINEUP_MIN+ PJ (z, recortado a ±2), promedio ponderado.
-  // Los % se acercan al promedio de la línea con pocos intentos: (aciertos + k·prom) / (intentos + k).
-  const lineAvg = new Map(); // `${line}|${metric}` -> % promedio de la línea
-  const valueOf = (line, a, mt) => {
-    const s = a.s;
-    if (mt.p90) {
-      const m90 = a.sec / 5400;
-      return m90 > 0 ? mt.p90(s) / m90 : null;
+  // El perfil se compara dentro de la línea. La dispersión mínima evita que una
+  // diferencia minúscula reciba la misma nota que una grande con solo dos personas.
+  const peers = new Map();
+  const trust = (matches) => (matches / (matches + 8)) ** 2;
+  for (const [line, metrics] of lineupMetricsByLine) {
+    const players = [...per.values()].map((p) => p.lines.get(line)).filter(Boolean);
+    const eligible = players.filter((a) => a.n >= LINEUP_MIN);
+    peers.set(line, eligible.length);
+    const refs = new Map();
+    for (const mt of metrics.values()) {
+      const samples = players
+        .map((a) => a.metrics.get(mt.key))
+        .filter(Boolean)
+        .map((obs) => ({ obs, weight: trust(obs.n) }));
+      if (samples.length < 2) continue;
+      // La referencia incorpora minutaje escaso con peso gradual, sin salto al tercer partido.
+      const weight = samples.reduce((sum, item) => sum + item.weight, 0);
+      const weighted = (fn) => samples.reduce((sum, item) => sum + fn(item.obs) * item.weight, 0) / weight;
+      const center = weighted(({ num, den }) => num / den);
+      const prior = mt.p90 ? 3 : mt.k;
+      const value = ({ num, den }) => (num + prior * center) / (den + prior);
+      const middle = weighted(value);
+      const rawSD = Math.sqrt(weighted((o) => (value(o) - middle) ** 2));
+      const sd = Math.max(rawSD, Math.abs(center) * 0.2, mt.p90 ? 0.15 : 0.04);
+      refs.set(mt.key, { middle, sd, value });
     }
-    const num = mt.num(s),
-      den = mt.den(s);
-    const avg = lineAvg.get(`${line}|${mt.key}`);
-    if (avg == null) return den ? num / den : null;
-    return (num + mt.k * avg) / (den + mt.k);
-  };
-  for (const [slotId, metrics] of Object.entries(LINEUP_METRICS)) {
-    const line = LINEUP_SLOTS.find((x) => x.id === slotId).line;
-    const accs = [...per.values()].map((p) => p.lines.get(line)).filter((a) => a && a.n >= LINEUP_MIN);
-    for (const mt of metrics)
-      if (!mt.p90) {
-        const num = accs.reduce((x, a) => x + mt.num(a.s), 0),
-          den = accs.reduce((x, a) => x + mt.den(a.s), 0);
-        lineAvg.set(`${line}|${mt.key}`, den ? num / den : null);
+    const slots = LINEUP_SLOTS.filter((slot) => slot.line === line);
+    const totalTrust = players.reduce((sum, a) => sum + trust(a.n), 0);
+    for (const a of players) {
+      a.fit = {};
+      a.detail = {};
+      let bestFit = -Infinity;
+      for (const slot of slots) {
+        const detail = LINEUP_METRICS[slot.id].map((base) => {
+          const w = base.w * (evidence.get(`${line}|${base.key}`)?.factor ?? 1);
+          const mt = { ...base, baseW: base.w, w };
+          const obs = a.metrics.get(mt.key);
+          const ref = refs.get(mt.key);
+          const v = obs ? obs.num / obs.den : null;
+          const z = obs && ref ? Math.max(-2, Math.min(2, ((ref.value(obs) - ref.middle) / ref.sd) * (mt.low ? -1 : 1))) : 0;
+          return { mt, v, z, raw: mt.p90 ? null : (obs ?? { num: 0, den: 0 }) };
+        });
+        const byKey = new Map(detail.map((d) => [d.mt.key, d]));
+        for (const d of detail) {
+          if (!d.mt.guard || d.z <= 0) continue;
+          const quality = byKey.get(d.mt.guard);
+          // Con acierto inferior a la referencia, la prima por volumen se atenúa.
+          d.z *= quality?.v == null ? 0.5 : Math.max(0, Math.min(1, 1 + quality.z));
+        }
+        const wsum = detail.reduce((sum, d) => sum + d.mt.w, 0);
+        const fit = detail.reduce((sum, d) => sum + d.mt.w * d.z, 0) / wsum;
+        a.fit[slot.id] = fit;
+        a.detail[slot.id] = detail;
+        bestFit = Math.max(bestFit, fit);
       }
-    const zs = metrics.map((mt) => {
-      const vals = accs.map((a) => valueOf(line, a, mt)).filter((v) => v != null);
-      if (vals.length < 2) return () => 0;
-      const m = vals.reduce((x, y) => x + y, 0) / vals.length;
-      const sd = Math.sqrt(vals.reduce((x, y) => x + (y - m) ** 2, 0) / vals.length);
-      return (v) => (v == null || sd < 1e-9 ? 0 : Math.max(-2, Math.min(2, ((v - m) / sd) * (mt.low ? -1 : 1))));
-    });
-    for (const p of per.values()) {
-      const a = p.lines.get(line);
-      if (!a) continue;
-      a.fit ??= {};
-      a.detail ??= {};
-      const det = metrics.map((mt, i) => {
-        const v = valueOf(line, a, mt);
-        return { mt, v, z: zs[i](v), raw: mt.p90 ? null : { num: mt.num(a.s), den: mt.den(a.s) } };
-      });
-      const wsum = metrics.reduce((x, mt) => x + mt.w, 0);
-      a.fit[slotId] = det.reduce((x, d) => x + d.mt.w * d.z, 0) / wsum;
-      a.detail[slotId] = det;
+      // Los datos del puesto también cuentan al decidir la línea. Con pocos
+      // compañeros o partidos, su influencia se acerca a cero.
+      const peersTrust = totalTrust - trust(a.n);
+      a.profile = 12 * bestFit * (a.n / (a.n + 12)) * (peersTrust / (1 + peersTrust));
+      a.score += a.profile;
     }
   }
-  const peersIn = (line) => [...per.values()].filter((p) => (p.lines.get(line)?.n ?? 0) >= LINEUP_MIN).length;
-  return { per, peersIn, clubPpm, ctx };
+  const peersIn = (line) => peers.get(line) ?? 0;
+  return { per, peersIn, clubPpm, ctx, evidence };
+}
+
+const LINEUP_CORE = {
+  wing: ['cross_pct', 'cross_ok90', 'beats90'],
+  st: ['goals90', 'conv', 'ontarget'],
+  cm: ['fwd_pct', 'thr90', 'ast90'],
+  cdm: ['tk_pct', 'int90', 'oop_pct'],
+};
+export const LINEUP_SLOT_MARGIN = 0.25;
+
+// Con perfiles casi empatados, pesan las responsabilidades principales del puesto.
+export function lineupSlotFit(acc, slot) {
+  const other = LINEUP_SLOTS.find((candidate) => candidate.line === slot.line && candidate.id !== slot.id);
+  const fit = acc.fit?.[slot.id] ?? 0;
+  if (!other) return fit;
+  const gap = fit - (acc.fit?.[other.id] ?? 0);
+  const core = (id) => {
+    const metrics = LINEUP_CORE[id];
+    const sum = (acc.detail?.[id] ?? []).filter((d) => metrics.includes(d.mt.key)).reduce((total, d) => total + d.z, 0);
+    return sum / metrics.length;
+  };
+  const close = Math.max(0, 1 - Math.abs(gap) / (2 * LINEUP_SLOT_MARGIN));
+  return gap * (1 - close) + 0.2 * close * (core(slot.id) - core(other.id));
 }
 
 /**

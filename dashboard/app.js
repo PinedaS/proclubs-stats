@@ -30,6 +30,8 @@ import {
   LINEUP_SLOTS,
   LINEUP_MIN,
   lineupData,
+  lineupSlotFit,
+  LINEUP_SLOT_MARGIN,
   assignLineup,
   matchRoster,
   POINTS_OF,
@@ -2292,7 +2294,8 @@ function renderBallUse(box) {
     table,
   );
 } // PJ mínimos en una línea para poder sugerirla
-const LINEUP_MIN_HUMANS = 2; // piso de la dispersión de la calificación por partido (con pocos PJ casi no se puede medir)
+const LINEUP_MIN_HUMANS = 2;
+const lineupCache = new WeakMap();
 const LINEUP_LINES = [
   // cupos por línea del 4-3-3 (2)
   { id: 'forward', cap: 3 },
@@ -2304,29 +2307,30 @@ const fmtSigned2 = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtNum(v, 2
 
 function renderLineup(box) {
   if (!box) return;
-  const { per, peersIn, ctx } = lineupData(state.timeline);
+  if (!lineupCache.has(state.timeline)) lineupCache.set(state.timeline, lineupData(state.timeline));
+  const { per, peersIn, ctx, evidence } = lineupCache.get(state.timeline);
   const clubMatches = new Set(state.timeline.map((t) => t.match_id)).size;
   const eligible = [...per].filter(([, p]) => [...p.lines.values()].some((a) => a.n >= LINEUP_MIN)).sort((a, b) => b[1].ids.size - a[1].ids.size);
   if (!eligible.length) {
     box.replaceChildren(el('p', { class: 'muted small', style: 'padding: 0 18px 18px' }, `Hace falta que alguien tenga ${LINEUP_MIN}+ partidos en una posición con estos filtros.`));
     return;
   }
-  // Quiénes juegan: por defecto los habituales (15 %+ de los partidos del club).
-  if (state.lineupClub !== state.clubId || !state.lineupOn) {
-    state.lineupOn = new Set(eligible.filter(([, p]) => p.ids.size >= BEST_PEER_SHARE * clubMatches).map(([id]) => id));
+  // Recalcula los habituales según el filtro y conserva las elecciones explícitas del club.
+  if (state.lineupClub !== state.clubId || !state.lineupChoices) {
+    state.lineupChoices = new Map();
     state.lineupClub = state.clubId;
   }
-  // El juego solo deja empezar un partido con 2 humanos o más (dato del usuario, 2026-11-22).
-  const selected = eligible.filter(([id]) => state.lineupOn.has(id)).map(([id]) => id);
+  const plays = (id) => state.lineupChoices.get(id) ?? per.get(id).ids.size >= BEST_PEER_SHARE * clubMatches;
+  const selected = eligible.filter(([id]) => plays(id)).map(([id]) => id);
   const tooFew = selected.length < LINEUP_MIN_HUMANS;
   const chosen = tooFew ? [] : selected;
-  // Paso 1: la línea de cada uno (estimación prudente del índice frente a los demás ahí).
+  // Paso 1: la línea de cada uno, por perfil, calificación y contexto del equipo.
   const lineOf = (id, line) => {
     const a = per.get(id).lines.get(line.id);
     return a && a.n >= LINEUP_MIN ? a.score : null;
   };
   const linePicks = assignLineup(chosen, LINEUP_LINES, lineOf);
-  // Paso 2: el puesto dentro de la línea, por perfil (solo desempata dentro de la línea).
+  // Paso 2: el puesto dentro de la línea, por perfil.
   const picks = linePicks.filter((p) => !p.slot).map((p) => ({ id: p.id, slot: null }));
   for (const line of LINEUP_LINES) {
     const ids = linePicks.filter((p) => p.slot?.id === line.id).map((p) => p.id);
@@ -2337,7 +2341,7 @@ function renderLineup(box) {
     }
     // Dos puestos: se reparte por el ajuste a cada puesto (volumen y eficacia en sus
     // datos). Con 2+ humanos en la línea, el puesto de cupo 1 (9 o pivote) se llena primero.
-    const fitOf = (id, s) => (per.get(id).lines.get(line.id).fit?.[s.id] ?? 0) + (s.cap === 1 && ids.length >= 2 ? 100 : 0);
+    const fitOf = (id, s) => lineupSlotFit(per.get(id).lines.get(line.id), s) + (s.cap === 1 && ids.length >= 2 ? 100 : 0);
     picks.unshift(...assignLineup(ids, slots, fitOf));
   }
   const bySlot = new Map(LINEUP_SLOTS.map((s) => [s.id, []]));
@@ -2431,9 +2435,9 @@ function renderLineup(box) {
         {
           type: 'button',
           class: 'lineup-chip',
-          'aria-pressed': String(state.lineupOn.has(id)),
+          'aria-pressed': String(plays(id)),
           onclick: () => {
-            state.lineupOn.has(id) ? state.lineupOn.delete(id) : state.lineupOn.add(id);
+            state.lineupChoices.set(id, !plays(id));
             renderLineup(box);
           },
         },
@@ -2444,25 +2448,28 @@ function renderLineup(box) {
   // Por qué y confianza.
   const why = (id, slot) => {
     const a = per.get(id).lines.get(slot.line);
-    const parts = [`${a.n} PJ en ${POS_LABEL[slot.line]?.toLowerCase()}`, a.alone ? 'nadie más juega ahí para comparar' : `índice ${fmtNum(a.idx, 0)} ±${fmtNum(a.se, 0)} frente a los demás ahí`];
+    const parts = [`${a.n} PJ en ${POS_LABEL[slot.line]?.toLowerCase()}`, a.alone ? 'sin referencia de calificación' : `índice ${fmtNum(a.idx, 0)} ±${fmtNum(a.se, 0)} frente a los demás ahí`];
     // Las otras líneas donde tiene datos, para ver con qué se comparó.
     const alt = [...per.get(id).lines]
       .filter(([l, b]) => l !== slot.line && b.n >= LINEUP_MIN)
       .map(([l, b]) => `${POS_LABEL[l]?.toLowerCase()}: ${b.alone ? 'sin con quién comparar' : `índice ${fmtNum(b.idx, 0)} ±${fmtNum(b.se, 0)}`} en ${b.n} PJ`);
     if (alt.length) parts.push(`(${alt.join('; ')})`);
     const lines = [parts.join(' · ')];
-    const det = a.detail?.[slot.id];
+    lines.push(`Aporte del perfil a la elección de línea: ${fmtSigned2(a.profile)} puntos.`);
+    const det = a.detail?.[slot.id]?.filter((d) => d.v != null);
     if (det && peersIn(slot.line) >= 2) {
-      const show = (d) =>
-        d.mt.p90 ? `${d.mt.label} ${fmtNum(d.v, 1)}/90` : d.raw.den ? `${d.mt.label} ${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit}` : `${d.mt.label}: sin intentos`;
+      const show = (d, positive) => {
+        const label = positive ? (d.mt.goodLabel ?? d.mt.label) : d.mt.label;
+        return d.mt.p90 ? `${label} ${fmtNum(d.v, 1)}/90` : `${label} ${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit}`;
+      };
       const ranked = det.slice().sort((x, y) => y.mt.w * y.z - x.mt.w * x.z);
-      const good = ranked.filter((d) => d.z > 0.2 && !(d.mt.p90 && d.v < 0.05)).slice(0, 3),
+      const good = ranked.filter((d) => d.z > 0.2 && !(d.mt.p90 && !d.mt.low && d.v < 0.05)).slice(0, 3),
         bad = ranked
           .filter((d) => d.z < -0.2)
           .reverse()
           .slice(0, 2);
-      if (good.length) lines.push(`Fuerte en: ${good.map(show).join(' · ')}`);
-      if (bad.length) lines.push(`Flojo en: ${bad.map(show).join(' · ')}`);
+      if (good.length) lines.push(`Fuerte en: ${good.map((d) => show(d, true)).join(' · ')}`);
+      if (bad.length) lines.push(`Flojo en: ${bad.map((d) => show(d, false)).join(' · ')}`);
       const others = LINEUP_SLOTS.filter((s) => s.line === slot.line);
       lines.push(`Ajuste a cada puesto (0 = como sus compañeros de línea): ${others.map((s) => `${s.label.toLowerCase()} ${fmtSigned2(a.fit?.[s.id])}`).join(' · ')}`);
     }
@@ -2471,14 +2478,22 @@ function renderLineup(box) {
   const confidence = (id, slot) => {
     const a = per.get(id).lines.get(slot.line);
     const other = LINEUP_SLOTS.find((s) => s.line === slot.line && s.id !== slot.id);
-    const subSure = !other || (peersIn(slot.line) >= 2 && Math.abs((a.fit?.[slot.id] ?? 0) - (a.fit?.[other.id] ?? 0)) >= 0.25);
-    const lvl = a.n >= 10 && !a.alone ? (subSure ? 'Alta' : 'Media') : a.n >= 5 ? 'Media' : 'Baja';
-    const note = other && !subSure ? (peersIn(slot.line) < 2 ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.' : 'Se ajusta casi igual a los dos puestos de la línea.') : null;
+    const subSure = !other || (peersIn(slot.line) >= 2 && Math.abs((a.fit?.[slot.id] ?? 0) - (a.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN);
+    const lvl = a.n >= 10 && !a.alone && peersIn(slot.line) >= 2 ? (subSure ? 'Alta' : 'Media') : a.n >= 5 ? 'Media' : 'Baja';
+    const note =
+      other && !subSure
+        ? peersIn(slot.line) < 2
+          ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.'
+          : 'Se ajusta casi igual a los dos puestos. Las tareas principales ayudan a decidir.'
+        : null;
     return { lvl: note && lvl === 'Alta' ? 'Media' : lvl, note };
   };
   // Explicación corta por jugador (lo esencial); el detalle completo va plegado.
   const lineName = (l) => POS_LABEL[l]?.toLowerCase() ?? l;
-  const short = (d) => (d.mt.p90 ? `${d.mt.label.toLowerCase()} (${fmtNum(d.v, 1)} por 90)` : `${d.mt.label.toLowerCase()} (${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den})`);
+  const short = (d, positive = false) => {
+    const label = (positive ? (d.mt.goodLabel ?? d.mt.label) : d.mt.label).toLowerCase();
+    return d.mt.p90 ? `${label} (${fmtNum(d.v, 1)} por 90)` : `${label} (${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit})`;
+  };
   const order = ['st', 'wing', 'cm', 'cdm', 'def', 'gk'];
   const cards = picks
     .filter((p) => p.slot)
@@ -2489,7 +2504,7 @@ function renderLineup(box) {
       // Por qué esta línea.
       const alt = [...per.get(p.id).lines].filter(([l, b]) => l !== p.slot.line && b.n >= LINEUP_MIN && b.rating != null).sort((x, y) => y[1].n - x[1].n)[0];
       const lineWhy = a.alone
-        ? `Es el único del club que juega de ${lineName(p.slot.line)} (${a.n} PJ).`
+        ? `Jugó ${a.n} PJ de ${lineName(p.slot.line)} en este rango. La referencia de calificación es insuficiente.`
         : `De ${lineName(p.slot.line)} promedia ${fmtNum(a.rating, 2)} en ${a.n} PJ: índice ${fmtNum(a.idx, 0)} frente a los demás ahí.` +
           (alt && !alt[1].alone ? ` De ${lineName(alt[0])}, ${fmtNum(alt[1].idx, 0)} en ${alt[1].n} PJ.` : '');
       // Contexto: resultados del equipo con él en esa línea frente a lo esperado por el rival.
@@ -2498,7 +2513,7 @@ function renderLineup(box) {
       // Por qué este puesto dentro de la línea: lo más fuerte y lo más flojo.
       const det = (a.detail?.[p.slot.id] ?? []).filter((d) => (d.mt.p90 ? d.v != null : d.raw.den > 0));
       const ranked = det.slice().sort((x, y) => y.mt.w * y.z - x.mt.w * x.z);
-      const good = peersIn(p.slot.line) >= 2 ? ranked.filter((d) => d.z > 0.2 && !(d.mt.p90 && d.v < 0.05)).slice(0, 2) : [];
+      const good = peersIn(p.slot.line) >= 2 ? ranked.filter((d) => d.z > 0.2 && !(d.mt.p90 && !d.mt.low && d.v < 0.05)).slice(0, 2) : [];
       const bad =
         peersIn(p.slot.line) >= 2
           ? ranked
@@ -2521,7 +2536,7 @@ function renderLineup(box) {
           {},
           el('li', {}, lineWhy),
           ctxWhy ? el('li', {}, ctxWhy) : null,
-          good.length ? el('li', {}, el('span', { class: 'why-good' }, 'Destaca en '), good.map(short).join(' y '), '.') : null,
+          good.length ? el('li', {}, el('span', { class: 'why-good' }, 'Destaca en '), good.map((d) => short(d, true)).join(' y '), '.') : null,
           bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
           c.note ? el('li', { class: 'muted' }, c.note) : null,
         ),
@@ -2534,6 +2549,16 @@ function renderLineup(box) {
         ),
       );
     });
+  const evTxt = (v) => `${v.mt.label.toLowerCase()} (${lineName(v.line)})`;
+  const adjusted = [...evidence.values()].filter((v) => v.factor !== 1);
+  const contra = adjusted.filter((v) => v.contra);
+  const evNote = contra.length
+    ? el(
+        'p',
+        { class: 'lineup-warn' },
+        `Para revisar: ${contra.map(evTxt).join(', ')} mostró una asociación con el marcador en sentido contrario al esperado. Su peso baja y conserva su sentido. El marcador y el contexto del partido influyen en las acciones.`,
+      )
+    : null;
   const left = picks.filter((p) => !p.slot);
   const side = el(
     'div',
@@ -2545,6 +2570,7 @@ function renderLineup(box) {
         : el('p', { class: 'muted small' }, `Elige al menos ${LINEUP_MIN_HUMANS} jugadores.`),
     left.length ? el('p', { class: 'muted small' }, `Sin lugar en las posiciones donde tienen datos: ${left.map((p) => shortName(p.id)).join(', ')}.`) : null,
     chosen.length >= LINEUP_MIN_HUMANS ? lineupTogether(chosen, picks) : null,
+    evNote,
   );
   const { bTs, bSk, slope } = ctx;
   const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
@@ -2558,12 +2584,14 @@ function renderLineup(box) {
       el(
         'p',
         { class: 'muted small' },
-        `Línea: donde mejor califica frente a los demás ahí (${LINEUP_MIN}+ PJ), menos su margen de error, más cómo le fue al equipo con él ahí frente a lo esperado por el nivel del rival${slope ? ` (hoy, ${fmtSigned2(slope)} pts por cada 100 de nivel)` : ''}. `,
+        `Línea: combina el perfil del puesto, la calificación frente a los demás (${LINEUP_MIN}+ PJ), su margen de error y los resultados con él frente a lo esperado por el nivel del rival${slope ? ` (hoy, ${fmtSigned2(slope)} pts por cada 100 de nivel)` : ''}. `,
         corr.length
           ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
           : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
-        'Puesto dentro de la línea: sus datos del puesto (por 90 y % de acierto) frente a sus compañeros de línea. ',
-        'EA no da formación, puesto exacto ni lado. * = experimental. Es una sugerencia, no una prueba.',
+        'El perfil combina volumen por 90, acierto y consecuencias como pérdidas por toque y salidas de posición. ',
+        'Los pesos de partida se ajustan cuando la asociación con el marcador tiene respaldo en suficientes partidos y mantiene el sentido en ambas mitades del periodo. Los goles, asistencias y tasas directamente ligadas al marcador conservan su peso de partida. ',
+        adjusted.length ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. ` : 'Con estos filtros se usan los pesos de partida. ',
+        'EA no da formación, puesto exacto ni lado. * = experimental. Las asociaciones son observacionales.',
       ),
     ),
   );
