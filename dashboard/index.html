@@ -139,7 +139,10 @@
             </div>
             <details class="pop" id="col-picker">
               <summary><span>+ Añadir dato</span><span class="pop-value" id="col-picker-count"></span></summary>
-              <div class="pop-panel picker-panel"><p class="muted small">Datos menos importantes que no están en la tabla. Se recuerdan en este navegador; para quitarlos, usa la × de su columna.</p><div id="col-picker-body"></div></div>
+              <div class="pop-panel picker-panel">
+                <p class="muted small">Para quitar un dato, usa la × en su columna.</p>
+                <div id="col-picker-body"></div>
+              </div>
             </details>
           </div>
           <label class="sort-mobile">Ordenar por <select id="sort-select"></select></label></div>
@@ -191,12 +194,6 @@
     </section>
 
     <section id="view-roles" class="view" hidden>
-      <div class="view-toolbar">
-        <div class="segmented" role="group" aria-label="Vista" id="role-mode-buttons">
-          <button type="button" data-mode="relative" aria-pressed="true">Relativo a la posición</button>
-          <button type="button" data-mode="real" aria-pressed="false">Valores reales por posición</button>
-        </div>
-      </div>
       <div class="card" id="lineup-card">
         <div class="card-head">
           <h2>Alineación sugerida · 4-3-3 (2) <span class="tag tag-exp">Experimental</span></h2>
@@ -224,31 +221,39 @@
         </div>
         <div id="ball-use" data-chart class="chart"></div>
       </div>
-      <div class="card table-card" id="roles-card">
+      <section class="card table-card" aria-labelledby="role-stats-title">
         <div class="card-head">
-          <h2>Rendimiento relativo a la posición <span class="tag">justo para quien rota</span></h2>
-          <div class="segmented" role="group" aria-label="Comparar contra" id="role-group-buttons">
-            <button type="button" data-group="position" aria-pressed="true">Por posición</button>
-            <button type="button" data-group="archetype" aria-pressed="false">Por arquetipo</button>
+          <h2 id="role-stats-title">Rendimiento por posición</h2>
+          <div class="segmented role-modes" role="group" aria-label="Cómo ver el rendimiento" id="role-mode-buttons">
+            <button type="button" data-mode="relative" aria-pressed="true">Comparado con el promedio</button>
+            <button type="button" data-mode="real" aria-pressed="false">Datos por posición</button>
           </div>
-          <p class="muted small">Cada jugador se compara con el <strong>promedio del club en la misma posición</strong> que jugó en cada partido: un defensa contra defensas, un delantero contra delanteros. Es la posición general que da EA (delantero, medio, defensa o arquero): no distingue, por ejemplo, un extremo de un delantero centro. <strong>100 = promedio de la posición</strong>; 120 = 20 % mejor. Si jugó varias posiciones, se pondera por los minutos en cada una. Toca una fila para ver el desglose por posición.</p>
         </div>
-        <div id="roles-chart" data-chart class="viz"></div>
-        <div class="table-wrap"><table id="roles-table" class="data"></table></div>
-      </div>
-      <div class="card table-card" id="positions-card" hidden>
-        <div class="card-head">
-          <h2>Valores reales por posición</h2>
-          <div class="segmented" role="group" aria-label="Posición" id="position-buttons">
-            <button type="button" data-pos="forward" aria-pressed="true">Delanteros</button>
-            <button type="button" data-pos="midfielder" aria-pressed="false">Mediocampistas</button>
-            <button type="button" data-pos="defender" aria-pressed="false">Defensas</button>
-            <button type="button" data-pos="goalkeeper" aria-pressed="false">Porteros</button>
+        <div id="roles-card">
+          <div class="card-head role-options">
+            <label class="field role-select">Comparar por
+              <select id="role-group-select"><option value="position">Posición</option><option value="archetype">Arquetipo</option></select>
+            </label>
+            <p class="muted small" id="role-average-note"><strong>100 = promedio del club en la misma posición.</strong> Si un jugador ocupó varias, se pondera por los minutos en cada una. Toca una fila para ver el desglose.</p>
           </div>
-          <p class="muted small">Cada jugador aparece en las posiciones que jugó, con sus números solo en esa posición (sin comparar con el promedio).</p>
+          <div id="roles-chart" data-chart class="viz"></div>
+          <div class="table-wrap"><table id="roles-table" class="data"></table></div>
         </div>
-        <div class="table-wrap"><table id="positions-table" class="data"></table></div>
-      </div>
+        <div id="positions-card" hidden>
+          <div class="card-head role-options">
+            <label class="field role-select">Posición
+              <select id="position-select">
+                <option value="forward">Delanteros</option>
+                <option value="midfielder">Mediocampistas</option>
+                <option value="defender">Defensas</option>
+                <option value="goalkeeper">Porteros</option>
+              </select>
+            </label>
+            <p class="muted small">Estadísticas de cada jugador en los partidos que disputó en la posición elegida.</p>
+          </div>
+          <div class="table-wrap"><table id="positions-table" class="data"></table></div>
+        </div>
+      </section>
       <div class="card table-card" id="rotation-card">
         <div class="card-head">
           <h2>Quién rota de posición o de arquetipo</h2>
@@ -415,7 +420,7 @@
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (las de menos del 10 % se ven al pasar el cursor).</p>
 
       <h3>Índice 100 (Por posición)</h3>
-      <p>Compara a cada uno con el <strong>promedio del club en su misma posición</strong> o arquetipo. <strong>100 = promedio</strong>; 120 = 20 % mejor; 80 = 20 % peor. Así un defensa no queda abajo por marcar pocos goles. Si alguien jugó varias posiciones, cuenta cada una según los minutos. Con el selector <em>Valores reales por posición</em> ves los números sin comparar.</p>
+      <p>Compara a cada uno con el <strong>promedio del club en su misma posición</strong> o arquetipo. <strong>100 = promedio</strong>; 120 = 20 % mejor; 80 = 20 % peor. Así un defensa no queda abajo por marcar pocos goles. Si alguien jugó varias posiciones, cuenta cada una según los minutos. Con el selector <em>Datos por posición</em> ves los números sin comparar.</p>
 
       <h3>Arquetipos</h3>
       <p>Los nombres de los arquetipos (Mago, Rematador, Jefe…) son los oficiales de EA en español. Pero EA solo dice el <strong>número</strong> del arquetipo de cada partido, y qué número es cada arquetipo lo descubrió la comunidad de jugadores. Solo dos llevan <strong>?</strong> (Reciclador y Creador): se dedujeron por estadísticas y podrían estar cruzados. Al pasar el cursor se ve el nombre en inglés.</p>

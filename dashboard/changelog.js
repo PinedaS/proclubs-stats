@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.72.3',
+    date: '2026-12-02',
+    title: 'Desplegables más claros',
+    changes: [
+      'Los desplegables tienen el mismo estilo. En «+ Añadir dato», las opciones muestran nombres breves y puedes abrir la explicación de cada dato.',
+      'En «Por posición», el selector está junto a la tabla y distingue entre comparar con el promedio del club y ver los datos de una posición.',
+    ],
+  },
+  {
     version: '0.72.2',
     date: '2026-12-02',
     title: 'Novedades solo con lo que se nota al usarlo',
