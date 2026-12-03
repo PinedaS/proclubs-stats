@@ -1196,3 +1196,14 @@ body.first-load main .view { display: none; }
 .eval-how summary { cursor: pointer; }
 .eval-flag { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); font-weight: 600; font-size: .85rem; text-decoration: none; }
 @media (max-width: 700px) { .eval-list { padding: 0 12px 10px; } }
+
+/* 0.71.0 · Reorganización */
+.tab[aria-pressed="true"] { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+.more-row td { text-align: center; padding: 12px; }
+.fold > summary { cursor: pointer; list-style: revert; }
+.fold > summary h3 { display: inline; }
+.h2h-fold > summary { cursor: pointer; }
+.h2h-fold:not([open]) { margin-bottom: 4px; }
+.eval-item > summary { cursor: pointer; display: block; }
+.eval-item > summary .eval-warn, .eval-item > summary .eval-ok { margin-left: 4px; }
+#pairs-combos, #findings-when { margin-top: 16px; }

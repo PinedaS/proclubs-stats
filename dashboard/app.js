@@ -891,7 +891,7 @@ function renderRanking() {
   }
 
   // Gráficas del ranking (se dibujan al ancho real; ocultas no tienen ancho).
-  if (state.view === 'ranking') { renderScatter(rows); renderHeatmap(rows); renderRace(rows); }
+  if (state.view === 'ranking') { renderScatter(rows); renderHeatmap(rows); }
 
   // Selector "Ordenar por" (solo celular): mismas columnas que la tabla, sin las de texto.
   const sel = $('#sort-select');
@@ -2266,7 +2266,7 @@ function renderH2h() {
   const relA = state.relative.get(A.person_id) ?? {};
   const relB = B._team ? teamRelative(people) : state.relative.get(B.person_id) ?? {};
   const score = { a: 0, b: 0, tie: 0 };
-  const groups = H2H_GROUPS.filter((g) => state.showExp || !g.exp).map((g) => {
+  const groups = H2H_GROUPS.filter((g) => state.showExp || !g.exp).map((g, gi) => {
     const rows = g.rows.filter((m) => state.showExp || !m.exp).map((m) => {
       const get = (r, rel) => {
         const v = m.value ? m.value(r) : (g.source === 'relative' ? rel : r)[m.key];
@@ -2292,7 +2292,8 @@ function renderH2h() {
           el('div', { class: 'h2h-track b', 'aria-hidden': 'true' }, el('i', { style: `width:${len(vb)}%` })),
           el('span', { class: 'h2h-val b' }, fmt(vb))));
     }).filter(Boolean);
-    return rows.length ? [el('p', { class: 'section-title' }, g.title), el('div', { class: 'h2h-group' }, rows)] : null;
+    // 0.71.0: cada grupo se pliega; el primero (rendimiento) se ve abierto.
+    return rows.length ? el('details', { class: 'h2h-fold', open: gi === 0 ? true : null }, el('summary', { class: 'section-title' }, g.title, el('span', { class: 'muted small' }, ` · ${rows.length} datos`)), el('div', { class: 'h2h-group' }, rows)) : null;
   }).flat().filter(Boolean);
 
   const roles = (rel) => (rel.roles ?? '').split(', ').filter(Boolean);
@@ -2549,6 +2550,7 @@ function renderPairs() {
   const roster = matchRoster(state.timeline);
   const all = [...roster.values()];
   const people = state.ranking.filter((r) => r.matches >= 1).sort((a, b) => b.matches - a.matches);
+  $('#pairs-combos')?.replaceChildren(findCombos()); // 0.71.0: antes en Hallazgos
 
   // 1. Con y sin cada jugador
   const impact = people.map((p) => {
@@ -2692,6 +2694,18 @@ const partialBadge = (cov) => (cov?.partial
   ? el('span', { class: 'badge partial', title: `Dato parcial: existe en ${cov.have} de ${cov.total} partidos, porque se empezó a guardar después. Los promedios usan solo los partidos con dato.` }, 'Parcial')
   : null);
 
+const MATCHES_PAGE = 20;
+/** Fila "Ver más" de Partidos: muestra los siguientes MATCHES_PAGE partidos ocultos. */
+function moreMatchesRow(body, cols) {
+  const left = () => [...body.querySelectorAll(':scope > tr.clickable[hidden]')];
+  if (!left().length) return null;
+  const row = el('tr', { class: 'more-row' }, el('td', { colspan: String(cols) }, el('button', { type: 'button', class: 'link-btn', onclick: () => {
+    left().slice(0, MATCHES_PAGE).forEach((r) => { r.hidden = false; });
+    const n = left().length;
+    if (n) row.querySelector('button').textContent = `Ver ${Math.min(n, MATCHES_PAGE)} más (quedan ${n})`; else row.remove();
+  } }, `Ver ${Math.min(left().length, MATCHES_PAGE)} más (quedan ${left().length})`)));
+  return row;
+}
 async function renderMatches(filters, requestId) {
   const [matches, flags] = filters.types.length
     ? await Promise.all([api.getMatches(filters), api.getMatchFlags(filters)])
@@ -2745,9 +2759,11 @@ async function renderMatches(filters, requestId) {
   const cols = ['Fecha', 'Tipo', 'Rival', covSkill.show && ['Nivel rival', covSkill], covOppDiv.show && ['Div. rival', covOppDiv], covDiv.show && ['Div.', covDiv], 'Jug.', 'Marcador', 'Res.'].filter(Boolean);
   const body = el('tbody');
   if (!shown.length) body.append(emptyRow(cols.length, 'Sin partidos para estos filtros.'));
+  // 0.71.0: se ven los últimos MATCHES_PAGE; el resto con "Ver más".
+  let idx = 0;
   for (const m of shown) {
     const f = flags.get(m.match_id);
-    const row = el('tr', { class: 'clickable', 'aria-expanded': 'false' },
+    const row = el('tr', { class: 'clickable', 'aria-expanded': 'false', hidden: idx++ >= MATCHES_PAGE ? true : null },
       // Fecha en dos líneas (día y hora); en el celular también lleva el tipo, porque esa columna se oculta.
       el('td', { class: 'left date-cell' },
         el('span', {}, new Date(m.played_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })),
@@ -2768,6 +2784,7 @@ async function renderMatches(filters, requestId) {
   }
   // En el celular se ocultan las columnas secundarias (m-hide): quedan fecha, rival, marcador y resultado.
   const mobileHidden = new Set(['Tipo', 'Nivel rival', 'Div. rival', 'Div.', 'Jug.', 'Res.']);
+  { const more = moreMatchesRow(body, cols.length); if (more) body.append(more); }
   $('#matches-table').replaceChildren(el('thead', {}, el('tr', {}, cols.map((h, i) => (Array.isArray(h)
     ? el('th', { scope: 'col', class: mobileHidden.has(h[0]) ? 'm-hide' : null }, h[0], partialBadge(h[1]))
     : el('th', { scope: 'col', class: [i < 3 ? 'left' : '', mobileHidden.has(h) ? 'm-hide' : ''].join(' ').trim() || null }, h))))), body);
@@ -3160,10 +3177,8 @@ function renderClub() {
   renderGoalsPerMatch($('#club-goals'), games);
   renderDivisionPath($('#club-division'), games, state.timeline);
   renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
-  renderUsVsThem($('#club-vs'));
-  renderMatchKey($('#club-key'));
-  renderWhereHurt($('#club-hurt'));
-  renderTeamImprove($('#club-improve'), games, state.timeline);
+  // 0.71.0: la tabla semanal (antes en Hallazgos) va junto a la gráfica semanal.
+  $('#club-trends')?.replaceChildren(findTrends());
   // "Temporada actual" es lo último que dice EA, no depende del período.
   const last = (state.clubSnaps ?? []).at(-1);
   $('#club-season-card').replaceChildren(last
@@ -3285,45 +3300,6 @@ const KEY_METRICS = [
 ];
 const KEY_MIN = 5; // partidos mínimos de cada lado (se lo ganamos / nos lo ganan)
 
-function renderMatchKey(box) {
-  if (!box) return;
-  const msg = (t) => box.replaceChildren(el('p', { class: 'muted small chart-empty' }, t));
-  if (!state.oppPlayers?.length) { msg('No se pudieron leer los datos de los rivales con estos filtros.'); return; }
-  const games = rivalGames();
-  const side = (rows, m) => {
-    const ok = rows.filter((t) => t.position !== 'goalkeeper' && (m.ok ? m.ok(t) : true));
-    if (!ok.length) return null;
-    const num = ok.reduce((a, t) => a + m.num(t), 0);
-    const den = m.kind === 'p90' ? ok.reduce((a, t) => a + Number(t.seconds_played), 0) / 5400 : ok.reduce((a, t) => a + m.den(t), 0);
-    return den > 0 ? num / den : null;
-  };
-  const items = [];
-  for (const m of KEY_METRICS) {
-    const won = [], lost = [];
-    for (const g of games) {
-      const a = side(g.us, m), b = side(g.them, m);
-      if (a == null || b == null || a === b) continue;
-      ((m.low ? a < b : a > b) ? won : lost).push(POINTS_OF[g.outcome] ?? 0);
-    }
-    if (won.length < KEY_MIN || lost.length < KEY_MIN) continue;
-    const avg = (l) => l.reduce((x, y) => x + y, 0) / l.length;
-    items.push({ m, pw: avg(won), pl: avg(lost), nw: won.length, nl: lost.length });
-  }
-  if (!items.length) { msg(`Hacen falta más partidos: cada dato necesita ${KEY_MIN}+ partidos en que se lo ganamos al rival y ${KEY_MIN}+ en que nos lo ganó.`); return; }
-  items.sort((x, y) => (y.pw - y.pl) - (x.pw - x.pl));
-  const chart = divergingBars(items.map((x) => {
-    const d = x.pw - x.pl;
-    return {
-      label: x.m.label,
-      value: Math.max(-1, Math.min(1, d / 2)),
-      text: `${d >= 0 ? '+' : '−'}${fmtNum(Math.abs(d), 2)} pts`,
-      sub: `${fmtNum(x.pw, 2)} pts si se lo ganamos (${x.nw}) · ${fmtNum(x.pl, 2)} si nos lo ganan (${x.nl})${x.m.low ? ' · aquí ganar es tener menos' : ''}`,
-      title: `${x.m.label}: cuando tuvimos ${x.m.low ? 'menos' : 'más'} que el rival (por humano${x.m.kind === 'p90' ? ' y por 90 min' : ''}), sumamos ${fmtNum(x.pw, 2)} puntos por partido en ${x.nw} partidos; cuando lo tuvo mejor el rival, ${fmtNum(x.pl, 2)} en ${x.nl}.${x.m.label.includes('*') ? ' Dato experimental.' : ''}`,
-    };
-  }), ['Ganárselo va con menos puntos', 'Ganárselo va con más puntos']);
-  box.replaceChildren(chart, el('p', { class: 'muted small' },
-    `${games.length} partidos sin abandonar. Arriba, lo que más se relaciona con sumar puntos. Cada partido cuenta para un lado según quién tuvo mejor ese dato, por jugador humano (así no pesa cuántos humanos tenía cada uno). Son relaciones, no causas: por ejemplo, el que va ganando también puede tirar más. * = experimental.`));
-}
 
 /**
  * v2.48 (pedido del usuario, 2026-11-29): "Por dónde nos hacen daño". Goles recibidos de
@@ -4407,42 +4383,6 @@ function renderHeatmap(rows) {
     el('p', { class: 'muted small heat-legend' }, 'Puesto en el equipo: ', el('span', { class: 'heat-sw', style: '--heat:15%' }), ' último ', el('span', { class: 'heat-sw', style: '--heat:57%' }), ' medio ', el('span', { class: 'heat-sw', style: '--heat:100%' }), ' primero. En los datos donde menos es mejor, el primero es quien tiene menos. Usa los mismos datos que la tabla ("Datos" y "+ Añadir dato").'));
 }
 
-/** 3. Carrera: calificación media acumulada partido a partido, una línea por jugador. */
-function renderRace(rows) {
-  const box = $('#rk-race');
-  const series = rows.filter((r) => r.matches >= state.minMatches).map((r) => {
-    const v = state.trend.get(r.person_id) ?? [];
-    let sum = 0;
-    return { r, pts: v.map((x, i) => (sum += x) / (i + 1)) };
-  }).filter((s) => s.pts.length >= 2);
-  if (!series.length) { box.replaceChildren(el('p', { class: 'muted small' }, 'Hacen falta jugadores con al menos 2 partidos.')); return; }
-  const W = widthOf(box), H = 260, L = 34, T = 12, B = 30;
-  const narrow = W < 520, R = narrow ? 96 : 130; // 0.64.1: margen para los nombres
-  const maxN = Math.max(...series.map((s) => s.pts.length));
-  const [y0, y1] = niceRange(series.flatMap((s) => s.pts), 0.15);
-  const sx = (i) => L + (maxN === 1 ? 0 : (i / (maxN - 1)) * (W - L - R)), sy = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': 'Calificación media acumulada de cada jugador, partido a partido' });
-  for (let i = 0; i <= 4; i++) { const v = y0 + ((y1 - y0) * i) / 4; s.append(svg('line', { x1: L, x2: W - R, y1: sy(v), y2: sy(v), class: 'grid-line' }), svgText(L - 6, sy(v) + 4, fmtNum(v, 1), { class: 'axis', 'text-anchor': 'end' })); }
-  s.append(svgText(L, H - 8, 'Partido 1', { class: 'axis' }), svgText(W - R, H - 8, `Partido ${maxN}`, { class: 'axis', 'text-anchor': 'end' }));
-  // Etiquetas al final de cada línea, separadas para que no se pisen.
-  const ends = series.map((x) => ({ x, y: sy(x.pts.at(-1)) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  for (const { x: se, y: ly } of ends) {
-    const color = personColor(se.r.person_id);
-    const g = svg('g', { class: 'race-line', tabindex: '0' });
-    g.append(svg('polyline', { points: se.pts.map((v, i) => `${sx(i)},${sy(v)}`).join(' '), style: `stroke:${color}` }));
-    g.append(svg('circle', { cx: sx(se.pts.length - 1), cy: sy(se.pts.at(-1)), r: 4, style: `fill:${color}` }));
-    // 0.64.1: el nombre va en el margen derecho, con una guía desde el final de su línea.
-    const ex = sx(se.pts.length - 1), ey = sy(se.pts.at(-1)), lx = W - R + 10;
-    if (lx - ex > 12 || Math.abs(ly - ey) > 2) g.append(svg('polyline', { points: `${ex + 5},${ey} ${lx - 4},${ly}`, class: 'race-guide', style: `stroke:${color}` }));
-    const name = narrow && se.r.person_name.length > 10 ? `${se.r.person_name.slice(0, 9)}…` : se.r.person_name;
-    g.append(svgText(lx, ly + 4, `${name} ${fmtNum(se.pts.at(-1), 2)}`, { class: 'dot-label' }));
-    svgTitle(g, `${se.r.person_name}: ${se.pts.map((v) => fmtNum(v, 2)).join(' → ')}`);
-    g.addEventListener('click', () => openPerson(se.r.person_id));
-    s.append(g);
-  }
-  box.replaceChildren(s, el('p', { class: 'muted small' }, 'Cada punto es su calificación media hasta ese partido (el eje cuenta sus partidos, no fechas). Al principio la línea salta mucho; con más partidos se estabiliza.'));
-}
 
 /** 4. Por posición: cada índice como un punto por jugador alrededor de la línea 100. */
 function renderRoleDots(rows) {
@@ -5533,6 +5473,8 @@ async function refreshData() {
 function setView(view) {
   state.view = view;
   for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  // 0.71.0: en el celular la franja de pestañas se desliza; la activa queda a la vista.
+  document.querySelector(`.tab[data-view="${view}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   if (view !== 'h2h') {
     // Los parámetros a/b solo tienen sentido en Cara a cara.
     const url = new URL(location.href);
@@ -5848,7 +5790,13 @@ function renderFindings() {
   const box = $('#findings');
   if (!box) return;
   // 0.70.0: "Para la fórmula" se movió a Mejor jugador → Valores en evaluación.
-  box.replaceChildren(...[findDecide(), findWhenMore(), findCombos(), findTrends()].filter(Boolean));
+  // 0.71.0: duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
+  box.replaceChildren(findDecide());
+  const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
+  renderUsVsThem($('#club-vs'));
+  renderWhereHurt($('#club-hurt'));
+  renderTeamImprove($('#club-improve'), games, state.timeline);
+  $('#findings-when')?.replaceChildren(...[findWhenMore()].filter(Boolean));
 }
 
 /** 1. Qué decide nuestros partidos. */
@@ -5954,12 +5902,11 @@ function findTrends() {
     { label: 'Nivel medio del rival', dg: 0, good: null, f: (gs) => { const s = gs.filter((g) => Number.isFinite(g.sk)); return s.reduce((a, g) => a + g.sk, 0) / s.length; } },
   ];
   const lbl = (k) => { const d = new Date(k + 'T00:00:00Z'), e = new Date(d); e.setUTCDate(e.getUTCDate() + 6); const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']; return d.getUTCMonth() === e.getUTCMonth() ? `${d.getUTCDate()}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}` : `${d.getUTCDate()} ${MES[d.getUTCMonth()]}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}`; };
-  return fcard('Cómo está cambiando el equipo', 'Semana a semana (de lunes a domingo), partidos completos. Que dos cosas cambien al mismo tiempo no prueba que una cause la otra.',
-    el('div', { class: 'table-wrap' }, el('table', { class: 'data wrap-head' },
+  return el('div', { class: 'table-wrap' }, el('table', { class: 'data wrap-head' },
       el('thead', {}, el('tr', {}, el('th', { scope: 'col', class: 'left' }, 'Dato'), weeks.map(([k, gs]) => el('th', { scope: 'col' }, lbl(k), el('br'), el('span', { class: 'muted small' }, `${gs.length} PJ`))), el('th', { scope: 'col' }, 'Tendencia'))),
       el('tbody', {}, M.map((m) => { const v = weeks.map(([, gs]) => m.f(gs)); const d = v.at(-1) - v[0]; const good = m.good == null ? null : m.good === 'high' ? d > 0 : d < 0;
         return el('tr', {}, el('td', { class: 'left' }, m.label), v.map((x) => el('td', {}, Number.isFinite(x) ? `${fmtNum(x, m.dg)}${m.unit ?? ''}` : '—')),
-          el('td', { class: good == null ? 'muted' : good ? 'rot-good' : 'rot-bad' }, v.length < 2 ? '—' : `${d >= 0 ? '▲' : '▼'} ${good == null ? '' : good ? 'mejor' : 'peor'}`)); })))));
+          el('td', { class: good == null ? 'muted' : good ? 'rot-good' : 'rot-bad' }, v.length < 2 ? '—' : `${d >= 0 ? '▲' : '▼'} ${good == null ? '' : good ? 'mejor' : 'peor'}`)); }))));
 }
 
 /** 5. Para la fórmula: qué tanto se relaciona cada dato con ganar (cada uno contra sí mismo). */
@@ -6092,9 +6039,9 @@ function renderBestEval() {
     el('div', { class: 'card' },
       el('div', { class: 'card-head' }, el('h2', {}, 'Valores en evaluación'),
         el('p', { class: 'muted small' }, 'Lo que se revisa en cada revisión periódica, con su sustento en vivo. Si los datos ya piden un cambio, aparece una alerta. Nada cambia sin aprobación.')),
-      el('div', { class: 'eval-list' }, items.map((i) => el('div', { class: `eval-item${i.alert ? ' eval-alert' : ''}` },
-        el('div', { class: 'eval-head' }, el('strong', {}, i.title), el('span', { class: 'muted small' }, ` · hoy: ${i.current}`)),
-        i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : el('p', { class: 'eval-ok muted small' }, '✓ Los datos no piden cambios por ahora.'),
+      el('div', { class: 'eval-list' }, items.map((i) => el('details', { class: `eval-item${i.alert ? ' eval-alert' : ''}`, open: i.alert ? true : null },
+        el('summary', { class: 'eval-head' }, el('strong', {}, i.title), ' ', i.alert ? el('span', { class: 'eval-warn' }, '⚠ revisar') : el('span', { class: 'eval-ok muted small' }, '✓ sin cambios'), el('div', { class: 'muted small' }, `Hoy: ${i.current}`)),
+        i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : null,
         el('ul', { class: 'eval-ev small' }, i.evidence.map((e) => el('li', { class: e.fit?.clear ? null : 'muted' }, `${e.label}: `, el('strong', {}, fitText(e)), e.fit?.clear ? el('span', { class: 'badge find-clear' }, 'claro') : null)))))),
       el('details', { class: 'small muted eval-how' }, el('summary', {}, '¿Cómo se calcula?'),
         el('p', {}, 'Cada jugador comparado consigo mismo (o el equipo partido a partido), contra rivales de nivel parecido y con los mismos humanos. "Claro" = el efecto pasa de dos veces su margen de error. Son relaciones, no causas. * = experimental.'))),

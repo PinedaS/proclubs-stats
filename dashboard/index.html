@@ -155,10 +155,6 @@
         <div class="card-head"><h2>Mapa de calor</h2><p class="muted small">En qué destaca cada uno: cada casilla se colorea según su puesto en el equipo en ese dato.</p></div>
         <div id="rk-heat" data-chart class="viz"></div>
       </div>
-      <div class="card chart-card">
-        <div class="card-head"><h2>Carrera por el mejor</h2><p class="muted small">Calificación media acumulada de cada jugador, partido a partido: quién sube y quién se estanca.</p></div>
-        <div id="rk-race" data-chart class="viz"></div>
-      </div>
     </section>
 
     <section id="view-best" class="view" hidden>
@@ -204,8 +200,8 @@
       <div class="card" id="lineup-card">
         <div class="card-head">
           <h2>Alineación sugerida · 4-3-3 (2) <span class="tag tag-exp">Experimental</span></h2>
-          <p class="exp-note small"><strong>Sección experimental.</strong> EA no da la formación ni el puesto exacto: el puesto se deduce de los datos, y varios de ellos son experimentales (*). Úsala como una idea para probar, no como una regla.</p>
-          <p class="muted small">Dónde poner a cada humano según todos los partidos capturados con los filtros actuales, su rendimiento y cómo le ha ido al equipo con él en cada posición. Cambia con cada partido nuevo. Elige quiénes juegan; los puestos vacíos los cubre la IA.</p>
+          <p class="muted small">Dónde poner a cada humano según su rendimiento y cómo le va al equipo con él en cada posición. Elige quiénes juegan; la IA cubre el resto. Es una idea para probar, no una regla.</p>
+          <details class="small muted fold"><summary>¿Cómo se calcula?</summary><p>EA no da la formación ni el puesto exacto: el puesto se deduce de los datos (varios experimentales*). Se usan todos los partidos con los filtros de arriba y cambia con cada partido nuevo.</p></details>
         </div>
         <div id="lineup"></div>
       </div>
@@ -256,14 +252,14 @@
       <div class="card table-card" id="rotation-card">
         <div class="card-head">
           <h2>Quién rota de posición o de arquetipo</h2>
-          <p class="muted small">Cuántos partidos jugó cada uno fuera de su posición principal (la de más minutos) y si en esos partidos un compañero estaba ocupando la suya, o sea, si se movió para acomodar al equipo; y cuántos jugó en su posición principal con otro arquetipo que el habitual ahí. Rotar no es bueno ni malo. Si al rotar la calificación de EA baja (cuánto, abajo, en "Qué cambia al rotar"), la fórmula del mejor jugador descuenta esa baja para no castigar a quien rota. Con los filtros de arriba; partidos de 30+ minutos sin abandonos.</p>
+          <p class="muted small">Partidos fuera de su posición principal (y si un compañero ocupaba la suya) y con otro arquetipo. Rotar no es bueno ni malo: la fórmula descuenta lo que baja la calificación al rotar.</p>
         </div>
         <div class="table-wrap"><table id="rotation-table" class="data wrap-head"></table></div>
-        <div class="card-head rotation-effects-head">
-          <h3>Qué cambia al rotar</h3>
-          <p class="muted small">Lo bueno y lo malo de jugar fuera de la posición principal o con otro arquetipo, calculado en vivo con los partidos del club y los filtros de arriba, para todo el equipo o para un jugador, y qué hace con eso la fórmula del mejor jugador.</p>
+        <details class="card-head rotation-effects-head fold">
+          <summary><h3>Qué cambia al rotar</h3></summary>
+          <p class="muted small">Lo bueno y lo malo de rotar, dato por dato, en vivo, y qué hace con eso la fórmula.</p>
           <div id="rotation-effects"></div>
-        </div>
+        </details>
       </div>
     </section>
 
@@ -325,6 +321,7 @@
           <div><p class="section-title" id="pairs-without-title">Sin él</p><div class="table-wrap"><table id="pairs-without" class="data"></table></div></div>
         </div>
       </div>
+      <div id="pairs-combos" class="find-grid"></div>
     </section>
 
     <section id="view-matches" class="view" hidden>
@@ -367,8 +364,12 @@
     </section>
 
     <section id="view-findings" class="view" hidden>
-      <div class="card"><div class="card-head"><h2>Hallazgos <span class="tag tag-exp">Experimental</span></h2><p class="muted small">Lo que dicen nuestros partidos sobre qué nos hace ganar, como equipo y por jugador. Todo se calcula en vivo con los filtros de arriba y cambia con cada partido. Son relaciones, no causas. También sirve para revisar la fórmula del mejor jugador.</p></div></div>
+      <div class="card"><div class="card-head"><h2>Hallazgos <span class="tag tag-exp">Experimental</span></h2><p class="muted small">Qué nos hace ganar, como equipo y por jugador. En vivo con los filtros de arriba; son relaciones, no causas.</p></div></div>
       <div id="findings" class="find-grid"></div>
+      <div class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Nuestros humanos frente a los rivales, dato por dato, por jugador y por 90 minutos.</p></div><div id="club-vs"></div></div>
+      <div class="card"><div class="card-head"><h2>Por dónde nos hacen daño <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde nos tiran, en victorias y derrotas.</p></div><div id="club-hurt"></div></div>
+      <div class="card"><div class="card-head"><h2>Para mejorar como equipo</h2><p class="muted small">Qué cambia entre victorias y derrotas, y en qué situaciones nos va mejor y peor.</p></div><div id="club-improve"></div></div>
+      <div id="findings-when" class="find-grid"></div>
     </section>
     <section id="view-club" class="view" hidden>
       <div class="grid-2">
@@ -379,15 +380,11 @@
         <div class="card chart-card"><div class="card-head"><h2>Resultados por semana</h2><p class="muted small">Victorias, empates y derrotas de cada semana (lunes a domingo), con los filtros actuales.</p></div><div id="club-results" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Goles por partido</h2><p class="muted small">A favor y en contra en los últimos 20 partidos. Los abandonados se ven atenuados.</p></div><div id="club-goals" data-chart class="chart"></div></div>
       </div>
-      <div class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Nuestros humanos frente a los humanos rivales en los mismos partidos, dato por dato, por jugador y por 90 minutos (así no pesa que cada lado tenga distinto número de humanos). Solo humanos: EA no da datos de la IA. Sin partidos abandonados. De los rivales solo se usan números, sin nombres.</p></div><div id="club-vs"></div></div>
-      <div class="card"><div class="card-head"><h2>La clave del partido <span class="tag tag-exp">experimental*</span></h2><p class="muted small">En cada partido, ¿quién tuvo mejor cada dato, nosotros o el rival? Puntos por partido cuando se lo ganamos frente a cuando nos lo ganó. Arriba, lo que más se relaciona con sumar puntos: en lo que conviene enfocarse.</p></div><div id="club-key"></div></div>
-      <div class="card"><div class="card-head"><h2>Por dónde nos hacen daño <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca (humanos o IA, y de qué posición) y desde dónde nos tiran, en todos los partidos, en las victorias y en las derrotas. Sin partidos abandonados.</p></div><div id="club-hurt"></div></div>
-      <div class="card"><div class="card-head"><h2>Para mejorar como equipo</h2><p class="muted small">Qué cambia entre las victorias y las derrotas, y en qué situaciones nos va mejor y peor, con los filtros actuales. Son relaciones, no causas: por ejemplo, perder más balones en las derrotas puede ser consecuencia de ir perdiendo. Con pocos partidos, las diferencias pueden ser casualidad.</p></div><div id="club-improve"></div></div>
       <div class="grid-2">
         <div class="card chart-card"><div class="card-head"><h2>División partido a partido</h2><p class="muted small">En qué división se jugó cada partido de la temporada (arriba, la más alta). El punto lleva el color del resultado. EA no da un puesto en una tabla general, sino la división y los puntos.</p></div><div id="club-division" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>El equipo según los humanos rivales</h2><p class="muted small">Puntos por partido (victoria 3, empate 1) según cuántos humanos tenía el rival, con los goles a favor y en contra. Con pocos partidos en un grupo, la diferencia puede ser casualidad.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
       </div>
-      <div class="card chart-card"><div class="card-head"><h2>Evolución semanal del equipo</h2><p class="muted small">Calificación media de todos los jugadores, semana a semana (lunes a domingo), con los filtros actuales.</p></div><div id="club-weekly" data-chart class="chart"></div></div>
+      <div class="card chart-card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Semana a semana (lunes a domingo): calificación media y los datos clave.</p></div><div id="club-weekly" data-chart class="chart"></div><div id="club-trends"></div></div>
     </section>
 
     <section id="person-detail" class="detail card" hidden aria-live="polite"></section>
@@ -413,7 +410,7 @@
 
       <h3>Ranking</h3>
       <p>Totales y promedios de cada jugador. Toca un encabezado para ordenar y un jugador para ver su detalle. Con los botones <strong>Datos</strong> eliges qué datos importantes ver: <strong>Totales</strong> (goles, entradas…), <strong>Proporciones</strong> (por 90 minutos y porcentajes, que no favorecen a quien jugó más), <strong>Oficiales</strong> (los que publica EA) y <strong>Experimentales</strong> (marcados con <strong>*</strong>, ver abajo). Con <strong>+ Añadir dato</strong> sumas a la tabla otros datos menos importantes; se quitan con la <strong>×</strong> de su columna. Todo se recuerda en este navegador.</p>
-      <p><strong>Gráficas del ranking:</strong> "Dos datos a la vez" cruza los dos datos que elijas (las líneas punteadas son la mediana del equipo); el "Mapa de calor" colorea cada dato según el puesto en el equipo (más intenso = mejor); "Carrera por el mejor" muestra la calificación media acumulada partido a partido. Cada jugador tiene siempre el mismo color, con su nombre al lado.</p>
+      <p><strong>Gráficas del ranking:</strong> "Dos datos a la vez" cruza los dos datos que elijas (las líneas punteadas son la mediana del equipo); el "Mapa de calor" colorea cada dato según el puesto en el equipo (más intenso = mejor); Cada jugador tiene siempre el mismo color, con su nombre al lado.</p>
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (las de menos del 10 % se ven al pasar el cursor).</p>
 
       <h3>Índice 100 (Por posición)</h3>
