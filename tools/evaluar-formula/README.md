@@ -25,6 +25,14 @@ Qué mide (cada jugador contra sí mismo, con efecto fijo por persona; ± es el 
 - ¿Amarrar el balón perjudica al equipo?, por jugador.
 - "Defensa invisible" de cada medio.
 
+### Alineación sugerida y humanos rivales
+
+Con la misma captura pública, ejecuta `node tools/evaluar-formula/alineacion.mjs /tmp/ev`. La revisión no hace lecturas adicionales de Supabase. La vista rival omite la identidad y el identificador de partido. Se une por club observado, fecha con hora y tipo de partido cuando esa combinación identifica un solo partido. Se comparan lados en los mismos partidos sin abandono y actuaciones de 45+ minutos; para cada tasa se requieren cinco intentos por lado. El margen se mide desde la perspectiva de cada lado. Se agrupa partido × posición × lado para evitar contar varias veces el mismo marcador. Se controla el nivel rival y los humanos en ambos lados, con efecto fijo de club observado por tipo de partido.
+
+Primero compara cobertura de campos, minutos, denominadores y distribución de las métricas. La vista rival no trae, por ejemplo, centros, ubicación ni goles al primer toque. Tampoco permite aislar cambios dentro de una misma persona, reconstruir un puesto exacto ni controlar la fuerza de ambos equipos con el mismo criterio. Rival y club comparten partido y marcador. Una coincidencia de signos sugiere una hipótesis para comprobar en partidos nuevos. Las pendientes, errores típicos, cortes temporales y correlaciones se muestran como exploración. Revisa estado del partido, causalidad inversa y métricas redundantes. Conserva por separado los parámetros del modelo, los resultados de cada captura y las hipótesis abiertas. Los resultados rivales quedan fuera de los pesos de producción.
+
+Para las pérdidas por toque aproximado de la alineación, compara la cobertura de pases intentados, conducciones y pérdidas por línea en ambos lados. Separa estilos según la proporción de conducciones sobre la exposición estimada y comprueba si la diferencia persiste dentro de la línea. Las cifras son descripciones de los partidos observados; la vista no permite reconstruir los toques reales. `npm run test:dashboard` comprueba el emparejamiento de rivales, el mínimo de exposición y el aislamiento respecto a los pesos de producción con una captura sintética.
+
 ## 2. Simular con la fórmula real
 
 Copia del dashboard con la fórmula expuesta en la consola del navegador (no toca el repo):

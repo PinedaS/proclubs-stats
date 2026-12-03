@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.74.0',
+    date: '2026-12-03',
+    title: 'Alineación sugerida con volumen y eficacia',
+    changes: [
+      'Al sugerir cada puesto, se tienen en cuenta el acierto, las pérdidas por toque y la ubicación, además de cuánto participa cada jugador.',
+      'Las fichas explican qué destaca en cada puesto y qué puede mejorar. Los pesos se ajustan si los partidos del filtro ofrecen evidencia consistente.',
+    ],
+  },
+  {
     version: '0.73.3',
     date: '2026-12-03',
     internal: true,

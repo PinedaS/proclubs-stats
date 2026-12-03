@@ -40,6 +40,7 @@ for (const c of clubs) {
 ## Qué revisar
 
 - Cada criterio y cada dato: ¿se relaciona con ganar? ¿repite lo que ya mide otro? ¿es estable? ¿conviene agregar, quitar o cambiar su peso?
+- Alineación sugerida: ejecutar \`node tools/evaluar-formula/alineacion.mjs <carpeta>\` con la misma captura. Revisar comparabilidad y estabilidad de humanos propios y rivales por posición según la guía, sin incorporar los resultados rivales a los pesos de producción.
 - Pocas personas de referencia (aplicado en la 0.58.0): ¿sigue haciendo falta?
 
 ## Decisiones pendientes del dueño (volver a medir y proponer)
