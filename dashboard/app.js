@@ -2497,7 +2497,7 @@ function renderBallUse(box) {
   const explain = el(
     'p',
     { class: 'ball-explain small' },
-    el('strong', {}, `${Y.label.replace('*', '')} `),
+    el('strong', {}, `${Y.label.replaceAll('*', '')} `),
     `${Y.what} `,
     el('strong', {}, Y.up),
     top ? ` Por ejemplo, ${top.name}${top.label !== top.name ? ` (de ${BALL_POS[top.position] ?? 'jugador'})` : ''} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top))}.` : '',
@@ -2538,7 +2538,7 @@ function renderBallUse(box) {
     height: H,
     class: 'pchart-svg ball-svg',
     role: 'img',
-    'aria-label': `Cada jugador según su retención (horizontal) y ${Y.label.replace('*', '')} (vertical; arriba = mejor)`,
+    'aria-label': `Cada jugador según su retención (horizontal) y ${Y.label.replaceAll('*', '')} (vertical; arriba = mejor)`,
   });
   // Cuadrantes y su nombre.
   s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
