@@ -12,6 +12,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.71.2',
+    date: '2026-12-02',
+    title: 'Valores en evaluación: pase',
+    changes: [
+      'Mejor jugador → Valores en evaluación: tema nuevo "Pase: avanzar o acumular", con el efecto en vivo de cada tipo de pase en los puntos y en los goles a favor. No cambia la fórmula.',
+    ],
+  },
+  {
     version: '0.71.1',
     date: '2026-12-02',
     title: 'MVP sobre los partidos del club',
