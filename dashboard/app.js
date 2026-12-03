@@ -1,7 +1,10 @@
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import * as api from './api.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
 
 const TYPE_LABEL = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
@@ -125,6 +128,7 @@ const fmtPct = (v, d = 1) => (v == null ? '—' : `${fmtNum(v, d)} %`);
 const fmtSigned = (v) => (v == null ? '—' : v > 0 ? `+${fmtNum(v)}` : fmtNum(v));
 
 function fmtDate(iso, withTime = true) {
+  /** @type {Intl.DateTimeFormatOptions} */
   const opts = withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' };
   return new Date(iso).toLocaleString('es-CO', opts);
 }
@@ -287,7 +291,7 @@ function readFilters() {
 }
 
 function readBaseFilters() {
-  const types = [...document.querySelectorAll('input[name="type"]:checked')].map((i) => i.value);
+  const types = [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]:checked'))].map((i) => i.value);
   const day = (value, addDays = 0) => {
     if (!value) return null;
     const d = new Date(`${value}T00:00:00`); // medianoche local
@@ -531,6 +535,7 @@ function streakText(recent) {
  * Los títulos están en lenguaje simple: sin códigos de EA (pedido del usuario).
  */
 const EXP_NOTE = 'Experimental: dato que EA no documenta; es una aproximación';
+/** @type {Array<Record<string, any>>} */
 const RANKING_COLUMNS = [
   { key: 'person_name', label: 'Jugador', text: true, kind: 'base', render: (r) => playerCell(r.person_name, r.platforms ? r.platforms.split(', ').map(platformLabel).join(' · ') : null) },
   {
@@ -1072,12 +1077,12 @@ function positionShares(personId, fallback, compact = false) {
 /** Botones "Datos": totales, proporciones, oficiales y experimentales. */
 function bindDataKinds() {
   const sync = () => {
-    for (const b of document.querySelectorAll('#data-kinds [data-kind]')) {
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#data-kinds [data-kind]'))) {
       const k = b.dataset.kind;
       b.setAttribute('aria-pressed', String(k === 'exp' ? state.showExp : state.colKinds[k]));
     }
   };
-  for (const b of document.querySelectorAll('#data-kinds [data-kind]')) {
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#data-kinds [data-kind]'))) {
     b.addEventListener('click', () => {
       const k = b.dataset.kind;
       if (k === 'exp') {
@@ -1323,7 +1328,7 @@ function renderRanking() {
             el(
               'div',
               { class: 'rank-card-stats' },
-              cardKeys.map(([k, label, d]) => el('div', { class: k === state.sort.key ? 'sorted' : null }, el('div', { class: 'v' }, fmtNum(r[k], d)), el('div', { class: 'l' }, label))),
+              cardKeys.map(([k, label, d]) => el('div', { class: k === state.sort.key ? 'sorted' : null }, el('div', { class: 'v' }, fmtNum(r[k], Number(d))), el('div', { class: 'l' }, label))),
               extra
                 ? el('div', { class: 'sorted' }, el('div', { class: 'v' }, extra.render ? extra.render(r) : fmtNum(r[extra.key], extra.digits ?? 0)), el('div', { class: 'l' }, extra.label))
                 : null,
@@ -1532,7 +1537,7 @@ async function renderRoles(filters, requestId) {
   if (requestId !== state.requestId) return;
   const cols = ROLE_COLUMNS.filter((c) => state.showExp || !c.exp);
   const { key, dir } = state.roleSort;
-  const list = rows.filter((r) => r.matches >= state.minMatches).sort((a, b) => (a[key] == null) - (b[key] == null) || (Number(a[key]) - Number(b[key])) * dir);
+  const list = rows.filter((r) => r.matches >= state.minMatches).sort((a, b) => Number(a[key] == null) - Number(b[key] == null) || (Number(a[key]) - Number(b[key])) * dir);
   const byPerson = new Map();
   for (const d of detail) {
     if (!byPerson.has(d.person_id)) byPerson.set(d.person_id, []);
@@ -1715,7 +1720,7 @@ const rotationTrustText = (people) =>
     : `al ${fmtNum(100 * rotationTrust(people), 0)} %, porque rotan ${people} personas con 3+ partidos (personas ÷ (personas + 1))`;
 function rotationRatingCost(timeline, kind = 'position') {
   const res = rotationEffectsLive(null, timeline, true, kind);
-  const r = res.rows?.[0];
+  const r = /** @type {any} */ (res.rows?.[0]);
   const people = rotationPeople(timeline, kind),
     trust = rotationTrust(people);
   if (!r || r.b == null) return { factor: 1, off: res.off, n: res.n, b: null, se: null, pct: null, people, trust };
@@ -2241,8 +2246,11 @@ const ballDanger = (t) =>
  * (sin identificar, migración 026): "un jugador de nuestro nivel", porque el juego nos empareja
  * por nivel. 'team' = solo los compañeros de club (como hasta la v2.44).
  */
-function ballUseData(timeline, rivals = [], ref = 'all') {
-  const valid = (t) => Number(t.seconds_played) >= 2700 && t.carries_exp != null && ['forward', 'midfielder'].includes(t.position);
+function ballUseData(timeline, rivals = [], ref = 'all', by = 'position') {
+  // 0.72.0 (pedido del usuario): agrupar por arquetipo en vez de posición. Los rivales
+  // traen su arquetipo desde la migración 034; sin él, solo cuentan por posición.
+  const gk = by === 'archetype' ? (t) => (t.archetype_id == null ? null : `a${t.archetype_id}`) : (t) => t.position;
+  const valid = (t) => Number(t.seconds_played) >= 2700 && t.carries_exp != null && ['forward', 'midfielder'].includes(t.position) && gk(t) != null;
   const rows = timeline.filter((t) => !t.incomplete && valid(t));
   const acc = () => ({ n: 0, pm: 0, pa: 0, car: 0, lost: 0, worse: 0, dng: 0, tch: 0, m90: 0, list: [] });
   // worse: avisos del juego "debió pasar a otro"* (código 182): pasó, pero había un compañero mejor.
@@ -2260,27 +2268,33 @@ function ballUseData(timeline, rivals = [], ref = 'all') {
   };
   const per = new Map(),
     pos = new Map();
+  // Con arquetipo, la posición de cada punto es la de más partidos con ese arquetipo.
+  const posCount = new Map();
   for (const t of rows) {
-    const k = `${t.person_id}|${t.position}`;
-    if (!per.has(k)) per.set(k, { ...acc(), id: t.person_id, name: t.person_name, position: t.position });
+    const k = `${t.person_id}|${gk(t)}`;
+    if (!per.has(k)) per.set(k, { ...acc(), id: t.person_id, name: t.person_name, position: t.position, group: gk(t), arch: t.archetype_id });
     add(per.get(k), t);
-    if (!pos.has(t.position)) pos.set(t.position, acc());
-    add(pos.get(t.position), t);
+    const pc = posCount.get(k) ?? {};
+    pc[t.position] = (pc[t.position] ?? 0) + 1;
+    posCount.set(k, pc);
+    if (!pos.has(gk(t))) pos.set(gk(t), acc());
+    add(pos.get(gk(t)), t);
   }
-  // Rivales: solo suman a la referencia de su posición (nunca aparecen como puntos).
+  for (const [k, pc] of posCount) per.get(k).position = Object.entries(pc).sort((a, b) => b[1] - a[1])[0][0];
+  // Rivales: solo suman a la referencia de su grupo (nunca aparecen como puntos).
   const rivalN = {};
   if (ref === 'all')
     for (const t of rivals ?? []) {
       if (!valid(t)) continue;
-      if (!pos.has(t.position)) pos.set(t.position, acc());
-      add(pos.get(t.position), { ...t, outcome: null });
-      rivalN[t.position] = (rivalN[t.position] ?? 0) + 1;
+      if (!pos.has(gk(t))) pos.set(gk(t), acc());
+      add(pos.get(gk(t)), { ...t, outcome: null });
+      rivalN[gk(t)] = (rivalN[gk(t)] ?? 0) + 1;
     }
   const pts = (o) => (o === 'win' ? 3 : o === 'draw' ? 1 : 0);
   const multiPos = new Set([...per.values()].map((a) => a.id).filter((id, i, all) => all.indexOf(id) !== i));
   const out = [];
   for (const a of per.values()) {
-    const g = pos.get(a.position);
+    const g = pos.get(a.group);
     const o = { n: g.n - a.n, pm: g.pm - a.pm, pa: g.pa - a.pa, car: g.car - a.car, lost: g.lost - a.lost, worse: g.worse - a.worse, dng: g.dng - a.dng, tch: g.tch - a.tch };
     if (a.n < BALL_MIN || o.n < BALL_MIN || !a.pm || !o.pm || !a.tch || !o.tch || !o.dng) continue;
     const retention = (100 * (a.car / a.pm)) / (o.car / o.pm);
@@ -2309,8 +2323,8 @@ function ballUseData(timeline, rivals = [], ref = 'all') {
       hiN: hi.length,
       loN: lo.length,
       refN: o.n,
-      rivalRefN: rivalN[a.position] ?? 0,
-      label: multiPos.has(a.id) ? `${a.name} (${POS_SHORT[a.position]})` : a.name,
+      rivalRefN: rivalN[a.group] ?? 0,
+      label: multiPos.has(a.id) ? `${a.name} (${by === 'archetype' ? archetypeName(a.arch) : POS_SHORT[a.position]})` : a.name,
     });
   }
   return out;
@@ -2421,7 +2435,9 @@ function ballRel(v, same, more, less) {
 function renderBallUse(box) {
   if (!box) return;
   const ref = state.ballRef === 'team' || !state.oppPlayers?.length ? 'team' : 'all';
-  const all = ballUseData(state.timeline, state.oppPlayers ?? [], ref);
+  const by = state.ballBy === 'archetype' ? 'archetype' : 'position';
+  const all = ballUseData(state.timeline, state.oppPlayers ?? [], ref, by);
+  const grp = by === 'archetype' ? 'su arquetipo' : 'su posición';
   if (!all.length) {
     box.replaceChildren(
       el('p', { class: 'muted small chart-empty' }, `Hace falta que alguien tenga ${BALL_MIN}+ partidos de 45 min en delantera o medio, y otros ${BALL_MIN} de los demás en esa posición.`),
@@ -2455,6 +2471,34 @@ function renderBallUse(box) {
               },
             },
             y.label,
+          ),
+        ),
+      ),
+    ),
+    // 0.72.0: contra los de su misma posición o de su mismo arquetipo.
+    el(
+      'div',
+      { class: 'ball-ctl' },
+      el('span', { class: 'muted small' }, 'Frente a:'),
+      el(
+        'div',
+        { class: 'segmented', role: 'group', 'aria-label': 'Frente a' },
+        [
+          ['position', 'Su posición'],
+          ['archetype', 'Su arquetipo'],
+        ].map(([k, label]) =>
+          el(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(by === k),
+              title: k === 'archetype' ? 'Frente a los que juegan con el mismo arquetipo (un punto por arquetipo que use)' : 'Frente a los que juegan la misma posición',
+              onclick: () => {
+                state.ballBy = k;
+                renderBallUse(box);
+              },
+            },
+            label,
           ),
         ),
       ),
@@ -2499,8 +2543,8 @@ function renderBallUse(box) {
     { class: 'ball-explain small' },
     el('strong', {}, `${Y.label.replaceAll('*', '')} `),
     `${Y.what} `,
-    el('strong', {}, Y.up),
-    top ? ` Por ejemplo, ${top.name}${top.label !== top.name ? ` (de ${BALL_POS[top.position] ?? 'jugador'})` : ''} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top))}.` : '',
+    el('strong', {}, Y.up.replace('su posición', grp)),
+    top ? ` Por ejemplo, ${top.label} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top), `un jugador típico de ${grp}`)}.` : '',
   );
   // v2.45: lo que dicen nuestros resultados del dato elegido y de la retención.
   const outY = ballOutcome(state.timeline, state.ballY in BALL_METRIC ? (state.ballY ?? 'danger') : 'danger');
@@ -2565,7 +2609,7 @@ function renderBallUse(box) {
       r = 5 + 8 * Math.sqrt(d.touches90 / tMax);
     const fmtP = (v) => (v == null ? '—' : fmtNum(v, 2));
     // v0.56.1: los números en palabras ("1,8 veces…"), frente a un jugador típico de su posición.
-    const pos = BALL_POS[d.position] ?? 'jugador';
+    const pos = by === 'archetype' ? archetypeName(d.arch) : (BALL_POS[d.position] ?? 'jugador');
     const typ = `un ${pos} típico`;
     const parts = [
       BALL_Y.danger.example(d.danger, typ),
@@ -2816,33 +2860,73 @@ const LINEUP_FIELDS = [
 ];
 const fmtSigned2 = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtNum(v, 2)}`);
 
+/**
+ * 0.72.0 (pedido del usuario: alineación más precisa, en vivo). Lo que no depende del
+ * jugador se descuenta con lo medido en los datos del rango:
+ *  - calificación: humanos propios y nivel del rival, cada jugador contra sí mismo
+ *    (olsFE); solo se descuenta un efecto claro (|b| ≥ 2 errores típicos);
+ *  - resultados: puntos menos los esperados por el nivel del rival (recta de los
+ *    partidos del club), así jugar contra rivales fuertes no castiga una línea.
+ */
+function lineupContext(timeline) {
+  const rows = timeline
+    .filter((t) => t.rating != null && t.position && t.position !== 'goalkeeper' && Number(t.seconds_played) >= 1800 && t.opponent_skill_rating != null && t.team_size != null)
+    .map((t) => ({ y: Number(t.rating), ts: Number(t.team_size), sk: Number(t.opponent_skill_rating) / 100, g: t.person_id }));
+  const clear = (f) => (f && Math.abs(f.b) >= 2 * f.se ? f.b : 0);
+  const bTs = rows.length ? clear(olsFE(rows, 'y', ['ts', 'sk'], (r) => r.g)) : 0;
+  const bSk = rows.length ? clear(olsFE(rows, 'y', ['sk', 'ts'], (r) => r.g)) : 0;
+  const mTs = rows.length ? rows.reduce((a, r) => a + r.ts, 0) / rows.length : 0;
+  const mSk = rows.length ? rows.reduce((a, r) => a + r.sk, 0) / rows.length : 0;
+  const adjRating = (t) =>
+    Number(t.rating) - (t.team_size != null ? bTs * (Number(t.team_size) - mTs) : 0) - (t.opponent_skill_rating != null ? bSk * (Number(t.opponent_skill_rating) / 100 - mSk) : 0);
+  // Puntos esperados según el nivel del rival (mínimos cuadrados simples, un dato por partido).
+  const games = new Map();
+  for (const t of timeline)
+    if (t.outcome && !games.has(t.match_id)) games.set(t.match_id, { p: POINTS_OF[t.outcome] ?? 0, sk: t.opponent_skill_rating == null ? null : Number(t.opponent_skill_rating) / 100 });
+  const gs = [...games.values()];
+  const withSk = gs.filter((g) => g.sk != null);
+  const mp = gs.length ? gs.reduce((a, g) => a + g.p, 0) / gs.length : null;
+  let slope = 0,
+    mx = 0,
+    my = mp ?? 0;
+  if (withSk.length >= 10) {
+    mx = withSk.reduce((a, g) => a + g.sk, 0) / withSk.length;
+    my = withSk.reduce((a, g) => a + g.p, 0) / withSk.length;
+    const sxx = withSk.reduce((a, g) => a + (g.sk - mx) ** 2, 0);
+    slope = sxx > 0 ? withSk.reduce((a, g) => a + (g.sk - mx) * (g.p - my), 0) / sxx : 0;
+  }
+  const expected = (t) => (t.opponent_skill_rating == null || slope === 0 ? (mp ?? 0) : my + slope * (Number(t.opponent_skill_rating) / 100 - mx));
+  return { adjRating, expected, bTs, bSk, slope, clubPpm: mp };
+}
+
 function lineupData(timeline) {
   const n = (t, k) => Number(t[k] ?? 0);
+  const ctx = lineupContext(timeline);
   const per = new Map(); // person_id -> { name, lines: Map(line -> acc) }
   for (const t of timeline) {
     if (!t.position || !(Number(t.seconds_played) > 0)) continue;
     const p = per.get(t.person_id) ?? { name: t.person_name, lines: new Map(), ids: new Set() };
     p.ids.add(t.match_id);
-    const a = p.lines.get(t.position) ?? { n: 0, sec: 0, r: 0, r2: 0, rn: 0, s: {} };
+    const a = p.lines.get(t.position) ?? { n: 0, sec: 0, r: 0, r2: 0, rn: 0, raw: 0, s: {}, over: 0 };
     a.n++;
     a.sec += n(t, 'seconds_played');
     if (t.rating != null) {
-      a.r += Number(t.rating);
-      a.r2 += Number(t.rating) ** 2;
+      const r = ctx.adjRating(t);
+      a.r += r;
+      a.r2 += r ** 2;
+      a.raw += Number(t.rating);
       a.rn++;
     }
     for (const k of LINEUP_FIELDS) a.s[k] = (a.s[k] ?? 0) + n(t, k);
-    // Contexto: cómo le fue al equipo con él en esa línea (puntos 3/1/0).
+    // Contexto: cómo le fue al equipo con él en esa línea (puntos 3/1/0) y frente a lo esperado por el rival.
     a.w = (a.w ?? 0) + (t.outcome === 'win' ? 1 : 0);
     a.d = (a.d ?? 0) + (t.outcome === 'draw' ? 1 : 0);
     a.l = (a.l ?? 0) + (t.outcome === 'loss' ? 1 : 0);
+    if (t.outcome) a.over += (POINTS_OF[t.outcome] ?? 0) - ctx.expected(t);
     p.lines.set(t.position, a);
     per.set(t.person_id, p);
   }
-  // Puntos por partido del club en el rango (cada partido una vez).
-  const games = new Map();
-  for (const t of timeline) if (t.outcome) games.set(t.match_id, t.outcome);
-  const clubPpm = games.size ? [...games.values()].reduce((x, o) => x + (o === 'win' ? 3 : o === 'draw' ? 1 : 0), 0) / games.size : null;
+  const clubPpm = ctx.clubPpm;
   // Índice de calificación en cada línea frente a los demás de esa línea (sin él).
   const tot = new Map();
   for (const p of per.values())
@@ -2858,7 +2942,8 @@ function lineupData(timeline) {
       const orn = s.rn - a.rn;
       const own = a.rn ? a.r / a.rn : null,
         others = orn ? (s.r - a.r) / orn : null;
-      a.rating = own;
+      a.rating = a.rn ? a.raw / a.rn : null; // la de EA, para mostrar
+      a.adjRating = own;
       a.alone = others == null;
       a.idx = own == null || others == null ? 100 : (100 * own) / others;
       a.others = others;
@@ -2871,7 +2956,9 @@ function lineupData(timeline) {
       // punto por partido de diferencia vale LINEUP_CTX_WEIGHT puntos de índice.
       const played = a.w + a.d + a.l;
       a.ppm = played ? (3 * a.w + a.d) / played : null;
-      a.ctx = a.ppm != null && clubPpm != null ? LINEUP_CTX_WEIGHT * (a.ppm - clubPpm) * (played / (played + 5)) : 0;
+      // 0.72.0: puntos sobre lo esperado por el nivel del rival, no sobre el promedio.
+      a.overPpm = played ? a.over / played : null;
+      a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 5)) : 0;
       a.score = a.idx - a.se + a.ctx;
     }
   // Ajuste al puesto (extremo/9, pivote/interior): cada dato del puesto frente a los
@@ -2921,7 +3008,7 @@ function lineupData(timeline) {
     }
   }
   const peersIn = (line) => [...per.values()].filter((p) => (p.lines.get(line)?.n ?? 0) >= LINEUP_MIN).length;
-  return { per, peersIn, clubPpm };
+  return { per, peersIn, clubPpm, ctx };
 }
 
 /**
@@ -2935,6 +3022,7 @@ function assignLineup(players, slots, score) {
     if (i === players.length) return { total: 0, picks: [] };
     const key = `${i}|${caps.join(',')}`;
     if (memo.has(key)) return memo.get(key);
+    /** @type {any} */
     let best = null;
     slots.forEach((s, j) => {
       if (!caps[j]) return;
@@ -2956,7 +3044,7 @@ function assignLineup(players, slots, score) {
 
 function renderLineup(box) {
   if (!box) return;
-  const { per, peersIn, clubPpm } = lineupData(state.timeline);
+  const { per, peersIn, ctx } = lineupData(state.timeline);
   const clubMatches = new Set(state.timeline.map((t) => t.match_id)).size;
   const eligible = [...per].filter(([, p]) => [...p.lines.values()].some((a) => a.n >= LINEUP_MIN)).sort((a, b) => b[1].ids.size - a[1].ids.size);
   if (!eligible.length) {
@@ -3142,12 +3230,11 @@ function renderLineup(box) {
       const alt = [...per.get(p.id).lines].filter(([l, b]) => l !== p.slot.line && b.n >= LINEUP_MIN && b.rating != null).sort((x, y) => y[1].n - x[1].n)[0];
       const lineWhy = a.alone
         ? `Es el único del club que juega de ${lineName(p.slot.line)} (${a.n} PJ).`
-        : `De ${lineName(p.slot.line)} promedia ${fmtNum(a.rating, 2)} en ${a.n} PJ; los demás ahí, ${fmtNum(a.others, 2)}.` +
-          (alt ? ` De ${lineName(alt[0])}, ${fmtNum(alt[1].rating, 2)} en ${alt[1].n} PJ.` : '');
-      // Contexto: resultados del equipo con él en esa línea frente al promedio del club.
-      const rec = (b) => `${b.w}-${b.d}-${b.l}, ${fmtNum(b.ppm, 1)} pts por partido`;
-      const ctxWhy =
-        a.ppm == null ? null : `Con él ahí el equipo va ${rec(a)} (el club en general, ${fmtNum(clubPpm, 1)}).` + (alt && alt[1].ppm != null ? ` Con él de ${lineName(alt[0])}: ${rec(alt[1])}.` : '');
+        : `De ${lineName(p.slot.line)} promedia ${fmtNum(a.rating, 2)} en ${a.n} PJ: índice ${fmtNum(a.idx, 0)} frente a los demás ahí.` +
+          (alt && !alt[1].alone ? ` De ${lineName(alt[0])}, ${fmtNum(alt[1].idx, 0)} en ${alt[1].n} PJ.` : '');
+      // Contexto: resultados del equipo con él en esa línea frente a lo esperado por el rival.
+      const rec = (b) => `${b.w}-${b.d}-${b.l} (${fmtSigned2(b.overPpm)} pts por partido sobre lo esperado)`;
+      const ctxWhy = a.overPpm == null ? null : `Con él ahí: ${rec(a)}.` + (alt && alt[1].overPpm != null ? ` De ${lineName(alt[0])}: ${rec(alt[1])}.` : '');
       // Por qué este puesto dentro de la línea: lo más fuerte y lo más flojo.
       const det = (a.detail?.[p.slot.id] ?? []).filter((d) => (d.mt.p90 ? d.v != null : d.raw.den > 0));
       const ranked = det.slice().sort((x, y) => y.mt.w * y.z - x.mt.w * x.z);
@@ -3197,7 +3284,10 @@ function renderLineup(box) {
         ? cards
         : el('p', { class: 'muted small' }, `Elige al menos ${LINEUP_MIN_HUMANS} jugadores.`),
     left.length ? el('p', { class: 'muted small' }, `Sin lugar en las posiciones donde tienen datos: ${left.map((p) => shortName(p.id)).join(', ')}.`) : null,
+    chosen.length >= LINEUP_MIN_HUMANS ? lineupTogether(chosen, picks) : null,
   );
+  const { bTs, bSk, slope } = ctx;
+  const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
   box.replaceChildren(
     chips,
     el('div', { class: 'lineup-grid' }, pitch, side),
@@ -3208,13 +3298,35 @@ function renderLineup(box) {
       el(
         'p',
         { class: 'muted small' },
-        `Cómo se calcula: cada humano va a la línea donde rinde mejor frente a los demás que juegan ahí (calificación, solo con ${LINEUP_MIN}+ PJ en esa línea), restando su margen de error para que pese más donde tiene más partidos, y sumando el contexto: cómo le fue al equipo con él en esa línea (puntos por partido frente al promedio del club, con menos peso si son pocos partidos). Siempre sin pasar de los cupos del 4-3-3 (2). Los resultados dependen también de los compañeros y del rival: son contexto, no una prueba. `,
-        'El puesto dentro de la línea sale de los datos de cada puesto, en cantidad por 90 min y en % de acierto, frente a sus compañeros de línea. Extremo: centros, rivales superados, conducciones, asistencias, pases filtrados, faltas recibidas y pérdidas. 9: goles, conversión, tiros a puerta y desde el área, tiros, aéreos y goles al primer toque. Pivote: intercepciones, entradas, recuperaciones, aéreos en defensa, pase, pase largo, pérdidas y faltas. Interior: pase hacia adelante, pase, asistencias y 2ª asistencias, filtrados, goles, tiros, rivales superados, recuperaciones y pérdidas. ',
-        'Con pocos intentos, cada % se acerca al promedio de la línea, así un 25 % de 4 centros casi no pesa. Los datos con * son experimentales. ',
-        'EA no da la formación, el puesto exacto ni el lado de la cancha, así que no se sabe si es por izquierda o por derecha. Es una sugerencia: no prueba que alguien vaya a rendir mejor ahí.',
+        `Línea: donde mejor califica frente a los demás ahí (${LINEUP_MIN}+ PJ), menos su margen de error, más cómo le fue al equipo con él ahí frente a lo esperado por el nivel del rival${slope ? ` (hoy, ${fmtSigned2(slope)} pts por cada 100 de nivel)` : ''}. `,
+        corr.length
+          ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
+          : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
+        'Puesto dentro de la línea: sus datos del puesto (por 90 y % de acierto) frente a sus compañeros de línea. ',
+        'EA no da formación, puesto exacto ni lado. * = experimental. Es una sugerencia, no una prueba.',
       ),
     ),
   );
+}
+
+/** Cómo le fue al equipo cuando jugaron juntos exactamente estos humanos, y en estas mismas líneas. */
+function lineupTogether(chosen, picks) {
+  const want = new Set(chosen);
+  const lineOf = new Map(picks.filter((p) => p.slot).map((p) => [p.id, p.slot.line]));
+  const games = new Map();
+  for (const t of state.timeline) {
+    const g = games.get(t.match_id) ?? { outcome: t.outcome, who: new Map() };
+    g.who.set(t.person_id, t.position);
+    games.set(t.match_id, g);
+  }
+  const same = [...games.values()].filter((g) => g.who.size === want.size && [...want].every((id) => g.who.has(id)));
+  const sameLines = same.filter((g) => [...want].every((id) => g.who.get(id) === lineOf.get(id)));
+  const rec = (gs) => {
+    const w = gs.filter((g) => g.outcome === 'win').length,
+      d = gs.filter((g) => g.outcome === 'draw').length;
+    return `${gs.length} PJ, ${w}-${d}-${gs.length - w - d}${gs.length ? `, ${fmtNum((3 * w + d) / gs.length, 1)} pts por partido` : ''}`;
+  };
+  return el('p', { class: 'muted small' }, el('strong', {}, 'Estos humanos juntos: '), `${rec(same)}.`, same.length ? [' ', el('strong', {}, 'En estas líneas: '), `${rec(sameLines)}.`] : '');
 }
 
 // ---------------------------------------------------------------------------
@@ -4255,7 +4367,7 @@ async function renderMatches(filters, requestId) {
         {},
         cols.map((h, i) =>
           Array.isArray(h)
-            ? el('th', { scope: 'col', class: mobileHidden.has(h[0]) ? 'm-hide' : null }, h[0], partialBadge(h[1]))
+            ? el('th', { scope: 'col', class: mobileHidden.has(/** @type {any} */ (h[0])) ? 'm-hide' : null }, h[0], partialBadge(/** @type {any} */ (h[1])))
             : el('th', { scope: 'col', class: [i < 3 ? 'left' : '', mobileHidden.has(h) ? 'm-hide' : ''].join(' ').trim() || null }, h),
         ),
       ),
@@ -4913,6 +5025,7 @@ function renderClub() {
   renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
   // 0.71.0: la tabla semanal (antes en Hallazgos) va junto a la gráfica semanal.
   $('#club-trends')?.replaceChildren(findTrends());
+  renderSeasonCompare();
   // "Temporada actual" es lo último que dice EA, no depende del período.
   const last = (state.clubSnaps ?? []).at(-1);
   $('#club-season-card').replaceChildren(
@@ -5243,7 +5356,7 @@ function renderWhereHurt(box) {
           'tr',
           {},
           el('th', { scope: 'col', class: 'left' }, 'Por partido'),
-          cols.map(([k, x]) => el('th', { scope: 'col' }, `${k} (${x.n})`)),
+          cols.map(([k, x]) => el('th', { scope: 'col' }, `${k} (${/** @type {any} */ (x).n})`)),
         ),
       ),
       el(
@@ -5340,6 +5453,7 @@ function renderTeamImprove(box, games, timeline) {
   for (const t of timeline) if (!first.has(t.match_id)) first.set(t.match_id, t);
   const pts = (g) => (g.outcome === 'win' ? 3 : g.outcome === 'draw' ? 1 : 0);
   const ppmAll = games.length ? games.reduce((a, g) => a + pts(g), 0) / games.length : 0;
+  /** @type {Array<[string, (t: any) => string | null]>} */
   const dims = [
     ['humanos propios', (t) => (t.team_size ? `con ${t.team_size} humanos nuestros` : null)],
     ['humanos rivales', (t) => (t.opponent_humans != null ? `contra ${t.opponent_humans} humanos rivales` : null)],
@@ -5735,6 +5849,7 @@ function improveSection(personId, ref = 'team') {
   const famW = (k) => [...fam].reduce((a, [f, s]) => a + (s / famTot) * (ARCH_SPLIT[f][k] / 15), 0);
   const importance = { ...IMPROVE_IMPORTANCE, attack: IMPROVE_IMPORTANCE.attack * famW('attack'), defense: IMPROVE_IMPORTANCE.defense * famW('defense') };
   const nPeers = new Set(mates.map((t) => t.person_id)).size;
+  /** @type {Array<[string, any[]]>} */
   const groups =
     pos === 'goalkeeper'
       ? [['defenseGk', SUB.defenseGk]]
@@ -5946,7 +6061,7 @@ function divisionContext(matches, summary, levelTiles) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   }
-  const keys = [...groups.keys()].sort((a, b) => (a === 'sin') - (b === 'sin') || a - b);
+  const keys = [...groups.keys()].sort((a, b) => Number(a === 'sin') - Number(b === 'sin') || Number(a) - Number(b));
   const avg = (list, f) => {
     const v = list
       .map(f)
@@ -6244,7 +6359,7 @@ function chartCalendar(rows) {
   const MAX_WEEKS = 26;
   let start = monday(new Date(keys[0]));
   const end = monday(new Date(keys.at(-1)));
-  const weeksAll = Math.round((end - start) / (7 * 864e5)) + 1;
+  const weeksAll = Math.round((end.getTime() - start.getTime()) / (7 * 864e5)) + 1;
   if (weeksAll > MAX_WEEKS) {
     start = new Date(end);
     start.setDate(start.getDate() - 7 * (MAX_WEEKS - 1));
@@ -7958,16 +8073,18 @@ function computeBest(ranking = state.ranking, timeline = state.timeline) {
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
-    const parts = BEST_CRITERIA.map((c) => {
-      const v = raw[c.key];
-      // Peso de la persona: ataque y defensa según su arquetipo (v2.16); el resto, fijo.
-      const weight = raw.weights?.[c.key] ?? c.weight;
-      if (v == null || !Number.isFinite(v)) return { c, weight, idx: null, adj: null, sub: raw.sub[c.key] };
-      // v2.17: partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.
-      const n = c.key === 'impact' ? (raw.impactN ?? 0) : (raw.effMatches ?? p.matches);
-      const adj = c.absolute ? v : 100 + (v - 100) * (n / (n + BEST_SHRINK_K));
-      return { c, weight, idx: v, adj, sub: raw.sub[c.key] };
-    });
+    const parts = BEST_CRITERIA.map(
+      /** @returns {any} */ (c) => {
+        const v = raw[c.key];
+        // Peso de la persona: ataque y defensa según su arquetipo (v2.16); el resto, fijo.
+        const weight = raw.weights?.[c.key] ?? c.weight;
+        if (v == null || !Number.isFinite(v)) return { c, weight, idx: null, adj: null, sub: raw.sub[c.key] };
+        // v2.17: partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.
+        const n = c.key === 'impact' ? (raw.impactN ?? 0) : (raw.effMatches ?? p.matches);
+        const adj = c.absolute ? v : 100 + (v - 100) * (n / (n + BEST_SHRINK_K));
+        return { c, weight, idx: v, adj, sub: raw.sub[c.key] };
+      },
+    );
     return { p, raw, parts };
   });
   // 2) Dispersión de cada criterio entre los jugadores del ranking (v2.16): así cada
@@ -8570,7 +8687,7 @@ async function refreshData() {
 
 function setView(view) {
   state.view = view;
-  for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tab'))) b.setAttribute('aria-pressed', String(b.dataset.view === view));
   // 0.71.0: en el celular la franja de pestañas se desliza; la activa queda a la vista.
   document.querySelector(`.tab[data-view="${view}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   if (view !== 'h2h') {
@@ -8587,7 +8704,7 @@ function setView(view) {
 }
 
 function bindSegmented(containerSel, attr, onPick) {
-  const buttons = document.querySelectorAll(`${containerSel} button`);
+  const buttons = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`${containerSel} button`));
   for (const b of buttons) {
     b.addEventListener('click', () => {
       for (const x of buttons) x.setAttribute('aria-pressed', String(x === b));
@@ -8789,9 +8906,134 @@ async function initClubs() {
   });
 }
 
+/**
+ * Compartir como imagen (pedido del usuario): cada tarjeta con título tiene un botón que
+ * la convierte en PNG sin dependencias (copia con los estilos ya calculados, dentro de un
+ * SVG con foreignObject, dibujada en un canvas). En el celular abre el menú de compartir;
+ * en el computador la descarga. Las imágenes de otros dominios (escudos) no salen.
+ */
+const SHARE_SKIP = new Set(['share-btn', 'chart-toggle', 'more-row']);
+
+function inlineStyles(src, dst) {
+  const cs = getComputedStyle(src);
+  let css = '';
+  for (let i = 0; i < cs.length; i++) {
+    const p = cs[i];
+    css += `${p}:${cs.getPropertyValue(p)};`;
+  }
+  // Lo que tiene barra de desplazamiento sale completo.
+  if (src.scrollWidth > src.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) css += `width:${src.scrollWidth}px;max-width:none;overflow:visible;`;
+  dst.setAttribute('style', css);
+  const a = src.children;
+  const b = dst.children;
+  for (let i = 0; i < a.length; i++) if (b[i]) inlineStyles(a[i], b[i]);
+}
+
+// Una imagen dentro del SVG solo sale si va incrustada: se copia con CORS a un canvas;
+// si el servidor no lo permite (escudos de EA), se quita.
+async function embedImage(x) {
+  if (x.src.startsWith('data:')) return;
+  try {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = x.src;
+    await im.decode();
+    const c = document.createElement('canvas');
+    c.width = im.naturalWidth;
+    c.height = im.naturalHeight;
+    c.getContext('2d').drawImage(im, 0, 0);
+    x.src = c.toDataURL('image/png');
+    x.removeAttribute('srcset');
+  } catch {
+    x.remove();
+  }
+}
+
+async function cardToPng(card) {
+  const head = document.title.split(' · ')[0];
+  const width = Math.max(card.scrollWidth, ...[...card.querySelectorAll('.table-wrap, .wrap, table')].map((x) => x.scrollWidth + 36));
+  const clone = card.cloneNode(true);
+  inlineStyles(card, clone);
+  for (const x of clone.querySelectorAll('button, select, input')) if ([...x.classList].some((c) => SHARE_SKIP.has(c))) x.remove();
+  await Promise.all([...clone.querySelectorAll('img')].map(embedImage));
+  for (const x of clone.querySelectorAll('*')) if (x.style.position === 'sticky') x.style.position = 'static';
+  clone.style.width = `${width}px`;
+  clone.style.maxWidth = 'none';
+  clone.style.margin = '0';
+  const bodyCs = getComputedStyle(document.body);
+  const wrap = document.createElement('div');
+  wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  wrap.style.cssText = `padding:16px;background:${bodyCs.backgroundColor};font-family:${bodyCs.fontFamily};color:${bodyCs.color};width:${width}px`;
+  const foot = document.createElement('div');
+  foot.style.cssText = `margin-top:8px;font-size:12px;color:${bodyCs.color};opacity:.7`;
+  foot.textContent = `${head} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`;
+  wrap.append(clone, foot);
+  // Medir el alto real fuera de la pantalla.
+  const probe = /** @type {HTMLElement} */ (wrap.cloneNode(true));
+  probe.style.position = 'fixed';
+  probe.style.left = '-100000px';
+  probe.style.top = '0';
+  document.body.append(probe);
+  const w = Math.ceil(probe.scrollWidth + 32);
+  const h = Math.ceil(probe.scrollHeight);
+  probe.remove();
+  const xml = new XMLSerializer().serializeToString(wrap);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const scale = Math.min(2, 8000 / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.drawImage(img, 0, 0);
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo crear la imagen'))), 'image/png'));
+}
+
+async function shareCard(card, btn) {
+  const title = card.querySelector('h2')?.childNodes[0]?.textContent.trim() || 'Sección';
+  const name = `${title} - ${document.title.split(' · ')[0]}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
+  const old = btn.textContent;
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    const blob = await cardToPng(card);
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ files: [file], title }).catch(() => {});
+    } else {
+      const a = el('a', { href: URL.createObjectURL(blob), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo crear la imagen de esta sección.');
+  } finally {
+    btn.textContent = old;
+    btn.disabled = false;
+  }
+}
+
+function setupShareButtons() {
+  for (const card of document.querySelectorAll('.card')) {
+    const h2 = card.querySelector(':scope > .card-head h2');
+    if (!h2 || card.id === 'first-load') continue;
+    const btn = el('button', { type: 'button', class: 'share-btn', title: 'Compartir como imagen', 'aria-label': 'Compartir como imagen' }, '⤴');
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      shareCard(card, btn);
+    });
+    h2.append(btn);
+  }
+}
+
 async function init() {
   watchPlayerColumns();
   setupChartToggles();
+  setupShareButtons();
   registerServiceWorker();
   await initClubs();
   document.querySelector('.filters').addEventListener('change', updateFiltersSummary);
@@ -8821,15 +9063,16 @@ async function init() {
     refresh();
   });
   // Un menú abierto se cierra al abrir el otro o al tocar fuera.
-  const pops = document.querySelectorAll('details.pop');
+  const pops = /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll('details.pop'));
   for (const p of pops)
     p.addEventListener('toggle', () => {
       if (p.open) for (const o of pops) if (o !== p) o.open = false;
     });
   // (Un clic en algo que se acaba de redibujar, como "+ Añadir dato", no cierra el menú.)
   document.addEventListener('click', (e) => {
-    if (!e.target.isConnected) return;
-    for (const p of pops) if (p.open && !p.contains(e.target)) p.open = false;
+    const tg = /** @type {Node} */ (e.target);
+    if (!tg.isConnected) return;
+    for (const p of pops) if (p.open && !p.contains(tg)) p.open = false;
   });
   for (const input of document.querySelectorAll('input[name="type"], #from, #to, #exclude-incomplete')) {
     input.addEventListener('change', refresh);
@@ -8838,7 +9081,7 @@ async function init() {
     state.minMatches = Math.max(1, Number(e.target.value) || 1);
     refresh();
   });
-  for (const b of document.querySelectorAll('.tab')) {
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tab'))) {
     b.addEventListener('click', () => {
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       setView(b.dataset.view);
@@ -9238,6 +9481,118 @@ function findTrends() {
     by.get(k).push(g);
   }
   const weeks = [...by].sort((a, b) => a[0].localeCompare(b[0]));
+  const lbl = (k) => {
+    const d = new Date(k + 'T00:00:00Z'),
+      e = new Date(d);
+    e.setUTCDate(e.getUTCDate() + 6);
+    const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return d.getUTCMonth() === e.getUTCMonth() ? `${d.getUTCDate()}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}` : `${d.getUTCDate()} ${MES[d.getUTCMonth()]}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}`;
+  };
+  return periodTable(weeks.map(([k, gs]) => [lbl(k), gs]));
+}
+
+/**
+ * Temporada a temporada (pedido del usuario): los mismos datos de la tabla semanal, por
+ * temporada del juego, y la calificación y G+A/90 de cada jugador. Usa los partidos que
+ * dejan los filtros: con "Todas las del juego" compara todas.
+ */
+function renderSeasonCompare() {
+  const box = $('#club-seasons');
+  if (!box) return;
+  const seasons = [...(state.seasons ?? [])].sort((a, b) => a.season_no - b.season_no);
+  const inSeason = (iso) => {
+    const t = Date.parse(iso);
+    return seasons.find((s) => t >= Date.parse(s.started_at) && (!s.ended_at || t < Date.parse(s.ended_at)));
+  };
+  const games = findGames();
+  const by = new Map();
+  for (const g of games) {
+    const s = inSeason(g.at);
+    if (!s) continue;
+    if (!by.has(s.season_no)) by.set(s.season_no, []);
+    by.get(s.season_no).push(g);
+  }
+  const cols = seasons.filter((s) => by.has(s.season_no)).map((s) => [`Temporada ${s.season_no}`, by.get(s.season_no)]);
+  if (cols.length < 2) {
+    const cur = seasons.find((s) => !s.ended_at);
+    box.replaceChildren(
+      el(
+        'p',
+        { class: 'muted small pad' },
+        cols.length
+          ? `Con los filtros actuales solo hay partidos de una temporada. La comparación aparece cuando haya partidos de la ${cur ? `temporada ${cur.season_no + (by.has(cur.season_no) ? 1 : 0)}` : 'siguiente'}.`
+          : 'Sin partidos en las temporadas registradas.',
+      ),
+    );
+    return;
+  }
+  // Jugadores: calificación media y G+A/90 por temporada (3+ PJ en la temporada).
+  const people = new Map();
+  cols.forEach(([, gs], i) => {
+    for (const t of gs.flatMap((g) => g.rows)) {
+      const p = people.get(t.person_id) ?? { name: t.person_name ?? t.playername, s: cols.map(() => ({ n: 0, r: 0, ga: 0, sec: 0 })) };
+      const c = p.s[i];
+      c.n++;
+      c.r += Number(t.rating);
+      c.ga += Number(t.goals) + Number(t.assists);
+      c.sec += Number(t.seconds_played);
+      people.set(t.person_id, p);
+    }
+  });
+  const MIN = 3;
+  const players = [...people.values()].filter((p) => p.s.filter((c) => c.n >= MIN).length >= 2).sort((a, b) => a.name.localeCompare(b.name));
+  const cell = (c, f, dg) => (c.n >= MIN ? fmtNum(f(c), dg) : '—');
+  const trend = (p, f) => {
+    const v = p.s.filter((c) => c.n >= MIN).map(f);
+    const d = v.at(-1) - v.at(-2);
+    return el('td', { class: Math.abs(d) < 1e-9 ? 'muted' : d > 0 ? 'rot-good' : 'rot-bad' }, `${d >= 0 ? '▲' : '▼'} ${fmtNum(Math.abs(d), 2)}`);
+  };
+  const rating = (c) => c.r / c.n;
+  const ga90 = (c) => (c.ga * 5400) / c.sec;
+  box.replaceChildren(
+    periodTable(cols),
+    players.length
+      ? el(
+          'div',
+          { class: 'table-wrap' },
+          el(
+            'table',
+            { class: 'data wrap-head' },
+            el(
+              'thead',
+              {},
+              el(
+                'tr',
+                {},
+                el('th', { scope: 'col', class: 'left' }, 'Jugador'),
+                cols.map(([l]) => el('th', { scope: 'col' }, l, el('br'), el('span', { class: 'muted small' }, 'calif. · G+A/90'))),
+                el('th', { scope: 'col' }, 'Calif.'),
+                el('th', { scope: 'col' }, 'G+A/90'),
+              ),
+            ),
+            el(
+              'tbody',
+              {},
+              players.map((p) =>
+                el(
+                  'tr',
+                  {},
+                  el('td', { class: 'left' }, p.name),
+                  p.s.map((c) => el('td', {}, c.n >= MIN ? `${cell(c, rating, 2)} · ${cell(c, ga90, 2)}` : '—', el('br'), el('span', { class: 'muted small' }, `${c.n} PJ`))),
+                  trend(p, rating),
+                  trend(p, ga90),
+                ),
+              ),
+            ),
+          ),
+        )
+      : null,
+    el('p', { class: 'muted small pad' }, `Jugadores con ${MIN}+ partidos en al menos dos temporadas; ▲▼ = la última frente a la anterior.`),
+  );
+}
+
+/** Tabla de datos del equipo por período (semanas o temporadas): columnas [etiqueta, partidos]. */
+function periodTable(periods) {
   const M = [
     { label: 'Puntos por partido', dg: 2, good: 'high', f: (gs) => gs.reduce((a, g) => a + (POINTS_OF[g.outcome] ?? 0), 0) / gs.length },
     { label: 'Goles recibidos por partido', dg: 1, good: 'low', f: (gs) => gs.reduce((a, g) => a + g.ga, 0) / gs.length },
@@ -9284,13 +9639,6 @@ function findTrends() {
       },
     },
   ];
-  const lbl = (k) => {
-    const d = new Date(k + 'T00:00:00Z'),
-      e = new Date(d);
-    e.setUTCDate(e.getUTCDate() + 6);
-    const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-    return d.getUTCMonth() === e.getUTCMonth() ? `${d.getUTCDate()}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}` : `${d.getUTCDate()} ${MES[d.getUTCMonth()]}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}`;
-  };
   return el(
     'div',
     { class: 'table-wrap' },
@@ -9304,7 +9652,7 @@ function findTrends() {
           'tr',
           {},
           el('th', { scope: 'col', class: 'left' }, 'Dato'),
-          weeks.map(([k, gs]) => el('th', { scope: 'col' }, lbl(k), el('br'), el('span', { class: 'muted small' }, `${gs.length} PJ`))),
+          periods.map(([l, gs]) => el('th', { scope: 'col' }, l, el('br'), el('span', { class: 'muted small' }, `${gs.length} PJ`))),
           el('th', { scope: 'col' }, 'Tendencia'),
         ),
       ),
@@ -9312,7 +9660,7 @@ function findTrends() {
         'tbody',
         {},
         M.map((m) => {
-          const v = weeks.map(([, gs]) => m.f(gs));
+          const v = periods.map(([, gs]) => m.f(gs));
           const d = v.at(-1) - v[0];
           const good = m.good == null ? null : m.good === 'high' ? d > 0 : d < 0;
           return el(
@@ -9332,6 +9680,7 @@ function findTrends() {
 function findFormula() {
   const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
   const p90 = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+  /** @type {Array<[string, (t: any) => number | null]>} */
   const D = [
     ['Calificación', (t) => Number(t.rating)],
     ['G+A por 90', (t) => ((Number(t.goals) + Number(t.assists)) * 5400) / Number(t.seconds_played)],
@@ -9473,6 +9822,7 @@ function evalItems() {
   });
 
   // 2. Ataque: terminar o conducir (efecto de una desviación típica en los puntos).
+  /** @type {Array<[string, (t: any) => number | null, number]>} */
   const A = [
     ['Tiros por 90', p90of('shots'), 15],
     ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null), 15],

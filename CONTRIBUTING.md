@@ -59,7 +59,7 @@ La CI (`ci.yml`) corre todo esto en cada PR. Un PR con la CI en rojo no se revis
 
 Para comprobar la sintaxis del JS del dashboard: `node --check dashboard/app.js`.
 
-**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa). La CI corre además **CodeQL** (seguridad) y `npm audit` (dependencias con vulnerabilidades altas o críticas).
+**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa) y `npm run typecheck` (TypeScript revisa los tipos del JS del dashboard, sin compilarlo; en un caso dudoso, anotar con JSDoc). La CI corre además **CodeQL** (seguridad) y `npm audit` (dependencias con vulnerabilidades altas o críticas).
 
 ## 4. Reglas del proyecto
 

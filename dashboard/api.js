@@ -1,9 +1,14 @@
 // Acceso de solo lectura a Supabase vía su API REST (PostgREST), con fetch.
 // Sin supabase-js: no hay dependencias de terceros que cargar desde un CDN.
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { MATCH_LIST_LIMIT, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.js?v=__V__';
 
 const REST = `${SUPABASE_URL}/rest/v1`;
 
+/**
+ * @param {string} path
+ * @param {{ method?: string, body?: any }} [opts]
+ */
 async function request(path, { method = 'GET', body } = {}) {
   const res = await fetch(`${REST}/${path}`, {
     method,
