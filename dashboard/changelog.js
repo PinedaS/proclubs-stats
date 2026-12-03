@@ -8,9 +8,18 @@
 //     correcciones, textos, nombres, diseño y rendimiento.
 //   - 1.0.0 = fin de la beta (fórmula congelada). Desde ahí, MAJOR = cambio de la fórmula
 //     o algo que se quita; MINOR = función nueva; PATCH = arreglo.
+//   - internal: true = versión técnica (CI, pruebas, seguridad interna, numeración): no se
+//     muestra en Novedades (pedido del usuario, 2026-12-02), pero sí en las Releases de GitHub.
+//     Si una versión mezcla las dos cosas, en "changes" va solo lo que nota el equipo.
 //   - "formerly" guarda el número viejo (v1.0–v2.62), que es el que usan los commits y
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
+  {
+    version: '0.72.2',
+    date: '2026-12-02',
+    title: 'Novedades solo con lo que se nota al usarlo',
+    changes: ['Novedades muestra solo los cambios que se notan al usar el dashboard; los técnicos (pruebas, revisiones automáticas del código) ya no aparecen aquí.'],
+  },
   {
     version: '0.72.1',
     date: '2026-12-02',
@@ -30,6 +39,7 @@ export const CHANGELOG = [
   },
   {
     version: '0.71.3',
+    internal: true,
     date: '2026-12-02',
     title: 'Mantenimiento: revisión automática del código',
     changes: [
@@ -266,6 +276,7 @@ export const CHANGELOG = [
   },
   {
     version: '0.55.3',
+    internal: true,
     date: '2026-12-01',
     title: 'Versiones con numeración estándar',
     changes: [
@@ -283,6 +294,7 @@ export const CHANGELOG = [
   },
   {
     version: '0.55.1',
+    internal: true,
     formerly: '2.61',
     date: '2026-12-01',
     title: 'Más seguridad',

@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "lint": "eslint dashboard .github/scripts tools",
-    "format": "prettier --write \"dashboard/*.js\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
-    "format:check": "prettier --check \"dashboard/*.js\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
-    "typecheck": "tsc -p tsconfig.dashboard.json"
+    "format": "prettier --write \"dashboard/*.js\" \"dashboard/test/*.mjs\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
+    "format:check": "prettier --check \"dashboard/*.js\" \"dashboard/test/*.mjs\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
+    "typecheck": "tsc -p tsconfig.dashboard.json",
+    "test:dashboard": "node --test --experimental-test-coverage --test-coverage-include=dashboard/calc.js --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=75 \"dashboard/test/*.test.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

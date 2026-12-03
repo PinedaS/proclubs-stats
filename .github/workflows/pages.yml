@@ -31,6 +31,8 @@ jobs:
         run: |
           V="${GITHUB_SHA::7}"
           sed -i "s/__V__/${V}/g" dashboard/index.html dashboard/app.js dashboard/api.js
+          # Las pruebas (datos inventados) no se publican.
+          rm -rf dashboard/test
           grep -c "$V" dashboard/index.html dashboard/app.js dashboard/api.js
       - uses: actions/upload-pages-artifact@v5
         with:
