@@ -94,19 +94,19 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 ### Mejor jugador (experimental)
 
-- **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos suman 110: cada criterio vale su peso ÷ 110 (en la tabla, el % real):
+- **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 
-  | Criterio | Peso | % real |
+  | Criterio | Peso base | % base |
   |---|---|---|
-  | Calificación frente a su posición | 25 | 22,7 % |
-  | Ataque frente a su posición | 15 | 13,6 % |
-  | Defensa frente a su posición | 15 | 13,6 % |
-  | Pase frente a su posición | 10 | 9,1 % |
-  | Cuida el balón* | 15 | 13,6 % |
-  | Impacto en el equipo | 10 | 9,1 % |
-  | MVP | 10 | 9,1 % |
-  | Juego limpio | 5 | 4,5 % |
-  | Ubicación* | 5 | 4,5 % |
+  | Calificación frente a su posición | 25 | 23,8 % |
+  | Ataque frente a su posición | 15 | 14,3 % |
+  | Defensa frente a su posición | 15 | 14,3 % |
+  | Pase frente a su posición | 10 | 9,5 % |
+  | Cuida el balón* | 15 | 14,3 % |
+  | Impacto en el equipo | 10 | 9,5 % |
+  | MVP | 5 | 4,8 % |
+  | Juego limpio | 5 | 4,8 % |
+  | Ubicación* | 5 | 4,8 % |
 
   **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada. Desde el 02/12/2026 vale 15 (antes 10): un tercio es **"Amarra y la pierde\*"**, las veces que pierde el balón por quedarse con él (código 212 de EA, **⚠ sin confirmar**: con nuestros partidos encaja, pero falta compararlo con el juego).
 
@@ -114,7 +114,7 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
   La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
 
-- **¿Qué tan seguro es el orden?** Debajo de cada nombre dice en qué % de las repeticiones queda en ese puesto: el cálculo se repite 100 veces, cada vez con el 80 % de los partidos elegidos al azar (siempre los mismos, así que no cambia al recargar). Si dos jugadores seguidos cambian de lugar el 25 % de las veces o más, sale **"Empate técnico"** entre los dos: con los partidos que hay, no se puede decir quién va delante. No cambia el puntaje; solo dice qué tan firme es la diferencia.
+- **¿Qué tan seguro es el orden?** Debajo de cada nombre dice en qué % de las repeticiones queda en ese puesto: el cálculo se repite 100 veces, cada vez con el 80 % de los partidos elegidos al azar (siempre los mismos, así que no cambia al recargar). El dashboard compara a cada par cuando ambos cumplen el mínimo. Si en al menos el 25 % de esas comparaciones invierten el orden o igualan el puntaje, verás **«Liderato disputado»** o **«Empate técnico»**. Las repeticiones fuera del mínimo se indican por separado.
 - **Cómo ha cambiado su puntaje:** al tocar un jugador, arriba del desglose sale una gráfica con su puntaje día a día. Cada punto es el puntaje con todos los partidos jugados hasta ese día (con los filtros elegidos), así que el último es el de hoy. Al pasar el cursor se ve su puesto y cuántos partidos tenía. El puntaje también se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Los días en que aún no tenía el mínimo de partidos no aparecen.
 
 - **Ubicación\*:** cuánto sale de su posición (avisos del juego de "fuera de posición"), frente a los demás en su misma posición: quien sale menos que lo normal sube y quien sale más baja. Así los delanteros, que salen algo más por naturaleza, no quedan abajo. (Hasta la 0.65.0 era el % tal cual.)
@@ -136,7 +136,7 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 - **Contra los demás:** cada uno se compara con los **demás** jugadores de su posición que tienen al menos el 15 % de los partidos del club y 5 partidos, nunca consigo mismo. Si nadie más jugó esa posición, esos minutos no cuentan (si pasa en todas, el criterio queda en 100); si los demás jugaron pocos partidos ahí, o son pocas personas, la comparación cuenta menos (con una sola persona de referencia cuenta la mitad; con dos, dos tercios), porque el buen o mal momento de una sola persona no debe mover el índice de los demás.
 - **Amistosos:** en esta fórmula, cada amistoso vale la mitad que un partido de liga o de play-off.
-- **Abandonos:** un partido abandonado cuenta según los minutos que duró.
+- **Partidos incompletos:** la marca reúne partidos con victoria por abandono registrada por EA y partidos en los que ningún jugador propio alcanzó 81 minutos. Su peso depende de los minutos jugados. El motivo de la salida queda sin clasificar.
 - **Jugadores en cancha:** la calificación y los datos por 90 minutos se ajustan según cuántos humanos jugaron, porque con menos humanos cada uno toca más el balón.
 - **Dificultad en todo:** MVP y juego limpio también usan el rival y el nivel; impacto, el rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.

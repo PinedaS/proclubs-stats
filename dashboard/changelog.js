@@ -15,6 +15,18 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.75.0',
+    date: '2026-12-03',
+    title: 'Mejor jugador con evidencia a la vista',
+    changes: [
+      'El MVP de EA pasa de 10 a 5 puntos de peso base en el puntaje.',
+      'El ranking muestra cuándo se disputa el liderato, qué criterios tienen evidencia y cuáles quedan neutrales o reparten su peso.',
+      'Valores en evaluación muestra el tamaño de la muestra y pide que las señales se repitan en dos tramos antes de sugerir cambios.',
+      'La pestaña distingue un rango sin partidos de una lectura fallida y permite reintentar.',
+      'El desglose enlaza a la tabla de resultados del equipo con y sin cada jugador en Compañeros.',
+    ],
+  },
+  {
     version: '0.74.0',
     date: '2026-12-03',
     title: 'Alineación sugerida con volumen y eficacia',

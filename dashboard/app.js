@@ -6643,7 +6643,7 @@ const BEST_COLS = [
   ['Criterio', 'Qué se mide. Los datos pequeños de abajo son los que forman el criterio, cada uno con su índice (100 = promedio de los demás en su posición). Los marcados con * son experimentales.'],
   [
     'Índice',
-    'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí o son pocas personas, la comparación pesa menos: con una sola persona de referencia, la mitad). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto es 100 + (% de victorias con él − % sin él). En Ubicación, menos salidas de posición que los demás de su posición = más de 100. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.',
+    'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí o son pocas personas, la comparación pesa menos: con una sola persona de referencia, la mitad). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto se suma a 100 la diferencia de puntos posibles con él y sin él, ponderados por nivel del rival y comparados con el mismo número de humanos. En Ubicación, menos salidas de posición que los demás de su posición = más de 100. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.',
   ],
   [
     'Con corrección',
@@ -6653,14 +6653,8 @@ const BEST_COLS = [
     'Nota',
     `El índice corregido pasado a una nota de 0 a 100: 50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea. 50 = promedio; se recorta a 0 y 100.`,
   ],
-  [
-    'Peso',
-    'Cuánto vale este criterio en el puntaje final. Son fijos, salvo ataque y defensa (30 % entre los dos), que se reparten según la familia de su arquetipo: ofensivo 20/10, equilibrado 15/15, defensivo 10/20.',
-  ],
-  [
-    'Aporta',
-    'Puntos que suma este criterio al puntaje final: nota × peso. Si falta algún criterio, su peso se reparte entre los demás, por eso puede dar algo más que nota × peso. La suma de esta columna es el puntaje.',
-  ],
+  ['Peso efectivo', 'Porcentaje del puntaje para este jugador después de repartir ataque y defensa según el arquetipo y redistribuir los criterios sin dato.'],
+  ['Aporta', 'Puntos que suma este criterio. Se obtienen al multiplicar la nota por el peso efectivo. La suma de esta columna es el puntaje.'],
 ];
 const ARCH_FAMILY_LABEL = { offensive: 'ofensivo', balanced: 'equilibrado', defensive: 'defensivo' };
 
@@ -6753,7 +6747,8 @@ async function bestUncertainty(order, alive) {
   let seed = 20261202 + ids.length;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const place = new Map(order.map((id) => [id, new Array(order.length).fill(0)]));
-  const above = order.slice(1).map(() => 0); // veces que el puesto i queda por encima del i+1
+  const pairs = order.slice(1).map(() => ({ compared: 0, swaps: 0, tied: 0 }));
+  const excluded = new Map(order.map((id) => [id, 0]));
   let runs = 0;
   for (let b = 0; b < BEST_SURE_RUNS; b++) {
     if (b % 10 === 0) {
@@ -6768,37 +6763,54 @@ async function bestUncertainty(order, alive) {
       per.get(t.person_id).add(t.match_id);
     }
     const ranking = [...per].map(([id, s]) => ({ person_id: id, person_name: names.get(id) ?? '', matches: s.size, club_matches: keep.size }));
-    const pos = new Map(computeBest(ranking, sub).rows.map((r, i) => [r.p.person_id, i]));
+    const scored = computeBest(ranking, sub).rows;
+    const pos = new Map(scored.map((r, i) => [r.p.person_id, i]));
     runs++;
     for (const id of order) {
       const i = pos.get(id);
-      if (i != null && i < order.length) place.get(id)[i]++;
+      if (i == null) excluded.set(id, excluded.get(id) + 1);
+      else if (i < order.length) place.get(id)[i]++;
     }
-    // Quien no llega al mínimo en una repetición cuenta como "debajo".
-    for (let i = 0; i < order.length - 1; i++) {
-      const a = pos.get(order[i]) ?? Infinity,
-        c = pos.get(order[i + 1]) ?? Infinity;
-      if (a < c) above[i]++;
-      else if (a === c) above[i] += 0.5;
-    }
+    pairs.forEach((pair, i) => {
+      const a = pos.get(order[i]),
+        b = pos.get(order[i + 1]);
+      if (a == null || b == null) return;
+      pair.compared++;
+      if (scored[a].total === scored[b].total) pair.tied++;
+      else if (b < a) pair.swaps++;
+    });
   }
-  return { runs, place, above: above.map((v) => v / runs) };
+  return { runs, place, pairs, excluded };
 }
 
 async function renderBest(requestId) {
-  // Medias del Pro día a día del club (factor de nivel).
-  const snaps = await api.getMemberLevels(state.clubId).catch(() => []);
-  if (requestId !== state.requestId) return;
-  const levels = new Map();
-  for (const s of snaps) {
-    if (!levels.has(s.member_name)) levels.set(s.member_name, []);
-    levels.get(s.member_name).push(s);
-  }
-  state.levels = levels;
-  const { rows, others, min, clubMatches } = computeBest();
   const box = $('#best-body');
-  // v2.42: los pesos no suman 100 (95 sin Regularidad, 105 con "Cuida el balón" desde la v2.47);
-  // se muestran en % del total. 0.59.0: suman 110 ("Cuida el balón" 15).
+  if (state.timelineFailed) {
+    $('#best-eval').replaceChildren();
+    $('#best-eval-alert').replaceChildren();
+    $('#rotation-effects-best').replaceChildren();
+    $('#best-min').textContent = '—';
+    box.replaceChildren(
+      el(
+        'div',
+        { class: 'best-detail', role: 'alert' },
+        el('p', {}, 'No se pudieron cargar los datos del ranking.'),
+        el('button', { type: 'button', class: 'link-btn', onclick: () => refresh() }, 'Reintentar'),
+      ),
+    );
+    return;
+  }
+  if (LEVEL_FACTOR_ON) {
+    const snaps = await api.getMemberLevels(state.clubId).catch(() => []);
+    if (requestId !== state.requestId) return;
+    const levels = new Map();
+    for (const s of snaps) {
+      if (!levels.has(s.member_name)) levels.set(s.member_name, []);
+      levels.get(s.member_name).push(s);
+    }
+    state.levels = levels;
+  }
+  const { rows, others, min, clubMatches } = computeBest();
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
   $('#best-weights').replaceChildren(
@@ -6812,11 +6824,14 @@ async function renderBest(requestId) {
       ),
     ),
   );
+  $('#best-archetype-share').textContent = pct(30);
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
-  $('#best-min').textContent = `${min} partidos (30 % de los ${clubMatches} del club con los filtros actuales)`;
+  $('#best-min').textContent = clubMatches ? `${min} ${min === 1 ? 'partido' : 'partidos'} (30 % de los ${clubMatches} del club con los filtros actuales)` : 'Sin partidos en este rango';
   if (!rows.length) {
-    box.replaceChildren(el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, `Nadie tiene todavía el mínimo de ${min} partidos (30 % de los ${clubMatches} del club con estos filtros).`));
+    box.replaceChildren(
+      el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, clubMatches ? `Nadie alcanza el mínimo de participación con estos filtros (${min} PJ).` : 'Sin partidos en este rango.'),
+    );
     return;
   }
   const subLine = (sub) =>
@@ -6883,13 +6898,8 @@ async function renderBest(requestId) {
               `Impacto en el equipo no cuenta para él: el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partido${(r.impactWithout ?? 0) === 1 ? '' : 's'} sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar. Su peso se repartió entre sus demás criterios.`,
             )
           : null,
-        r.neutral?.length
-          ? el(
-              'p',
-              { class: 'muted small' },
-              `Nadie más jugó sus posiciones en estos partidos, así que no hay con quién compararlo en: ${r.neutral.join(', ')}. Quedan en 100 (el promedio): ni premian ni castigan.`,
-            )
-          : null,
+        r.neutral?.length ? el('p', { class: 'muted small' }, `Índice neutral de 100 por falta de una comparación utilizable: ${r.neutral.join(', ')}.`) : null,
+        r.uncomparedPositions.length ? el('p', { class: 'muted small' }, `Posiciones sin referencia utilizable: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? pos).join(', ')}.`) : null,
         r.families && Object.values(r.families).some((s) => s > 0)
           ? el(
               'p',
@@ -6900,9 +6910,10 @@ async function renderBest(requestId) {
                 .join(', ')} de sus minutos de campo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20).`,
             )
           : null,
+        el('p', { class: 'm-only-block muted small' }, 'Desliza la tabla hacia los lados para ver todas las columnas disponibles.'),
         el(
           'div',
-          { class: 'table-wrap' },
+          { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Desglose del puntaje y pesos efectivos' },
           el(
             'table',
             { class: 'data' },
@@ -6933,6 +6944,7 @@ async function renderBest(requestId) {
             ),
           ),
         ),
+        el('p', { class: 'muted small' }, 'Para ver los resultados del equipo con y sin cada jugador, abre ', el('a', { href: '#con-y-sin' }, 'Compañeros · Con y sin cada jugador'), '.'),
         // El Impacto que falta ya se explica arriba (impactNeutral): no se repite aquí.
         (() => {
           const miss = r.missing.filter((m) => !(r.impactNeutral && m === 'Impacto en el equipo'));
@@ -6972,7 +6984,17 @@ async function renderBest(requestId) {
         },
         el('span', { class: `best-place m${i + 1}` }, String(i + 1)),
         avatar(r.p.person_name),
-        el('span', { class: 'best-name' }, r.p.person_name, el('span', { class: 'muted small' }, ` ${r.p.matches} PJ`)),
+        el(
+          'span',
+          { class: 'best-name' },
+          r.p.person_name,
+          el('span', { class: 'muted small' }, ` ${r.p.matches} PJ`),
+          el(
+            'span',
+            { class: 'best-sure-line muted small' },
+            `${r.parts.length - r.neutral.length - r.missing.length} con evidencia · ${r.neutral.length} neutrales · ${r.missing.length} con peso repartido`,
+          ),
+        ),
         el('span', { class: 'best-bar' }, el('i', { style: `width:${Math.max(2, r.total ?? 0)}%` })),
         el('span', { class: 'best-score' }, r.total == null ? '—' : fmtNum(r.total, 1)),
       );
@@ -6980,6 +7002,9 @@ async function renderBest(requestId) {
     }),
   );
   // 0.57.0: qué tan firme es el orden (se completa cuando termina el cálculo).
+  const gap = rows.length > 1 ? (rows[0].total ?? 0) - (rows[1].total ?? 0) : 0;
+  const leaderNote = el('p', { class: 'muted small best-leader-note', 'aria-live': 'polite' }, rows.length > 1 ? `Ventaja sobre el segundo puesto: ${fmtNum(gap, 2)} puntos.` : '');
+  if (rows.length > 1) list.querySelector('.best-item')?.after(leaderNote);
   const sure = el(
     'details',
     { class: 'best-sure' },
@@ -6987,7 +7012,7 @@ async function renderBest(requestId) {
     el(
       'p',
       { class: 'muted small' },
-      `Repetimos el cálculo ${BEST_SURE_RUNS} veces, cada vez con el ${Math.round(100 * BEST_SURE_SHARE)} % de los partidos elegidos al azar. Si el orden casi no cambia, la diferencia es firme. Si dos jugadores seguidos cambian de lugar seguido (${Math.round(100 * BEST_TIE_SWAP)} % de las veces o más), es un empate técnico: con estos partidos no se puede decir quién va delante, la diferencia puede ser suerte. No cambia el puntaje: solo dice qué tan firme es.`,
+      `Recalculamos ${BEST_SURE_RUNS} veces eligiendo cada partido con una probabilidad del ${Math.round(100 * BEST_SURE_SHARE)} %. Así medimos cuánto cambia el orden al variar la selección de partidos. Comparamos cada par solo cuando ambos cumplen el mínimo. Hay empate técnico si invierten el orden o igualan el puntaje en al menos el ${Math.round(100 * BEST_TIE_SWAP)} % de esas comparaciones.`,
     ),
   );
   const token = (state.bestSureToken = (state.bestSureToken ?? 0) + 1);
@@ -7002,19 +7027,24 @@ async function renderBest(requestId) {
           const item = list.querySelector(`[data-person="${r.p.person_id}"]`);
           const pct = Math.round((100 * u.place.get(r.p.person_id)[i]) / u.runs);
           item?.querySelector('.best-name')?.append(el('span', { class: 'best-sure-line muted small' }, `${i + 1}.º en el ${pct} % de las repeticiones`));
-          if (i > 0 && 1 - u.above[i - 1] >= BEST_TIE_SWAP) {
-            const swap = Math.round(100 * (1 - u.above[i - 1]));
-            item?.before(
-              el(
-                'div',
-                { class: 'best-tie', title: `Con otros partidos al azar, ${r.p.person_name} queda por encima del ${i}.º el ${swap} % de las veces.` },
-                `≈ Empate técnico entre el ${i}.º y el ${i + 1}.º: el orden se invierte el ${swap} % de las veces`,
-              ),
-            );
+          const excluded = u.excluded.get(r.p.person_id);
+          if (excluded) item?.querySelector('.best-name')?.append(el('span', { class: 'best-sure-line muted small' }, `Fuera por el mínimo en ${excluded}/${u.runs} repeticiones`));
+        });
+        const disputed = (p) => p.compared > 0 && (p.swaps + p.tied) / p.compared >= BEST_TIE_SWAP;
+        u.pairs.forEach((p, i) => {
+          const sample = `${p.compared}/${u.runs} repeticiones con ambos elegibles`;
+          const counts = `${p.swaps} inversiones · ${p.tied} empates de puntaje · ${sample}`;
+          let label = `${i + 1}.º y ${i + 2}.º`;
+          if (disputed(p)) label = i === 0 ? 'Liderato disputado' : `Empate técnico entre el ${label}`;
+          if (i === 0) {
+            leaderNote.classList.toggle('best-tie', disputed(p));
+            leaderNote.textContent = `${label} · Diferencia de ${fmtNum(gap, 2)} puntos · ${counts}`;
+          } else {
+            sure.append(el('p', { class: disputed(p) ? 'best-tie' : 'muted small' }, `${label} · ${counts}`));
           }
         });
-        const ties = u.above.filter((p) => 1 - p >= BEST_TIE_SWAP).length;
-        sure.querySelector('.best-sure-state').textContent = ties ? ` Hay ${ties === 1 ? 'un empate técnico' : `${ties} empates técnicos`}.` : ' El orden es firme.';
+        const ties = u.pairs.filter(disputed).length;
+        sure.querySelector('.best-sure-state').textContent = ties ? ` Empates técnicos: ${ties}.` : ' Ver comparaciones.';
       })
       .catch(() => {
         sure.querySelector('.best-sure-state').textContent = ' No se pudo calcular.';
@@ -7142,7 +7172,7 @@ async function refreshData() {
     const previousPhotos = state.photos;
     const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent);
     if (!isCurrent() || !data) return;
-    const { filters, lastFrom, ranking, records, relative, timeline, oppPlayers, members } = data;
+    const { filters, lastFrom, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
     // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.
     const photos = state.photos === previousPhotos ? data.photos : state.photos;
     // Media del Pro (EA) por persona: la más alta entre sus cuentas.
@@ -7160,6 +7190,7 @@ async function refreshData() {
       photos,
       oppPlayers,
       timeline,
+      timelineFailed,
       members,
       ranking: ranked,
       trend: trendByPerson(timeline),
@@ -7214,7 +7245,7 @@ function setView(view) {
     }
   }
   for (const v of ['ranking', 'best', 'roles', 'h2h', 'compare', 'pairs', 'matches', 'members', 'club', 'findings']) $(`#view-${v}`).hidden = v !== view;
-  refresh();
+  return refresh();
 }
 
 /** Mantiene el panel dentro del ancho de la pantalla y lo abre hacia el lado con espacio. */
@@ -7646,9 +7677,17 @@ async function init() {
       setView(b.dataset.view);
     });
   }
-  // Vista oculta de verificación: solo por enlace (…/#verificacion).
-  const route = () => {
-    if (location.hash === '#verificacion') setView('members');
+  /** @param {HashChangeEvent} [event] */
+  const route = async (event) => {
+    if (!location.hash && event?.oldURL.endsWith('#con-y-sin')) await setView('best');
+    if (location.hash === '#verificacion') await setView('members');
+    if (location.hash === '#con-y-sin') {
+      await setView('pairs');
+      if (location.hash !== '#con-y-sin' || state.view !== 'pairs') return;
+      const heading = $('#con-y-sin');
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    }
   };
   window.addEventListener('hashchange', route);
   $('#close-verification').addEventListener('click', (e) => {
@@ -7768,7 +7807,7 @@ async function init() {
 
   renderStatus();
   setInterval(renderStatus, 60_000);
-  if (location.hash === '#verificacion') route();
+  if (location.hash === '#verificacion' || location.hash === '#con-y-sin') await route();
   else if (startH2h) setView('h2h');
   else await refresh();
 }
@@ -8204,11 +8243,10 @@ function periodTable(periods) {
 
 /** 5. Para la fórmula: qué tanto se relaciona cada dato con ganar (cada uno contra sí mismo). */
 function findFormula() {
-  const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
-  const p90 = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+  const p90 = p90of;
   /** @type {Array<[string, (t: any) => number | null]>} */
   const D = [
-    ['Calificación', (t) => Number(t.rating)],
+    ['Calificación', (t) => (t.rating == null ? null : Number(t.rating))],
     ['G+A por 90', (t) => ((Number(t.goals) + Number(t.assists)) * 5400) / Number(t.seconds_played)],
     ['Tiros por 90', p90('shots')],
     [
@@ -8227,18 +8265,10 @@ function findFormula() {
     ['Pérdidas por 90*', p90('possession_lost_exp')],
     ['Fuera de posición %*', FIND_X[0].f],
   ];
-  const rows = D.map(([label, f]) => {
-    const data = base
-      .map((t) => ({ x: f(t), y: POINTS_OF[t.outcome] ?? 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id }))
-      .filter((r) => r.x != null && Number.isFinite(r.x));
-    const xs = data.map((r) => r.x),
-      m = xs.reduce((a, v) => a + v, 0) / xs.length,
-      sd = Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length - 1));
-    const fit = olsFE(data, 'y', ['x', 'sk', 'own'], (r) => r.g);
-    return fit ? { label, b: fit.b * sd, se: fit.se * sd, n: data.length } : null;
-  })
-    .filter(Boolean)
+  const rows = D.map(([label, f]) => ({ label, ...evalPerSd(f) }))
+    .filter((r) => r.b != null)
     .sort((a, b) => b.b - a.b);
+  if (!rows.length) return null;
   const max = Math.max(...rows.map((r) => Math.abs(r.b) + r.se), 0.1);
   return fcard(
     'Para la fórmula: qué se relaciona con ganar',
@@ -8247,11 +8277,16 @@ function findFormula() {
       'div',
       { class: 'find-rows' },
       rows.map((r) => {
-        const clear = Math.abs(r.b) >= 2 * r.se;
         return el(
           'div',
-          { class: `find-row${clear ? '' : ' muted'}` },
-          el('div', { class: 'fr-label' }, r.label, clear ? el('span', { class: 'badge find-clear' }, 'claro') : null),
+          { class: `find-row${r.clear ? '' : ' muted'}` },
+          el(
+            'div',
+            { class: 'fr-label' },
+            r.label,
+            el('span', { class: 'muted small' }, ` · ${r.matches} PJ · ${r.players} jugadores`),
+            r.clear ? el('span', { class: 'badge find-clear' }, 'Se repite en ambos tramos') : null,
+          ),
           el(
             'div',
             { class: 'fr-divwrap' },
@@ -8265,7 +8300,7 @@ function findFormula() {
         );
       }),
     ),
-    el('p', { class: 'muted small' }, 'Verde: va con más puntos; rojo: con menos. Atenuado = sin efecto claro todavía. * = experimental.'),
+    el('p', { class: 'muted small' }, 'Verde: va con más puntos. Rojo: con menos. Atenuado: señal sin confirmar. * = experimental.'),
   );
 }
 
@@ -8275,48 +8310,99 @@ function findFormula() {
 // los partidos del club y los filtros) y una alerta si los datos ya piden revisarlo. Nada medido se
 // escribe a mano: si cambia un partido, cambia lo que se ve.
 // ===========================================================================
-const EVAL_MIN_ROWS = 20; // registros mínimos para medir algo
-const EVAL_CLEAR = 2; // "claro" = el efecto pasa de 2 errores típicos
+const EVAL_MIN_MATCHES = 10;
+const EVAL_FULL_THRESHOLD = 3.2; // margen conservador para los contrastes simultáneos
+const EVAL_HALF_THRESHOLD = 2;
 const evalSign = (v, d = 2) => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), d)}`;
 function evalFit(data, controls = ['sk', 'own']) {
-  if (data.length < EVAL_MIN_ROWS) return null;
-  const f = olsFE(data, 'y', ['x', ...controls], (r) => r.g);
-  return f && f.se > 0 ? { b: f.b, se: f.se, n: f.n, clear: Math.abs(f.b) >= EVAL_CLEAR * f.se } : null;
+  const valid = data.filter((r) => r.x != null && [r.x, r.y, ...controls.map((k) => r[k])].every(Number.isFinite));
+  const comparable = (sample) => {
+    const counts = new Map();
+    for (const row of sample) counts.set(row.g, (counts.get(row.g) ?? 0) + 1);
+    return sample.filter((row) => counts.get(row.g) >= 2);
+  };
+  const rows = comparable(valid);
+  const matches = [...new Map(rows.map((r) => [r.id, r.at]))].sort(([a, t], [b, u]) => t.localeCompare(u) || String(a).localeCompare(String(b)));
+  const summary = { matches: matches.length, players: new Set(rows.flatMap((r) => r.players)).size };
+  const fit = (sample, min) => {
+    const used = comparable(sample);
+    if (new Set(used.map((r) => r.id)).size < min) return null;
+    if (used.some((r) => r.g != null) && new Set(used.map((r) => r.g)).size < 2) return null;
+    const result = olsFE(
+      used,
+      'y',
+      ['x', ...controls],
+      (r) => r.g,
+      (r) => r.id,
+    );
+    return result && Number.isFinite(result.se) && result.se > 0 ? result : null;
+  };
+  const full = fit(rows, EVAL_MIN_MATCHES * 2);
+  if (!full) return { ...summary, status: 'insufficient' };
+  const first = new Set(matches.slice(0, Math.floor(matches.length / 2)).map(([id]) => id));
+  const early = fit(
+    rows.filter((r) => first.has(r.id)),
+    EVAL_MIN_MATCHES,
+  );
+  const late = fit(
+    rows.filter((r) => !first.has(r.id)),
+    EVAL_MIN_MATCHES,
+  );
+  if (!early || !late) return { ...summary, ...full, status: 'insufficient' };
+  const clear = Math.abs(full.b) >= EVAL_FULL_THRESHOLD * full.se && [early, late].every((part) => Math.sign(part.b) === Math.sign(full.b) && Math.abs(part.b) >= EVAL_HALF_THRESHOLD * part.se);
+  return { ...summary, ...full, clear, status: clear ? 'replicated' : 'unconfirmed' };
 }
+const evalPlayerMeta = (t) => ({ id: t.match_id, at: t.played_at, players: [t.person_id], g: t.person_id });
+const evalMatchMeta = (g) => ({ id: g.id, at: g.at, players: g.field.map((t) => t.person_id), g: null });
 /** Registros jugador-partido de campo, 30+ min, sin abandonos, con nivel del rival. */
 const evalPlayerRows = () => (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
 /** Un registro por partido: nuestros humanos de campo y los tiros rivales desde el área. */
 function evalMatches() {
   const oppBox = new Map();
-  for (const o of state.oppPlayers ?? []) oppBox.set(o.played_at, (oppBox.get(o.played_at) ?? 0) + Number(o.box_shots_on_exp ?? 0) + Number(o.box_shots_off_exp ?? 0));
+  const matchKey = (t) => `${t.played_at}|${t.match_type}`;
+  for (const o of state.oppPlayers ?? []) {
+    if (o.box_shots_on_exp == null || o.box_shots_off_exp == null) continue;
+    const key = matchKey(o);
+    oppBox.set(key, (oppBox.get(key) ?? 0) + Number(o.box_shots_on_exp) + Number(o.box_shots_off_exp));
+  }
   const by = new Map();
   for (const t of state.timeline ?? []) {
     if (t.incomplete || !(Number(t.seconds_played) > 0)) continue;
-    const g = by.get(t.match_id) ?? { at: t.played_at, outcome: t.outcome, ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), rows: [] };
+    const g = by.get(t.match_id) ?? {
+      id: t.match_id,
+      at: t.played_at,
+      match_type: t.match_type,
+      outcome: t.outcome,
+      ga: Number(t.goals_against),
+      sk: Number(t.opponent_skill_rating ?? NaN),
+      rows: [],
+    };
     g.rows.push(t);
     by.set(t.match_id, g);
   }
+  const counts = new Map();
+  for (const g of by.values()) counts.set(matchKey(g), (counts.get(matchKey(g)) ?? 0) + 1);
   return [...by.values()]
     .filter((g) => Number.isFinite(g.sk))
-    .map((g) => ({ ...g, pts: POINTS_OF[g.outcome] ?? 0, box: oppBox.get(g.at) ?? null, field: g.rows.filter((t) => t.position !== 'goalkeeper') }));
+    .map((g) => ({ ...g, pts: POINTS_OF[g.outcome] ?? 0, box: counts.get(matchKey(g)) === 1 ? (oppBox.get(matchKey(g)) ?? null) : null, field: g.rows.filter((t) => t.position !== 'goalkeeper') }));
 }
 /** Efecto de +1 desviación típica de un dato en los puntos, cada jugador contra sí mismo. */
 function evalPerSd(f, y = (t) => POINTS_OF[t.outcome] ?? 0) {
   const rows = evalPlayerRows()
-    .map((t) => ({ x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id }))
+    .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0 }))
     .filter((r) => r.x != null && Number.isFinite(r.x));
-  if (rows.length < EVAL_MIN_ROWS) return null;
+  const fit = evalFit(rows);
+  if (fit.b == null) return fit;
   const m = rows.reduce((a, r) => a + r.x, 0) / rows.length,
     sd = Math.sqrt(rows.reduce((a, r) => a + (r.x - m) ** 2, 0) / (rows.length - 1));
-  const f2 = evalFit(rows);
-  return f2 ? { ...f2, b: f2.b * sd, se: f2.se * sd } : null;
+  return { ...fit, b: fit.b * sd, se: fit.se * sd };
 }
 const p90of = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
 function evalItems() {
   const items = [];
   const ev = (label, fit, unit) => ({ label, fit, unit });
   const matches = evalMatches();
-  const mrow = (x, y) => matches.map((g) => ({ x: x(g), y: y(g), sk: g.sk / 100, own: g.rows.length, g: 0 })).filter((r) => r.x != null && Number.isFinite(r.x) && r.y != null);
+  const mrow = (x, y) => matches.map((g) => ({ ...evalMatchMeta(g), x: x(g), y: y(g), sk: g.sk / 100, own: g.rows.length })).filter((r) => r.x != null && Number.isFinite(r.x) && r.y != null);
   const tackPct = (g) => {
     const a = g.field.reduce((s, t) => s + Number(t.tackle_attempts ?? 0), 0);
     return a >= 3 ? (100 * g.field.reduce((s, t) => s + Number(t.tackles_made ?? 0), 0)) / a / 10 : null;
@@ -8359,17 +8445,11 @@ function evalItems() {
   ];
   const aFits = A.map(([l, f, w]) => ({ l, w, fit: evalPerSd(f) }));
   const rising = aFits.filter((x) => x.w <= 5 && x.fit?.clear && x.fit.b > 0).map((x) => x.l);
-  // "Ya no se relaciona" solo si el efecto es claramente débil (menor que su margen), para que la alerta no parpadee en el borde.
-  const falling = aFits.filter((x) => x.w >= 15 && x.fit && Math.abs(x.fit.b) < x.fit.se).map((x) => x.l);
   items.push({
     title: 'Ataque: terminar o conducir',
     current: 'tiros 15 · conversión 15 · regates 5 · rival superado 5 · conducciones 5 · faltas recibidas 5 (de 100)',
     since: '0.69.0',
-    alert: rising.length
-      ? `${rising.join(', ')} ya se relaciona con sumar puntos: evaluar subirlo.`
-      : falling.length
-        ? `${falling.join(', ')} ya no muestra una relación clara con los puntos: revisar su peso.`
-        : null,
+    alert: rising.length ? `${rising.join(', ')} se relaciona con sumar puntos en ambos tramos: evaluar su peso.` : null,
     evidence: aFits.map((x) => ev(`${x.l} (+1 desviación típica) → puntos`, x.fit, 'pts')),
   });
 
@@ -8399,22 +8479,20 @@ function evalItems() {
 
   // 3. Humanos en cancha.
   const hRating = evalFit(
-    evalPlayerRows().map((t) => ({ x: Number(t.team_size) || 0, y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100, own: 0, g: t.person_id })),
+    evalPlayerRows()
+      .filter((t) => t.rating != null)
+      .map((t) => ({ ...evalPlayerMeta(t), x: Number(t.team_size) || 0, y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100 })),
     ['sk'],
   );
   const hPts = evalFit(
-    matches.map((g) => ({ x: g.rows.length, y: g.pts, sk: g.sk / 100, own: 0, g: 0 })),
+    matches.map((g) => ({ ...evalMatchMeta(g), x: g.rows.length, y: g.pts, sk: g.sk / 100 })),
     ['sk'],
   );
   items.push({
     title: 'Jugadores en cancha',
     current: 'la calificación y los datos por 90 se ajustan por los humanos de cada partido',
     since: '0.21',
-    alert: hPts?.clear
-      ? 'Jugar con más o menos humanos ya cambia claramente el resultado: revisar la corrección.'
-      : hRating && Math.abs(hRating.b) < hRating.se
-        ? 'La calificación ya no sube claramente con menos humanos: revisar si la corrección sigue haciendo falta.'
-        : null,
+    alert: hPts.clear ? 'El número de humanos se relaciona con el resultado en ambos tramos: revisar la corrección.' : null,
     evidence: [ev('+1 humano propio → calificación de cada jugador', hRating, 'de calificación'), ev('+1 humano propio → puntos del equipo', hPts, 'pts')],
   });
 
@@ -8426,7 +8504,7 @@ function evalItems() {
   };
   const pl = (f, y) =>
     evalPlayerRows()
-      .map((t) => ({ x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id }))
+      .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0 }))
       .filter((r) => r.x != null && Number.isFinite(r.x));
   const uGa = evalFit(pl(oop, (t) => Number(t.goals_against))),
     uPts = evalFit(pl(oop, (t) => POINTS_OF[t.outcome] ?? 0));
@@ -8451,17 +8529,17 @@ function evalItems() {
   });
 
   // 6. Media del Pro (factor de nivel, apagado), con el paso de las semanas como control.
-  const t0 = Math.min(...(state.timeline ?? []).map((t) => Date.parse(t.played_at)).filter(Number.isFinite));
+  const t0 = (state.timeline ?? []).reduce((oldest, t) => Math.min(oldest, Date.parse(t.played_at)), Infinity);
   const lvl = evalFit(
     evalPlayerRows()
-      .filter((t) => t.pro_overall != null)
+      .filter((t) => t.pro_overall != null && t.rating != null)
       .map((t) => ({
+        ...evalPlayerMeta(t),
         x: Number(t.pro_overall),
         y: Number(t.rating),
         sk: Number(t.opponent_skill_rating) / 100,
         own: Number(t.team_size) || 0,
         wk: (Date.parse(t.played_at) - t0) / 6048e5,
-        g: t.person_id,
       })),
     ['sk', 'own', 'wk'],
   );
@@ -8480,7 +8558,12 @@ function renderBestEval() {
   if (!box) return;
   const items = evalItems();
   const alerts = items.filter((i) => i.alert).length;
-  const fitText = (e) => (e.fit ? `${evalSign(e.fit.b)} ± ${fmtNum(e.fit.se, 2)} ${e.unit}` : 'sin datos suficientes');
+  const fitText = ({ fit, unit }) => {
+    const sample = `${fit.matches} PJ · ${fit.players} jugadores`;
+    return fit.b == null
+      ? `Muestra insuficiente · ${sample}`
+      : `${evalSign(fit.b)} ± ${fmtNum(fit.se, 2)} ${unit} · ${sample}${fit.status === 'insufficient' ? ' · Muestra insuficiente para confirmar' : ''}`;
+  };
   box.replaceChildren(
     el(
       'div',
@@ -8503,7 +8586,9 @@ function renderBestEval() {
               { class: 'eval-head' },
               el('strong', {}, i.title),
               ' ',
-              i.alert ? el('span', { class: 'eval-warn' }, '⚠ revisar') : el('span', { class: 'eval-ok muted small' }, '✓ sin cambios'),
+              i.alert
+                ? el('span', { class: 'eval-warn' }, '⚠ Revisar')
+                : el('span', { class: 'eval-ok muted small' }, i.evidence.every((e) => e.fit.status === 'insufficient') ? 'Muestra insuficiente' : 'Sin sugerencia de cambio'),
               el('div', { class: 'muted small' }, `Hoy: ${i.current}`),
             ),
             i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : null,
@@ -8511,7 +8596,13 @@ function renderBestEval() {
               'ul',
               { class: 'eval-ev small' },
               i.evidence.map((e) =>
-                el('li', { class: e.fit?.clear ? null : 'muted' }, `${e.label}: `, el('strong', {}, fitText(e)), e.fit?.clear ? el('span', { class: 'badge find-clear' }, 'claro') : null),
+                el(
+                  'li',
+                  { class: e.fit?.clear ? null : 'muted' },
+                  `${e.label}: `,
+                  el('strong', {}, fitText(e)),
+                  e.fit.clear ? el('span', { class: 'badge find-clear' }, 'Se repite en ambos tramos') : null,
+                ),
               ),
             ),
           ),
@@ -8524,7 +8615,7 @@ function renderBestEval() {
         el(
           'p',
           {},
-          'Cada jugador comparado consigo mismo (o el equipo partido a partido), contra rivales de nivel parecido y con los mismos humanos. "Claro" = el efecto pasa de dos veces su margen de error. Son relaciones, no causas. * = experimental.',
+          'Comparamos actuaciones del mismo jugador o resultados del equipo, con controles por nivel del rival y cantidad de humanos según el dato. Agrupamos el error por partido. Para sugerir un cambio pedimos una señal fuerte en el conjunto y en la misma dirección en dos mitades cronológicas de al menos 10 partidos cada una. Las asociaciones son exploratorias. * = experimental.',
         ),
       ),
     ),
