@@ -6,5 +6,5 @@ export default [
   { ignores: ['**/node_modules/**', 'collector/**', 'supabase/**'] },
   js.configs.recommended,
   { files: ['dashboard/**/*.js'], languageOptions: { sourceType: 'module', globals: { ...globals.browser } } },
-  { files: ['.github/scripts/**/*.mjs', 'tools/**/*.mjs'], languageOptions: { sourceType: 'module', globals: { ...globals.node } } },
+  { files: ['.github/scripts/**/*.mjs', 'tools/**/*.mjs', 'dashboard/test/**/*.mjs'], languageOptions: { sourceType: 'module', globals: { ...globals.node } } },
 ];

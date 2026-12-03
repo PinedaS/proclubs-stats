@@ -115,3 +115,7 @@ jobs:
             cp "$f" "$RUNNER_TEMP/$(basename "$f" .js).mjs"
             node --check "$RUNNER_TEMP/$(basename "$f" .js).mjs"
           done
+      # Pruebas de los cálculos (dashboard/calc.js) con datos inventados y cobertura mínima
+      # (95 % de líneas y funciones, 75 % de ramas). Sin dependencias: solo Node.
+      - name: Pruebas unitarias de los cálculos
+        run: npm run test:dashboard
