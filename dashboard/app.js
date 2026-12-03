@@ -434,8 +434,10 @@ const RANKING_COLUMNS = [
   { key: 'wins', label: 'V-E-D', kind: 'base', title: 'Victorias, empates y derrotas (ordena por victorias)', render: (r) => `${r.wins}-${r.draws}-${r.losses}` },
   // --- Rendimiento
   { theme: 'Rendimiento', key: 'avg_rating', label: 'Calif.', kind: 'rate', important: true, title: 'Calificación media de EA', digits: 2 },
-  { theme: 'Rendimiento', key: 'mom_pct', label: 'MVP %', kind: 'rate', important: true, title: 'Porcentaje de partidos como mejor jugador', digits: 1 },
+  { theme: 'Rendimiento', key: 'mom_pct', label: 'MVP %', kind: 'rate', important: true, title: 'MVP en SUS partidos: partidos como mejor jugador ÷ partidos que jugó él', digits: 1 },
   { theme: 'Rendimiento', key: 'mom_count', label: 'MVP', kind: 'abs', title: 'Partidos como mejor jugador' },
+  // 0.71.1 (pedido del usuario): el mismo MVP sobre todos los partidos del club, con nombre distinto para no confundirlos.
+  { theme: 'Rendimiento', key: 'mom_club_pct', label: 'MVP sobre PJ del club %', kind: 'rate', title: 'MVP sobre TODOS los partidos del club en el rango, los juegue o no: partidos como mejor jugador ÷ partidos del club. También premia jugar mucho. No es lo mismo que «MVP %», que es sobre sus propios partidos.', digits: 1 },
   { theme: 'Rendimiento', key: 'win_pct', label: '% Vic.', kind: 'rate', important: true, title: 'Porcentaje de partidos ganados', digits: 1 },
   // --- Ataque
   { theme: 'Ataque', key: 'goals', label: 'G', kind: 'abs', important: true, title: 'Goles' },
@@ -665,6 +667,8 @@ function addExtraCounters(rows, timeline) {
 /** Agrega a cada fila de person_stats los datos derivados (por 90 min, % de victorias). */
 function deriveRow(r) {
   const out = { ...r, win_pct: r.matches ? Math.round((1000 * r.wins) / r.matches) / 10 : null };
+  // 0.71.1: MVP sobre los partidos del club = MVP en sus partidos × presencia.
+  out.mom_club_pct = r.mom_pct != null && r.attendance_pct != null ? (Number(r.mom_pct) * Number(r.attendance_pct)) / 100 : null;
   for (const k of PER90_KEYS) out[`${k}_p90`] = r[k] == null || !Number(r.minutes_played) ? null : (Number(r[k]) * 90) / Number(r.minutes_played);
   return out;
 }
