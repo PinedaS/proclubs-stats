@@ -2,28 +2,44 @@
 // Sin supabase-js: no hay dependencias de terceros que cargar desde un CDN.
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { MATCH_LIST_LIMIT, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { createReadCache } from './cache.js?v=__V__';
 
 const REST = `${SUPABASE_URL}/rest/v1`;
+const reads = createReadCache();
+let cacheGeneration = 0;
+
+export function invalidateReadCache() {
+  reads.clear();
+  cacheGeneration++;
+}
 
 /**
  * @param {string} path
- * @param {{ method?: string, body?: any }} [opts]
+ * @param {{ method?: string, body?: any, fresh?: boolean }} [opts]
  */
-async function request(path, { method = 'GET', body } = {}) {
-  const res = await fetch(`${REST}/${path}`, {
-    method,
-    headers: {
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 300);
-    throw new Error(`Supabase respondió ${res.status}: ${detail}`);
-  }
-  const data = await res.json();
+async function request(path, { method = 'GET', body, fresh = false } = {}) {
+  const url = `${REST}/${path}`;
+  const payload = body ? JSON.stringify(body) : undefined;
+  const load = async () => {
+    const res = await fetch(url, {
+      method,
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Accept: 'application/json',
+        ...(payload ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: payload,
+      cache: fresh ? 'no-store' : undefined,
+    });
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 300);
+      throw new Error(`Supabase respondió ${res.status}: ${detail}`);
+    }
+    return res.json();
+  };
+  // Las divisiones se traducen al entregar los datos, según el contexto actual.
+  const data = fresh ? await load() : structuredClone(await reads.read(JSON.stringify([method, url, payload]), load));
   if (Array.isArray(data)) data.forEach(normalizeDivisions);
   return data;
 }
@@ -48,8 +64,8 @@ export const DIVISION_X2_FROM = '2026-11-26T17:47:00Z';
 const DIVISION_KEYS = ['current_division', 'club_division', 'opponent_division'];
 const fromCounters = (p, r) => (p == null || r == null ? null : Math.min(6, Math.max(1, 6 - Number(p) + Number(r))));
 
-// Contadores de la temporada por club y día, cargados una vez por club (loadDivisionContext).
-const divCtx = { clubId: null, at: 0, own: new Map(), opp: new Map() };
+// Contadores de la temporada por club y día (loadDivisionContext).
+const divCtx = { clubId: null, own: new Map(), opp: new Map() };
 /** Último valor de `map` (club → [[día, división]] ordenado) en o antes de `day`; si no hay, el primero después. */
 function lookup(map, id, day) {
   const list = map.get(String(id));
@@ -64,12 +80,14 @@ function lookup(map, id, day) {
   }
   return best;
 }
-export async function loadDivisionContext(clubId, maxAgeMs = 5 * 60 * 1000) {
-  if (!clubId || (divCtx.clubId === clubId && Date.now() - divCtx.at < maxAgeMs)) return;
+export async function loadDivisionContext(clubId) {
+  if (!clubId) return;
+  const generation = cacheGeneration;
   const [own, opp] = await Promise.all([
     request(`club_snapshots?select=club_id,snapshot_date,promotions,relegations&club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
     request(`v_opponent_snapshots?select=opponent_club_id,snapshot_date,season_promotions,season_relegations&for_club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
   ]);
+  if (generation !== cacheGeneration) return;
   const group = (rows, idKey, p, r) => {
     const m = new Map();
     for (const x of rows) {
@@ -84,7 +102,6 @@ export async function loadDivisionContext(clubId, maxAgeMs = 5 * 60 * 1000) {
   divCtx.own = group(own, 'club_id', 'promotions', 'relegations');
   divCtx.opp = group(opp, 'opponent_club_id', 'season_promotions', 'season_relegations');
   divCtx.clubId = clubId;
-  divCtx.at = Date.now();
 }
 
 /** Número de EA → división en la escala de siempre, usando los contadores si hace falta. */
@@ -159,13 +176,17 @@ const storageHeaders = { apikey: SUPABASE_PUBLISHABLE_KEY };
 
 /** Map person_id -> URL pública de su foto (con la fecha de cambio para no usar la vieja de la caché). */
 export async function getPlayerPhotos() {
-  const res = await fetch(`${STORAGE}/object/list/${PHOTO_BUCKET}`, {
-    method: 'POST',
-    headers: { ...storageHeaders, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prefix: '', limit: 1000, offset: 0 }),
+  const url = `${STORAGE}/object/list/${PHOTO_BUCKET}`;
+  const body = JSON.stringify({ prefix: '', limit: 1000, offset: 0 });
+  const files = await reads.read(JSON.stringify(['POST', url, body]), async () => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { ...storageHeaders, 'Content-Type': 'application/json' },
+      body,
+    });
+    return res.ok ? res.json() : undefined;
   });
-  if (!res.ok) return new Map();
-  const files = await res.json();
+  if (!files) return new Map();
   return new Map(
     files
       .filter((f) => /^\d+\.webp$/.test(f.name))
@@ -180,6 +201,7 @@ async function storageCall(method, personId, body) {
     body,
   });
   if (!res.ok) throw new Error(`No se pudo ${method === 'DELETE' ? 'quitar' : 'guardar'} la foto (${res.status}): ${(await res.text()).slice(0, 160)}`);
+  invalidateReadCache();
 }
 
 /** Sube o reemplaza la foto de una persona (blob webp ya achicado). */
@@ -373,10 +395,29 @@ export function getPlayerTimes(matchIds) {
 
 /**
  * v2.53: fecha del N-ésimo partido más reciente con los filtros (tipos, club, fechas), para
- * "Últimos N partidos". Null si hay N o menos (entonces no recorta nada).
+ * "Últimos N partidos". Null si hay menos de N. El corte es inclusivo, así
+ * que si dos partidos tienen la misma fecha y hora en el corte, entran ambos.
  */
 export async function getNthLatestMatchDate(f, n) {
   const p = filterParams(f);
+  if (f.excludeIncomplete) {
+    p.set('select', 'match_id,played_at');
+    p.set('incomplete', 'is.false');
+    p.set('order', 'played_at.desc,match_id.asc,player_id.asc');
+    p.set('limit', '100');
+    // Una fila por jugador. Pagina hasta encontrar N partidos distintos o agotar la vista.
+    const seen = new Set();
+    for (let offset = 0; ;) {
+      p.set('offset', String(offset));
+      const rows = await request(`v_player_match_stats?${p}`);
+      if (!rows.length) return null;
+      for (const row of rows) {
+        seen.add(row.match_id);
+        if (seen.size === n) return row.played_at;
+      }
+      offset += rows.length;
+    }
+  }
   p.set('select', 'played_at');
   p.set('order', 'played_at.desc');
   p.set('limit', String(n));
@@ -445,8 +486,9 @@ export function getReconciliation(clubId) {
 }
 
 /** 030: cada dato guardado frente al JSON crudo de EA (lo puede correr cualquiera). */
-export function getIntegrityReport(clubId) {
-  return request('rpc/integrity_report', { method: 'POST', body: { p_club_id: clubId ? Number(clubId) : null } });
+export function getIntegrityReport(clubId, recheck = false) {
+  if (recheck) invalidateReadCache();
+  return request('rpc/integrity_report', { method: 'POST', body: { p_club_id: clubId ? Number(clubId) : null }, fresh: true });
 }
 
 /** Último estado de cada miembro según members/stats (página "Members" de EA). */

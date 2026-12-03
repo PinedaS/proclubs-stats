@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.72.4',
+    date: '2026-12-03',
+    title: 'Cambio de pestaña más rápido',
+    changes: [
+      'Las pestañas cargan más rápido al cambiar entre ellas con los mismos filtros.',
+      'Los datos ya no se mezclan al cambiar de filtro rápidamente.',
+      '«Últimos N» respeta la opción «Excluir partidos abandonados».',
+    ],
+  },
+  {
     version: '0.72.3',
     date: '2026-12-02',
     title: 'Desplegables más claros',
