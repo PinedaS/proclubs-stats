@@ -12,6 +12,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.72.1',
+    date: '2026-12-02',
+    title: 'Botón "Compartir" más claro',
+    changes: ['El botón para compartir una sección como imagen ahora dice "Compartir" y tiene un ícono de imagen (antes era solo ⤴).'],
+  },
+  {
     version: '0.72.0',
     date: '2026-12-02',
     title: 'Compartir como imagen, temporadas, alineación y "Con el balón" por arquetipo',

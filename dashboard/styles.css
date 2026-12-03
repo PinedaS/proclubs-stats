@@ -902,9 +902,11 @@ dialog.guide::backdrop { background: rgb(0 0 0 / .55); }
 }
 .chart-toggle:hover, .chart-toggle:focus-visible { color: var(--ink); border-color: var(--accent); }
 .share-btn {
-  margin-left: auto; font: inherit; font-size: .85rem; line-height: 1; cursor: pointer; color: var(--ink-3);
-  background: none; border: 1px solid var(--border); border-radius: 999px; padding: 4px 9px;
+  margin-left: auto; font: inherit; font-size: .75rem; font-weight: 600; letter-spacing: 0; text-transform: none; line-height: 1;
+  cursor: pointer; color: var(--ink-3); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
 }
+.share-btn svg { flex: none; }
 .share-btn:hover, .share-btn:focus-visible { color: var(--ink); border-color: var(--accent); }
 .share-btn:disabled { opacity: .5; cursor: progress; }
 p.pad { margin: 0; padding: 8px 18px 14px; }
