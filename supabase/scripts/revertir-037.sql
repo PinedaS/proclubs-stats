@@ -25,11 +25,21 @@ drop function if exists public.match_payload_profile_v1(jsonb);
 drop function if exists public.match_payload_content(jsonb, text);
 drop function if exists public.match_payload_content_v1(jsonb);
 
--- Si Supabase registró la migración, quitar solo su versión para poder reaplicarla.
+-- Quitar solo el archivo 037 o una entrada del conector con su nombre y SQL exactos.
+-- En producción el conector asignó 20261203201706 a este archivo.
 do $$
 begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
-    delete from supabase_migrations.schema_migrations where version = '20261203000037';
+    delete from supabase_migrations.schema_migrations
+     where version = '20261203000037'
+        or (name = 'content_hashes'
+            and cardinality(statements) = 1
+            and encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') =
+                '8a17949f3d7825f4447037aeb7a26d3ed355d1c94712eab94aeba71d23d1432e');
+
+    if exists (select 1 from supabase_migrations.schema_migrations where version = '20261203201706') then
+      raise exception 'La entrada 20261203201706 no coincide con el SQL publicado de la 037; reversión cancelada.';
+    end if;
   end if;
 end;
 $$;

@@ -8,12 +8,14 @@ SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 CLUB=-37101
 RIVAL=-37102
 VERSION=20261203000037
+VERSION_SUPABASE=20261203201706
 OTRA_VERSION=00000000000037
 esquema_creado=false
 registro_creado=false
 datos_creados=false
 fila_creada=
 otra_fila_creada=
+fila_supabase_creada=false
 fila_anterior=
 
 q() { docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
@@ -31,6 +33,9 @@ cleanup() {
   else
     if [[ -n "$fila_creada" ]]; then
       q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION'" || estado=1
+    fi
+    if $fila_supabase_creada; then
+      q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION_SUPABASE'" || estado=1
     fi
     if [[ -n "$otra_fila_creada" ]]; then
       q -c "delete from supabase_migrations.schema_migrations where version = '$OTRA_VERSION'" || estado=1
@@ -71,7 +76,7 @@ if [[ $(q -c "select to_regnamespace('supabase_migrations') is null") == t ]]; t
   esquema_creado=true
 fi
 if [[ $(q -c "select to_regclass('supabase_migrations.schema_migrations') is null") == t ]]; then
-  q -c 'create table supabase_migrations.schema_migrations (version text primary key)'
+  q -c 'create table supabase_migrations.schema_migrations (version text primary key, name text, statements text[])'
   registro_creado=true
 fi
 registro() {
@@ -79,9 +84,15 @@ registro() {
 }
 fila_anterior=$(registro "$VERSION")
 fila_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION') on conflict (version) do nothing returning version")
-otra_fila_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$OTRA_VERSION') on conflict (version) do nothing returning version")
+otra_fila_creada=$(q -c "insert into supabase_migrations.schema_migrations (version, name, statements)
+  values ('$OTRA_VERSION', 'content_hashes', array['select 1;']) on conflict (version) do nothing returning version")
 otra_fila_antes=$(registro "$OTRA_VERSION")
 [[ -n "$(registro "$VERSION")" && -n "$otra_fila_antes" ]] || fail "faltan filas en el registro antes de revertir"
+
+# Si la versión registrada en producción trae otro SQL, se debe cancelar toda la reversión.
+q -c "insert into supabase_migrations.schema_migrations (version, name, statements)
+  values ('$VERSION_SUPABASE', 'content_hashes', array['select 2;'])"
+fila_supabase_creada=true
 
 datos="select md5(coalesce(jsonb_agg(to_jsonb(r) - 'fetched_at' order by match_id)::text, '')) || md5(coalesce((select jsonb_agg(to_jsonb(m) - 'last_collected_at' order by match_id)::text from public.matches m), '')) from public.match_raw r"
 captura="select to_jsonb(h) from public.raw_match_capture_hashes() h order by match_id"
@@ -99,11 +110,26 @@ original_antes=$(q -c "$original")
 huella_antes=$(huella_match_raw) || fail "huellas-tablas.sql antes de revertir"
 [[ -n "$captura_antes" ]] || fail "sin huellas de captura antes de revertir"
 
+if rechazo=$(q -f /supabase/scripts/revertir-037.sql 2>&1); then
+  fail "se permitió revertir con un registro de producción distinto"
+fi
+[[ "$rechazo" == *"reversión cancelada"* && "$(q -c "$captura")" == "$captura_antes" ]] ||
+  fail "el rechazo no dejó las funciones de la 037 intactas"
+[[ -n "$(registro "$VERSION")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] ||
+  fail "el rechazo cambió el historial"
+ok "el SQL distinto en el identificador de producción cancela toda la reversión"
+
+# El conector almacena el archivo como una sola sentencia. Conservar sus bytes y el salto final.
+{
+  printf "update supabase_migrations.schema_migrations set statements = array[\044sql037\044"
+  cat "$SCRIPTS/../migrations/20261203000037_content_hashes.sql"
+  printf "\044sql037\044] where version = '%s';\n" "$VERSION_SUPABASE"
+} | q
 q -f /supabase/scripts/revertir-037.sql >/dev/null
 [[ $(q -c "select not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname in ('raw_match_capture_hashes', 'match_payload_content',
     'match_payload_content_v1', 'match_payload_profile', 'match_payload_profile_v1'))") == t ]] || fail "quedan funciones de la 037"
-[[ -z "$(registro "$VERSION")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] || fail "la reversión debe quitar solo la versión 037 del registro"
+[[ -z "$(registro "$VERSION")" && -z "$(registro "$VERSION_SUPABASE")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] || fail "la reversión debe quitar solo la versión 037 del registro"
 ok "esquema sin las funciones ni el registro de la 037"
 [[ "$(q -c "$datos")" == "$datos_antes" ]] || fail "la reversión cambió los datos"
 [[ "$(q -c "$original")" == "$original_antes" ]] || fail "la reversión cambió la huella original (032)"

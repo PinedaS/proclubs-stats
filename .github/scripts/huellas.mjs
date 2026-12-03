@@ -1,62 +1,69 @@
-// Publica las huellas SHA-256 del JSON original de cada partido (migración 032) en un archivo
-// que solo crece: huellas.csv de la rama `huellas`. Una línea publicada NUNCA se cambia.
-// Si la huella de hoy de un partido ya publicado es distinta, o el partido desapareció,
-// lo reporta y sale con 1 (el workflow queda en rojo), sin tocar las líneas viejas.
-// Solo usa la clave pública del dashboard: no necesita secretos.
-// Uso: node .github/scripts/huellas.mjs <carpeta-de-la-rama-huellas>
+// Publica las huellas de cada captura en la rama huellas. Ver docs/huellas.md.
+// Uso: node .github/scripts/huellas.mjs <carpeta-de-la-rama-huellas> <carpeta-nueva-de-salida>
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ejecutar } from './huellas-lib.mjs';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const dir = process.argv[2];
-if (!dir) {
-  console.error('Falta la carpeta de la rama huellas');
-  process.exit(1);
-}
-const file = path.join(dir, 'huellas.csv');
+export { ejecutar };
 
-const cfg = fs.readFileSync(path.join(ROOT, 'dashboard/config.js'), 'utf8');
-const url = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
-const key = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
-const res = await fetch(`${url}/rest/v1/rpc/raw_match_hashes`, {
-  method: 'POST',
-  headers: { apikey: key, 'Content-Type': 'application/json' },
-  body: '{}',
-});
-if (!res.ok) {
-  console.error(`No se pudieron leer las huellas: HTTP ${res.status}`);
-  process.exit(1);
-}
-const now = new Map((await res.json()).map((h) => [h.match_id, h]));
-
-const HEADER = 'match_id,club_id,sha256,publicada';
-const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [HEADER];
-if (lines[0] !== HEADER) {
-  console.error('huellas.csv no tiene el encabezado esperado');
-  process.exit(1);
-}
-const published = new Map(
-  lines.slice(1).map((l) => {
-    const [m, c, s, d] = l.split(',');
-    return [m, { club: c, sha: s, date: d }];
-  }),
-);
-
-const problems = [];
-for (const [m, p] of published) {
-  const h = now.get(m);
-  if (!h) problems.push(`El partido ${m} (publicado el ${p.date}) ya no está en la base.`);
-  else if (h.sha256 !== p.sha) problems.push(`El JSON original del partido ${m} CAMBIÓ después de publicarse su huella el ${p.date}.`);
+// El lote solo aparece en la ruta de salida tras escribir todos los archivos.
+export function escribirLote(salida, archivos, disco = fs) {
+  const destino = path.resolve(salida);
+  if (disco.existsSync(destino)) throw new Error('La carpeta de salida debe ser nueva.');
+  const temporal = disco.mkdtempSync(path.join(path.dirname(destino), '.huellas-'));
+  try {
+    for (const [nombre, texto] of archivos) disco.writeFileSync(path.join(temporal, nombre), texto, { flag: 'wx' });
+    disco.renameSync(temporal, destino);
+  } catch (error) {
+    disco.rmSync(temporal, { recursive: true, force: true });
+    throw error;
+  }
 }
 
-const today = new Date().toISOString().slice(0, 10);
-const added = [...now.values()].filter((h) => !published.has(h.match_id)).sort((a, b) => a.match_id.localeCompare(b.match_id));
-for (const h of added) lines.push(`${h.match_id},${h.club_id},${h.sha256},${today}`);
-fs.writeFileSync(file, lines.join('\n') + '\n');
+async function main(dir, salida) {
+  if (!dir || !salida) throw new Error('Indica la carpeta de la rama huellas y una carpeta nueva de salida.');
+  const cfg = fs.readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
+  const url = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
+  const key = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
+  if (!url || !key) throw new Error('No se encontró la configuración pública en dashboard/config.js.');
 
-console.log(`Huellas: ${published.size} ya publicadas, ${added.length} nuevas, ${now.size} partidos en la base.`);
-if (problems.length) {
-  console.error(`\n${problems.length} problema(s):`);
-  for (const p of problems) console.error(`  - ${p}`);
-  process.exit(1);
+  const r = await ejecutar({
+    leerArchivo(nombre) {
+      try {
+        return fs.readFileSync(path.join(dir, nombre), 'utf8');
+      } catch (err) {
+        if (err.code === 'ENOENT') return null;
+        throw err;
+      }
+    },
+    escribirArchivos: (archivos) => escribirLote(salida, archivos),
+    rpc: (nombre, cuerpo) =>
+      fetch(`${url}/rest/v1/rpc/${nombre}`, {
+        method: 'POST',
+        headers: { apikey: key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+      }),
+    conciliacion: JSON.parse(fs.readFileSync(new URL('./huellas-conciliacion.json', import.meta.url), 'utf8')),
+    fecha: new Date().toISOString().slice(0, 10),
+  });
+  for (const linea of r.resumen) console.log(linea);
+  for (const aviso of r.avisos) console.log(`AVISO: ${aviso}`);
+  if (r.noResueltas.length) {
+    console.log('\nDiscrepancias históricas NO RESUELTAS registradas en huellas-conciliacion.json:');
+    for (const linea of r.noResueltas) console.log(`  - ${linea}`);
+  }
+  for (const falla of r.fallas) console.error(`PROBLEMA: ${falla}`);
+  return r.codigo;
+}
+
+// Se ejecuta solo como programa (no al importarlo en las pruebas). No se usa import.meta.main:
+// en versiones de Node 22 anteriores vale undefined y el script terminaría "bien" sin hacer nada.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try {
+    process.exitCode = await main(process.argv[2], process.argv[3]);
+  } catch (err) {
+    console.error(err.message);
+    process.exitCode = 1;
+  }
 }
