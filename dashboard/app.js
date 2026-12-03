@@ -3,6 +3,8 @@
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import * as api from './api.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { loadRefreshData, withMatchCutoff } from './refresh-data.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
@@ -75,6 +77,7 @@ const state = {
   seasonNo: null, // temporada elegida en el filtro (null = todas)
   lastN: null, // v2.53: últimos N partidos (null = todos)
   lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
+  baseFilters: null, // filtros de los datos que ya se dibujaron
   ranking: [],
   records: new Map(),
   members: null,
@@ -96,12 +99,10 @@ const state = {
   clubs: [],
   clubId: null, // club seleccionado (todas las consultas se filtran por él)
   career: [],
-  profiles: [],
-  extrasClub: null, // v2.34: carrera y perfil según EA (por club)
   oppSnaps: [],
-  oppSnapsClub: null,
   matchById: new Map(), // v2.34: fotos de los rivales
   requestId: 0,
+  dataRequestId: 0, // recarga que publicó los datos visibles
 };
 setState(state);
 
@@ -317,9 +318,7 @@ function onActivate(fn) {
  * de los filtros la use.
  */
 function readFilters() {
-  const f = readBaseFilters();
-  if (state.lastN && state.lastFrom && (!f.from || state.lastFrom > f.from)) f.from = state.lastFrom;
-  return f;
+  return withMatchCutoff(state.baseFilters ?? readBaseFilters(), state.lastFrom);
 }
 
 function readBaseFilters() {
@@ -343,14 +342,19 @@ function seasonLabel(s) {
   return `Temporada ${s.season_no} · ${d(s.started_at)} – ${s.ended_at ? d(s.ended_at) : 'hoy'}`;
 }
 
+let seasonsRequestId = 0;
 /** Temporadas del club (dentro del juego): llena el selector del menú "Fechas". */
 async function loadSeasons() {
-  state.seasons = await api.getSeasons(state.clubId).catch(() => []);
+  const requestId = ++seasonsRequestId;
+  const seasons = await api.getSeasons(state.clubId).catch(() => []);
+  if (requestId !== seasonsRequestId) return false;
+  state.seasons = seasons;
   if (!state.seasons.some((s) => s.season_no === state.seasonNo)) state.seasonNo = null;
   const sel = $('#season-select');
   sel.replaceChildren(el('option', { value: '' }, 'Todas las del juego'), ...state.seasons.map((s) => el('option', { value: s.season_no }, seasonLabel(s))));
   sel.value = state.seasonNo == null ? '' : String(state.seasonNo);
   for (const id of ['#from', '#to']) $(id).disabled = state.seasonNo != null;
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -448,9 +452,10 @@ function kpi(label, value, hint, deltaClass) {
   );
 }
 
-async function renderHeader() {
+async function renderHeader(requestId) {
   const club = state.clubs.find((c) => c.club_id === state.clubId) ?? null;
-  const snaps = await api.getClubSnapshots(state.clubId).catch(() => []);
+  const [snaps, recent] = await Promise.all([api.getClubSnapshots(state.clubId).catch(() => []), api.getRecentMatches(state.clubId).catch(() => [])]);
+  if (requestId !== state.requestId) return;
   state.clubSnaps = snaps;
   // clubs.season es el JUEGO ("FC27" -> "FC 27"); la temporada va aparte (club_seasons).
   const game = String(club?.season ?? '').replace(/^FC\s*(\d+)$/i, 'FC $1') || 'FC';
@@ -466,7 +471,6 @@ async function renderHeader() {
   const last = snaps.at(-1);
   const first = snaps[0];
   const delta = last && first && last.skill_rating != null && first.skill_rating != null ? last.skill_rating - first.skill_rating : null;
-  const recent = await api.getRecentMatches(state.clubId).catch(() => []);
   const capturedMatches = state.ranking[0]?.club_matches;
   if (club) {
     $('#club-season').textContent = [game, seasonText, `${fmtNum(capturedMatches ?? 0)} partido${capturedMatches === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
@@ -1582,7 +1586,7 @@ async function renderRoles(filters, requestId) {
             type: 'button',
             onclick: () => {
               state.roleSort = active ? { key: c.key, dir: -dir } : { key: c.key, dir: -1 };
-              renderRoles(readFilters(), state.requestId);
+              renderRoles(readFilters(), state.dataRequestId);
             },
           },
           c.label + (active ? (dir === 1 ? ' ▲' : ' ▼') : ''),
@@ -3471,12 +3475,9 @@ async function renderMatches(filters, requestId) {
   const [hl, times] = await Promise.all([api.getMatchHighlights(ids).catch(() => []), api.getPlayerTimes(ids).catch(() => [])]);
   if (requestId !== state.requestId) return;
   const tflags = playerTimeFlags(times);
-  // v2.34: foto de EA de cada rival (se pide una vez por club).
-  if (state.oppSnapsClub !== state.clubId) {
-    state.oppSnaps = await api.getOpponentSnapshots(state.clubId).catch(() => []);
-    state.oppSnapsClub = state.clubId;
-    if (requestId !== state.requestId) return;
-  }
+  const oppSnaps = await api.getOpponentSnapshots(state.clubId).catch(() => []);
+  if (requestId !== state.requestId) return;
+  state.oppSnaps = oppSnaps;
   state.matchById = new Map(shown.map((m) => [m.match_id, m]));
   renderRivalScatter(shown, flags);
   renderRepeatRivals($('#rivals-repeat'), shown, flags);
@@ -3974,9 +3975,9 @@ const RECON_STATUS = {
 };
 
 /** Aviso discreto en la cabecera: solo aparece si algún miembro tiene partidos sin capturar. */
-async function renderReconAlert() {
+async function renderReconAlert(requestId) {
   const rows = await api.getReconciliation(state.clubId);
-  state.recon = rows;
+  if (requestId !== state.requestId) return;
   const missing = rows.filter((r) => r.status === 'faltan');
   const link = $('#recon-alert');
   if (!missing.length) {
@@ -3988,8 +3989,7 @@ async function renderReconAlert() {
   link.title = 'EA sumó más partidos, goles o asistencias de los que capturamos. Ver verificación.';
 }
 
-function renderRecon() {
-  const rows = state.recon ?? [];
+function renderRecon(rows) {
   const diff = (v) => (v == null ? '—' : v === 0 ? '0' : fmtSigned(v));
   const cols = ['Estado', 'Miembro', 'Desde', 'PJ (cap. / EA)', 'Dif.', 'Goles (cap. / EA)', 'Dif.', 'Asist. (cap. / EA)', 'Dif.', 'MVP (cap. / EA)', 'Dif.'];
   $('#recon-table').replaceChildren(
@@ -4043,17 +4043,20 @@ function renderRecon() {
  * chequeo de la migración 030 (cada dato guardado frente al JSON original de EA) para el club
  * elegido. Cualquiera lo puede correr; también corre a diario (integrity.yml).
  */
-async function renderIntegrity() {
+async function renderIntegrity(requestId) {
   const box = $('#integrity-body');
-  const run = async () => {
+  const run = async (recheck = false) => {
+    const runRequestId = recheck ? state.requestId : requestId;
     box.replaceChildren(el('p', { class: 'muted' }, 'Comparando cada dato con el JSON de EA…'));
     let r;
     try {
-      r = await api.getIntegrityReport(state.clubId);
+      r = await api.getIntegrityReport(state.clubId, recheck);
     } catch (err) {
+      if (runRequestId !== state.requestId) return;
       box.replaceChildren(el('p', { class: 'few-data' }, `No se pudo correr el chequeo: ${err.message}`), again());
       return;
     }
+    if (runRequestId !== state.requestId) return;
     // 031: el resultado se reutiliza hasta 5 minutos (límite de costo para la base gratuita).
     const when = `${fmtDate(r.checked_at)}${r.cached ? ' (se vuelve a calcular como máximo cada 5 minutos)' : ''}`;
     const scope = `${fmtNum(r.matches)} partidos y ${fmtNum(r.player_rows)} registros de jugadores`;
@@ -4116,15 +4119,15 @@ async function renderIntegrity() {
       ].filter(Boolean),
     );
   };
-  const again = () => el('button', { type: 'button', class: 'link-btn', onclick: run }, 'Verificar de nuevo');
+  const again = () => el('button', { type: 'button', class: 'link-btn', onclick: () => run(true) }, 'Verificar de nuevo');
   await run();
 }
 
-async function renderMembers() {
-  renderIntegrity(); // en paralelo: no espera a la conciliación
-  if (!state.recon) state.recon = await api.getReconciliation(state.clubId);
-  renderRecon();
-  if (!state.members) state.members = await api.getMembers(state.clubId);
+async function renderMembers(requestId) {
+  renderIntegrity(requestId); // en paralelo: no espera a la conciliación
+  const recon = await api.getReconciliation(state.clubId);
+  if (requestId !== state.requestId) return;
+  renderRecon(recon);
   const cols = [
     ['Miembro', 'left'],
     ['Personaje', 'left'],
@@ -5127,7 +5130,7 @@ function improveSection(personId, ref = 'team') {
 function openPerson(personId) {
   if (state.personId !== personId) state.personTab = 'resumen';
   state.personId = personId;
-  withLoading(renderPerson(readFilters(), state.requestId)).catch(showError);
+  withLoading(renderPerson(readFilters(), state.dataRequestId)).catch(showError);
 }
 
 // ---------------------------------------------------------------------------
@@ -5639,11 +5642,6 @@ function chartCalendar(rows) {
   return chartCard('Calendario', 'Cada cuadro es un día; los días con partido se colorean según su calificación media.', el('div', {}, el('div', { class: 'cal-scroll' }, s), legend));
 }
 
-/** Los avatares se dibujan por nombre: traduce person_id -> foto a nombre -> foto. */
-function syncPhotoNames() {
-  state.photoByName = new Map(state.ranking.filter((r) => state.photos.has(r.person_id)).map((r) => [r.person_name, state.photos.get(r.person_id)]));
-}
-
 /**
  * Achica la imagen elegida a 256×256 (recorte cuadrado al centro) en webp, para que
  * pese poco (el bucket acepta hasta 200 KB). Baja la calidad si hace falta.
@@ -5662,6 +5660,12 @@ async function toAvatarWebp(file) {
   throw new Error('No se pudo achicar la imagen lo suficiente. Prueba con otra.');
 }
 
+/** Los avatares se dibujan por nombre. */
+function photoNames(ranking, photos) {
+  return new Map(ranking.filter((r) => photos.has(r.person_id)).map((r) => [r.person_name, photos.get(r.person_id)]));
+}
+
+let photoReloadId = 0;
 /** Botones de foto en el detalle: cambiar (elige archivo) y quitar. */
 function photoControls(personId, name) {
   const input = el('input', { type: 'file', accept: 'image/*', hidden: true });
@@ -5670,10 +5674,13 @@ function photoControls(personId, name) {
     status.textContent = text;
   };
   const reload = async () => {
-    state.photos = await api.getPlayerPhotos().catch(() => state.photos);
-    syncPhotoNames();
+    const reloadId = ++photoReloadId;
+    const photos = await api.getPlayerPhotos().catch(() => state.photos);
+    if (reloadId !== photoReloadId) return;
+    state.photos = photos;
+    state.photoByName = photoNames(state.ranking, photos);
     renderRanking();
-    renderPerson(readFilters(), state.requestId).catch(showError);
+    renderPerson(readFilters(), state.dataRequestId).catch(showError);
   };
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
@@ -5772,19 +5779,12 @@ async function renderPerson(filters, requestId) {
   const personTimes = playerTimeFlags(await api.getPlayerTimes([...new Set(matches.map((m) => m.match_id))]).catch(() => []));
   if (requestId !== state.requestId) return;
   const fit = positionFitSection(fitAll.filter((f) => f.person_id === state.personId));
-  // 025: perfil del Pro (se pide una vez por club). v2.50 (regla del usuario: nada del otro
-  // club): los totales de EA salen de members/stats de ESTE club, no de la carrera de EA, que
-  // suma todos sus clubes.
-  if (state.extrasClub !== state.clubId || !state.members) {
-    const [profiles, members] = await Promise.all([api.getProfiles(state.clubId).catch(() => []), state.members ?? api.getMembers(state.clubId).catch(() => [])]);
-    state.profiles = profiles;
-    state.members = members;
-    state.extrasClub = state.clubId;
-    if (requestId !== state.requestId) return;
-  }
+  // Los totales de EA salen de members/stats del club actual.
+  const [profiles, members] = await Promise.all([api.getProfiles(state.clubId).catch(() => []), state.members ?? api.getMembers(state.clubId).catch(() => [])]);
+  if (requestId !== state.requestId) return;
   const accountNames = new Set(matches.map((m) => m.playername).filter(Boolean));
-  const careerSection = careerTiles(state.members.filter((c) => accountNames.has(c.member_name)));
-  const profileSection = profileTiles(state.profiles.filter((p) => accountNames.has(p.member_name)));
+  const careerSection = careerTiles(members.filter((c) => accountNames.has(c.member_name)));
+  const profileSection = profileTiles(profiles.filter((p) => accountNames.has(p.member_name)));
 
   const name = summary?.person_name ?? matches.at(-1)?.playername ?? 'Jugador';
   const platforms = [...new Set(matches.map((m) => m.platform).filter(Boolean))];
@@ -6061,8 +6061,7 @@ async function renderPerson(filters, requestId) {
 
   // Media del Pro: fotos diarias de members/stats enlazadas a esta persona por gamertag.
   try {
-    if (!state.members) state.members = await api.getMembers(state.clubId);
-    const names = state.members.filter((m) => m.person_id === state.personId).map((m) => m.member_name);
+    const names = members.filter((m) => m.person_id === state.personId).map((m) => m.member_name);
     const history = (await api.getMemberHistory(names, state.clubId)).filter((h) => h.pro_overall != null);
     if (requestId !== state.requestId) return;
     fillLevelTiles(levelTiles, history, matches);
@@ -6744,17 +6743,16 @@ async function bestUncertainty(order, alive) {
   return { runs, place, above: above.map((v) => v / runs) };
 }
 
-async function renderBest() {
-  // Medias del Pro día a día del club (factor de nivel); se piden una vez por club.
-  if (state.levelsClub !== state.clubId) {
-    const snaps = await api.getMemberLevels(state.clubId).catch(() => []);
-    state.levels = new Map();
-    for (const s of snaps) {
-      if (!state.levels.has(s.member_name)) state.levels.set(s.member_name, []);
-      state.levels.get(s.member_name).push(s);
-    }
-    state.levelsClub = state.clubId;
+async function renderBest(requestId) {
+  // Medias del Pro día a día del club (factor de nivel).
+  const snaps = await api.getMemberLevels(state.clubId).catch(() => []);
+  if (requestId !== state.requestId) return;
+  const levels = new Map();
+  for (const s of snaps) {
+    if (!levels.has(s.member_name)) levels.set(s.member_name, []);
+    levels.get(s.member_name).push(s);
   }
+  state.levels = levels;
   const { rows, others, min, clubMatches } = computeBest();
   const box = $('#best-body');
   // v2.42: los pesos no suman 100 (95 sin Regularidad, 105 con "Cuida el balón" desde la v2.47);
@@ -7095,54 +7093,48 @@ function refresh() {
 
 async function refreshData() {
   const requestId = ++state.requestId;
+  const isCurrent = () => requestId === state.requestId;
   showError(null);
   try {
-    // v2.55: contadores de la temporada (nuestros y de los rivales) para traducir las divisiones.
-    await api.loadDivisionContext(state.clubId);
-    if (requestId !== state.requestId) return;
-    // v2.53: "Últimos N partidos" = desde la fecha del N-ésimo partido más reciente.
-    state.lastFrom = null;
-    if (state.lastN) {
-      const base = readBaseFilters();
-      state.lastFrom = base.types.length ? await api.getNthLatestMatchDate(base, state.lastN).catch(() => null) : null;
-      if (requestId !== state.requestId) return;
-    }
-    const filters = readFilters();
-    // v2.45/v2.46: humanos rivales sin identificar (026/027), con los mismos filtros: referencia
-    // "jugador de nuestro nivel" (Con el balón, Puntos fuertes) y "Nosotros contra los rivales".
-    const [ranking, records, relative, timeline, photos, oppPlayers] = filters.types.length
-      ? await Promise.all([
-          api.getPersonStats(filters),
-          api.getPersonRecords(filters),
-          api.getRelativeStats('position', filters),
-          api.getRatingsTimeline(filters).catch(() => []),
-          api.getPlayerPhotos().catch(() => new Map()),
-          api.getOpponentPlayers(filters).catch(() => null),
-        ])
-      : [[], [], [], [], state.photos, []];
-    state.photos = photos;
-    state.oppPlayers = oppPlayers;
-    state.timeline = timeline;
-    state.trend = trendByPerson(timeline);
-    if (!state.members) state.members = await api.getMembers(state.clubId).catch(() => []);
-    if (requestId !== state.requestId) return;
+    const base = readBaseFilters();
+    const previousPhotos = state.photos;
+    const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent);
+    if (!isCurrent() || !data) return;
+    const { filters, lastFrom, ranking, records, relative, timeline, oppPlayers, members } = data;
+    // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.
+    const photos = state.photos === previousPhotos ? data.photos : state.photos;
     // Media del Pro (EA) por persona: la más alta entre sus cuentas.
     const ea = new Map();
-    for (const m of state.members) {
+    for (const m of members) {
       if (m.person_id == null || m.pro_overall == null) continue;
       const prev = ea.get(m.person_id);
       if (!prev || m.pro_overall > prev.pro_overall) ea.set(m.person_id, m);
     }
-    state.ranking = addExtraCounters(ranking, timeline).map((r) => deriveRow({ ...r, pro_overall: ea.get(r.person_id)?.pro_overall ?? null, pro_name: ea.get(r.person_id)?.pro_name ?? null }));
-    state.positions = positionsByPerson(timeline);
-    state.archLevels = archLevelsByPerson(timeline);
-    syncPhotoNames();
-    state.records = new Map(records.map((r) => [r.person_id, r]));
-    renderReconAlert().catch(() => {});
-    state.relative = new Map(relative.map((r) => [r.person_id, r]));
+    const ranked = addExtraCounters(ranking, timeline).map((r) => deriveRow({ ...r, pro_overall: ea.get(r.person_id)?.pro_overall ?? null, pro_name: ea.get(r.person_id)?.pro_name ?? null }));
+    Object.assign(state, {
+      dataRequestId: requestId,
+      baseFilters: base,
+      lastFrom,
+      photos,
+      oppPlayers,
+      timeline,
+      members,
+      ranking: ranked,
+      trend: trendByPerson(timeline),
+      positions: positionsByPerson(timeline),
+      archLevels: archLevelsByPerson(timeline),
+      photoByName: photoNames(ranked, photos),
+      records: new Map(records.map((r) => [r.person_id, r])),
+      relative: new Map(relative.map((r) => [r.person_id, r])),
+    });
+    renderReconAlert(requestId).catch(() => {});
     renderRanking();
     renderFewData();
-    renderHeader().catch(() => {});
+    renderHeader(requestId)
+      .then(() => {
+        if (isCurrent() && state.view === 'club') renderClub();
+      })
+      .catch(() => {});
     const tasks = [];
     if (state.view === 'roles') {
       renderLineup($('#lineup'));
@@ -7152,17 +7144,16 @@ async function refreshData() {
       tasks.push(real ? renderPositions(filters, requestId) : renderRoles(filters, requestId));
     }
     if (state.view === 'h2h') renderH2h();
-    if (state.view === 'best') tasks.push(renderBest());
+    if (state.view === 'best') tasks.push(renderBest(requestId));
     if (state.view === 'compare') tasks.push(renderCompare(filters, requestId));
     if (state.view === 'pairs') renderPairs();
     if (state.view === 'matches') tasks.push(renderMatches(filters, requestId));
-    if (state.view === 'members') tasks.push(renderMembers());
-    if (state.view === 'club') renderClub();
+    if (state.view === 'members') tasks.push(renderMembers(requestId));
     if (state.view === 'findings') renderFindings();
     if (state.personId != null) tasks.push(renderPerson(filters, requestId));
     await Promise.all(tasks);
   } catch (err) {
-    if (requestId === state.requestId) showError(err);
+    if (isCurrent()) showError(err);
   }
 }
 
@@ -7390,15 +7381,18 @@ async function initClubs() {
   select.value = String(state.clubId ?? '');
   $('#club-select-wrap').hidden = state.clubs.length < 2;
   select.addEventListener('change', () => {
+    ++state.requestId;
+    api.invalidateReadCache();
     state.clubId = Number(select.value);
     // Lo que depende del club se vuelve a pedir.
     state.members = null;
-    state.recon = null;
     state.personId = null;
     $('#person-detail').hidden = true;
     rememberClub(state.clubId);
     state.seasonNo = null;
-    loadSeasons().finally(() => {
+    state.seasons = [];
+    loadSeasons().then((loaded) => {
+      if (!loaded) return;
       updateFiltersSummary();
       refresh();
     });

@@ -1,0 +1,42 @@
+/** @typedef {{types: string[], from: string | null, to: string | null, excludeIncomplete: boolean, clubId: number | null}} Filters */
+
+/**
+ * Suma el corte de "Últimos N" a la temporada o el rango de fechas.
+ * @param {Filters} filters
+ * @param {string | null} lastFrom
+ */
+export function withMatchCutoff(filters, lastFrom) {
+  return lastFrom && (!filters.from || lastFrom > filters.from) ? { ...filters, from: lastFrom } : filters;
+}
+
+/**
+ * Reúne una recarga sin escribir en el estado ni acceder a la interfaz.
+ * @param {typeof import('./api.js')} api
+ * @param {{base: Filters, lastN: number | null, photos: Map<number, string>, members: any[] | null}} previous
+ * @param {() => boolean} isCurrent
+ */
+export async function loadRefreshData(api, { base, lastN, photos: previousPhotos, members: previousMembers }, isCurrent) {
+  // Contadores de la temporada para traducir las divisiones del club y los rivales.
+  await api.loadDivisionContext(base.clubId);
+  if (!isCurrent()) return;
+
+  const lastFrom = lastN && base.types.length ? await api.getNthLatestMatchDate(base, lastN).catch(() => null) : null;
+  if (!isCurrent()) return;
+  const filters = withMatchCutoff(base, lastFrom);
+
+  const [members, [ranking, records, relative, timeline, photos, oppPlayers]] = await Promise.all([
+    api.getMembers(filters.clubId).catch(() => previousMembers ?? []),
+    filters.types.length
+      ? Promise.all([
+          api.getPersonStats(filters),
+          api.getPersonRecords(filters),
+          api.getRelativeStats('position', filters),
+          api.getRatingsTimeline(filters).catch(() => []),
+          api.getPlayerPhotos().catch(() => new Map()),
+          api.getOpponentPlayers(filters).catch(() => null),
+        ])
+      : [[], [], [], [], previousPhotos, []],
+  ]);
+  if (!isCurrent()) return;
+  return { filters, lastFrom, ranking, records, relative, timeline, photos, oppPlayers, members };
+}

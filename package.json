@@ -8,7 +8,7 @@
     "format": "prettier --write \"dashboard/*.js\" \"dashboard/test/*.mjs\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
     "format:check": "prettier --check \"dashboard/*.js\" \"dashboard/test/*.mjs\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
     "typecheck": "tsc -p tsconfig.dashboard.json",
-    "test:dashboard": "node --test --experimental-test-coverage --test-coverage-include=dashboard/calc.js --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=75 \"dashboard/test/*.test.mjs\""
+    "test:dashboard": "node --test --experimental-test-coverage --test-coverage-include=dashboard/calc.js --test-coverage-include=dashboard/cache.js --test-coverage-include=dashboard/refresh-data.js --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=75 \"dashboard/test/*.test.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
