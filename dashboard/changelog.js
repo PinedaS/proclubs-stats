@@ -15,6 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.73.3',
+    date: '2026-12-03',
+    internal: true,
+    title: 'Comparación de huellas sin falsos positivos',
+    changes: [
+      'El workflow de huellas publica también las huellas de contenido (huellas-contenido-v1.csv) y de perfil (huellas-perfil-v1.csv, informativa), las tres de la misma captura; falla si cambia el contenido de un partido o si un cambio del JSON original no tiene evidencia, y en ese caso no publica nada.',
+      'Las discrepancias históricas no resueltas se informan aparte en cada ejecución; las demostradas quedan en el registro de conciliación.',
+      'La auditoría compara además el JSON guardado con el que manda EA y avisa cuando queda incompleta.',
+    ],
+  },
+  {
     version: '0.73.2',
     date: '2026-12-03',
     internal: true,

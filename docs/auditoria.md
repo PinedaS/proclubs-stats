@@ -34,8 +34,15 @@ Al pie de cualquier página del dashboard: **"verificar los datos"**.
 
 Corre en tu PC, **no necesita ninguna clave** y no depende del colector ni del dueño del repo. Hace dos cosas:
 
-1. **EA en vivo:** pide a EA, directamente, los últimos partidos de cada club y compara cada dato de cada jugador con lo que muestra el dashboard (marcador, resultado, posición, calificación, goles, asistencias, tiros, pases, entradas, MVP, rojas, atajadas, goles recibidos y minutos).
-2. **Huellas:** cada día se publica la **huella** (SHA-256) del JSON original de cada partido nuevo en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas) del repo. Esa rama no se puede borrar ni reescribir, y una huella publicada no se cambia nunca. El script calcula la huella de hoy de cada partido y la compara con la publicada: si el JSON de un partido viejo cambió, aunque ya no esté en la web de EA, aparece.
+1. **EA en vivo:** pide a EA, directamente, los últimos partidos de cada club y compara cada dato de cada jugador con lo que muestra el dashboard (marcador, resultado, posición, calificación, goles, asistencias, tiros, pases, entradas, MVP, rojas, atajadas, goles recibidos y minutos). Además calcula la huella del contenido del partido que manda EA y la compara con la del JSON guardado: así comprueba el propio JSON guardado, no solo las tablas.
+2. **Huellas:** cada día se publica la **huella** (SHA-256) de cada partido nuevo en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas) del repo. Esa rama no se puede borrar ni reescribir, y una huella publicada no se cambia nunca. Hay dos:
+   - la del **contenido** del partido (`huellas-contenido-v1.csv`): si el contenido de un partido viejo cambió después de publicarse esa línea, aunque ya no esté en la web de EA, aparece como error. Solo prueba algo desde su fecha, no antes;
+   - la del **JSON original completo** (`huellas.csv`): cambia sola cuando EA actualiza "hace N días" o el perfil de un club. Una diferencia ahí es una nota solo si está demostrado que cambiaron esos campos; si no, es un error. Las discrepancias históricas que no se pudieron demostrar se listan aparte, como "no resueltas";
+   - la del **perfil** de los clubes (`huellas-perfil-v1.csv`): solo informativa. Avisa si un club cambió de nombre, equipación o escudo.
+
+   Si el script no puede leer alguna huella, no dice "Todo coincide": avisa que la auditoría quedó incompleta y termina con error.
+
+   Cómo se calculan, qué campos se excluyen y por qué: [docs/huellas.md](huellas.md).
 
 ### Cómo correrlo
 
@@ -48,17 +55,19 @@ npm ci
 npm run auditar
 ```
 
-Tarda menos de un minuto. Si todo cuadra, termina con:
+El código de salida indica el resultado:
 
-```
-✔ Todo coincide con EA y con las huellas publicadas.
-```
-
-Si algo no cuadra, lista cada diferencia (partido, jugador, dato, valor en la base y valor según EA) y termina con error.
+| Código | Resultado |
+|---|---|
+| 0 | **Auditoría satisfactoria.** Se comparó al menos un partido guardado con EA, tanto en tablas como por su huella de contenido. También se comprobaron las huellas obligatorias publicadas. Las discrepancias históricas registradas siguen apareciendo aparte. |
+| 1 | **Discrepancia de integridad.** Se completaron las comprobaciones y se encontró una diferencia. La salida identifica el partido, el dato y los valores comparados. |
+| 2 | **Auditoría incompleta.** Faltó evidencia o falló una comprobación obligatoria. Por ejemplo, GitHub devolvió HTTP 404 para el CSV de contenido, el CSV no cubre todos los partidos publicados en el original o no se pudo comparar ningún partido guardado con EA. Si además hubo discrepancias de integridad, también se muestran. |
 
 **Notas que no son errores:**
-- *"todavía no capturado"*: un partido de hace menos de 45 minutos; el colector captura cada 15.
+- *"todavía no capturado"* o *"falta normalizar el partido"*: el partido tiene menos de 45 minutos y aún faltan sus datos en las tablas. Si ya existe el crudo, se compara su huella. A partir de 45 minutos, la ausencia en las tablas se informa como discrepancia.
+- Un HTTP 404 del CSV de perfil se informa como nota. Esa huella es informativa.
 - *"EA no lo encontró por nombre"* o *"EA lo identifica ahora como…"*: pasa con los clubes de un juego anterior (EA cambia los IDs cada año).
+- *"partido(s) con el JSON original cambiado solo en campos volátiles…"*: EA actualizó "hace N días" o el perfil de un club; el contenido del partido es el mismo.
 
 ### Antes de correrlo
 
@@ -78,3 +87,10 @@ Todo el proyecto es público: https://github.com/PinedaS/proclubs-stats
 
 - **Los partidos que el colector no alcanzó a capturar.** EA solo guarda los últimos 10 de cada tipo; uno que salga de esa ventana sin guardarse se pierde. Los totales de EA de cada jugador (forma 2) muestran si falta alguno.
 - **El JSON original completo.** No se publica porque trae nombres e IDs de jugadores de otros clubes. Por eso se publican sus huellas, que permiten comprobar que no cambió sin revelar su contenido.
+- **El perfil histórico de cada club dentro del JSON de un partido** (nombre, equipación, escudo). EA lo actualiza cuando el club lo cambia. El perfil queda fuera de la huella de contenido, y `perfil-v1` registra sus cambios como avisos. El chequeo SQL actual compara el ID del rival y aún no contrasta `matches.opponent_name` con la captura guardada.
+
+### Propuesta independiente para comprobar el nombre del rival
+
+En una futura migración, ampliar `integrity_mismatches` para comparar `matches.opponent_name` con `clubs.<id-rival>.details.name` del mismo `match_raw.payload`. Reutilizar la identificación del rival y reproducir la regla del colector: conservar el texto exacto cuando el valor es una cadena y usar NULL cuando falta o tiene otro tipo. La comparación debe distinguir NULL, cadena vacía y diferencias de texto.
+
+Antes de incorporarla al reporte y su caché, medir las discrepancias existentes con una consulta de solo lectura. Probar coincidencia, nombre cambiado, cadena vacía, valor ausente o de otro tipo y recaptura con el perfil actualizado. Una discrepancia en el nombre indicaría que la fila normalizada difiere del crudo guardado. `perfil-v1` seguiría avisando sobre cambios del perfil entre capturas, con sus huellas ya publicadas. Esta propuesta queda fuera de la 037 y de las dos fases de la #103.

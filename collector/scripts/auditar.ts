@@ -2,31 +2,46 @@
 // sin claves ni acceso especial, y no depende del colector:
 //   1. Pide a EA, directo, los últimos partidos de cada club (los mismos que muestra la web de
 //      EA) y compara cada dato con lo que tiene la base que lee el dashboard.
-//   2. Compara la huella de hoy del JSON original de cada partido con la publicada en la rama
-//      `huellas` del repo (no se puede borrar ni reescribir): si un partido viejo cambió, se nota.
+//      Además calcula la huella de contenido del JSON que manda EA y la compara con la del JSON
+//      guardado: así se comprueba el propio JSON guardado, no solo las tablas.
+//   2. Compara las huellas de hoy de cada partido con las publicadas en la rama `huellas` del
+//      repo (no se puede borrar ni reescribir): si el contenido de un partido viejo cambió, se nota.
 // Uso (desde collector/): npm ci && npm run auditar
-// Ver docs/auditoria.md.
+// Ver docs/auditoria.md y docs/huellas.md.
 import fs from 'node:fs';
-import { EaMatchSource } from '../src/ea-source.ts';
+import { ClubNotFoundError, EaMatchSource } from '../src/ea-source.ts';
 import type { MatchType } from '../src/domain.ts';
+import { huellaContenido, huellaPerfil } from '../../.github/scripts/huella.mjs';
+import {
+  AVISO_PERFIL, ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL, PARAMETROS_CAPTURAS, RPC_CAPTURAS,
+  archivoContenido, archivoPerfil, compararHuellas, leerCapturas, leerConciliacion, leerCsv,
+  type Captura, type CsvHuellas,
+} from '../../.github/scripts/huellas-lib.mjs';
 
 type Row = Record<string, unknown>;
 const TYPES: MatchType[] = ['leagueMatch', 'playoffMatch', 'friendlyMatch'];
-const HUELLAS_URL = 'https://raw.githubusercontent.com/PinedaS/proclubs-stats/huellas/huellas.csv';
+const HUELLAS_BASE = 'https://raw.githubusercontent.com/PinedaS/proclubs-stats/huellas';
 const RECENT_MS = 45 * 60 * 1000; // un partido de los últimos 45 min puede no estar capturado todavía
 
 // Clave pública del dashboard (solo lectura), la misma que usa cualquier visitante.
-const cfg = fs.readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
-const SB_URL = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
-const SB_KEY = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
-if (!SB_URL || !SB_KEY) throw new Error('No se encontró la clave pública en dashboard/config.js');
+const configuracionDb = fs.promises.readFile(new URL('../../dashboard/config.js', import.meta.url), 'utf8').then((cfg) => {
+  const url = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
+  const key = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
+  if (!url || !key) throw new Error('No se encontró la configuración pública en dashboard/config.js');
+  return { url, key };
+});
 
-async function db<T = Row[]>(pathAndQuery: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${SB_URL}/rest/v1/${pathAndQuery}`, {
+async function pedirDb(pathAndQuery: string, body?: unknown) {
+  const { url, key } = await configuracionDb;
+  return fetch(`${url}/rest/v1/${pathAndQuery}`, {
     method: body ? 'POST' : 'GET',
-    headers: { apikey: SB_KEY!, 'Content-Type': 'application/json' },
+    headers: { apikey: key, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
+}
+
+async function db<T = Row[]>(pathAndQuery: string): Promise<T> {
+  const res = await pedirDb(pathAndQuery);
   if (!res.ok) throw new Error(`Base de datos: HTTP ${res.status} en ${pathAndQuery.split('?')[0]}`);
   return res.json() as Promise<T>;
 }
@@ -46,90 +61,179 @@ const PLAYER_FIELDS: [string, string, string, (v: unknown) => unknown][] = [
   ['goles recibidos', 'goals_conceded', 'goalsconceded', int], ['segundos jugados', 'seconds_played', 'secondsPlayed', int],
 ];
 
-const problems: string[] = [];
+const discrepancies: string[] = [];
+const incomplete: string[] = [];
 const notes: string[] = [];
-let checkedMatches = 0, checkedPlayers = 0;
+let checkedMatches = 0, checkedPlayers = 0, checkedContent = 0;
+
+const capturas = await pedirDb(`rpc/${RPC_CAPTURAS}`, PARAMETROS_CAPTURAS)
+  .then(leerCapturas)
+  .catch((err: Error) => {
+    incomplete.push(err.message);
+    return undefined;
+  });
 
 // ---------------------------------------------------------------------------------------
 // 1. EA en vivo frente a la base
 // ---------------------------------------------------------------------------------------
-const clubs = await db<{ club_id: number; name: string; platform: string | null }[]>('clubs?select=club_id,name,platform&order=name');
-for (const club of clubs) {
-  const ea = new EaMatchSource((club.platform as 'common-gen5') ?? 'common-gen5');
-  let found;
-  try { found = await ea.findClubByName(club.name); } catch (err) {
-    notes.push(`${club.name}: EA no lo encontró por nombre (${(err as Error).message.slice(0, 80)}). Puede ser de un juego anterior.`);
-    continue;
-  }
-  if (found.clubId !== String(club.club_id)) {
-    notes.push(`${club.name}: EA lo identifica ahora como ${found.clubId} y la base como ${club.club_id} (los IDs cambian cada juego). Se omite.`);
-    continue;
-  }
-  const eaMatches = (await Promise.all(TYPES.map((t) => ea.listMatches(found.clubId, t)))).flat();
-  const ids = eaMatches.map((m) => String(m.matchId));
-  if (!ids.length) continue;
-  const inList = `in.(${ids.join(',')})`;
-  const dbMatches = new Map((await db(`matches?select=match_id,goals_for,goals_against,outcome&match_id=${inList}`)).map((m) => [String(m.match_id), m]));
-  const dbPlayers = await db(`player_match_stats?select=*&match_id=${inList}`);
-  const byKey = new Map(dbPlayers.map((p) => [`${p.match_id}|${p.player_id}`, p]));
-
-  for (const m of eaMatches) {
-    const id = String(m.matchId);
-    const when = new Date(Number(m.timestamp) * 1000);
-    const label = `${club.name} · ${when.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-    const ours = ((m.clubs as Row)?.[found.clubId] ?? {}) as Row;
-    const row = dbMatches.get(id);
-    if (!row) {
-      if (Date.now() - when.getTime() < RECENT_MS) notes.push(`${label}: todavía no capturado (es de hace menos de 45 min).`);
-      else problems.push(`${label}: EA lo muestra, pero NO está en la base.`);
+async function comprobarEa(capturas: Map<string, Captura> | undefined) {
+  const clubs = await db<{ club_id: number; name: string; platform: string | null }[]>('clubs?select=club_id,name,platform&order=name');
+  for (const club of clubs) {
+    const ea = new EaMatchSource((club.platform as 'common-gen5') ?? 'common-gen5');
+    let found;
+    try { found = await ea.findClubByName(club.name); } catch (err) {
+      if (err instanceof ClubNotFoundError) notes.push(`${club.name}: EA no lo encontró por nombre. Puede ser de un juego anterior.`);
+      else incomplete.push(`${club.name}: error al buscar el club en EA (${(err as Error).message}).`);
       continue;
     }
-    checkedMatches++;
-    for (const [name, a, b] of [['goles a favor', row.goals_for, int(ours.goals)], ['goles en contra', row.goals_against, int(ours.goalsAgainst)], ['resultado', row.outcome, outcomeOf(ours)]] as const) {
-      if (!same(a, b)) problems.push(`${label}: ${name} = ${a} en la base, ${b} según EA.`);
+    if (found.clubId !== String(club.club_id)) {
+      notes.push(`${club.name}: EA lo identifica ahora como ${found.clubId} y la base como ${club.club_id} (los IDs cambian cada juego). Se omite.`);
+      continue;
     }
-    const players = ((m.players as Row)?.[found.clubId] ?? {}) as Record<string, Row>;
-    for (const [pid, p] of Object.entries(players)) {
-      const dbp = byKey.get(`${id}|${pid}`);
-      if (!dbp) { problems.push(`${label}: ${p.playername} jugó según EA, pero no está en la base.`); continue; }
-      checkedPlayers++;
-      for (const [name, col, key, conv] of PLAYER_FIELDS) {
-        const mine = col === 'rating' && dbp[col] != null ? Number(dbp[col]).toFixed(2) : dbp[col];
-        const theirs = conv(p[key]);
-        if (!same(mine, theirs)) problems.push(`${label}: ${p.playername}, ${name} = ${mine} en la base, ${theirs} según EA.`);
+    let eaMatches;
+    try {
+      eaMatches = (await Promise.all(TYPES.map((t) => ea.listMatches(found.clubId, t)))).flat();
+    } catch (err) {
+      incomplete.push(`${club.name}: error al pedir los partidos a EA (${(err as Error).message}).`);
+      continue;
+    }
+    const ids = eaMatches.map((m) => String(m.matchId));
+    if (!ids.length) continue;
+    const inList = `in.(${ids.join(',')})`;
+    const dbMatches = new Map((await db(`matches?select=match_id,goals_for,goals_against,outcome&match_id=${inList}`)).map((m) => [String(m.match_id), m]));
+    const dbPlayers = await db(`player_match_stats?select=*&match_id=${inList}`);
+    const byKey = new Map(dbPlayers.map((p) => [`${p.match_id}|${p.player_id}`, p]));
+    for (const m of eaMatches) {
+      const id = String(m.matchId);
+      const when = new Date(Number(m.timestamp) * 1000);
+      const label = `${club.name} · ${when.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+      const ours = ((m.clubs as Row)?.[found.clubId] ?? {}) as Row;
+      const row = dbMatches.get(id);
+      const guardada = capturas?.get(id);
+      if (!row) {
+        if (Date.now() - when.getTime() >= RECENT_MS) {
+          discrepancies.push(`${label}: EA lo muestra, pero NO está en la base.`);
+        } else {
+          // El crudo se guarda primero. La normalización puede estar en curso.
+          const pendiente = guardada ? 'falta normalizar el partido' : 'todavía no capturado';
+          notes.push(`${label}: ${pendiente} (es de hace menos de 45 min).`);
+        }
       }
+      if (guardada) {
+        const payload = JSON.parse(JSON.stringify(m));
+        if (row) checkedContent++;
+        if (guardada.sha256_contenido !== huellaContenido(payload)) discrepancies.push(`${label}: el JSON guardado NO coincide con el que manda EA (huella de contenido).`);
+        if (guardada.sha256_perfil !== huellaPerfil(payload)) notes.push(`${label}: ${AVISO_PERFIL} (EA frente a la captura guardada).`);
+      } else if (capturas && row) {
+        incomplete.push(`${label}: falta la huella guardada del partido ${id} que muestra EA.`);
+      }
+      if (!row) continue;
+      checkedMatches++;
+      for (const [name, a, b] of [['goles a favor', row.goals_for, int(ours.goals)], ['goles en contra', row.goals_against, int(ours.goalsAgainst)], ['resultado', row.outcome, outcomeOf(ours)]] as const) {
+        if (!same(a, b)) discrepancies.push(`${label}: ${name} = ${a} en la base, ${b} según EA.`);
+      }
+      const players = ((m.players as Row)?.[found.clubId] ?? {}) as Record<string, Row>;
+      for (const [pid, p] of Object.entries(players)) {
+        const dbp = byKey.get(`${id}|${pid}`);
+        if (!dbp) { discrepancies.push(`${label}: ${p.playername} jugó según EA, pero no está en la base.`); continue; }
+        checkedPlayers++;
+        for (const [name, col, key, conv] of PLAYER_FIELDS) {
+          const mine = col === 'rating' && dbp[col] != null ? Number(dbp[col]).toFixed(2) : dbp[col];
+          const theirs = conv(p[key]);
+          if (!same(mine, theirs)) discrepancies.push(`${label}: ${p.playername}, ${name} = ${mine} en la base, ${theirs} según EA.`);
+        }
+      }
+      const extra = dbPlayers.filter((p) => p.match_id === id && !(String(p.player_id) in players));
+      for (const p of extra) discrepancies.push(`${label}: ${p.playername} está en la base, pero EA no lo muestra en ese partido.`);
     }
-    const extra = dbPlayers.filter((p) => p.match_id === id && !(String(p.player_id) in players));
-    for (const p of extra) problems.push(`${label}: ${p.playername} está en la base, pero EA no lo muestra en ese partido.`);
   }
+}
+
+try {
+  await comprobarEa(capturas);
+} catch (err) {
+  incomplete.push((err as Error).message);
+}
+if (checkedMatches === 0 || checkedContent === 0) {
+  incomplete.push('EA en vivo: ningún partido guardado se pudo comparar en tablas y por huella de contenido.');
 }
 
 // ---------------------------------------------------------------------------------------
 // 2. Huellas de hoy frente a las publicadas
 // ---------------------------------------------------------------------------------------
-let checkedHashes = 0;
-const res = await fetch(HUELLAS_URL);
-if (!res.ok) {
-  notes.push(`No se pudo leer huellas.csv (HTTP ${res.status}); se omite la comparación de huellas.`);
-} else {
-  const published = (await res.text()).split('\n').slice(1).filter(Boolean).map((l) => l.split(','));
-  const now = new Map((await db<{ match_id: string; sha256: string }[]>('rpc/raw_match_hashes', {})).map((h) => [h.match_id, h.sha256]));
-  for (const [m, , sha, date] of published) {
-    checkedHashes++;
-    if (!now.has(m!)) problems.push(`Partido ${m}: su huella se publicó el ${date}, pero ya no está en la base.`);
-    else if (now.get(m!) !== sha) problems.push(`Partido ${m}: su JSON original CAMBIÓ después de publicarse su huella el ${date}.`);
+// Mismas reglas que el workflow huellas.yml (docs/huellas.md): un contenido distinto, un partido
+// que falta o un cambio del JSON original sin evidencia es un problema; un cambio demostrado solo
+// en campos volátiles es una nota; las discrepancias históricas no resueltas se listan aparte.
+let checkedHashes = 0, checkedContentHashes = 0, checkedProfileHashes = 0;
+const unresolved: string[] = [];
+
+async function leerPublicadas(nombre: string, encabezado: string, { opcional = false, historial = false } = {}): Promise<CsvHuellas | undefined> {
+  try {
+    const res = await fetch(`${HUELLAS_BASE}/${nombre}`);
+    if (res.status === 404 && opcional) {
+      notes.push(`${nombre}: HTTP 404, la rama huellas todavía no tiene este archivo.`);
+      return leerCsv(null, encabezado, { historial });
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return leerCsv(await res.text(), encabezado, { historial });
+  } catch (err) {
+    incomplete.push(`No se pudo leer ${nombre} (${(err as Error).message}).`);
   }
+}
+
+const [original, contenido, perfil] = await Promise.all([
+  leerPublicadas('huellas.csv', ENCABEZADO_ORIGINAL),
+  leerPublicadas(archivoContenido(), ENCABEZADO_CONTENIDO),
+  leerPublicadas(archivoPerfil(), ENCABEZADO_ORIGINAL, { opcional: true, historial: true }),
+]);
+if (capturas && original && contenido && perfil) {
+  try {
+    const conciliacion = leerConciliacion(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/huellas-conciliacion.json', import.meta.url), 'utf8')));
+    const r = compararHuellas({ original, contenido, perfil, capturas, fecha: '', conciliacion });
+    const comparadas = (csv: CsvHuellas) => [...csv.publicadas.keys()].filter((id) => capturas.has(id)).length;
+    checkedHashes = comparadas(original);
+    checkedContentHashes = comparadas(contenido);
+    checkedProfileHashes = comparadas(perfil);
+    const sinContenidoPublicado = [...original.publicadas.keys()].filter((id) => !contenido.publicadas.has(id));
+    if (sinContenidoPublicado.length) {
+      incomplete.push(`Falta la huella de contenido publicada de ${sinContenidoPublicado.length} partido(s) con huella original: ${sinContenidoPublicado.join(', ')}.`);
+    }
+    discrepancies.push(...r.fallas);
+    unresolved.push(...r.noResueltas);
+    notes.push(...r.avisos);
+  } catch (err) {
+    incomplete.push(`No se pudieron comparar las huellas publicadas: ${(err as Error).message}`);
+  }
+}
+
+if (original && contenido && capturas) {
+  if (checkedHashes === 0) incomplete.push('No se comparó ninguna huella original publicada.');
+  if (checkedContentHashes === 0) incomplete.push('No se comparó ninguna huella de contenido publicada.');
 }
 
 // ---------------------------------------------------------------------------------------
 console.log('\nAuditoría de los datos del dashboard');
 console.log('=====================================');
 console.log(`EA en vivo: ${checkedMatches} partidos y ${checkedPlayers} actuaciones de jugadores comparados dato por dato.`);
-console.log(`Huellas: ${checkedHashes} partidos comparados con lo publicado en la rama "huellas".`);
+console.log(`JSON guardado frente a EA (huella de contenido): ${checkedContent} partidos.`);
+console.log(`Huellas publicadas en la rama "huellas": ${checkedHashes} originales, ${checkedContentHashes} de contenido y ${checkedProfileHashes} de perfil comparadas.`);
 for (const n of notes) console.log(`  Nota: ${n}`);
-if (problems.length) {
-  console.log(`\n✗ ${problems.length} diferencia(s):`);
-  for (const p of problems) console.log(`  - ${p}`);
-  process.exit(1);
+if (unresolved.length) {
+  console.log(`\n⚠ ${unresolved.length} discrepancia(s) histórica(s) NO RESUELTA(S) (registradas; ver docs/huellas.md):`);
+  for (const u of unresolved) console.log(`  - ${u}`);
 }
-console.log('\n✔ Todo coincide con EA y con las huellas publicadas.');
+if (discrepancies.length) {
+  console.log('\n✗ Discrepancias de integridad:');
+  for (const p of discrepancies) console.log(`  - ${p}`);
+}
+if (incomplete.length) {
+  console.log('\n! Auditoría incompleta:');
+  for (const p of incomplete) console.log(`  - ${p}`);
+  process.exitCode = 2;
+} else if (discrepancies.length) {
+  process.exitCode = 1;
+} else {
+  console.log(unresolved.length
+    ? '\n✔ Auditoría satisfactoria, con las discrepancias históricas no resueltas de arriba.'
+    : '\n✔ Auditoría satisfactoria. Las comprobaciones obligatorias coinciden.');
+}

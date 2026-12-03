@@ -57,7 +57,7 @@ Dos partes del JSON describen **el momento de la consulta**, no el partido:
 
 Todo lo demás está en la huella de contenido: identificador, fecha y hora, marcador y resultado de cada club, `TEAM`, cada dato de cada jugador, los contadores (`aggregate`) y las etiquetas que agrega el SDK (`derivedLabels`).
 
-**Límite:** un cambio dentro de `clubs.<id>.details` no hace fallar la huella de contenido. Lo registra la huella de perfil, como aviso. El chequeo de integridad todavía no compara `matches.opponent_name` con el JSON; ver la propuesta en la issue #103.
+**Límite:** un cambio dentro de `clubs.<id>.details` no hace fallar la huella de contenido. Lo registra la huella de perfil, como aviso. El chequeo de integridad todavía no compara `matches.opponent_name` con el JSON. La [propuesta para comprobarlo](auditoria.md#propuesta-independiente-para-comprobar-el-nombre-del-rival) se puede evaluar por separado.
 
 ### Versionado del método
 
@@ -87,10 +87,9 @@ Todo lo demás está en la huella de contenido: identificador, fecha y hora, mar
 
 Cada día se agregan los partidos nuevos a los archivos. Cada línea de contenido guarda también la huella original que tenía el partido en ese momento (`sha256_original`).
 
-**Primero se valida todo y después se escribe.** Primero se comprueban los encabezados y las líneas de los tres CSV, que cada fila de la RPC traiga los métodos esperados, que no haya partidos duplicados, que las huellas sean SHA-256 válidas y que ninguna ancla esté vacía. Si algo de eso falla, si la RPC no responde o si hay cualquier falla de comparación:
-- no se escribe ninguna línea;
-- el script sale con error;
-- `huellas.yml` no publica (el paso de publicación solo corre si la comprobación terminó bien).
+**Primero se valida todo y después se escribe.** Se comprueban encabezados, fechas de calendario en formato AAAA-MM-DD, métodos, duplicados, huellas SHA-256 y anclas. Una falla de lectura, validación o comparación impide preparar un lote. Los tres CSV se escriben en un directorio temporal privado. La ruta de salida aparece de una vez al terminar las tres escrituras. Si falla una escritura o el renombrado, la ruta de salida queda sin crear y los archivos de entrada se conservan. El workflow solo publica desde esa salida si la comprobación terminó bien.
+
+Para preparar el lote en local, ejecutar `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. La segunda carpeta debe ser nueva y su directorio padre debe existir.
 
 Si la RPC responde 404, el mensaje dice que falta aplicar la migración 037. Así el workflow nuevo no se puede activar antes que su migración.
 
@@ -105,7 +104,7 @@ Para cada partido publicado se decide así:
 | La original cambió y no hay ninguna evidencia (ni línea base con esa original ni conciliación) | **Falla** (discrepancia no resuelta sin registrar) |
 | El perfil de un club cambió (nombre, equipación, escudo) | **Aviso** y una línea nueva en `huellas-perfil-v1.csv`. Nunca falla |
 
-`npm run auditar` aplica las mismas reglas. Si no puede leer las huellas o falta la huella guardada de un partido, la auditoría queda **incompleta** y termina con error, en lugar de decir "Todo coincide".
+`npm run auditar` aplica las mismas reglas y distingue una auditoría satisfactoria, una discrepancia de integridad y una auditoría incompleta. Los CSV de huellas originales y de contenido son obligatorios. El CSV de perfil es informativo. Los criterios y códigos de salida están en la [guía de auditoría](auditoria.md#cómo-correrlo).
 
 **La huella de contenido no es evidencia retroactiva.** Solo prueba que el contenido no cambió **desde el día en que se publicó su línea**. Lo anterior a esa fecha solo lo cubren la huella original y, si cambió, la conciliación con su evidencia.
 
@@ -154,7 +153,7 @@ Por eso el despliegue va en **dos PR**:
    - Validar:
      - `huellas-tablas.sql` da los mismos valores antes y después;
      - con la clave pública, `raw_match_capture_hashes` responde (147 o más partidos, con sus métodos) y las funciones internas no se pueden ejecutar;
-     - la huella de contenido de los 32 conciliados es igual a la del registro.
+     - la huella de contenido de cada partido conciliado es igual a la del registro.
 3. **PR B (0.73.3): el consumidor.** Cierra la #103.
    - Contiene `huellas.mjs`, `huellas.yml`, `auditar.ts` y el registro de conciliación.
    - Antes del *merge*, volver a correr la conciliación de todas las huellas originales que ya no coincidan. Hasta ese día pueden aparecer más por `timeAgo`; si falta alguna en el registro, el workflow falla sin publicar nada, que es lo correcto.
@@ -174,13 +173,13 @@ Se revierte en el orden inverso, y cada paso por separado:
 2. **Migración 037:** solo después del paso 1.
    - Pausar el colector y comprobar que no haya ejecuciones activas ni en cola.
    - Correr `huellas-tablas.sql`.
-   - Correr [`supabase/scripts/revertir-037.sql`](../supabase/scripts/revertir-037.sql): en una sola transacción borra las funciones de la 037 y, si existe, la fila `20261203000037` del registro de migraciones. No toca datos ni la 032.
+   - Correr [`supabase/scripts/revertir-037.sql`](../supabase/scripts/revertir-037.sql): en una sola transacción borra las funciones de la 037 y su entrada en el registro de migraciones. Reconoce el identificador del archivo `20261203000037` y las entradas del conector por el nombre `content_hashes` y el SHA-256 exacto del SQL publicado. En producción quedó registrada como `20261203201706`. Si el SQL de esa entrada difiere, se cancela la operación completa. No toca los datos ni la 032.
    - Volver a correr `huellas-tablas.sql` (deben salir los mismos valores) y reactivar el colector.
 3. **PR A:** solo si hace falta quitar también el código, con un PR de reversión.
 
 La CI prueba la reversión de la 037 en cada cambio (`supabase/tests/reversion_037.sh`):
 
-- quita las funciones y la fila del registro;
+- quita las funciones y las entradas que corresponden a la 037; un registro de producción con SQL distinto cancela la operación completa;
 - no toca los datos ni la huella original;
 - se puede repetir sin efecto;
 - `huellas-tablas.sql` y `conciliar-huellas.sql` funcionan sin la 037;

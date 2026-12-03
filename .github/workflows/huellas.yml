@@ -1,7 +1,8 @@
-# Publica a diario la huella SHA-256 del JSON original de cada partido nuevo en la rama
-# `huellas` (protegida: no se puede borrar ni reescribir). Una huella publicada no se cambia
-# nunca: si el JSON de un partido viejo cambiara, este workflow sale en rojo, y cualquiera
-# lo detecta con collector/scripts/auditar.ts. Ver docs/auditoria.md.
+# Publica a diario las huellas SHA-256 de cada partido nuevo en la rama `huellas` (protegida:
+# no se puede borrar ni reescribir): la del JSON original, la del contenido y la del perfil.
+# Una huella publicada no se cambia nunca: si el contenido de un
+# partido viejo cambiara, este workflow sale en rojo, y cualquiera lo detecta con
+# collector/scripts/auditar.ts. Ver docs/huellas.md y docs/auditoria.md.
 # Solo usa la clave pública del dashboard: no necesita secretos.
 name: Huellas
 
@@ -36,33 +37,35 @@ jobs:
           fi
       - name: Agregar las nuevas y comprobar las publicadas
         id: check
-        run: node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas"
-        continue-on-error: true
+        run: node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas"
       - name: Publicar en la rama huellas (commit nuevo, sin reescribir la historia)
+        if: steps.check.outcome == 'success'
         working-directory: ${{ runner.temp }}/huellas
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > README.md <<'EOF'
+          salida="$RUNNER_TEMP/huellas-listas"
+          cat > "$salida/README.md" <<'EOF'
           # Huellas de los partidos
 
-          `huellas.csv` guarda la huella SHA-256 del JSON original que mandó EA de cada partido,
-          y el día en que se publicó. Una línea publicada no se cambia nunca, y esta rama no se
-          puede borrar ni reescribir. Si el JSON de un partido cambiara después, su huella de hoy
-          ya no coincidiría con la de aquí.
+          Tres archivos con huellas SHA-256 y su fecha de publicación.
 
-          Cómo comprobarlo tú mismo: `docs/auditoria.md` en la rama `main`.
+          - `huellas-contenido-v1.csv`: huella del contenido del partido (marcador, jugadores y
+            todos sus datos), sin los campos que EA cambia solos con el tiempo ("hace N días" y el
+            perfil actual de cada club), y la huella original que tenía ese día. Permite comprobar
+            el contenido a partir de la fecha de cada línea. El workflow falla si detecta un cambio.
+          - `huellas.csv`: huella del JSON original completo. Cambia cuando EA actualiza esos campos;
+            se conserva para la trazabilidad.
+          - `huellas-perfil-v1.csv`: huella informativa del perfil de los clubes (nombre, equipación
+            y escudo, entre otros datos). Cada cambio genera un aviso y agrega una línea.
+
+          Una línea publicada no se cambia nunca, y esta rama no se puede borrar ni reescribir.
+          [Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/huellas.md).
           EOF
-          sed -i 's/^          //' README.md
           if [ -z "${HAS_BRANCH:-}" ]; then git init -q -b huellas; fi
-          git add -A
+          git --work-tree="$salida" add -- README.md huellas.csv huellas-contenido-v1.csv huellas-perfil-v1.csv
           if git diff --cached --quiet; then echo "Sin huellas nuevas."; exit 0; fi
-          git -c user.name="github-actions[bot]" \
+          git --work-tree="$salida" -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "Huellas $(date -u +%Y-%m-%d)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/huellas
-      - name: Avisar si una huella publicada no coincide
-        if: steps.check.outcome == 'failure'
-        run: |
-          echo "Una huella publicada no coincide con el JSON de hoy, o falta un partido. Ver el paso anterior."
-          exit 1
