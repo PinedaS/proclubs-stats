@@ -1,0 +1,180 @@
+{
+ "descripcion": "Casos límite de escritura jsonb. entrada = JSON.stringify de un valor JS (como lo guarda el colector); postgres = (entrada::jsonb)::text verificado en Supabase (Postgres 17) el 2026-12-03.",
+ "casos": [
+  {
+   "caso": "cero",
+   "entrada": "0",
+   "postgres": "0"
+  },
+  {
+   "caso": "menos_cero",
+   "entrada": "0",
+   "postgres": "0"
+  },
+  {
+   "caso": "decimal",
+   "entrada": "13.5",
+   "postgres": "13.5"
+  },
+  {
+   "caso": "suma_flotante",
+   "entrada": "0.30000000000000004",
+   "postgres": "0.30000000000000004"
+  },
+  {
+   "caso": "entero_max_seguro",
+   "entrada": "9007199254740991",
+   "postgres": "9007199254740991"
+  },
+  {
+   "caso": "entero_inseguro",
+   "entrada": "9007199254740992",
+   "postgres": "9007199254740992"
+  },
+  {
+   "caso": "grande_1e21",
+   "entrada": "1e+21",
+   "postgres": "1000000000000000000000"
+  },
+  {
+   "caso": "grande_125e20",
+   "entrada": "1.25e+21",
+   "postgres": "1250000000000000000000"
+  },
+  {
+   "caso": "grande_1e300",
+   "entrada": "1e+300",
+   "postgres": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "caso": "max_double",
+   "entrada": "1.7976931348623157e+308",
+   "postgres": "179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "caso": "chico_15e7",
+   "entrada": "1.5e-7",
+   "postgres": "0.00000015"
+  },
+  {
+   "caso": "chico_1e7",
+   "entrada": "1e-7",
+   "postgres": "0.0000001"
+  },
+  {
+   "caso": "chico_1e6",
+   "entrada": "0.000001",
+   "postgres": "0.000001"
+  },
+  {
+   "caso": "min_double",
+   "entrada": "5e-324",
+   "postgres": "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005"
+  },
+  {
+   "caso": "negativo_exp",
+   "entrada": "-2.5e-8",
+   "postgres": "-0.000000025"
+  },
+  {
+   "caso": "negativo",
+   "entrada": "-12.75",
+   "postgres": "-12.75"
+  },
+  {
+   "caso": "nan",
+   "entrada": "null",
+   "postgres": "null"
+  },
+  {
+   "caso": "infinito",
+   "entrada": "null",
+   "postgres": "null"
+  },
+  {
+   "caso": "entero_grande_texto",
+   "entrada": "123456789012345680000",
+   "postgres": "123456789012345680000"
+  },
+  {
+   "caso": "control",
+   "entrada": "\"\\u0001\\u001f\\b\\f\\n\\r\\t\"",
+   "postgres": "\"\\u0001\\u001f\\b\\f\\n\\r\\t\""
+  },
+  {
+   "caso": "del",
+   "entrada": "\"\"",
+   "postgres": "\"\""
+  },
+  {
+   "caso": "sep_linea",
+   "entrada": "\"  \"",
+   "postgres": "\"  \""
+  },
+  {
+   "caso": "emoji",
+   "entrada": "\"😀 ⚽\"",
+   "postgres": "\"😀 ⚽\""
+  },
+  {
+   "caso": "tildes",
+   "entrada": "\"Ñandú José é\"",
+   "postgres": "\"Ñandú José é\""
+  },
+  {
+   "caso": "comillas",
+   "entrada": "\"a\\\"b\\\\c/d\"",
+   "postgres": "\"a\\\"b\\\\c/d\""
+  },
+  {
+   "caso": "vacio",
+   "entrada": "\"\"",
+   "postgres": "\"\""
+  },
+  {
+   "caso": "espacios",
+   "entrada": "\"  \"",
+   "postgres": "\"  \""
+  },
+  {
+   "caso": "html",
+   "entrada": "\"<script>&amp;\"",
+   "postgres": "\"<script>&amp;\""
+  },
+  {
+   "caso": "claves_emoji",
+   "entrada": "{\"😀\":1,\"é\":2,\"ab\":3,\"b\":4,\"\":5,\"aa\":6}",
+   "postgres": "{\"\": 5, \"b\": 4, \"aa\": 6, \"ab\": 3, \"é\": 2, \"😀\": 1}"
+  },
+  {
+   "caso": "claves_numericas",
+   "entrada": "{\"2\":\"z\",\"9\":\"y\",\"10\":\"x\",\"a\":\"w\"}",
+   "postgres": "{\"2\": \"z\", \"9\": \"y\", \"a\": \"w\", \"10\": \"x\"}"
+  },
+  {
+   "caso": "proto",
+   "entrada": "{\"__proto__\":1,\"constructor\":2}",
+   "postgres": "{\"__proto__\": 1, \"constructor\": 2}"
+  },
+  {
+   "caso": "anidado",
+   "entrada": "{\"a\":[],\"b\":{},\"c\":[[],[{}]],\"d\":[null,true,false]}",
+   "postgres": "{\"a\": [], \"b\": {}, \"c\": [[], [{}]], \"d\": [null, true, false]}"
+  },
+  {
+   "caso": "arreglo_mixto",
+   "entrada": "[1,\"a\",null,{\"z\":1,\"y\":[2]}]",
+   "postgres": "[1, \"a\", null, {\"y\": [2], \"z\": 1}]"
+  },
+  {
+   "caso": "misma_longitud",
+   "entrada": "{\"ba\":1,\"ab\":2,\"Ab\":3,\"aB\":4}",
+   "postgres": "{\"Ab\": 3, \"aB\": 4, \"ab\": 2, \"ba\": 1}"
+  },
+  {
+   "caso": "mayusculas",
+   "entrada": "{\"b\":1,\"B\":2,\"a\":3,\"A\":4}",
+   "postgres": "{\"A\": 4, \"B\": 2, \"a\": 3, \"b\": 1}"
+  }
+ ]
+}
