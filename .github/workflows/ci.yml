@@ -30,7 +30,9 @@ jobs:
           cache-dependency-path: collector/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      # Pruebas unitarias con cobertura mínima (80 % de líneas y ramas, 90 % de funciones):
+      # si un cambio baja de ahí, el chequeo falla y no se puede mezclar en main.
+      - run: npm run test:coverage
       # Vulnerabilidades conocidas en las dependencias (falla con gravedad alta o crítica).
       - run: npm audit --audit-level=high
 

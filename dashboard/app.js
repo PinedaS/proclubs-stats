@@ -8995,8 +8995,9 @@ async function cardToPng(card) {
 async function shareCard(card, btn) {
   const title = card.querySelector('h2')?.childNodes[0]?.textContent.trim() || 'Sección';
   const name = `${title} - ${document.title.split(' · ')[0]}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
-  const old = btn.textContent;
-  btn.textContent = '…';
+  const label = btn.querySelector('.share-label');
+  const old = label.textContent;
+  label.textContent = 'Creando…';
   btn.disabled = true;
   try {
     const blob = await cardToPng(card);
@@ -9012,7 +9013,7 @@ async function shareCard(card, btn) {
     console.error(e);
     alert('No se pudo crear la imagen de esta sección.');
   } finally {
-    btn.textContent = old;
+    label.textContent = old;
     btn.disabled = false;
   }
 }
@@ -9021,7 +9022,14 @@ function setupShareButtons() {
   for (const card of document.querySelectorAll('.card')) {
     const h2 = card.querySelector(':scope > .card-head h2');
     if (!h2 || card.id === 'first-load') continue;
-    const btn = el('button', { type: 'button', class: 'share-btn', title: 'Compartir como imagen', 'aria-label': 'Compartir como imagen' }, '⤴');
+    // 0.72.1 (pedido del usuario: "⤴" no se entendía): ícono de imagen + "Compartir".
+    const icon = svg('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
+    icon.append(
+      svg('rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }),
+      svg('circle', { cx: 5.5, cy: 6.5, r: 1.3, fill: 'currentColor' }),
+      svg('path', { d: 'M2.5 12 6.5 8.5 9 10.5 11.5 8 14 10.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+    );
+    const btn = el('button', { type: 'button', class: 'share-btn', title: 'Descargar o compartir esta sección como imagen' }, icon, el('span', { class: 'share-label' }, 'Compartir'));
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       shareCard(card, btn);
