@@ -1,0 +1,17 @@
+{
+  "name": "proclubs-stats-herramientas",
+  "private": true,
+  "description": "Herramientas de calidad del repo (ESLint y Prettier). El colector tiene su propio package.json.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint dashboard .github/scripts tools",
+    "format": "prettier --write \"dashboard/*.js\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\"",
+    "format:check": "prettier --check \"dashboard/*.js\" \".github/scripts/*.mjs\" \"tools/**/*.mjs\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.1"
+  }
+}

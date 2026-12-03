@@ -10,7 +10,9 @@ async function get(path) {
   for (let off = 0; ; off += 1000) {
     const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, Range: `${off}-${off + 999}` } });
     if (!r.ok) throw new Error(path + ' ' + r.status + ' ' + (await r.text()).slice(0, 200));
-    const j = await r.json(); all.push(...j); if (j.length < 1000) return all;
+    const j = await r.json();
+    all.push(...j);
+    if (j.length < 1000) return all;
   }
 }
 const clubs = await get('clubs?select=club_id,name');
@@ -20,7 +22,8 @@ const opp = await get('v_opponent_player_stats?select=*');
 fs.writeFileSync(out + '/r50.json', JSON.stringify({ clubs, matches, pms, opp }));
 for (const c of clubs) {
   const ms = matches.filter((m) => m.club_id === c.club_id);
-  const byType = {}; for (const m of ms) byType[m.match_type] = (byType[m.match_type] || 0) + 1;
+  const byType = {};
+  for (const m of ms) byType[m.match_type] = (byType[m.match_type] || 0) + 1;
   console.log(c.club_id, c.name, ms.length, JSON.stringify(byType), 'último', ms.at(-1)?.played_at);
 }
 console.log('filas jugador', pms.length, 'rivales', opp.length);

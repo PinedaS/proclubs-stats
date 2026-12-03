@@ -16,7 +16,12 @@ import { pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const parse = (v) => v.split('.').map(Number);
-const cmp = (a, b) => { const x = parse(a), y = parse(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+const cmp = (a, b) => {
+  const x = parse(a),
+    y = parse(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+};
 
 async function changelogAt(ref) {
   if (!ref) return (await import(pathToFileURL(path.join(ROOT, 'dashboard/changelog.js')).href)).CHANGELOG;
@@ -36,7 +41,10 @@ if (process.argv[2] === '--top') {
 if (process.argv[2] === '--notes') {
   const want = (process.argv[3] ?? '').replace(/^v/, '');
   const e = (await changelogAt(process.argv[4] ?? null)).find((x) => x.version === want);
-  if (!e) { console.error(`No hay una entrada ${want} en changelog.js`); process.exit(1); }
+  if (!e) {
+    console.error(`No hay una entrada ${want} en changelog.js`);
+    process.exit(1);
+  }
   const lines = [`## ${e.title}`, '', ...e.changes.map((c) => `- ${c}`), ''];
   if (e.formerly) lines.push(`_Antes del versionado semántico era la v${e.formerly}._`, '');
   lines.push('Dashboard: https://pinedas.github.io/proclubs-stats/');
@@ -70,12 +78,16 @@ if (lock.version !== current || lock.packages?.['']?.version !== current) proble
 const base = process.argv[2];
 if (base) {
   try {
-    const changed = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+    const changed = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { cwd: ROOT, encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean);
     const product = changed.filter((f) => /^(dashboard\/|collector\/src\/|supabase\/migrations\/)/.test(f));
     const before = (await changelogAt(base))[0]?.version;
     if (product.length && before && cmp(current, before) <= 0) {
-      problems.push(`Cambió algo que usa el equipo (${product.slice(0, 3).join(', ')}${product.length > 3 ? '…' : ''}), pero la versión sigue en ${current}. ` +
-        'Agrega una entrada en dashboard/changelog.js con la versión siguiente (MENOR para funciones o cambios de la fórmula, PARCHE para arreglos) y súbela también en collector/package.json.');
+      problems.push(
+        `Cambió algo que usa el equipo (${product.slice(0, 3).join(', ')}${product.length > 3 ? '…' : ''}), pero la versión sigue en ${current}. ` +
+          'Agrega una entrada en dashboard/changelog.js con la versión siguiente (MENOR para funciones o cambios de la fórmula, PARCHE para arreglos) y súbela también en collector/package.json.',
+      );
     }
     console.log(`Versión: ${before} en ${base} → ${current} aquí; ${product.length} archivo(s) del producto cambiados.`);
   } catch (err) {
