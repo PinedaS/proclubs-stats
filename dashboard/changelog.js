@@ -12,6 +12,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.71.1',
+    date: '2026-12-02',
+    title: 'MVP sobre los partidos del club',
+    changes: [
+      'Ranking → "+ Añadir dato": "MVP sobre PJ del club %" (MVP ÷ todos los partidos del club, los juegue o no). "MVP %" sigue siendo sobre sus propios partidos; las dos explicaciones lo aclaran.',
+    ],
+  },
+  {
     version: '0.71.0',
     date: '2026-12-02',
     title: 'Dashboard reorganizado: menos duplicados y menos texto',
