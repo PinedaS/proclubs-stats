@@ -6002,6 +6002,15 @@ function evalItems() {
     alert: rising.length ? `${rising.join(', ')} ya se relaciona con sumar puntos: evaluar subirlo.` : falling.length ? `${falling.join(', ')} ya no muestra una relación clara con los puntos: revisar su peso.` : null,
     evidence: aFits.map((x) => ev(`${x.l} (+1 desviación típica) → puntos`, x.fit, 'pts')) });
 
+  // 2b. Pase: avanzar o acumular (0.71.2). Efecto de una desviación típica en los puntos y en los goles a favor.
+  const pct2 = (ok, ko) => (t) => { const a = ok.reduce((s, k) => s + Number(t[k] ?? 0), 0), b = ko.reduce((s, k) => s + Number(t[k] ?? 0), 0); return t[ok[0]] == null || a + b === 0 ? null : (100 * a) / (a + b); };
+  const P = [['Filtrados* por 90', p90of('through_passes_exp'), 15], ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp']), 10], ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp']), 5], ['Pases por 90', p90of('passes_made'), 15], ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp']), 5], ['Primer toque* por 90', p90of('first_time_passes_exp'), 5]];
+  const pFits = P.map(([l, f, w]) => ({ l, w, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
+  const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);
+  items.push({ title: 'Pase: avanzar o acumular', current: 'precisión 25 · pases/90 15 · filtrados 15 · pase adelante 10 · decisiones 5 · pase largo 5 · primer toque 5 · a fuera de juego 5 (de 85)', since: '0.71.2',
+    alert: pRise.length ? `${pRise.join(', ')} ya se relaciona claramente con sumar puntos: evaluar subir su peso.` : null,
+    evidence: pFits.flatMap((x) => [ev(`${x.l} (+1 desviación típica) → puntos`, x.pts, 'pts'), ev(`${x.l} (+1 desviación típica) → goles a favor`, x.gf, 'goles')]) });
+
   // 3. Humanos en cancha.
   const hRating = evalFit(evalPlayerRows().map((t) => ({ x: Number(t.team_size) || 0, y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100, own: 0, g: t.person_id })), ['sk']);
   const hPts = evalFit(matches.map((g) => ({ x: g.rows.length, y: g.pts, sk: g.sk / 100, own: 0, g: 0 })), ['sk']);
