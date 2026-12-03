@@ -6658,6 +6658,51 @@ const BEST_COLS = [
 ];
 const ARCH_FAMILY_LABEL = { offensive: 'ofensivo', balanced: 'equilibrado', defensive: 'defensivo' };
 
+function bestBallcareHelp() {
+  const [losses, feedback] = SUB.ballcare;
+  return el(
+    'details',
+    { class: 'col-help small' },
+    el('summary', {}, 'Cuida el balón*: cómo se calcula y cómo leerlo'),
+    el(
+      'dl',
+      {},
+      el('dt', {}, 'Qué se divide'),
+      el(
+        'dd',
+        {},
+        'Pérdidas por toque* = pérdidas registradas ÷ (pases completados + conducciones*). Esa suma aproxima las ocasiones con el balón. Un pase y una conducción pueden ocurrir en una misma posesión.',
+      ),
+      el(
+        'dd',
+        {},
+        'Amarra y la pierde por toque* divide los avisos «Usa el balón» de EA (código 212) por la misma suma. Sigue sin confirmarse que cada aviso signifique perder el balón por retenerlo.',
+      ),
+      el('dt', {}, 'Cómo leer los dos números'),
+      el(
+        'dd',
+        {},
+        'Son índices que comparan cada tasa con la referencia de tu posición. 100 = referencia. Un 109 o un 110 indica una tasa más baja que la de referencia después del ajuste por dificultad.',
+      ),
+      el(
+        'dd',
+        {},
+        `Si hay datos para ambos, Pérdidas aporta ${losses.w} de cada ${losses.w + feedback.w} partes del criterio y el aviso aporta ${feedback.w}. Si falta un dato, el otro recibe su peso.`,
+      ),
+      el('dt', {}, 'Ejemplo antes de comparar con tu posición'),
+      el('dd', {}, 'Con 8 pases completados, 2 fallidos, 4 conducciones y 3 pérdidas registradas:'),
+      el('dd', {}, el('strong', {}, 'Hoy'), ' · 3 ÷ (8 + 4) = 25 %.'),
+      el('dd', {}, el('strong', {}, 'En evaluación'), ' · 3 ÷ (10 + 4) ≈ 21 %. Se cuentan también los 2 pases fallidos. Las pérdidas registradas siguen siendo 3.'),
+      el('dt', {}, 'Qué podemos decidir con los datos de EA'),
+      el(
+        'dd',
+        {},
+        'Si el rival intercepta un pase y tu equipo recupera el balón en la jugada siguiente, esa recuperación no completa el pase original. La API de EA solo da los totales de pases fallidos y pérdidas. Sin el orden de las jugadas, podemos simular cuánto cambiaría el ranking al contar todos los intentos, pero no verificar si el cambio mide mejor las pérdidas. Por eso el puntaje usa pases completados.',
+      ),
+    ),
+  );
+}
+
 /**
  * v2.58 (pedido del usuario): cómo cambió el puntaje de una persona. Para cada día con
  * partidos del rango, la misma fórmula con los partidos jugados HASTA ese día (acumulado):
@@ -6944,6 +6989,7 @@ async function renderBest(requestId) {
             ),
           ),
         ),
+        bestBallcareHelp(),
         el('p', { class: 'muted small' }, 'Para ver los resultados del equipo con y sin cada jugador, abre ', el('a', { href: '#con-y-sin' }, 'Compañeros · Con y sin cada jugador'), '.'),
         // El Impacto que falta ya se explica arriba (impactNeutral): no se repite aquí.
         (() => {

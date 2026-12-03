@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.75.1',
+    date: '2026-12-03',
+    title: 'Cómo leer Cuida el balón',
+    changes: ['El desglose de Mejor jugador explica qué cuentan los dos índices de Cuida el balón, con un ejemplo y el criterio para evaluar los pases intentados.'],
+  },
+  {
     version: '0.75.0',
     date: '2026-12-03',
     title: 'Mejor jugador con evidencia a la vista',
