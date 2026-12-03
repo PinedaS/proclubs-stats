@@ -6,7 +6,7 @@ import * as api from './api.js?v=__V__';
 import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
-// Cálculos sin DOM (0.73.0): ver calc.js y sus pruebas en dashboard/test/.
+// Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
   fmtNum,
@@ -596,6 +596,7 @@ const RANKING_COLUMNS = [
     theme: 'Rendimiento',
     key: 'mom_club_pct',
     label: 'MVP sobre PJ del club %',
+    pick: 'MVP sobre partidos del club %',
     kind: 'rate',
     title:
       'MVP sobre TODOS los partidos del club en el rango, los juegue o no: partidos como mejor jugador ÷ partidos del club. También premia jugar mucho. No es lo mismo que «MVP %», que es sobre sus propios partidos.',
@@ -798,7 +799,7 @@ const RANKING_COLUMNS = [
     better: 'low',
     unconfirmed: true,
     digits: kind === 'rate' ? 2 : undefined,
-    pick: `Amarra y la pierde: pierde el balón por quedarse con él, ${how} (código 212)`,
+    pick: `Amarra y la pierde${suf}`,
     label: `⚠ Amarra y la pierde${suf}* (sin confirmar)`,
     title: `⚠ SIN CONFIRMAR. Código 212 de EA, que la comunidad identifica como el aviso del juego "Use the ball", ${how}. Con nuestros partidos y con los de cientos de jugadores rivales encaja con "perdió el balón por quedarse con él": nunca aparece sin una pérdida, casi nunca pasa de las pérdidas ni de las conducciones, va con las pérdidas y no con los pases fallados, y casi nunca le sale a un arquero. Pero no se ha comparado con lo que muestra el juego, así que puede significar otra cosa. Cuenta en "Cuida el balón*" del mejor jugador (un tercio).`,
   })),
@@ -968,6 +969,7 @@ function deriveRow(r) {
 }
 
 const isAdded = (c) => state.addedCols.includes(c.key);
+const metricOptionLabel = (c) => c.pick ?? (c.title?.length <= 58 ? c.title : c.label);
 /** ¿El dato pasa los filtros de "Datos" (totales/proporciones, oficiales/experimentales)? */
 const passesKinds = (c) => {
   const k = state.colKinds;
@@ -1001,47 +1003,68 @@ function renderColumnPicker() {
   const themes = [...new Set(rest.map((c) => c.theme))];
   const hiddenAdded = RANKING_COLUMNS.filter((c) => isAdded(c) && !passesKinds(c));
   $('#col-picker-count').textContent = state.addedCols.length ? `${state.addedCols.length} agregado${state.addedCols.length === 1 ? '' : 's'}` : '';
-  $('#col-picker-body').replaceChildren(
+  const body = $('#col-picker-body');
+  const active = document.activeElement;
+  const previousItems = [...body.querySelectorAll('.picker-item')];
+  const activeIndex = previousItems.findIndex((item) => item === active);
+  body.replaceChildren(
     ...[
       hiddenAdded.length
         ? el(
-            'p',
-            { class: 'muted small' },
-            `${hiddenAdded.length} dato${hiddenAdded.length === 1 ? '' : 's'} agregado${hiddenAdded.length === 1 ? '' : 's'} no se ve${hiddenAdded.length === 1 ? '' : 'n'} por los filtros de "Datos": ${hiddenAdded.map((c) => c.label).join(', ')}. Vuelve${hiddenAdded.length === 1 ? '' : 'n'} al activar el filtro.`,
+            'details',
+            { class: 'picker-hidden small' },
+            el('summary', {}, `${hiddenAdded.length} ${hiddenAdded.length === 1 ? 'dato oculto' : 'datos ocultos'} por los filtros`),
+            el('p', {}, `${hiddenAdded.map((c) => c.label).join(', ')}. Vuelven al activar los filtros de «Datos».`),
           )
         : null,
-      rest.length ? null : el('p', { class: 'muted small' }, 'No hay más datos para agregar con los filtros de "Datos" actuales.'),
-      ...themes.map((t) =>
+      rest.length ? null : el('p', { class: 'muted small' }, 'No hay más datos para agregar con los filtros actuales.'),
+      ...themes.map((theme) =>
         el(
           'div',
           { class: 'picker-group' },
-          el('p', { class: 'picker-title' }, t),
+          el('p', { class: 'picker-title' }, theme),
           rest
-            .filter((c) => c.theme === t)
-            .map((c) =>
-              el(
-                'button',
-                {
-                  type: 'button',
-                  class: `picker-item${c.exp ? ' exp' : ''}${c.unconfirmed ? ' unconfirmed' : ''}`,
-                  title: c.exp ? `${c.title.replace(/\.$/, '')}. ${EXP_NOTE}.` : c.title,
-                  onclick: () => setAddedCols([...state.addedCols, c.key]),
-                },
-                el('span', {}, `+ ${c.pick ?? c.title}`),
+            .filter((c) => c.theme === theme)
+            .map((c) => {
+              const name = metricOptionLabel(c);
+              return el(
+                'div',
+                { class: `picker-option${c.exp ? ' exp' : ''}${c.unconfirmed ? ' unconfirmed' : ''}` },
                 el(
-                  'span',
-                  { class: 'picker-tags' },
-                  c.kind === 'abs' ? 'Total' : 'Proporción',
-                  c.exp ? ' · Experimental' : ' · Oficial',
-                  c.unconfirmed ? el('strong', { class: 'warn-tag' }, ' · ⚠ SIN CONFIRMAR') : null,
+                  'button',
+                  { type: 'button', class: 'picker-item', onclick: () => setAddedCols([...state.addedCols, c.key]) },
+                  el('span', { class: 'picker-add', 'aria-hidden': 'true' }, '+'),
+                  el(
+                    'span',
+                    {},
+                    el('span', { class: 'picker-name' }, name),
+                    el(
+                      'span',
+                      { class: 'picker-tags' },
+                      c.kind === 'abs' ? 'Total' : 'Proporción',
+                      c.exp ? ' · Experimental' : ' · Oficial',
+                      c.unconfirmed ? el('strong', { class: 'warn-tag' }, ' · Sin confirmar') : null,
+                    ),
+                  ),
                 ),
-              ),
-            ),
+                el(
+                  'details',
+                  { class: 'picker-help' },
+                  el('summary', { 'aria-label': `Explicación de ${name}` }, el('span', { 'aria-hidden': 'true' }, 'i')),
+                  el('p', {}, c.title, c.exp ? ` ${EXP_NOTE}.` : ''),
+                ),
+              );
+            }),
         ),
       ),
-      state.addedCols.length ? el('button', { type: 'button', class: 'link-btn', onclick: () => setAddedCols([]) }, 'Quitar todo lo agregado') : null,
+      state.addedCols.length ? el('button', { type: 'button', class: 'link-btn', onclick: () => setAddedCols([]) }, 'Quitar todos los datos añadidos') : null,
     ].filter(Boolean),
   );
+  if (active && !active.isConnected && $('#col-picker').open) {
+    const items = body.querySelectorAll('.picker-item');
+    const next = items[Math.min(Math.max(activeIndex, 0), items.length - 1)] ?? $('#col-picker > summary');
+    /** @type {HTMLElement} */ (next).focus();
+  }
 }
 
 /**
@@ -1324,7 +1347,7 @@ function renderRanking() {
   sel.replaceChildren(
     ...groupedOptions(
       columns.filter((c) => !c.text),
-      (c) => c.title ?? c.label,
+      metricOptionLabel,
     ),
   );
   sel.value = state.sort.key;
@@ -1504,25 +1527,27 @@ const archetypeTitle = (id) => {
 
 const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : (POS_LABEL[key] ?? key));
 
-/** Índice relativo: valor + flecha y color. 100 = promedio de la posición. */
-function idxCell(v, extraClass = '') {
+const roleReference = (group) => (group === 'archetype' ? 'del arquetipo' : 'de la posición');
+
+/** Índice relativo: valor + flecha y color. 100 = promedio del grupo. */
+function idxCell(v, extraClass = '', group = 'position') {
   if (v == null) return el('td', { class: `muted ${extraClass}`.trim() }, '—');
   const n = Number(v);
   const dir = n >= 105 ? 'up' : n <= 95 ? 'down' : '';
   return el(
     'td',
-    { class: extraClass || null, title: `${fmtNum(n, 1)} (100 = promedio de la posición)` },
+    { class: extraClass || null, title: `${fmtNum(n, 1)} (100 = promedio ${roleReference(group)})` },
     el('span', { class: `idx ${dir}` }, fmtNum(n, 0), dir ? el('span', { class: 'arrow', 'aria-hidden': 'true' }, dir === 'up' ? '▲' : '▼') : null),
   );
 }
 
 const ROLE_COLUMNS = [
-  { key: 'rating_idx', label: 'Calificación', title: 'Calificación media vs. la media de la posición' },
-  { key: 'ga90_idx', label: 'G+A / 90', title: 'Goles + asistencias por 90 min vs. la posición' },
-  { key: 'pass_idx', label: 'Pases %', title: 'Precisión de pase vs. la posición' },
-  { key: 'tackles90_idx', label: 'Entradas / 90', title: 'Entradas ganadas por 90 min vs. la posición (clave para posiciones defensivas)' },
-  { key: 'save_idx', label: '% Atajadas', title: 'Solo porteros: % de atajadas vs. otros porteros' },
-  { key: 'interceptions90_idx_exp', label: 'Intercep. / 90*', title: 'Experimental: intercepciones por 90 min vs. la posición', exp: true },
+  { key: 'rating_idx', label: 'Calificación', title: 'Calificación media' },
+  { key: 'ga90_idx', label: 'G+A / 90', title: 'Goles + asistencias por 90 min' },
+  { key: 'pass_idx', label: 'Pases %', title: 'Precisión de pase' },
+  { key: 'tackles90_idx', label: 'Entradas / 90', title: 'Entradas ganadas por 90 min' },
+  { key: 'save_idx', label: '% Atajadas', title: 'Solo porteros: porcentaje de atajadas' },
+  { key: 'interceptions90_idx_exp', label: 'Intercep. / 90*', title: 'Experimental: intercepciones por 90 min', exp: true },
 ];
 
 async function renderRoles(filters, requestId) {
@@ -1550,7 +1575,7 @@ async function renderRoles(filters, requestId) {
       const active = key === c.key;
       return el(
         'th',
-        { scope: 'col', title: c.title, class: c.exp ? 'exp' : null, 'aria-sort': active ? (dir === 1 ? 'ascending' : 'descending') : null },
+        { scope: 'col', title: `${c.title} frente al promedio ${roleReference(group)}`, class: c.exp ? 'exp' : null, 'aria-sort': active ? (dir === 1 ? 'ascending' : 'descending') : null },
         el(
           'button',
           {
@@ -1578,7 +1603,7 @@ async function renderRoles(filters, requestId) {
       el('td', { class: 'left' }, group === 'position' ? roles.map((p) => [posBadge(p), ' ']) : roles.map((a) => [el('span', { class: 'badge', title: archetypeTitle(a) }, roleLabel(group, a)), ' '])),
       el('td', {}, fmtNum(r.matches)),
       el('td', {}, fmtNum(r.minutes)),
-      cols.map((c) => idxCell(r[c.key], [c.exp ? 'exp' : '', c.key === key ? 'sorted' : ''].join(' ').trim())),
+      cols.map((c) => idxCell(r[c.key], [c.exp ? 'exp' : '', c.key === key ? 'sorted' : ''].join(' ').trim(), group)),
     );
     const toggle = () => {
       const next = row.nextElementSibling;
@@ -1629,7 +1654,7 @@ async function renderRoles(filters, requestId) {
                     el('td', {}, `${fmtNum(d.ga90, 2)} / ${fmtNum(d.group_ga90, 2)}`),
                     el('td', {}, `${fmtNum(d.pass_pct, 1)} / ${fmtNum(d.group_pass_pct, 1)}`),
                     el('td', {}, `${fmtNum(d.tackles90, 2)} / ${fmtNum(d.group_tackles90, 2)}`),
-                    el('td', { title: 'Registros del club en esa posición: con pocos, el promedio es menos confiable' }, fmtNum(d.group_rows)),
+                    el('td', { title: 'Registros del club en el grupo de comparación. Con pocos, el promedio es menos confiable.' }, fmtNum(d.group_rows)),
                   ),
                 ),
               ),
@@ -1642,10 +1667,7 @@ async function renderRoles(filters, requestId) {
     body.append(row);
   });
   $('#roles-table').replaceChildren(el('thead', {}, head), body);
-  renderRoleDots(list);
-  renderLineup($('#lineup'));
-  renderBallUse($('#ball-use'));
-  renderRotation($('#rotation-table'));
+  renderRoleDots(list, group);
 }
 
 /**
@@ -6144,7 +6166,13 @@ function renderScatter(rows) {
     ['#sc-y', 'y'],
   ]) {
     const s = $(sel);
-    if (!s.options.length) s.replaceChildren(...groupedOptions(cols, (c) => `${c.title ?? c.label}${c.exp ? ' *' : ''}`));
+    if (!s.options.length)
+      s.replaceChildren(
+        ...groupedOptions(cols, (c) => {
+          const name = metricOptionLabel(c);
+          return c.exp && !name.includes('*') ? `${name} *` : name;
+        }),
+      );
     s.value = state.scatter[key];
   }
   const { x: kx, y: ky } = state.scatter;
@@ -6263,7 +6291,7 @@ function renderHeatmap(rows) {
 }
 
 /** 4. Por posición: cada índice como un punto por jugador alrededor de la línea 100. */
-function renderRoleDots(rows) {
+function renderRoleDots(rows, group) {
   const box = $('#roles-chart');
   const cols = ROLE_COLUMNS.filter((c) => state.showExp || !c.exp);
   const people = rows.filter((r) => r.matches >= state.minMatches);
@@ -6284,8 +6312,8 @@ function renderRoleDots(rows) {
       el(
         'p',
         { class: 'muted small' },
-        state.roleGroup === 'archetype'
-          ? 'Todos dan 100 porque nadie comparte arquetipo con otro jugador del club: cada uno es el promedio de su propio arquetipo y no hay con quién compararlo. Usa "Por posición", o espera a que más jugadores usen el mismo arquetipo.'
+        group === 'archetype'
+          ? 'Todos dan 100 porque nadie comparte arquetipo con otro jugador del club: cada uno es el promedio de su propio arquetipo y no hay con quién compararlo. Elige «Posición» en «Comparar por», o espera a que más jugadores usen el mismo arquetipo.'
           : 'Todos dan 100 porque nadie comparte posición con otro jugador del club en estos partidos: no hay con quién compararlo.',
       ),
     );
@@ -6303,12 +6331,12 @@ function renderRoleDots(rows) {
     H = T + cols.length * rowH + 26;
   const sxRaw = (v) => L + ((v - (100 - span)) / (2 * span)) * (W - L - R);
   const sx = (v) => sxRaw(Math.max(100 - span, Math.min(100 + span, v)));
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': 'Índices relativos a la posición de cada jugador alrededor de 100' });
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': `Índices de cada jugador frente al promedio ${roleReference(group)}` });
   // En pantallas angostas, textos cortos para que no se pisen.
   const narrow = W < 460;
   s.append(
     svg('line', { x1: sx(100), x2: sx(100), y1: T - 4, y2: H - 24, class: 'axis-line' }),
-    svgText(sx(100), H - 8, narrow ? '100' : '100 = promedio de la posición', { class: 'axis', 'text-anchor': 'middle' }),
+    svgText(sx(100), H - 8, narrow ? '100' : `100 = promedio ${roleReference(group)}`, { class: 'axis', 'text-anchor': 'middle' }),
   );
   s.append(
     svgText(L, H - 8, narrow ? `${fmtNum(100 - span)}` : `${fmtNum(100 - span)} peor`, { class: 'axis' }),
@@ -7117,9 +7145,10 @@ async function refreshData() {
     renderHeader().catch(() => {});
     const tasks = [];
     if (state.view === 'roles') {
+      renderLineup($('#lineup'));
+      renderBallUse($('#ball-use'));
+      renderRotation($('#rotation-table'));
       const real = state.roleMode === 'real';
-      $('#roles-card').hidden = real;
-      $('#positions-card').hidden = !real;
       tasks.push(real ? renderPositions(filters, requestId) : renderRoles(filters, requestId));
     }
     if (state.view === 'h2h') renderH2h();
@@ -7153,6 +7182,22 @@ function setView(view) {
   }
   for (const v of ['ranking', 'best', 'roles', 'h2h', 'compare', 'pairs', 'matches', 'members', 'club', 'findings']) $(`#view-${v}`).hidden = v !== view;
   refresh();
+}
+
+/** Mantiene el panel dentro del ancho de la pantalla y lo abre hacia el lado con espacio. */
+function positionPop(pop) {
+  const panel = /** @type {HTMLElement} */ (pop.querySelector('.pop-panel'));
+  const anchor = pop.getBoundingClientRect();
+  const width = document.documentElement.clientWidth;
+  const margin = 12;
+  panel.style.maxWidth = `${width - 2 * margin}px`;
+  const left = Math.max(margin, Math.min(anchor.left, width - panel.offsetWidth - margin));
+  const below = window.innerHeight - anchor.bottom - margin - 6;
+  const above = anchor.top - margin - 6;
+  const openUp = below < Math.min(panel.scrollHeight, 320) && above > below;
+  pop.toggleAttribute('data-open-up', openUp);
+  pop.style.setProperty('--panel-left', `${left - anchor.left}px`);
+  pop.style.setProperty('--panel-height', `${Math.min(480, Math.max(0, openUp ? above : below))}px`);
 }
 
 function bindSegmented(containerSel, attr, onPick) {
@@ -7524,17 +7569,33 @@ async function init() {
     updateFiltersSummary();
     refresh();
   });
-  // Un menú abierto se cierra al abrir el otro o al tocar fuera.
   const pops = /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll('details.pop'));
-  for (const p of pops)
-    p.addEventListener('toggle', () => {
-      if (p.open) for (const o of pops) if (o !== p) o.open = false;
+  for (const pop of pops) {
+    pop.addEventListener('toggle', () => {
+      if (!pop.open) return;
+      for (const other of pops) if (other !== pop) other.open = false;
+      positionPop(pop);
     });
-  // (Un clic en algo que se acaba de redibujar, como "+ Añadir dato", no cierra el menú.)
-  document.addEventListener('click', (e) => {
-    const tg = /** @type {Node} */ (e.target);
-    if (!tg.isConnected) return;
-    for (const p of pops) if (p.open && !p.contains(tg)) p.open = false;
+    pop.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !pop.open) return;
+      const target = /** @type {HTMLElement} */ (event.target);
+      if (CSS.supports('selector(:open)') && target.closest('select:open')) return;
+      const nested = target.closest('details[open]');
+      const closing = /** @type {HTMLDetailsElement} */ (nested ?? pop);
+      closing.open = false;
+      /** @type {HTMLElement} */ (closing.querySelector('summary')).focus();
+      event.stopPropagation();
+      event.preventDefault();
+    });
+  }
+  window.addEventListener('resize', () => {
+    for (const pop of pops) if (pop.open) positionPop(pop);
+  });
+  document.addEventListener('click', (event) => {
+    const target = /** @type {Node} */ (event.target);
+    // Añadir un dato puede sustituir el botón pulsado al redibujar la lista.
+    if (!target.isConnected) return;
+    for (const pop of pops) if (pop.open && !pop.contains(target)) pop.open = false;
   });
   for (const input of document.querySelectorAll('input[name="type"], #from, #to, #exclude-incomplete')) {
     input.addEventListener('change', refresh);
@@ -7601,12 +7662,21 @@ async function init() {
     syncKinds();
     refresh();
   });
-  bindSegmented('#role-group-buttons', 'group', (v) => {
-    state.roleGroup = v;
+  $('#role-group-select').addEventListener('change', (e) => {
+    state.roleGroup = e.target.value;
+    const byArchetype = state.roleGroup === 'archetype';
+    $('#role-average-note').replaceChildren(
+      el('strong', {}, byArchetype ? '100 = promedio del club con el mismo arquetipo.' : '100 = promedio del club en la misma posición.'),
+      byArchetype ? ' Si un jugador usó varios, se pondera por los minutos con cada uno.' : ' Si un jugador ocupó varias, se pondera por los minutos en cada una.',
+      ' Toca una fila para ver el desglose.',
+    );
     refresh();
   });
   bindSegmented('#role-mode-buttons', 'mode', (v) => {
     state.roleMode = v;
+    const real = v === 'real';
+    $('#roles-card').hidden = real;
+    $('#positions-card').hidden = !real;
     refresh();
   });
   $('#h2h-a').addEventListener('change', (e) => {
@@ -7655,8 +7725,8 @@ async function init() {
       refresh();
     });
   }
-  bindSegmented('#position-buttons', 'pos', (v) => {
-    state.position = v;
+  $('#position-select').addEventListener('change', (e) => {
+    state.position = e.target.value;
     refresh();
   });
 
