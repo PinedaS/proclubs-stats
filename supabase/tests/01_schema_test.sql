@@ -710,6 +710,149 @@ select pg_temp.assert_eq('032: si cambia el JSON, cambia la huella', (select sha
 update public.match_raw set payload = jsonb_set(payload, '{players,1330384,55501,goals}', '"1"') where match_id = 'mint';
 select pg_temp.assert_eq('032: al volver al original, vuelve la huella', (select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint') = (select sha256 from h032), true);
 
+-- 037: huellas original-v1, contenido-v1 y perfil-v1. Ver docs/huellas.md.
+begin;
+
+-- Mismo JSON y mismas referencias que en las pruebas de JavaScript.
+create temp table j037 as select '{"matchId":"m1","timestamp":1795933654,"timeAgo":{"unit":"days","number":3},"clubs":{"9":{"goals":"1","details":{"name":"Club \"B\"","teamId":7}},"10":{"goals":"2","TEAM":"5","details":{"name":"Ñandú FC","customKit":{"kitColor1":"ff0000"}}}},"players":{"10":{"77":{"playername":"José","rating":"7.40","derivedLabels":{"exactPlatform":"ps5"}}}},"aggregate":{"10":{"a":1.5,"bb":[1,2,{"z":null,"y":true}],"é":"x"}}}'::jsonb as j;
+select pg_temp.assert_eq('037: referencia común, huella original',
+  (select encode(sha256(convert_to(j::text, 'UTF8')), 'hex') from j037),
+  '2b1393d7df7d38119d0d93e135348902b8b991042557ebc00bc30b51bc160727');
+select pg_temp.assert_eq('037: referencia común, huella de contenido',
+  (select encode(sha256(convert_to(public.match_payload_content_v1(j)::text, 'UTF8')), 'hex') from j037),
+  '1a9a0963962244a13c8e8fcf6ab782e0339d723b3473993e41a0a90ba7282ecc');
+select pg_temp.assert_eq('037: referencia común, huella de perfil',
+  (select encode(sha256(convert_to(public.match_payload_profile_v1(j)::text, 'UTF8')), 'hex') from j037),
+  'ad0820da53e6c91e10b6eb07b15e2e7e6b0490c280e953417ecdbf67a60d6df4');
+select pg_temp.assert_eq('037: el despachador usa perfil-v1',
+  (select public.match_payload_profile(j, 'perfil-v1') from j037),
+  '{"9":{"name":"Club \"B\"","teamId":7},"10":{"name":"Ñandú FC","customKit":{"kitColor1":"ff0000"}}}'::jsonb);
+select pg_temp.assert_eq('037: huella de perfil vacío en cada caso',
+  (select array_agg(distinct encode(sha256(convert_to(public.match_payload_profile_v1(payload)::text, 'UTF8')), 'hex'))
+     from (values ('[1, 2]'::jsonb), ('{}'), ('{"clubs":[]}'), ('{"clubs":{}}'),
+                  ('{"clubs":{"1":null,"2":{},"3":[]}}'), (null)) as casos(payload)),
+  array['44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a']);
+select pg_temp.assert_eq('037: se incluye details si la clave existe, incluso con valor null',
+  public.match_payload_profile_v1('{"clubs":{"1":{"details":null},"2":{},"3":[]}}'::jsonb),
+  '{"1":null}'::jsonb);
+select pg_temp.assert_eq('037: el despachador usa contenido-v1',
+  (select public.match_payload_content(j, 'contenido-v1') = public.match_payload_content_v1(j) from j037), true);
+select pg_temp.assert_eq('037: sin clubs no inventa la clave',
+  public.match_payload_content_v1('{"timeAgo": 1, "matchId": "x"}'::jsonb), '{"matchId": "x"}'::jsonb);
+select pg_temp.assert_eq('037: un JSON que no es objeto queda igual',
+  public.match_payload_content_v1('[1, 2]'::jsonb), '[1, 2]'::jsonb);
+-- Casos límite de escritura (los mismos que .github/scripts/test/casos-jsonb.json, verificados en Supabase).
+select pg_temp.assert_eq('037: números como los escribe Postgres',
+  ('[1e+21, 1.5e-7, -2.5e-8, 0.30000000000000004, 9007199254740992]'::jsonb)::text,
+  '[1000000000000000000000, 0.00000015, -0.000000025, 0.30000000000000004, 9007199254740992]');
+select pg_temp.assert_eq('037: claves por longitud en bytes y luego byte a byte',
+  ('{"😀":1,"é":2,"ab":3,"b":4,"":5,"aa":6,"B":7}'::jsonb)::text,
+  '{"": 5, "B": 7, "b": 4, "aa": 6, "ab": 3, "é": 2, "😀": 1}');
+select pg_temp.assert_eq('037: escapes de texto',
+  ('"\u0001\u001f\b\f\n\r\t a\"b\\c/d"'::jsonb)::text, '"\u0001\u001f\b\f\n\r\t a\"b\\c/d"');
+
+update public.match_raw
+   set payload = jsonb_set(payload || '{"timeAgo": {"unit": "days", "number": 1}}', '{clubs,1330384,details}', '{"name": "Club", "customKit": {"kitColor1": "aa"}}')
+ where match_id = 'mint';
+create temp table p037 as select payload from public.match_raw where match_id = 'mint';
+create temp table h037 as
+  select * from public.raw_match_capture_hashes(1330384) where match_id = 'mint';
+
+create function pg_temp.check037(p_label text, p_payload jsonb, p_content_changes boolean, p_profile_changes boolean)
+returns void language plpgsql as $$
+begin
+  update public.match_raw set payload = p_payload where match_id = 'mint';
+  perform pg_temp.assert_eq('037: ' || p_label || ' | original cambia y contenido/perfil según el caso',
+    (select array[a.sha256_original <> h.sha256_original,
+                  a.sha256_contenido <> h.sha256_contenido,
+                  a.sha256_perfil <> h.sha256_perfil]
+       from public.raw_match_capture_hashes(1330384) a join h037 h using (match_id)),
+    array[true, p_content_changes, p_profile_changes]);
+  update public.match_raw set payload = (select payload from p037) where match_id = 'mint';
+end;
+$$;
+
+-- Campos volátiles: cambia la original y solo details cambia el perfil.
+select pg_temp.check037('cambiar timeAgo', (select jsonb_set(payload, '{timeAgo}', '{"unit": "days", "number": 6}') from p037), false, false);
+select pg_temp.check037('cambiar details', (select jsonb_set(payload, '{clubs,1330384,details,customKit,kitColor1}', '"bb"') from p037), false, true);
+select pg_temp.check037('quitar timeAgo', (select payload - 'timeAgo' from p037), false, false);
+-- Datos del partido: cambia el contenido y se conserva el perfil.
+select pg_temp.check037('cambiar los goles de un jugador', (select jsonb_set(payload, '{players,1330384,55501,goals}', '"9"') from p037), true, false);
+select pg_temp.check037('cambiar los goles del club', (select jsonb_set(payload, '{clubs,1330384,goals}', '"9"') from p037), true, false);
+select pg_temp.check037('cambiar TEAM', (select jsonb_set(payload, '{clubs,1330384,TEAM}', '"123"') from p037), true, false);
+select pg_temp.check037('cambiar la fecha', (select jsonb_set(payload, '{timestamp}', '1') from p037), true, false);
+select pg_temp.check037('cambiar aggregate', (select jsonb_set(payload, '{aggregate}', '{"x": 1}') from p037), true, false);
+select pg_temp.check037('agregar un jugador', (select jsonb_set(payload, '{players,1330384,99999}', '{"goals": "0"}') from p037), true, false);
+select pg_temp.assert_eq('037: al restaurar el JSON se recuperan las tres huellas',
+  (select to_jsonb(a) from public.raw_match_capture_hashes(1330384) a where a.match_id = 'mint'),
+  (select to_jsonb(h) from h037 h));
+
+insert into public.clubs (club_id, name, platform, season)
+values (3702, 'Segundo club de prueba 037', 'common-gen5', 'FC27');
+insert into public.match_raw (match_id, club_id, match_type, payload)
+select 'referencia-037', 3702, 'leagueMatch', j from j037;
+
+-- Calcular el resultado esperado sobre cada payload antes de asumir el rol público.
+create temp table esperadas037 as
+select r.match_id, r.club_id,
+       encode(sha256(convert_to(r.payload::text, 'UTF8')), 'hex') as sha256_original,
+       'contenido-v1'::text as metodo_contenido,
+       encode(sha256(convert_to(public.match_payload_content_v1(r.payload)::text, 'UTF8')), 'hex') as sha256_contenido,
+       'perfil-v1'::text as metodo_perfil,
+       encode(sha256(convert_to(public.match_payload_profile_v1(r.payload)::text, 'UTF8')), 'hex') as sha256_perfil
+  from public.match_raw r
+ where r.club_id in (1330384, 3702);
+grant select on esperadas037 to anon;
+
+set local role anon;
+select pg_temp.assert_eq('037: anon recibe solo las filas y huellas exactas del club ' || c.club_id,
+  (select jsonb_agg(to_jsonb(a) order by a.match_id) from public.raw_match_capture_hashes(p_club_id => c.club_id) a),
+  (select jsonb_agg(to_jsonb(e) order by e.match_id) from esperadas037 e where e.club_id = c.club_id))
+  from (values (1330384::bigint), (3702::bigint)) as c(club_id);
+select pg_temp.assert_eq('037: misma cantidad de partidos que la 032',
+  (select count(*) from public.raw_match_capture_hashes()), (select count(*) from public.raw_match_hashes()));
+select pg_temp.assert_eq('037: el club de prueba para el filtro vacío no tiene filas',
+  (select count(*) from public.raw_match_capture_hashes(-1)), 0::bigint);
+
+do $$
+declare
+  club bigint;
+begin
+  foreach club in array array[1330384::bigint, -1::bigint] loop
+    begin
+      perform * from public.raw_match_capture_hashes(club, p_metodo_contenido => 'contenido-v9');
+      raise exception 'FAIL 037: aceptó un método de contenido desconocido para el club %', club;
+    exception when sqlstate '22023' then
+      raise notice 'PASS 037: método de contenido desconocido para el club % da 22023', club;
+    end;
+    begin
+      perform * from public.raw_match_capture_hashes(club, p_metodo_perfil => 'perfil-v9');
+      raise exception 'FAIL 037: aceptó un método de perfil desconocido para el club %', club;
+    exception when sqlstate '22023' then
+      raise notice 'PASS 037: método de perfil desconocido para el club % da 22023', club;
+    end;
+  end loop;
+end;
+$$;
+reset role;
+
+select pg_temp.assert_eq('037: columnas y tipos exactos, en el orden de la RPC',
+  (select array_agg(parameter_name || ' ' || data_type order by ordinal_position) from information_schema.parameters
+    where specific_schema = 'public' and specific_name like 'raw_match_capture_hashes%' and parameter_mode = 'OUT'),
+  array['match_id text', 'club_id bigint', 'sha256_original text', 'metodo_contenido text',
+        'sha256_contenido text', 'metodo_perfil text', 'sha256_perfil text']);
+select pg_temp.assert_eq('037: solo service_role tiene EXECUTE entre los roles de la API para las cuatro funciones internas',
+  (select array_agg(role_name || '/' || signature order by role_name, signature)
+     from (values ('anon', false), ('authenticated', false), ('service_role', true)) as roles(role_name, permitido)
+    cross join (values ('public.match_payload_content_v1(jsonb)'), ('public.match_payload_content(jsonb,text)'),
+                       ('public.match_payload_profile_v1(jsonb)'), ('public.match_payload_profile(jsonb,text)')) as f(signature)
+    where has_function_privilege(role_name::name, signature, 'EXECUTE') is distinct from permitido),
+  null::text[]);
+select pg_temp.assert_eq('037: el JSON original sigue sin ser legible para anon',
+  has_table_privilege('anon', 'public.match_raw', 'SELECT'), false);
+
+rollback;
+
 -- =============================================================================
 -- 5. Borrar el club de prueba
 -- =============================================================================

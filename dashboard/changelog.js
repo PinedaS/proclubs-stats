@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.73.2',
+    date: '2026-12-03',
+    internal: true,
+    title: 'Huella de contenido de cada partido',
+    changes: [
+      'Nuevas huellas públicas de contenido y de perfil de cada partido, con métodos versionados y calculadas sobre la misma captura (migración 037); el JSON original y su huella se conservan.',
+      'Procedimiento estándar de huellas de partido y de tablas (docs/huellas.md), con pruebas comunes en SQL y JavaScript, casos límite y scripts de conciliación y de reversión.',
+    ],
+  },
+  {
     version: '0.73.1',
     date: '2026-12-03',
     internal: true,

@@ -43,4 +43,5 @@ echo "== Pruebas"
 psql_run -o /dev/null -f /supabase/tests/01_schema_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  //p' -e '/ERROR/p'
 bash "$SUPABASE_DIR/tests/concurrencia_temporadas.sh" "$CONTAINER"
 bash "$SUPABASE_DIR/tests/reversion_esquema.sh" "$CONTAINER"
+bash "$SUPABASE_DIR/tests/reversion_037.sh" "$CONTAINER"
 echo "TODAS LAS PRUEBAS PASARON"

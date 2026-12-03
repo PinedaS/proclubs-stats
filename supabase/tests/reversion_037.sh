@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# En el Postgres desechable: comprueba la reversión, las consultas sin la 037
+# y que al reaplicar se obtienen las mismas huellas. Limpia los datos de prueba.
+set -euo pipefail
+
+CONTAINER="${1:-pc-stats-pg-test}"
+SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
+CLUB=-37101
+RIVAL=-37102
+VERSION=20261203000037
+OTRA_VERSION=00000000000037
+esquema_creado=false
+registro_creado=false
+datos_creados=false
+fila_creada=
+otra_fila_creada=
+fila_anterior=
+
+q() { docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+fail() { echo "FAIL reversión 037: $*" >&2; exit 1; }
+ok() { echo "PASS reversión 037: $*"; }
+
+cleanup() {
+  local estado=$?
+  if $datos_creados; then
+    # Las llaves foráneas del club limpian su crudo, partido y fotos.
+    q -c "delete from public.clubs where club_id = $CLUB" >/dev/null || estado=1
+  fi
+  if $registro_creado; then
+    q -c 'drop table supabase_migrations.schema_migrations' || estado=1
+  else
+    if [[ -n "$fila_creada" ]]; then
+      q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION'" || estado=1
+    fi
+    if [[ -n "$otra_fila_creada" ]]; then
+      q -c "delete from supabase_migrations.schema_migrations where version = '$OTRA_VERSION'" || estado=1
+    fi
+    if [[ -n "$fila_anterior" ]]; then
+      q -v fila_anterior="$fila_anterior" <<'SQL' || estado=1
+insert into supabase_migrations.schema_migrations
+select * from jsonb_populate_record(null::supabase_migrations.schema_migrations, :'fila_anterior'::jsonb)
+on conflict (version) do nothing;
+SQL
+    fi
+  fi
+  if $esquema_creado; then
+    q -c 'drop schema supabase_migrations' || estado=1
+  fi
+  exit "$estado"
+}
+trap cleanup EXIT
+
+q <<SQL >/dev/null
+begin;
+insert into public.clubs (club_id, name, platform, season) values ($CLUB, 'Prueba de reversión 037', 'common-gen5', 'FC27');
+insert into public.matches (match_id, club_id, match_type, played_at, goals_for, goals_against, opponent_club_id)
+values ('reversion-037', $CLUB, 'leagueMatch', '2026-12-03 20:00:00+00', 2, 1, $RIVAL);
+insert into public.match_raw (match_id, club_id, match_type, payload)
+values ('reversion-037', $CLUB, 'leagueMatch',
+        '{"matchId": "reversion-037", "timeAgo": {"unit": "hours", "number": 1}, "clubs": {"$CLUB": {"goals": "2"}, "$RIVAL": {"goals": "1", "details": {"name": "Actual"}}}}');
+insert into public.ea_snapshots (for_club_id, club_id, endpoint, snapshot_date, captured_at, is_opponent, payload) values
+  ($CLUB, $RIVAL, 'currentSeasonLeaderboard', '2026-11-29', '2026-11-29 09:00:00+00', true, '{"clubInfo":{"name":"Anterior"}}'),
+  ($CLUB, $RIVAL, 'currentSeasonLeaderboard', '2026-12-04', '2026-12-04 09:00:00+00', true, '{"clubInfo":{"name":"Anterior"}}'),
+  ($CLUB, $RIVAL, 'clubs/info', '2026-12-03', '2026-12-03 09:00:00+00', true, '{"clubInfo":{"name":"Anterior"}}');
+commit;
+SQL
+datos_creados=true
+
+if [[ $(q -c "select to_regnamespace('supabase_migrations') is null") == t ]]; then
+  q -c 'create schema supabase_migrations'
+  esquema_creado=true
+fi
+if [[ $(q -c "select to_regclass('supabase_migrations.schema_migrations') is null") == t ]]; then
+  q -c 'create table supabase_migrations.schema_migrations (version text primary key)'
+  registro_creado=true
+fi
+registro() {
+  q -c "select to_jsonb(m) from supabase_migrations.schema_migrations m where version = '$1'"
+}
+fila_anterior=$(registro "$VERSION")
+fila_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION') on conflict (version) do nothing returning version")
+otra_fila_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$OTRA_VERSION') on conflict (version) do nothing returning version")
+otra_fila_antes=$(registro "$OTRA_VERSION")
+[[ -n "$(registro "$VERSION")" && -n "$otra_fila_antes" ]] || fail "faltan filas en el registro antes de revertir"
+
+datos="select md5(coalesce(jsonb_agg(to_jsonb(r) - 'fetched_at' order by match_id)::text, '')) || md5(coalesce((select jsonb_agg(to_jsonb(m) - 'last_collected_at' order by match_id)::text from public.matches m), '')) from public.match_raw r"
+captura="select to_jsonb(h) from public.raw_match_capture_hashes() h order by match_id"
+original="select string_agg(match_id || ':' || sha256, ',' order by match_id) from public.raw_match_hashes()"
+huella_match_raw() {
+  q -f /supabase/scripts/huellas-tablas.sql | awk -F'|' '
+    $1 == "match_raw (contenido-v1)" { cantidad++; huella = $3 }
+    END { if (cantidad != 1 || huella == "") exit 1; print huella }
+  '
+}
+
+datos_antes=$(q -c "$datos")
+captura_antes=$(q -c "$captura")
+original_antes=$(q -c "$original")
+huella_antes=$(huella_match_raw) || fail "huellas-tablas.sql antes de revertir"
+[[ -n "$captura_antes" ]] || fail "sin huellas de captura antes de revertir"
+
+q -f /supabase/scripts/revertir-037.sql >/dev/null
+[[ $(q -c "select not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname in ('raw_match_capture_hashes', 'match_payload_content',
+    'match_payload_content_v1', 'match_payload_profile', 'match_payload_profile_v1'))") == t ]] || fail "quedan funciones de la 037"
+[[ -z "$(registro "$VERSION")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] || fail "la reversión debe quitar solo la versión 037 del registro"
+ok "esquema sin las funciones ni el registro de la 037"
+[[ "$(q -c "$datos")" == "$datos_antes" ]] || fail "la reversión cambió los datos"
+[[ "$(q -c "$original")" == "$original_antes" ]] || fail "la reversión cambió la huella original (032)"
+ok "datos y huella original (032) intactos"
+q -f /supabase/scripts/revertir-037.sql >/dev/null || fail "repetir la reversión dio error"
+ok "la reversión se puede repetir"
+
+huella_sin_037=$(huella_match_raw) || fail "huellas-tablas.sql sin la 037"
+[[ "$huella_sin_037" == "$huella_antes" ]] || fail "cambió la huella de match_raw sin la 037"
+q -f /supabase/scripts/conciliar-huellas.sql >/dev/null || fail "conciliar-huellas.sql sin la 037"
+
+# Dos huellas para el mismo partido (con y sin foto), más una entrada ausente.
+huellas_publicadas=$(q <<SQL
+with prueba as (
+  select jsonb_set(payload, '{timeAgo}', '{"unit":"days","number":2}') as crudo
+    from public.match_raw where match_id = 'reversion-037'
+)
+select encode(sha256(convert_to(crudo::text, 'UTF8')), 'hex'),
+       encode(sha256(convert_to(jsonb_set(crudo, '{clubs,$RIVAL,details}', '{"name":"Anterior"}')::text, 'UTF8')), 'hex')
+  from prueba;
+SQL
+)
+IFS='|' read -r sha_tiempo sha_foto <<< "$huellas_publicadas"
+[[ -n "$sha_tiempo" && -n "$sha_foto" ]] || fail "faltan las huellas publicadas de prueba"
+sed "s/('<match_id>', '<sha256 publicada>')/('reversion-037', '$sha_tiempo'), ('reversion-037', '$sha_foto'), ('ausente-037', '$sha_foto')/" \
+  "$SCRIPTS/conciliar-huellas.sql" | q | awk -F'|' -v tiempo="$sha_tiempo" -v foto="$sha_foto" '
+    $1 == "ausente-037" && $3 == "ausente" && $5 == "" && $7 == "" && $8 == "" && $9 == "" { ausente++ }
+    $1 == "reversion-037" && $3 == "explicada" && $7 == "{\"unit\": \"days\", \"number\": 2}" {
+      if ($2 == tiempo && $4 == "timeAgo" && $8 == "" && $9 == "") solo_tiempo++
+      if ($2 == foto && $4 ~ /foto del rival del 2026-12-04/ && $8 == "2026-12-04" && $9 == "2026-12-04 09:00:00+00") con_foto++
+    }
+    END { if (NR != 3 || ausente != 1 || solo_tiempo != 1 || con_foto != 1) exit 1 }
+  ' || fail "la conciliación sin la 037 no devolvió el resultado esperado"
+ok "huellas-tablas.sql y conciliar-huellas.sql funcionan sin la 037"
+
+q -f /supabase/migrations/20261203000037_content_hashes.sql >/dev/null
+[[ "$(q -c "$captura")" == "$captura_antes" ]] || fail "al volver a aplicar, las huellas de captura cambiaron"
+huella_reaplicada=$(huella_match_raw) || fail "huellas-tablas.sql después de reaplicar"
+[[ "$huella_reaplicada" == "$huella_antes" ]] || fail "cambió la huella de match_raw después de reaplicar"
+ok "la 037 se puede reaplicar y conserva las huellas de captura y de match_raw"
