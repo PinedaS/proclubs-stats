@@ -12,6 +12,19 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.71.0',
+    date: '2026-12-02',
+    title: 'Dashboard reorganizado: menos duplicados y menos texto',
+    changes: [
+      'Hallazgos reúne el análisis del equipo: qué decide nuestros partidos, nosotros contra los rivales, por dónde nos hacen daño, para mejorar como equipo y cuando él hace más.',
+      'Club queda para el estado del equipo; "Cómo está cambiando el equipo" junta la gráfica y la tabla semanal. "La clave del partido" se quitó porque repetía "Qué decide nuestros partidos".',
+      'Compañeros: "Con quién nos va mejor" pasó aquí desde Hallazgos.',
+      'Ranking: se quitó "Carrera por el mejor" (repetía lo que ya muestran los gráficos de cada jugador).',
+      'Partidos: se ven los últimos 20, con "Ver más". Cara a cara, Valores en evaluación y "Qué cambia al rotar" se pliegan. Textos más cortos en Quién rota y Alineación.',
+      'Celular: la pestaña activa queda a la vista y marcada al cambiar.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-02',
     title: 'Mejor jugador: valores en evaluación',

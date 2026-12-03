@@ -77,7 +77,6 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - **Gráficas:**
   - **Dos datos a la vez:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.
   - **Mapa de calor:** cada dato coloreado según el puesto en el equipo (más intenso = mejor).
-  - **Carrera por el mejor:** la calificación media acumulada de cada jugador, partido a partido.
 - Otras secciones también tienen gráficas:
   - **Por posición:** puntos alrededor del 100.
   - **Comparar:** una línea por jugador entre los grupos.
@@ -197,6 +196,7 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 - **El equipo con y sin cada jugador:** % de victorias y goles en los partidos con él y sin él, con una gráfica de la diferencia.
 - **Con él y sin él:** elige un jugador y ves cómo le va al equipo **con él**, junto a cada compañero, y **sin él**. También ves cuánto cambia la calificación de cada compañero con él y sin él.
 - Es una correlación, no una causa: también influyen el rival, la posición y la suerte. Las filas con pocos partidos se ven atenuadas.
+- **Con quién nos va mejor:** cada combinación de humanos que jugaron 60+ minutos (3+ partidos), con sus puntos, goles y el nivel medio de los rivales (contra rivales más débiles es más fácil sumar).
 
 ### Partidos
 
@@ -209,22 +209,20 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 
 ### Club
 
-- Temporada actual, nivel del club día a día, resultados por semana, goles a favor y en contra por partido, y la calificación media del equipo por semana.
+- Temporada actual, nivel del club día a día, resultados por semana y goles a favor y en contra por partido.
+- **Cómo está cambiando el equipo:** la calificación media del equipo por semana (lunes a domingo) y una tabla semanal con puntos, goles recibidos, balones perdidos, fuera de posición, tiros desde el área y nivel de los rivales.
 - **División partido a partido:** en qué división se jugó cada partido, con el color del resultado. EA no da un puesto en una tabla general, sino la división y los puntos.
-- **Para mejorar como equipo:** qué datos cambian entre victorias y derrotas (por jugador humano y por 90 minutos, sin abandonos) y en qué situaciones nos va peor y mejor (humanos propios y rivales, rival fuerte o débil, división, tipo de partido; solo con 4+ partidos). Son relaciones, no causas.
 - **El equipo según los humanos rivales:** puntos por partido y goles según cuántos humanos tenía el rival.
-- **Nosotros contra los rivales (experimental):** nuestros humanos frente a los humanos rivales en los mismos partidos, por jugador y por 90 minutos o en %. Barras a la derecha = mejor nosotros; a la izquierda = mejor ellos. Con "Partidos" se elige todos, victorias o derrotas (por ejemplo, para ver en qué nos ganan cuando perdemos). Solo humanos, sin abandonos ni arqueros. Lo que hace cada lado lo hace contra el otro: si ellos tiran más, también habla de nuestra defensa.
-- **La clave del partido (experimental):** en cada partido se mira quién tuvo mejor cada dato (nosotros o el rival, por humano y por 90 minutos o en %), y se comparan los puntos por partido cuando se lo ganamos frente a cuando nos lo ganó. Arriba queda lo que más se relaciona con sumar puntos: en lo que conviene enfocarse. Al 29/11/2026, en los dos clubes, lo primero es **tirar más que el rival desde el área**; tener más el balón o completar más pases no se relaciona con ganar. Son relaciones, no causas.
-- **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
 
 ### Hallazgos (experimental)
 
 Lo que dicen nuestros partidos sobre qué nos hace ganar. Todo se calcula en vivo con los filtros de arriba y cambia con cada partido; son relaciones, no causas.
 
 - **Qué decide nuestros partidos:** para cada dato (tiros, tiros desde el área, pases, entradas…), los puntos por partido cuando se lo ganamos al rival (por humano y por 90 minutos, o en proporción) frente a cuando nos lo gana. "Claro" = la diferencia pasa de dos veces su margen de error, con 5+ partidos de cada lado.
-- **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con el nivel del rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar". Si nada pasa el filtro, este bloque no aparece.
-- **Con quién nos va mejor:** cada combinación de humanos que jugaron 60+ minutos (3+ partidos), con sus puntos, goles y el nivel medio de los rivales (contra rivales más débiles es más fácil sumar).
-- **Cómo está cambiando el equipo:** semana a semana (de lunes a domingo): puntos, goles recibidos, balones perdidos, fuera de posición, tiros desde el área y nivel de los rivales.
+- **Nosotros contra los rivales (experimental):** nuestros humanos frente a los humanos rivales en los mismos partidos, por jugador y por 90 minutos o en %. Barras a la derecha = mejor nosotros; a la izquierda = mejor ellos. Con "Partidos" se elige todos, victorias o derrotas (por ejemplo, para ver en qué nos ganan cuando perdemos). Solo humanos, sin abandonos ni arqueros. Lo que hace cada lado lo hace contra el otro: si ellos tiran más, también habla de nuestra defensa.
+- **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
+- **Para mejorar como equipo:** qué datos cambian entre victorias y derrotas (por jugador humano y por 90 minutos, sin abandonos) y en qué situaciones nos va peor y mejor (humanos propios y rivales, rival fuerte o débil, división, tipo de partido; solo con 4+ partidos). Son relaciones, no causas.
+- **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con el nivel del rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar". Si nada pasa el filtro, este bloque no aparece. Cada hallazgo es una tarjeta: verde si es mejor para el equipo, rojo si es peor.
 
 ### Detalle de un jugador
 
