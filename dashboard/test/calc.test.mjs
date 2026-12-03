@@ -237,3 +237,215 @@ test('la cabecera muestra el seguimiento de la temporada abierta y respeta el fi
   assert.equal(C.seasonHeaderText(null, 3, true, null, true), 'Temporada 3');
   assert.equal(C.seasonHeaderText(null, null, false, 'activa', false), null);
 });
+
+describe('Evaluación por puesto', () => {
+  const synthetic = (line, count = 12) =>
+    Array.from({ length: count }, (_, i) =>
+      [1, 2].map((id) => ({
+        person_id: id,
+        person_name: `Jugador ${id}`,
+        match_id: i + 1,
+        played_at: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
+        position: line,
+        seconds_played: 5400,
+        rating: 7,
+        tackles_made: id === 1 ? 6 : 3,
+        tackle_attempts: id === 1 ? 35 : 4,
+        goals: id === 1 ? 0 : 2,
+        assists: 0,
+        shots: id === 1 ? 20 : 3,
+        box_shots_on_exp: id === 1 ? 1 : 3,
+        box_shots_off_exp: id === 1 ? 19 : 0,
+        outside_shots_on_exp: 0,
+        outside_shots_off_exp: 0,
+        crosses_ok_exp: id === 1 ? 4 : 3,
+        crosses_failed_exp: id === 1 ? 20 : 1,
+        passes_made: 15,
+        pass_attempts: 17,
+        possession_lost_exp: id === 1 ? 5 : 0,
+        carries_exp: 5,
+        in_position_exp: id === 1 ? 60 : 90,
+        out_of_position_exp: id === 1 ? 40 : 10,
+        saves: id === 1 ? 8 : 4,
+        goals_conceded: id === 1 ? 8 : 1,
+      })),
+    ).flat();
+  const detail = (p, slot, key) => p.detail[slot].find((d) => d.mt.key === key);
+
+  test('eficacia, pérdidas y ubicación pesan en los seis puestos; el volumen aislado no domina', () => {
+    for (const slot of C.LINEUP_SLOTS) {
+      const { per } = C.lineupData(synthetic(slot.line));
+      const high = per.get(1).lines.get(slot.line);
+      const effective = per.get(2).lines.get(slot.line);
+      assert.ok(high.fit[slot.id] < effective.fit[slot.id], slot.id);
+      assert.ok(high.score < effective.score, slot.line);
+      assert.ok(detail(high, slot.id, 'lost_touch').z < 0);
+      assert.ok(detail(effective, slot.id, 'oop_pct').z > 0);
+      assert.equal(detail(effective, slot.id, 'lost_touch').v, 0);
+    }
+    const { per } = C.lineupData(synthetic('midfielder'));
+    const m = per.get(1).lines.get('midfielder');
+    assert.ok(detail(m, 'cdm', 'tk_pct').z < 0);
+    near(detail(m, 'cdm', 'tk90').z, 0, 1e-9, 'el volumen excesivo pierde la prima cuando el acierto es bajo');
+  });
+
+  test('ausente, cero, proporción inválida y observación parcial se distinguen', () => {
+    const rows = synthetic('midfielder');
+    const pct = C.LINEUP_METRICS.cdm.find((d) => d.key === 'tk_pct');
+    assert.equal(C.lineupObservation(pct, { ...rows[0], tackle_attempts: 0 }), null);
+    assert.equal(C.lineupObservation(pct, { ...rows[0], tackles_made: null }), null);
+    assert.equal(C.lineupObservation(pct, { ...rows[0], tackles_made: 99 }), null);
+    assert.deepEqual(C.lineupObservation(pct, { ...rows[0], tackles_made: 0 }), { num: 0, den: 35 });
+    const filtered = rows.map((row) => (row.person_id === 1 && row.match_id > 1 ? { ...row, possession_lost_exp: null, tackles_made: null } : row));
+    const a = C.lineupData(filtered).per.get(1).lines.get('midfielder');
+    assert.equal(detail(a, 'cdm', 'tk90').v, 6);
+    assert.equal(detail(a, 'cdm', 'lost_touch').raw.den, 22);
+    assert.equal(detail(a, 'cdm', 'won90').v, null);
+    assert.equal(detail(a, 'cdm', 'won90').z, 0);
+  });
+
+  test('pérdidas por toque usa la misma exposición para distintos volúmenes y estilos en cada línea', () => {
+    for (const slot of C.LINEUP_SLOTS) {
+      const mt = C.LINEUP_METRICS[slot.id].find((m) => m.key === 'lost_touch');
+      assert.match(mt.label, /\*$/);
+      const rows = synthetic(slot.line).map((row) => ({
+        ...row,
+        pass_attempts: row.person_id === 1 ? 36 : 12,
+        passes_made: row.person_id === 1 ? 34 : 6,
+        carries_exp: row.person_id === 1 ? 12 : 28,
+        possession_lost_exp: row.person_id === 1 ? 6 : 5,
+      }));
+      const { per } = C.lineupData(rows);
+      for (const id of [1, 2]) {
+        const d = detail(per.get(id).lines.get(slot.line), slot.id, mt.key);
+        near(d.v, 0.125, 1e-9, slot.id);
+        near(d.z, 0, 1e-9, slot.id);
+      }
+      const row = rows[0];
+      assert.deepEqual(C.lineupObservation(mt, row), C.lineupObservation(mt, { ...row, passes_made: 4 }));
+      assert.equal(C.lineupObservation(mt, { ...row, pass_attempts: 0, carries_exp: 0 }), null);
+      assert.equal(C.lineupObservation(mt, { ...row, pass_attempts: null }), null);
+      assert.equal(C.lineupObservation(mt, { ...row, carries_exp: null }), null);
+    }
+  });
+
+  test('la asignación con puntajes distintos sigue el historial al cambiar nombres, identificadores y orden de las filas', () => {
+    const rows = [...synthetic('midfielder'), ...synthetic('forward').map((r) => ({ ...r, person_id: r.person_id + 2, goals: r.goals + 1 }))];
+    const slots = C.LINEUP_SLOTS.filter((s) => s.line === 'forward' || s.line === 'midfielder');
+    const assign = (sample) => {
+      const { per } = C.lineupData(sample);
+      return C.assignLineup([...per.keys()], slots, (id, slot) => {
+        const a = per.get(id).lines.get(slot.line);
+        return a ? C.lineupSlotFit(a, slot) : null;
+      });
+    };
+    const baseline = assign(rows);
+    assert.equal(baseline.length, 4);
+    const renamed = rows.toReversed().map((r) => ({ ...r, person_id: 100 - r.person_id, person_name: `Alias ${r.person_id}` }));
+    const result = assign(renamed);
+    for (const pick of baseline) {
+      const sameHistory = result.find((r) => r.id === 100 - pick.id);
+      assert.equal(sameHistory.slot.id, pick.slot.id);
+      near(sameHistory.score, pick.score, 1e-9, pick.slot.id);
+    }
+  });
+
+  test('la referencia cambia con los filtros y absorbe muestras pequeñas y extremos', () => {
+    const rows = synthetic('defender');
+    const scores = (sample) => C.lineupData(sample).per.get(2).lines.get('defender');
+    const full = scores(rows);
+    const recent = scores(rows.filter((row) => row.match_id > 9));
+    assert.ok(Math.abs(recent.profile) < Math.abs(full.profile));
+    const alone = scores(rows.filter((row) => row.person_id === 2));
+    assert.equal(alone.profile, 0);
+    const subtle = scores(rows.map((r, i) => (i === 0 ? { ...r, passes_made: r.passes_made - 1 } : r)));
+    assert.ok(Math.abs(subtle.score - full.score) < 0.15);
+    const extreme = scores(rows.map((r, i) => (i === 0 ? { ...r, interceptions_exp: 1e9 } : { ...r, interceptions_exp: 0 })));
+    assert.ok(Number.isFinite(extreme.score));
+    assert.ok(extreme.detail.def.every((d) => Math.abs(d.z) <= 2));
+    const withNew = [...rows, ...synthetic('goalkeeper', 3).map((r) => ({ ...r, person_id: r.person_id + 2, match_id: r.match_id + 30 }))];
+    assert.ok(C.lineupData(withNew).per.get(3).lines.get('goalkeeper').detail.gk.length > 0);
+    assert.ok(!C.lineupData(rows).per.has(3));
+  });
+
+  test('con perfiles casi empatados, predominan las tareas principales del puesto', () => {
+    const wing = C.LINEUP_SLOTS.find((slot) => slot.id === 'wing');
+    const st = C.LINEUP_SLOTS.find((slot) => slot.id === 'st');
+    const forward = {
+      fit: { wing: 0.11, st: 0.1 },
+      detail: {
+        wing: [{ mt: { key: 'cross_pct' }, z: -0.9 }],
+        st: [{ mt: { key: 'conv' }, z: 0.9 }],
+      },
+    };
+    assert.ok(C.lineupSlotFit(forward, st) > C.lineupSlotFit(forward, wing));
+    forward.fit.wing = 1;
+    assert.ok(C.lineupSlotFit(forward, wing) > C.lineupSlotFit(forward, st));
+  });
+
+  const evidenceRows = (matches = 110, effect = () => 1) => {
+    let seed = 23;
+    const noise = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    return Array.from({ length: matches }, (_, i) => {
+      const x = Math.floor(noise() * 8);
+      const goals = Math.round(30 + x * effect(i) + noise() * 3);
+      const sk = Math.round(1400 + noise() * 300);
+      const ts = 2 + Math.floor(noise() * 4);
+      const oh = 2 + Math.floor(noise() * 5);
+      return [1, 2, 3].map((id) => ({
+        person_id: id,
+        match_id: i,
+        position: 'midfielder',
+        seconds_played: 5400,
+        played_at: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
+        interceptions_exp: x + id,
+        in_position_exp: 100 - 8 * x,
+        out_of_position_exp: 8 * x,
+        goals_for: goals,
+        goals_against: 10,
+        opponent_skill_rating: sk,
+        team_size: ts,
+        opponent_humans: oh,
+        goals: 1,
+      }));
+    }).flat();
+  };
+
+  test('el ajuste es gradual, acotado y preserva el sentido aun con evidencia contraria', () => {
+    const rows = evidenceRows();
+    const evidence = C.lineupEvidence(rows);
+    const favorable = evidence.get('midfielder|int90');
+    const opposed = evidence.get('midfielder|oop_pct');
+    assert.ok(favorable.factor > 1 && favorable.factor < 1.2);
+    assert.equal(favorable.matches, 110);
+    assert.ok(opposed.factor < 1 && opposed.factor > 0.8 && opposed.contra && opposed.mt.low);
+    assert.equal(evidence.get('midfielder|goals90').status, 'marcador');
+    const repeated = C.lineupEvidence([...rows, ...rows]).get('midfielder|int90');
+    near(repeated.factor, favorable.factor, 1e-12, 'duplicar el partido no aumenta el respaldo');
+    assert.equal(repeated.matches, favorable.matches);
+    const large = C.lineupEvidence(evidenceRows(600));
+    assert.ok(large.get('midfielder|int90').factor > favorable.factor);
+    assert.ok(large.get('midfielder|int90').factor < 1.2);
+    assert.ok(large.get('midfielder|oop_pct').factor > 0.8);
+    const changed = C.lineupEvidence(rows.slice(3)).get('midfielder|int90');
+    assert.ok(Math.abs(favorable.factor - changed.factor) < 0.05);
+  });
+
+  test('pocos partidos, jugadores, controles o signos discordantes conservan los pesos base', () => {
+    for (const rows of [evidenceRows().slice(0, 90), evidenceRows().filter((r) => r.person_id === 1), evidenceRows().map((r) => ({ ...r, opponent_skill_rating: null })), evidenceRows(110, () => 0)]) {
+      const e = C.lineupEvidence(rows);
+      assert.equal(e.get('midfielder|int90').factor, 1);
+      assert.equal(e.get('midfielder|oop_pct').contra, false);
+    }
+  });
+
+  test('una asociación global fuerte no activa pesos si el signo cambia entre mitades', () => {
+    const e = C.lineupEvidence(evidenceRows(220, (i) => (i < 110 ? 5 : -1))).get('midfielder|int90');
+    assert.ok(e.b / e.se > 5, 'la asociación global supera el umbral');
+    assert.equal(e.status, 'sin_respaldo');
+    assert.equal(e.factor, 1);
+  });
+});
