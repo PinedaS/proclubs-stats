@@ -21,7 +21,7 @@ const readme = [
   '',
   '| Tabla | Filas |',
   '|---|---|',
-  ...BACKUP_TABLES.map(({ name }) => `| ${name} | ${counts[name]} |`),
+  ...BACKUP_TABLES.map(({ name }) => `| ${name} | ${counts[name] ?? 'no existe todavía en el proyecto'} |`),
   '',
   '## Restaurar',
   '',

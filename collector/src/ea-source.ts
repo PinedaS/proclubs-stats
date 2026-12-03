@@ -15,6 +15,8 @@ export interface MatchSource {
   getMemberStats(clubId: string): Promise<unknown>;
   /** clubs/overallStats y la fila del club en el ranking de la temporada (sirve para el nuestro y para rivales). */
   getClubOverview(clubId: string, clubName: string): Promise<{ overall: unknown; season: unknown }>;
+  /** Fila del club en el ranking, sin consultar overallStats. */
+  getClubSeason(clubId: string, clubName: string): Promise<unknown>;
   /** JSON tal cual de clubs/info, club/playoffAchievements o members/career/stats. */
   getExtra(clubId: string, endpoint: ExtraEndpoint): Promise<unknown>;
 }
@@ -74,10 +76,13 @@ export class EaMatchSource implements MatchSource {
 
   async getClubOverview(clubId: string, clubName: string): Promise<{ overall: unknown; season: unknown }> {
     const overall = await this.#client.clubs.overallStats({ clubId, platform: this.#platform });
+    return { overall, season: await this.getClubSeason(clubId, clubName) };
+  }
+
+  async getClubSeason(clubId: string, clubName: string): Promise<unknown> {
     const ranking = await this.#client.rankings.searchCurrentSeason({ name: clubName, platform: this.#platform });
     // La búsqueda es parcial: se elige la fila con nuestro clubId exacto.
-    const season = ranking.find((r) => String(r.clubId) === String(clubId)) ?? null;
-    return { overall, season };
+    return ranking.find((r) => String(r.clubId) === String(clubId)) ?? null;
   }
 
   getExtra(clubId: string, endpoint: ExtraEndpoint): Promise<unknown> {

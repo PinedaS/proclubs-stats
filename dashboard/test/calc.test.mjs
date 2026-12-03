@@ -224,3 +224,16 @@ describe('Ayudas', () => {
     assert.ok(C.peerTrust(20, 4) <= 1);
   });
 });
+
+test('la cabecera muestra el seguimiento de la temporada abierta y respeta el filtro', () => {
+  assert.equal(C.seasonHeaderText(null, 2, true, 'posible_transicion', false), 'Temporada 2 terminó · esperando datos de la siguiente');
+  assert.equal(C.seasonHeaderText(2, 2, true, 'posible_transicion', false), 'Temporada 2 terminó · esperando datos de la siguiente');
+  assert.equal(C.seasonHeaderText(null, 3, true, 'reinicio_confirmado', true), 'Temporada 3 · sin partidos todavía');
+  assert.equal(C.seasonHeaderText(null, 3, true, 'activa', false), 'Temporada 3');
+  assert.equal(C.seasonHeaderText(1, 2, true, 'posible_transicion', true), 'Temporada 1');
+  assert.equal(C.seasonHeaderText(null, 2, false, 'activa', true), 'Temporada 2');
+  assert.equal(C.seasonHeaderText(null, 2, true, 'ea_no_disponible', false), 'Temporada 2 · EA no responde');
+  assert.equal(C.seasonHeaderText(null, null, false, 'ea_no_disponible', true), 'EA no responde');
+  assert.equal(C.seasonHeaderText(null, 3, true, null, true), 'Temporada 3');
+  assert.equal(C.seasonHeaderText(null, null, false, 'activa', false), null);
+});

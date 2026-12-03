@@ -47,6 +47,7 @@ import {
   findGames,
   SEASON_MIN_PJ,
   seasonBreakdown,
+  seasonHeaderText,
   // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 } from './calc.js?v=__V__';
 
@@ -454,13 +455,27 @@ function kpi(label, value, hint, deltaClass) {
 
 async function renderHeader(requestId) {
   const club = state.clubs.find((c) => c.club_id === state.clubId) ?? null;
-  const [snaps, recent] = await Promise.all([api.getClubSnapshots(state.clubId).catch(() => []), api.getRecentMatches(state.clubId).catch(() => [])]);
+  const [snaps, recent, seasonStatus] = await Promise.all([
+    api.getClubSnapshots(state.clubId).catch(() => []),
+    api.getRecentMatches(state.clubId).catch(() => null),
+    api.getSeasonStatus(state.clubId).catch(() => null),
+  ]);
   if (requestId !== state.requestId) return;
   state.clubSnaps = snaps;
   // clubs.season es el JUEGO ("FC27" -> "FC 27"); la temporada va aparte (club_seasons).
   const game = String(club?.season ?? '').replace(/^FC\s*(\d+)$/i, 'FC $1') || 'FC';
   const current = state.seasons.find((s) => s.ended_at == null) ?? state.seasons[0] ?? null;
-  const seasonText = state.seasonNo != null ? `Temporada ${state.seasonNo}` : current ? `Temporada ${current.season_no}` : null;
+  const last = snaps.at(-1);
+  const started = Date.parse(current?.started_at ?? '');
+  const snapshotGames = Date.parse(last?.captured_at ?? '') >= started ? last?.season_games : null;
+  const seasonEmpty = recent != null && !snapshotGames && !recent.some((m) => m.match_type === 'leagueMatch' && Date.parse(m.played_at) >= started);
+  const seasonText = seasonHeaderText(
+    state.seasonNo,
+    current?.season_no ?? null,
+    current != null && current.ended_at == null,
+    seasonStatus == null ? null : (seasonStatus[0]?.status ?? 'activa'),
+    seasonEmpty,
+  );
   if (club) {
     $('#club-name').textContent = club.name;
     $('#crest-initials').textContent = initials(club.name);
@@ -468,7 +483,6 @@ async function renderHeader(requestId) {
     $('#game-label').textContent = `EA SPORTS ${game} · Clubes`;
     document.title = `${club.name} · Stats EA ${game}`;
   }
-  const last = snaps.at(-1);
   const first = snaps[0];
   const delta = last && first && last.skill_rating != null && first.skill_rating != null ? last.skill_rating - first.skill_rating : null;
   const capturedMatches = state.ranking[0]?.club_matches;
@@ -481,12 +495,12 @@ async function renderHeader(requestId) {
     {
       class: 'form-chips',
       role: 'img',
-      'aria-label': `Últimos resultados: ${recent
+      'aria-label': `Últimos resultados: ${(recent ?? [])
         .slice(0, 5)
         .map((m) => OUTCOME[m.outcome]?.label ?? '—')
         .join(', ')}`,
     },
-    recent.length
+    recent?.length
       ? [...recent.slice(0, 5)].reverse().map((m) =>
           el(
             'span',
@@ -534,7 +548,7 @@ async function renderHeader(requestId) {
       ),
       { title: current?.expected_end_at ? 'Fin estimado según el calendario del juego (EA no lo da en la API). La temporada nueva se detecta sola cuando EA reinicia sus contadores.' : '' },
     ),
-    kpi('Forma (últ. 5)', form, streakText(recent)),
+    kpi('Forma (últ. 5)', form, streakText(recent ?? [])),
   );
 }
 

@@ -41,4 +41,6 @@ echo "== Pruebas"
 # -o /dev/null oculta las filas vacías de assert_eq; los PASS salen como NOTICE.
 # Los errores (FAIL o SQL) también se muestran, con su línea.
 psql_run -o /dev/null -f /supabase/tests/01_schema_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  //p' -e '/ERROR/p'
+bash "$SUPABASE_DIR/tests/concurrencia_temporadas.sh" "$CONTAINER"
+bash "$SUPABASE_DIR/tests/reversion_esquema.sh" "$CONTAINER"
 echo "TODAS LAS PRUEBAS PASARON"

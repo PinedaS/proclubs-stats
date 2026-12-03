@@ -4,11 +4,15 @@ import { ProClubsError } from 'proclubs-sdk';
 import type { Config } from './config.ts';
 import { EXTRA_ENDPOINTS, type EaSnapshotRow, type MemberSnapshotRow, type RunResult } from './domain.ts';
 import { divisionOf, skillRatingOf, type FoundClub, type MatchSource } from './ea-source.ts';
-import { isSeasonOverdue, isSeasonReset, type SeasonCounters } from './seasons.ts';
-import type { StatsRepository } from './repository.ts';
+import {
+  classifyCapture, initialWatch, isSeasonOverdue, isSeasonReset, nextWatch,
+  SEASON_MAX_WITNESS_QUERIES, SEASON_MIN_CAPTURES, SEASON_PERSISTENCE_MS, SEASON_UNAVAILABLE_WARNING_MS,
+  type SeasonCapture, type SeasonContext,
+} from './seasons.ts';
+import { SeasonSchemaUnavailable, type StatsRepository } from './repository.ts';
 import { crestOf, toClubSnapshotRow } from './club.ts';
 import { toMemberSnapshotRows } from './members.ts';
-import { TransformError, normalizeMatch, toRawRow } from './transform.ts';
+import { TransformError, matchIdOf, normalizeMatch, toRawRow } from './transform.ts';
 
 export interface Logger {
   info(msg: string): void;
@@ -250,56 +254,140 @@ async function captureExtras(deps: CollectDeps, clubId: number, at: Date): Promi
  * Devuelve la división actual (o null) para anotarla en los partidos nuevos.
  */
 async function captureClub(deps: CollectDeps, club: FoundClub, at: Date, failures: SoftFailure[], firstPlayedAt: string | null): Promise<number | null> {
-  let overview: { overall: unknown; season: unknown };
+  let overview: { overall: unknown; season: unknown } = { overall: null, season: null };
   try {
     overview = await deps.source.getClubOverview(club.clubId, club.name);
   } catch (err) {
     if (!(err instanceof ProClubsError)) throw err;
     failures.push({ code: errorCodeOf(err), message: `club overview: ${messageOf(err)}` });
     deps.log.error(`EA falló al leer el resumen del club: ${messageOf(err)}`);
-    return null;
   }
   const row = toClubSnapshotRow(overview.overall, overview.season, club.clubId, at);
+  await trackSeason(deps, Number(club.clubId), {
+    captured_at: at.toISOString(),
+    hasOverall: overview.overall != null,
+    hasSeasonRow: overview.season != null,
+    season_games: row?.season_games ?? null,
+    season_points: row?.season_points ?? null,
+    games_played: row?.games_played ?? null,
+  }, firstPlayedAt);
   if (!row) return null;
-  // La foto anterior se lee ANTES de guardar (la del día se pisa en cada ejecución).
-  const prev = await deps.repo.getLatestClubSnapshot(row.club_id);
   await deps.repo.saveClubSnapshot(row);
-  await trackSeason(deps, row.club_id, prev, row, at, firstPlayedAt);
   const crest = crestOf(overview.season);
   if (crest.teamId != null || crest.crestAssetId != null) await deps.repo.setClubCrest(row.club_id, crest.teamId, crest.crestAssetId);
   deps.log.info(`Club: nivel ${row.skill_rating ?? '—'}, división ${row.current_division ?? '—'}, ${row.season_points ?? '—'} pts`);
   return row.current_division;
 }
 
-/**
- * Temporadas (migración 020):
- *  - club sin temporada: abre la del juego en curso (la de los demás clubes del
- *    mismo juego, o la 1), desde su partido más viejo visto;
- *  - EA reinició los contadores (isSeasonReset): cierra la actual y abre la
- *    siguiente desde la captura anterior (la última que veía la temporada vieja);
- *  - pasó un día del fin esperado sin reinicio: solo lo avisa en el log.
- */
-async function trackSeason(deps: CollectDeps, clubId: number, prev: SeasonCounters | null, curr: SeasonCounters, at: Date, firstPlayedAt: string | null): Promise<void> {
-  const open = await deps.repo.getOpenSeason(clubId);
-  if (!open) {
-    // Las temporadas son del juego (iguales para todos): un club nuevo entra en la
-    // que tienen abierta los demás clubes del mismo juego; si no hay ninguno, la 1.
-    const seasonNo = (await deps.repo.getGameSeasonNo(deps.config.season)) ?? 1;
-    await deps.repo.startSeason({ club_id: clubId, season_no: seasonNo, started_at: firstPlayedAt ?? at.toISOString(), detected_by: 'inicio del registro' });
-    deps.log.info(`Temporada ${seasonNo} abierta (inicio del registro)`);
-    return;
+/** El seguimiento de temporada es complementario a la captura de partidos. */
+async function trackSeason(deps: CollectDeps, clubId: number, capture: SeasonCapture, firstPlayedAt: string | null): Promise<void> {
+  const { repo, log } = deps;
+  const at = capture.captured_at;
+  try {
+    const open = await repo.getOpenSeason(clubId);
+    const startedAt = open?.started_at ?? firstPlayedAt ?? at;
+    if (!open) {
+      if (await repo.hasSeasons(clubId)) {
+        log.error('El club tiene temporadas cerradas y ninguna abierta. Revisar el historial.');
+        return;
+      }
+      if (capture.hasOverall || capture.hasSeasonRow) {
+        const seasonNo = (await repo.getGameSeasonNo(deps.config.season)) ?? 1;
+        await repo.initializeSeason({ club_id: clubId, season_no: seasonNo, started_at: startedAt, detected_by: 'inicio del registro' });
+        log.info(`Temporada ${seasonNo} abierta (inicio del registro)`);
+      }
+    }
+
+    let advanced = false;
+    try {
+      const saved = await repo.getSeasonWatch(clubId);
+      // Un avance puede haberse aplicado sin guardar todavía su seguimiento.
+      // En ese caso no se arrastra la referencia de la temporada cerrada.
+      const watch = saved && !(saved.last_valid_at && Date.parse(saved.last_valid_at) < Date.parse(startedAt))
+        ? saved
+        : initialWatch(at, open ? await repo.getLatestValidSeasonSnapshot(clubId, startedAt) : null);
+      const context: SeasonContext = { expectedEndAt: open?.expected_end_at ?? null, ownLeagueMatches: [], witnesses: [] };
+      if (watch.last_valid_at && classifyCapture(watch, capture) === 'posible_transicion') {
+        context.ownLeagueMatches = await repo.listLeagueMatchTimes(clubId, watch.last_valid_at, at);
+      }
+
+      let decision = nextWatch(watch, capture, context);
+      const since = decision.watch.missing_since;
+      if (!decision.ambiguous && since && watch.last_valid_at && decision.watch.missing_count >= SEASON_MIN_CAPTURES
+          && Date.parse(at) - Date.parse(since) >= SEASON_PERSISTENCE_MS
+          && watch.last_valid_total_games != null && capture.games_played != null && capture.games_played >= watch.last_valid_total_games) {
+        context.witnesses = await readSeasonWitnesses(deps, clubId, watch.last_valid_at, at);
+        decision = nextWatch(watch, capture, context);
+      }
+      if (decision.ambiguous) log.error('Reinicio de temporada pendiente: los partidos propios no permiten ubicar el inicio.');
+      if (open && decision.advance) {
+        const result = await repo.advanceSeason(clubId, open.season_no, decision.advance);
+        if (result !== 'avanzada' && result !== 'ya_avanzada') {
+          log.error(`Temporada ${open.season_no}: ${result}`);
+          return;
+        }
+        advanced = true;
+        log.info(`Temporada ${open.season_no + 1}: reinicio de EA desde ${decision.advance.startedAt} (${result})`);
+      }
+      if (decision.watch.unavailable_since && Date.parse(at) - Date.parse(decision.watch.unavailable_since) > SEASON_UNAVAILABLE_WARNING_MS) {
+        log.error(`EA no responde desde ${decision.watch.unavailable_since} (más de 6 h).`);
+      }
+      await repo.saveSeasonWatch(clubId, decision.watch, saved);
+      if (decision.advance) return;
+    } catch (err) {
+      if (!(err instanceof SeasonSchemaUnavailable)) throw err;
+      log.error(`Seguimiento de temporada aún no disponible. Se usa la detección anterior. ${messageOf(err)}`);
+      if (advanced) return;
+      if (open && capture.hasSeasonRow) {
+        const prev = await repo.getLatestClubSnapshot(clubId);
+        if (prev && isSeasonReset(prev, capture)) {
+          await repo.startSeasonLegacy({
+            club_id: clubId, season_no: open.season_no + 1, started_at: prev.captured_at, detected_by: 'reinicio de EA',
+            prev_games: prev.season_games, prev_points: prev.season_points,
+          });
+          return;
+        }
+      }
+    }
+    if (open && isSeasonOverdue(open.expected_end_at, new Date(at))) {
+      log.error(`La temporada ${open.season_no} debía terminar el ${open.expected_end_at} y EA no reinició sus contadores: revisar.`);
+    }
+  } catch (err) {
+    log.error(`No se pudo revisar la temporada del club: ${messageOf(err)}`);
   }
-  if (isSeasonReset(prev, curr)) {
-    await deps.repo.startSeason({
-      club_id: clubId, season_no: open.season_no + 1, started_at: prev!.captured_at, detected_by: 'reinicio de EA',
-      prev_games: prev!.season_games, prev_points: prev!.season_points,
-    });
-    deps.log.info(`Temporada ${open.season_no + 1}: EA reinició la temporada (${prev!.season_games} → ${curr.season_games} partidos)`);
-    return;
+}
+
+async function readSeasonWitnesses(deps: CollectDeps, clubId: number, lastValidAt: string, at: string): Promise<SeasonContext['witnesses']> {
+  const from = Date.parse(lastValidAt);
+  const until = Date.parse(at);
+  const lastWeek = new Date(until - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const since = new Date(Math.max(from, Date.parse(lastWeek))).toISOString();
+  const opponents = await deps.repo.listRecentSeasonOpponents(clubId, since, at).catch((err: unknown) => {
+    deps.log.error(`No se pudo leer la lista de rivales para comprobar la temporada: ${messageOf(err)}`);
+    return [];
+  });
+  const witnesses: SeasonContext['witnesses'] = [];
+  let remaining = SEASON_MAX_WITNESS_QUERIES;
+  for (const { opponent_club_id, opponent_name } of opponents) {
+    if (remaining < 2) break;
+    const id = String(opponent_club_id);
+    try {
+      remaining--;
+      const season = await deps.source.getClubSeason(id, opponent_name);
+      const games = toClubSnapshotRow(null, season, id, new Date(at))?.season_games;
+      if (games == null) continue;
+      remaining--;
+      const matches = await deps.source.listMatches(id, 'leagueMatch');
+      const league = new Set(matches.filter((m) => {
+        const playedAt = Number(m.timestamp) * 1000;
+        return playedAt > from && playedAt <= until;
+      }).map(matchIdOf));
+      witnesses.push({ clubId: id, seasonGames: games, leagueGames: league.size });
+    } catch (err) {
+      deps.log.error(`No se pudo comprobar al rival ${id}: ${messageOf(err)}`);
+    }
   }
-  if (isSeasonOverdue(open.expected_end_at, at)) {
-    deps.log.error(`La temporada ${open.season_no} debía terminar el ${open.expected_end_at} y EA no reinició sus contadores: revisar.`);
-  }
+  return witnesses;
 }
 
 /** Foto de members/stats. Si EA falla, se registra como falla (dato oficial). Devuelve las filas (o null). */

@@ -2,7 +2,10 @@
 // proveedor (o usar un doble en los tests) no toca la lógica.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from './domain.ts';
-import type { SeasonCounters } from './seasons.ts';
+import { SEASON_MAX_WITNESS_QUERIES, type SeasonAdvance, type SeasonCounters, type SeasonWatch } from './seasons.ts';
+
+type ValidSeasonSnapshot = SeasonCounters & { games_played: number | null };
+type SeasonOpponent = { opponent_club_id: number; opponent_name: string };
 
 export interface StatsRepository {
   /** Foto diaria del club (upsert por club y día). */
@@ -18,12 +21,20 @@ export interface StatsRepository {
   saveEaSnapshots(rows: EaSnapshotRow[]): Promise<void>;
   /** Última foto del club (para comparar los contadores de la temporada). */
   getLatestClubSnapshot(clubId: number): Promise<SeasonCounters | null>;
+  getLatestValidSeasonSnapshot(clubId: number, since: string): Promise<ValidSeasonSnapshot | null>;
+  getSeasonWatch(clubId: number): Promise<SeasonWatch | null>;
+  saveSeasonWatch(clubId: number, watch: SeasonWatch, previous: SeasonWatch | null): Promise<void>;
+  advanceSeason(clubId: number, fromSeason: number, advance: SeasonAdvance): Promise<string>;
+  listRecentSeasonOpponents(clubId: number, since: string, at: string): Promise<SeasonOpponent[]>;
+  listLeagueMatchTimes(clubId: number, since: string, at: string): Promise<string[]>;
+  hasSeasons(clubId: number): Promise<boolean>;
+  initializeSeason(row: ClubSeasonRow): Promise<void>;
   /** Temporada en curso del club, o null si todavía no tiene ninguna. */
   getOpenSeason(clubId: number): Promise<{ season_no: number; started_at: string; expected_end_at: string | null } | null>;
   /** Temporada en curso del juego según los otros clubes del mismo juego (las temporadas son globales), o null. */
   getGameSeasonNo(game: string): Promise<number | null>;
-  /** Cierra la temporada abierta (si hay) en `row.started_at` y abre la nueva. */
-  startSeason(row: ClubSeasonRow): Promise<void>;
+  /** Compatibilidad temporal con el esquema previo a la migración 035. */
+  startSeasonLegacy(row: ClubSeasonRow): Promise<void>;
   /** Media del Pro observada después de cada partido (022). Solo llena donde está vacía. */
   setPlayerOverall(rows: { match_id: string; player_id: string; pro_overall: number }[]): Promise<void>;
   /** Escudo del club según EA (teamId y crestAssetId). */
@@ -44,6 +55,8 @@ export class RepositoryError extends Error {
   override name = 'RepositoryError';
 }
 
+export class SeasonSchemaUnavailable extends RepositoryError {}
+
 interface PgError {
   message: string;
   code?: string;
@@ -51,6 +64,13 @@ interface PgError {
 
 function check(op: string, error: PgError | null): void {
   if (error) throw new RepositoryError(`${op}: ${error.message}${error.code ? ` (${error.code})` : ''}`);
+}
+
+function checkSeasonSchema(op: string, error: PgError | null, status: number): void {
+  if (error && (status === 404 || ['PGRST202', '42P01'].includes(error.code ?? ''))) {
+    throw new SeasonSchemaUnavailable(`${op}: ${error.message}`);
+  }
+  check(op, error);
 }
 
 export function createServiceClient(url: string, serviceRoleKey: string, fetchImpl?: typeof fetch): SupabaseClient {
@@ -189,6 +209,95 @@ export class SupabaseStatsRepository implements StatsRepository {
     return ((data ?? []) as SeasonCounters[])[0] ?? null;
   }
 
+  async getLatestValidSeasonSnapshot(clubId: number, since: string): Promise<ValidSeasonSnapshot | null> {
+    const { data, error } = await this.#db.from('club_snapshots')
+      .select('captured_at, season_games, season_points, games_played')
+      .eq('club_id', clubId)
+      .gte('captured_at', since)
+      .not('season_games', 'is', null)
+      .not('games_played', 'is', null)
+      .order('captured_at', { ascending: false })
+      .limit(1);
+    check('getLatestValidSeasonSnapshot', error);
+    return data?.[0] ?? null;
+  }
+
+  async getSeasonWatch(clubId: number): Promise<SeasonWatch | null> {
+    const { data, error, status } = await this.#db.from('club_season_watch')
+      .select('status,last_valid_at,last_valid_games,last_valid_points,last_valid_total_games,missing_since,missing_count,unavailable_since,updated_at')
+      .eq('club_id', clubId)
+      .maybeSingle();
+    checkSeasonSchema('getSeasonWatch', error, status);
+    return data as SeasonWatch | null;
+  }
+
+  async saveSeasonWatch(clubId: number, watch: SeasonWatch, previous: SeasonWatch | null): Promise<void> {
+    // Una ejecución solapada no debe sobrescribir la captura que ya guardó otra.
+    const { error, status } = await (previous
+      ? this.#db.from('club_season_watch').update(watch).eq('club_id', clubId).eq('updated_at', previous.updated_at)
+      : this.#db.from('club_season_watch').upsert({ club_id: clubId, ...watch }, { onConflict: 'club_id', ignoreDuplicates: true }));
+    checkSeasonSchema('saveSeasonWatch', error, status);
+  }
+
+  async advanceSeason(clubId: number, fromSeason: number, advance: SeasonAdvance): Promise<string> {
+    const { data, error, status } = await this.#db.rpc('advance_club_season', {
+      p_club_id: clubId,
+      p_from_season: fromSeason,
+      p_started_at: advance.startedAt,
+      p_estimated: advance.estimated,
+      p_prev_games: advance.prevGames,
+      p_prev_points: advance.prevPoints,
+      p_evidence: advance.evidence,
+    });
+    checkSeasonSchema('advanceSeason', error, status);
+    return data as string;
+  }
+
+  async listRecentSeasonOpponents(clubId: number, since: string, at: string): Promise<SeasonOpponent[]> {
+    const opponents = new Map<number, SeasonOpponent>();
+    const pageSize = 100;
+    for (let offset = 0; opponents.size < SEASON_MAX_WITNESS_QUERIES; offset += pageSize) {
+      const { data, error } = await this.#db.from('matches')
+        .select('opponent_club_id, opponent_name')
+        .eq('club_id', clubId).eq('match_type', 'leagueMatch').gt('played_at', since).lte('played_at', at)
+        .not('opponent_club_id', 'is', null).not('opponent_name', 'is', null).neq('opponent_name', '')
+        .order('played_at', { ascending: false }).order('match_id').range(offset, offset + pageSize - 1);
+      check('listRecentSeasonOpponents', error);
+      const rows = (data ?? []) as SeasonOpponent[];
+      for (const row of rows) {
+        if (!opponents.has(row.opponent_club_id)) opponents.set(row.opponent_club_id, row);
+        if (opponents.size === SEASON_MAX_WITNESS_QUERIES) break;
+      }
+      if (rows.length < pageSize) break;
+    }
+    return [...opponents.values()];
+  }
+
+  async listLeagueMatchTimes(clubId: number, since: string, at: string): Promise<string[]> {
+    const times: string[] = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await this.#db.from('matches').select('played_at')
+        .eq('club_id', clubId).eq('match_type', 'leagueMatch').gt('played_at', since).lte('played_at', at)
+        .order('played_at').order('match_id').range(offset, offset + pageSize - 1);
+      check('listLeagueMatchTimes', error);
+      const rows = (data ?? []) as { played_at: string }[];
+      times.push(...rows.map((row) => row.played_at));
+      if (rows.length < pageSize) return times;
+    }
+  }
+
+  async hasSeasons(clubId: number): Promise<boolean> {
+    const { data, error } = await this.#db.from('club_seasons').select('season_no').eq('club_id', clubId).limit(1);
+    check('hasSeasons', error);
+    return Boolean(data?.length);
+  }
+
+  async initializeSeason(row: ClubSeasonRow): Promise<void> {
+    const { error } = await this.#db.from('club_seasons').upsert(row, { onConflict: 'club_id,season_no', ignoreDuplicates: true });
+    check('initializeSeason', error);
+  }
+
   async getOpenSeason(clubId: number): Promise<{ season_no: number; started_at: string; expected_end_at: string | null } | null> {
     const { data, error } = await this.#db
       .from('club_seasons')
@@ -212,17 +321,20 @@ export class SupabaseStatsRepository implements StatsRepository {
     return ((data ?? []) as { season_no: number }[])[0]?.season_no ?? null;
   }
 
-  async startSeason(row: ClubSeasonRow): Promise<void> {
-    // Dos pasos (PostgREST no agrupa en una transacción): cerrar y abrir. Si falla
-    // el segundo, la próxima ejecución no ve temporada abierta y abre una nueva.
-    let res = await this.#db
+  async startSeasonLegacy(row: ClubSeasonRow): Promise<void> {
+    // Solo para despliegues que aún no tienen la función atómica.
+    const closed = await this.#db
       .from('club_seasons')
       .update({ ended_at: row.started_at })
       .eq('club_id', row.club_id)
-      .is('ended_at', null);
-    check('startSeason (cerrar)', res.error);
-    res = await this.#db.from('club_seasons').upsert(row, { onConflict: 'club_id,season_no' });
-    check('startSeason (abrir)', res.error);
+      .eq('season_no', row.season_no - 1)
+      .lt('started_at', row.started_at)
+      .is('ended_at', null)
+      .select('season_no');
+    check('startSeasonLegacy (cerrar)', closed.error);
+    if (!closed.data?.length) return;
+    const { error } = await this.#db.from('club_seasons').insert(row);
+    check('startSeasonLegacy (abrir)', error);
   }
 
   async setClubDivision(matchIds: string[], division: number): Promise<void> {

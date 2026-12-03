@@ -5,7 +5,9 @@ import { ProClubsError, type ClubMatch } from 'proclubs-sdk';
 import { collect, type CollectDeps } from '../src/collect.ts';
 import type { ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MatchType, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from '../src/domain.ts';
 import { ClubNotFoundError, type FoundClub, type MatchSource } from '../src/ea-source.ts';
-import { RepositoryError, type StatsRepository } from '../src/repository.ts';
+import { RepositoryError, SeasonSchemaUnavailable, type StatsRepository } from '../src/repository.ts';
+
+import type { SeasonAdvance, SeasonWatch } from '../src/seasons.ts';
 
 const fixture = JSON.parse(
   readFileSync(new URL('./fixtures/matches-leagueMatch.json', import.meta.url), 'utf8'),
@@ -90,9 +92,46 @@ class FakeRepo implements StatsRepository {
   async getGameSeasonNo(): Promise<number | null> {
     return this.gameSeasonNo;
   }
-  async startSeason(row: ClubSeasonRow): Promise<void> {
-    for (const s of this.seasons) if (s.club_id === row.club_id && s.ended_at === null) s.ended_at = row.started_at;
+  watch: SeasonWatch | null = null;
+  missingSchema: 'table' | 'rpc' | null = null;
+  advanceResult: string | null = null;
+  async getSeasonWatch() {
+    if (this.missingSchema === 'table') throw new SeasonSchemaUnavailable('club_season_watch');
+    return this.watch;
+  }
+  async saveSeasonWatch(_clubId: number, watch: SeasonWatch) {
+    this.watch = watch;
+  }
+  async getLatestValidSeasonSnapshot(_clubId: number, since: string) {
+    return this.clubSnapshots.findLast((s) => s.captured_at >= since && s.season_games != null && s.games_played != null) ?? null;
+  }
+  async listRecentSeasonOpponents(_clubId: number, _since: string, _at: string) {
+    return this.seasonOpponents;
+  }
+  seasonOpponents: { opponent_club_id: number; opponent_name: string }[] = [];
+  async listLeagueMatchTimes(clubId: number, since: string, at: string) {
+    return [...this.matches.values()].map(({ match }) => match)
+      .filter((m) => m.club_id === clubId && m.match_type === 'leagueMatch' && m.played_at > since && m.played_at <= at)
+      .map((m) => m.played_at);
+  }
+  async hasSeasons(clubId: number) {
+    return this.seasons.some((s) => s.club_id === clubId);
+  }
+  async initializeSeason(row: ClubSeasonRow) {
     this.seasons.push({ ...row, ended_at: null });
+  }
+  async advanceSeason(clubId: number, from: number, advance: SeasonAdvance) {
+    if (this.missingSchema === 'rpc') throw new SeasonSchemaUnavailable('advance_club_season');
+    if (this.advanceResult) return this.advanceResult;
+    await this.startSeasonLegacy({
+      club_id: clubId, season_no: from + 1, started_at: advance.startedAt, detected_by: 'reinicio de EA',
+      prev_games: advance.prevGames, prev_points: advance.prevPoints,
+    });
+    return 'avanzada';
+  }
+  async startSeasonLegacy(row: ClubSeasonRow): Promise<void> {
+    for (const s of this.seasons) if (s.club_id === row.club_id && s.ended_at === null) s.ended_at = row.started_at;
+    await this.initializeSeason(row);
   }
 }
 
@@ -133,6 +172,9 @@ class FakeSource implements MatchSource {
     }
     if (this.overview instanceof Error) throw this.overview;
     return this.overview;
+  }
+  async getClubSeason(clubId: string): Promise<unknown> {
+    return (await this.getClubOverview(clubId)).season;
   }
   extras: Partial<Record<string, unknown>> = { 'clubs/info': { name: 'Aston Huila' }, 'club/playoffAchievements': [], 'members/career/stats': { members: [] } };
   async getExtra(_clubId: string, endpoint: string): Promise<unknown> {
@@ -256,6 +298,10 @@ describe('collect: media del Pro por partido (022)', () => {
   });
 });
 
+function leagueMatchAt(iso: string): ClubMatch {
+  return { ...fixture[0]!, matchId: '700000001', timestamp: Date.parse(iso) / 1000 };
+}
+
 describe('collect: temporadas', () => {
   test('un club nuevo entra en la temporada en curso del juego', async () => {
     const repo = new FakeRepo();
@@ -280,19 +326,125 @@ describe('collect: temporadas', () => {
     await collect(d);
     assert.equal(repo.seasons.length, 1);
 
-    // EA reinicia los contadores (63 -> 1 partido, 47 -> 3 puntos).
-    const prevCapture = repo.clubSnapshots.at(-1)!.captured_at;
     const ov = source.overview as { overall: unknown; season: Record<string, unknown> };
-    source.overview = { overall: ov.overall, season: { ...ov.season, gamesPlayed: '1', points: '3', wins: '1', ties: '0', losses: '0' } };
+    source.overview = { ...ov, season: null };
     d.now = () => new Date('2026-11-10T12:15:00Z');
+    await collect(d);
+    assert.equal(repo.watch?.status, 'posible_transicion');
+
+    source.data.leagueMatch = [leagueMatchAt('2026-11-10T12:30:00Z')];
+    source.overview = { ...ov, season: { ...ov.season, gamesPlayed: '1', points: '3' } };
+    d.now = () => new Date('2026-11-10T13:00:00Z');
     await collect(d);
     assert.equal(repo.seasons.length, 2);
     const [s1, s2] = repo.seasons;
     assert.equal(s2!.season_no, 2);
     assert.equal(s2!.detected_by, 'reinicio de EA');
-    assert.equal(s2!.started_at, prevCapture, 'empieza en la última captura de la temporada vieja');
+    assert.equal(s2!.started_at, '2026-11-10T12:15:00.000Z');
     assert.equal(s2!.prev_games, 63);
-    assert.equal(s1!.ended_at, prevCapture);
+    assert.equal(s1!.ended_at, s2!.started_at);
+    assert.equal(repo.watch?.status, 'reinicio_confirmado');
+  });
+
+  test('avisa y no hereda el número de otro club si solo hay temporadas cerradas', async () => {
+    const repo = new FakeRepo();
+    const d = deps(new FakeSource({}), repo);
+    const messages: string[] = [];
+    d.log = { ...silent, error: (msg) => messages.push(msg) };
+    repo.seasons.push({ club_id: 1330384, season_no: 1, started_at: '2026-11-01T00:00:00Z', ended_at: '2026-11-09T00:00:00Z', detected_by: 'inicio del registro' });
+    repo.gameSeasonNo = 2;
+    assert.equal((await collect(d)).status, 'success');
+    assert.equal(repo.seasons.length, 1);
+    assert.match(messages.join('\n'), /ninguna abierta/);
+  });
+
+  test('esquema anterior: conserva la captura y usa la detección anterior', async () => {
+    for (const missing of ['table', 'rpc'] as const) {
+      const repo = new FakeRepo();
+      const source = new FakeSource({});
+      const d = deps(source, repo);
+      const messages: string[] = [];
+      d.log = { ...silent, error: (msg) => messages.push(msg) };
+      await collect(d);
+      repo.missingSchema = missing;
+      const ov = source.overview as { overall: unknown; season: Record<string, unknown> };
+      source.overview = { ...ov, season: { ...ov.season, gamesPlayed: '1', points: '3' } };
+      source.data.leagueMatch = [leagueMatchAt('2026-11-10T12:30:00Z')];
+      d.now = () => new Date('2026-11-10T13:00:00Z');
+      const r = await collect(d);
+      assert.equal(r.status, 'success');
+      assert.equal(r.matchesNew, 1);
+      assert.equal(repo.seasons[1]?.started_at, '2026-11-10T12:00:00.000Z');
+      assert.match(messages.join('\n'), /detección anterior/);
+    }
+  });
+
+  test('la orden rechazada avisa y la ya avanzada acepta el seguimiento', async () => {
+    for (const result of ['rechazada: temporada distinta', 'ya_avanzada']) {
+      const repo = new FakeRepo();
+      const source = new FakeSource({});
+      const d = deps(source, repo);
+      const messages: string[] = [];
+      d.log = { ...silent, error: (msg) => messages.push(msg) };
+      await collect(d);
+      repo.advanceResult = result;
+      const ov = source.overview as { overall: unknown; season: Record<string, unknown> };
+      source.overview = { ...ov, season: { ...ov.season, gamesPlayed: '1' } };
+      source.data.leagueMatch = [leagueMatchAt('2026-11-10T12:30:00Z')];
+      d.now = () => new Date('2026-11-10T13:00:00Z');
+      assert.equal((await collect(d)).status, 'success');
+      assert.equal(repo.seasons.length, 1);
+      assert.equal(repo.watch?.status, result === 'ya_avanzada' ? 'reinicio_confirmado' : 'activa');
+      assert.equal(messages.some((msg) => msg.includes(result)), result !== 'ya_avanzada');
+    }
+  });
+
+  test('limita las comprobaciones de testigos y tolera errores de EA', async () => {
+    const repo = new FakeRepo();
+    const source = new FakeSource({});
+    const d = deps(source, repo);
+    await collect(d);
+    repo.seasonOpponents = Array.from({ length: 11 }, (_, n) => ({ opponent_club_id: n + 1, opponent_name: 'Rival' }));
+    const ov = source.overview as { overall: unknown; season: unknown };
+    source.overview = { ...ov, season: null };
+    let calls = 0;
+    source.getClubSeason = async (id) => {
+      calls++;
+      if (id === '1') throw new Error('EA no respondió');
+      if (id === '2') return {};
+      return { gamesPlayed: '1' };
+    };
+    source.data.leagueMatch = [leagueMatchAt('2026-11-10T12:30:00Z')];
+    const list = source.listMatches.bind(source);
+    source.listMatches = async (id, type) => {
+      if (id === '1330384') return [];
+      calls++;
+      return list(id, type);
+    };
+    for (const time of ['12:15', '12:45', '13:15']) {
+      d.now = () => new Date(`2026-11-10T${time}:00Z`);
+      assert.equal((await collect(d)).status, 'success');
+      if (time !== '13:15') assert.equal(calls, 0);
+    }
+    assert.equal(calls, 10);
+    assert.equal(repo.watch?.status, 'reinicio_confirmado');
+  });
+
+  test('avisa después de seis horas sin respuesta y conserva el historial anterior', async () => {
+    const repo = new FakeRepo();
+    const source = new FakeSource({});
+    const d = deps(source, repo);
+    const messages: string[] = [];
+    d.log = { ...silent, error: (msg) => messages.push(msg) };
+    await collect(d);
+    source.overview = { overall: null, season: null };
+    d.now = () => new Date('2026-11-10T13:00:00Z');
+    assert.equal((await collect(d)).status, 'success');
+    assert.equal(repo.watch?.status, 'ea_no_disponible');
+    assert.equal(repo.watch?.last_valid_games, 63);
+    d.now = () => new Date('2026-11-10T19:01:00Z');
+    await collect(d);
+    assert.match(messages.join('\n'), /más de 6 h/);
   });
 });
 
