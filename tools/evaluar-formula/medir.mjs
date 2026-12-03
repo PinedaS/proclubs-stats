@@ -268,6 +268,17 @@ for (const [label, rows] of samples) {
   for (const includeConversion of [false, true]) console.log('      ' + (includeConversion ? 'Con conversión: ' : 'Sin conversión: ') + (overlap(rows, includeConversion) ?? 'muestra insuficiente'));
 }
 
+console.log('\n== Cuida el balón: pases fallidos frente a pérdidas registradas');
+const exposure = pms.filter((r) => !r.incomplete && Number(r.seconds_played) >= 2700 && [r.pass_attempts, r.passes_made, r.possession_lost_exp].every((v) => N(v) != null));
+for (const club of clubs) {
+  const rows = exposure.filter((r) => r.club_id === club.club_id);
+  const fail = (r) => Number(r.pass_attempts) - Number(r.passes_made);
+  const missed = rows.reduce((sum, r) => sum + fail(r), 0);
+  const lost = rows.reduce((sum, r) => sum + Number(r.possession_lost_exp), 0);
+  const more = rows.filter((r) => fail(r) > Number(r.possession_lost_exp)).length;
+  console.log('   ' + club.name + ': ' + missed + ' pases fallidos, ' + lost + ' pérdidas registradas; ' + more + '/' + rows.length + ' actuaciones con más fallos que pérdidas.');
+}
+
 // --- 7. Calificación contada varias veces ---
 console.log('\n== 7. Correlaciones por partido (campo 45+): calificación con G+A/90 y MVP');
 console.log(
