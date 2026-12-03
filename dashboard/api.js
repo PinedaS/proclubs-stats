@@ -216,7 +216,7 @@ export function getClubs() {
 
 export function getClubSnapshots(clubId) {
   return request(
-    `club_snapshots?select=snapshot_date,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak&order=snapshot_date.asc${clubParam(clubId)}`,
+    `club_snapshots?select=snapshot_date,captured_at,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak&order=snapshot_date.asc${clubParam(clubId)}`,
   );
 }
 
@@ -355,6 +355,24 @@ const BEST_FIELDS = [
 /** Temporadas del club (migración 020), de la más reciente a la más vieja. */
 export function getSeasons(clubId) {
   return request(`club_seasons?select=season_no,started_at,ended_at,detected_by,expected_end_at&order=season_no.desc${clubParam(clubId)}`);
+}
+
+/** Seguimiento de temporada, disponible desde la migración 035. */
+// 0.73.0: la vista llega con la migración 035. Si todavía no existe (404), no se vuelve
+// a pedir en esta sesión; al recargar la página se prueba de nuevo.
+let seasonStatusMissing = false;
+export async function getSeasonStatus(clubId) {
+  if (!clubId) return [];
+  if (seasonStatusMissing) return null;
+  try {
+    return await request(`v_club_season_status?select=status${clubParam(clubId)}`);
+  } catch (err) {
+    if (/respondió 404/.test(String(err?.message))) {
+      seasonStatusMissing = true;
+      return null;
+    }
+    throw err;
+  }
 }
 
 /**

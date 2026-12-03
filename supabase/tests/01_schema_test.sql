@@ -723,3 +723,182 @@ select pg_temp.assert_eq('purge: sin cuentas',   (select count(*) from public.ac
 select pg_temp.assert_eq('purge: sin personas',  (select count(*) from public.persons), 0::bigint);
 select pg_temp.assert_eq('purge: runs conservados', (select count(*) from public.collector_runs), 3::bigint);
 select pg_temp.assert_eq('purge: sin fotos de miembros', (select count(*) from public.member_snapshots), 0::bigint);
+
+-- =============================================================================
+-- 035–036: seguimiento, avance atómico y corrección reversible
+-- =============================================================================
+begin;
+
+insert into public.clubs (club_id, name, platform, season) values
+  (3501, 'Prueba avance', 'common-gen5', 'FC27'),
+  (3502, 'Prueba sin temporada', 'common-gen5', 'FC27'),
+  (3503, 'Prueba transacción', 'common-gen5', 'FC27'),
+  (3504, 'Prueba corrección', 'common-gen5', 'FC27'),
+  (3505, 'Prueba corte con partido', 'common-gen5', 'FC27'),
+  (3506, 'Prueba otro juego', 'common-gen5', 'FC26'),
+  (3507, 'Prueba corrección con partido posterior', 'common-gen5', 'FC27'),
+  (3508, 'Prueba otra marca', 'common-gen5', 'FC27');
+
+insert into public.club_seasons (club_id, season_no, started_at, detected_by)
+select club_id, 2, timestamptz '2026-10-22 07:00:00+00', 'inicio del registro'
+  from public.clubs where club_id in (3501, 3503, 3504, 3505, 3506, 3507);
+insert into public.club_seasons (club_id, season_no, started_at, ended_at, detected_by, evidence) values
+  (3504, 1, '2026-09-01 07:00:00+00', '2026-10-22 07:00:00+00', 'inicio del registro', null),
+  (3508, 3, '2026-12-03 06:55:00+00', null, 'reinicio de EA', '{"correccion":"otra"}');
+
+insert into public.club_snapshots (club_id, snapshot_date, captured_at, season_games, season_points, raw) values
+  (3504, '2026-12-01', '2026-12-01 06:00:00+00', 14, 24, '{}'),
+  (3504, '2026-12-02', '2026-12-02 06:00:00+00', 18, 33, '{}'),
+  (3504, '2026-12-03', '2026-12-03 07:00:00+00', null, 99, '{}');
+insert into public.matches (match_id, club_id, match_type, played_at, goals_for, goals_against) values
+  ('temporada-1', 3504, 'leagueMatch', '2026-10-21 06:00:00+00', 2, 0),
+  ('temporada-2', 3504, 'leagueMatch', '2026-12-03 06:54:59+00', 1, 0),
+  ('en-corte', 3505, 'leagueMatch', '2026-12-03 06:55:00+00', 0, 1);
+
+create temp table historial_temporadas as
+select * from public.club_seasons where club_id = 3504 and season_no = 1;
+create temp table historial_partidos as
+select * from public.matches where club_id between 3501 and 3508;
+
+set local role service_role;
+
+select pg_temp.assert_eq('035: avanza una vez',
+  public.advance_club_season(3501, 2, '2026-12-03 06:55:00+00', true, 16, 30, '{"fuente":"prueba"}'), 'avanzada');
+select pg_temp.assert_eq('035: repetir el avance es idempotente',
+  public.advance_club_season(3501, 2, '2026-12-03 06:55:00+00', true, 16, 30, '{"fuente":"prueba"}'), 'ya_avanzada');
+select pg_temp.assert_eq('035: rechaza temporada distinta',
+  public.advance_club_season(3501, 2, '2026-12-03 06:56:00+00', true, 16, 30, '{}'), 'rechazada: temporada distinta');
+select pg_temp.assert_eq('035: rechaza fecha anterior al inicio',
+  public.advance_club_season(3501, 3, '2026-12-03 06:54:00+00', true, null, null, '{}'), 'rechazada: fecha inválida');
+select pg_temp.assert_eq('035: rechaza fecha igual al inicio',
+  public.advance_club_season(3501, 3, '2026-12-03 06:55:00+00', true, null, null, '{}'), 'rechazada: fecha inválida');
+select pg_temp.assert_eq('035: rechaza fecha futura fuera del margen',
+  public.advance_club_season(3501, 3, now() + interval '61 minutes', true, null, null, '{}'), 'rechazada: fecha inválida');
+select pg_temp.assert_eq('035: rechaza club sin temporada abierta',
+  public.advance_club_season(3502, 2, '2026-12-03 06:55:00+00', true, null, null, '{}'), 'rechazada: sin temporada abierta');
+select pg_temp.assert_eq('035: una sola temporada abierta',
+  (select array_agg(season_no) from public.club_seasons where club_id = 3501 and ended_at is null), array[3]);
+select pg_temp.assert_eq('035: la anterior conserva su inicio y termina en el corte',
+  (select array[started_at, ended_at] from public.club_seasons where club_id = 3501 and season_no = 2),
+  array[timestamptz '2026-10-22 07:00:00+00', timestamptz '2026-12-03 06:55:00+00']);
+select pg_temp.assert_eq('035: la nueva comienza en el mismo corte',
+  (select started_at from public.club_seasons where club_id = 3501 and season_no = 3),
+  timestamptz '2026-12-03 06:55:00+00');
+select pg_temp.assert_eq('035: guarda evidencia y marca de estimación',
+  (select jsonb_build_array(evidence, started_at_estimated) from public.club_seasons where club_id = 3501 and season_no = 3),
+  '[{"fuente":"prueba"}, true]'::jsonb);
+
+insert into public.club_season_watch (club_id, status, missing_since, unavailable_since, updated_at) values
+  (3501, 'posible_transicion', '2026-12-03 06:50:00+00', null, '2026-12-03 07:00:00+00'),
+  (3502, 'ea_no_disponible', null, '2026-12-03 06:40:00+00', '2026-12-03 07:00:00+00'),
+  (3503, 'activa', null, null, '2026-12-03 07:00:00+00'),
+  (3504, 'reinicio_confirmado', null, null, '2026-12-03 07:00:00+00');
+
+reset role;
+
+-- El trigger solo existe durante la prueba y falla después del UPDATE.
+create function pg_temp.fail_season_insert()
+returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = 'P2035', message = 'fallo de INSERT simulado';
+end;
+$$;
+create trigger fail_season_insert before insert on public.club_seasons
+  for each row when (new.club_id = 3503) execute function pg_temp.fail_season_insert();
+
+set local role service_role;
+do $$
+begin
+  perform public.advance_club_season(3503, 2, '2026-12-03 06:55:00+00', true, null, null, '{}');
+  raise exception 'FAIL 035: el INSERT debía fallar';
+exception when sqlstate 'P2035' then
+  raise notice 'PASS 035: falla el INSERT';
+end;
+$$;
+select pg_temp.assert_eq('035: el fallo revierte el cierre y conserva la anterior abierta',
+  (select array_agg(season_no) from public.club_seasons where club_id = 3503 and ended_at is null), array[2]);
+reset role;
+drop trigger fail_season_insert on public.club_seasons;
+drop function pg_temp.fail_season_insert();
+
+select pg_temp.assert_eq('035–036: anon y authenticated sin EXECUTE',
+  (select array_agg(role_name || '/' || signature order by role_name, signature)
+     from (values ('anon'), ('authenticated')) as roles(role_name)
+    cross join (values
+      ('public.advance_club_season(bigint,integer,timestamptz,boolean,integer,integer,jsonb)'),
+      ('public.fix_season_reset(text,integer,timestamptz,jsonb)'),
+      ('public.revert_season_reset(text)')
+    ) as functions(signature)
+    where has_function_privilege(role_name::name, signature, 'EXECUTE')),
+  null::text[]);
+select pg_temp.assert_eq('035: authenticated puede leer la vista',
+  has_table_privilege('authenticated', 'public.v_club_season_status', 'SELECT'), true);
+
+set local role anon;
+do $$
+begin
+  perform 1 from public.club_season_watch;
+  raise exception 'FAIL 035: anon leyó club_season_watch';
+exception when insufficient_privilege then
+  raise notice 'PASS 035: anon no lee club_season_watch';
+end;
+$$;
+select pg_temp.assert_eq('035: la vista pública solo tiene tres columnas',
+  (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
+    where table_schema = 'public' and table_name = 'v_club_season_status'),
+  array['club_id', 'status', 'since']);
+select pg_temp.assert_eq('035: anon lee las fechas correspondientes al estado',
+  (select array_agg(since order by club_id) from public.v_club_season_status where club_id between 3501 and 3504),
+  array[timestamptz '2026-12-03 06:50:00+00', timestamptz '2026-12-03 06:40:00+00',
+        timestamptz '2026-12-03 07:00:00+00', timestamptz '2026-12-03 07:00:00+00']);
+reset role;
+
+-- La temporada de la prueba del trigger queda fuera de los candidatos.
+update public.clubs set season = 'FC26' where club_id = 3503;
+set local role service_role;
+select pg_temp.assert_eq('036: corrige solo los dos clubes elegibles',
+  public.fix_season_reset('FC27', 2, '2026-12-03 06:55:00+00', '{"fuente":"prueba"}'), 2);
+select pg_temp.assert_eq('036: copia partidos y puntos de la última foto válida',
+  (select array[prev_games, prev_points] from public.club_seasons where club_id = 3504 and season_no = 3), array[18, 33]);
+select pg_temp.assert_eq('036: añade el marcador y guarda el inicio como estimado',
+  (select jsonb_build_array(evidence, started_at_estimated) from public.club_seasons where club_id = 3504 and season_no = 3),
+  '[{"fuente":"prueba","correccion":"036"}, true]'::jsonb);
+select pg_temp.assert_eq('036: aplicar dos veces devuelve cero',
+  public.fix_season_reset('FC27', 2, '2026-12-03 06:55:00+00', '{"fuente":"prueba"}'), 0);
+select pg_temp.assert_eq('036: respeta al club con partido en el corte y al de otro juego',
+  (select array_agg(season_no order by club_id, season_no) from public.club_seasons where club_id in (3505, 3506)), array[2, 2]);
+select pg_temp.assert_eq('036: la omisión conserva abiertas ambas temporadas',
+  (select count(*) from public.club_seasons where club_id in (3505, 3506) and ended_at is null), 2::bigint);
+
+reset role;
+select pg_temp.assert_eq('036: los partidos quedan intactos al aplicar',
+  (select jsonb_agg(to_jsonb(m) order by match_id) from public.matches m where club_id between 3501 and 3508),
+  (select jsonb_agg(to_jsonb(m) order by match_id) from historial_partidos m));
+select pg_temp.assert_eq('036: la temporada cerrada anterior queda intacta al aplicar',
+  (select to_jsonb(s) from public.club_seasons s where club_id = 3504 and season_no = 1),
+  (select to_jsonb(s) from historial_temporadas s));
+
+set local role service_role;
+insert into public.matches (match_id, club_id, match_type, played_at, goals_for, goals_against)
+values ('tras-correccion', 3507, 'leagueMatch', '2026-12-03 07:05:00+00', 1, 0);
+select pg_temp.assert_eq('036: revierte solo la temporada marcada que sigue sin partidos',
+  public.revert_season_reset('036'), 1);
+select pg_temp.assert_eq('036: reabre la temporada 2 y borra la 3',
+  (select jsonb_agg(jsonb_build_array(season_no, ended_at) order by season_no)
+     from public.club_seasons where club_id = 3504 and season_no >= 2), '[[2, null]]'::jsonb);
+select pg_temp.assert_eq('036: conserva la corregida con partidos, la otra marca y el avance sin marca',
+  (select array_agg(club_id order by club_id) from public.club_seasons
+    where club_id in (3501, 3507, 3508) and season_no = 3 and ended_at is null),
+  array[3501, 3507, 3508]::bigint[]);
+select pg_temp.assert_eq('036: revertir dos veces devuelve cero', public.revert_season_reset('036'), 0);
+
+reset role;
+select pg_temp.assert_eq('036: las temporadas cerradas históricas quedan intactas al revertir',
+  (select to_jsonb(s) from public.club_seasons s where club_id = 3504 and season_no = 1),
+  (select to_jsonb(s) from historial_temporadas s));
+select pg_temp.assert_eq('036: los partidos anteriores quedan intactos al revertir',
+  (select jsonb_agg(to_jsonb(m) order by match_id) from public.matches m
+    where club_id between 3501 and 3508 and match_id <> 'tras-correccion'),
+  (select jsonb_agg(to_jsonb(m) order by match_id) from historial_partidos m));
+
+rollback;

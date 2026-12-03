@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.73.0',
+    date: '2026-12-03',
+    title: 'Cambio de temporada',
+    changes: [
+      'La cabecera avisa cuando termina una temporada y todavía estamos esperando los datos de la siguiente.',
+      'Detectamos con más seguridad cuándo arranca una temporada nueva, incluso si EA tarda en mostrarla.',
+    ],
+  },
+  {
     version: '0.72.4',
     date: '2026-12-03',
     title: 'Cambio de pestaña más rápido',

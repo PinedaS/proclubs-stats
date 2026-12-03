@@ -1650,3 +1650,20 @@ export function seasonBreakdown(games, seasonsIn, min = SEASON_MIN_PJ) {
   const players = [...people.values()].filter((p) => p.s.filter((c) => c.n >= min).length >= 2).sort((a, b) => a.name.localeCompare(b.name));
   return { seasons, by, cols, players };
 }
+
+/**
+ * @param {number | null} selected Temporada elegida en el filtro.
+ * @param {number | null} season Temporada de la cabecera.
+ * @param {boolean} open Si la temporada de la cabecera sigue abierta.
+ * @param {string | null} status null cuando la vista de seguimiento no responde.
+ * @param {boolean} empty Si hay datos suficientes para mostrar una temporada sin partidos.
+ */
+export function seasonHeaderText(selected, season, open, status, empty) {
+  const shown = selected ?? season;
+  const base = shown == null ? null : `Temporada ${shown}`;
+  if (status === 'ea_no_disponible') return [base, 'EA no responde'].filter(Boolean).join(' · ');
+  if (base == null || status == null || !open || shown !== season) return base;
+  if (status === 'posible_transicion') return `${base} terminó · esperando datos de la siguiente`;
+  if (empty) return `${base} · sin partidos todavía`;
+  return base;
+}

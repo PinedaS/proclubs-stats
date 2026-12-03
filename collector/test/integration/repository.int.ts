@@ -48,6 +48,7 @@ const source: MatchSource = {
         season: { clubId: '1330384', points: '47', currentDivision: '3', gamesPlayed: '63' },
       }
     : { overall: { skillRating: String(1500 + Number(clubId.slice(-2))) }, season: { clubId, currentDivision: '5' } }),
+  getClubSeason: async (id, name) => (await source.getClubOverview(id, name)).season,
   getExtra: async (_clubId: string, endpoint: string) => (endpoint === 'club/playoffAchievements' ? [] : { endpoint }),
 };
 
@@ -76,9 +77,10 @@ const statRows = fixture.reduce(
 describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
   const repo = new SupabaseStatsRepository(service);
   const log = { info() {}, error() {} };
+  const firstCapture = () => new Date('2026-11-10T12:00:00Z');
 
   test('primera ejecución: guarda los 10 partidos', async () => {
-    const r = await collect({ config, source, repo, log });
+    const r = await collect({ config, source, repo, log, now: firstCapture });
     assert.equal(r.status, 'success', r.errorMessage ?? '');
     assert.equal(r.matchesNew, 10);
     assert.equal(await count('matches'), 10);
@@ -90,7 +92,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
 
   test('segunda ejecución: idempotente, sin personas huérfanas ni fechas pisadas', async () => {
     const before = await service.from('accounts').select('player_id, first_seen_at, person_id').order('player_id');
-    const r = await collect({ config, source, repo, log });
+    const r = await collect({ config, source, repo, log, now: firstCapture });
     const after = await service.from('accounts').select('player_id, first_seen_at, person_id').order('player_id');
 
     assert.equal(r.status, 'success', r.errorMessage ?? '');
@@ -210,12 +212,69 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     assert.ok(asAnon.error || (asAnon.data ?? []).length === 0, 'anon no ve ea_snapshots');
   });
 
+  test('seguimiento: conserva la última captura válida del día y abre una sola temporada 3', async () => {
+    const clubId = 1330384;
+    const seeded = await service.from('club_seasons').update({ season_no: 2 }).eq('club_id', clubId).eq('season_no', 1);
+    assert.equal(seeded.error, null);
+    const leagueMatch: ClubMatch = { ...fixture[0]!, matchId: '700000002', timestamp: Date.parse('2026-11-10T12:30:00Z') / 1000 };
+    const simulated: MatchSource = {
+      ...source,
+      listMatches: async () => [],
+      getClubOverview: async () => ({ overall: { gamesPlayed: '104' }, season: null }),
+    };
+    const runAt = async (time: string) => {
+      const result = await collect({ config, source: simulated, repo, log, now: () => new Date(`2026-11-10T${time}:00Z`) });
+      assert.equal(result.status, 'success', result.errorMessage ?? '');
+      return result;
+    };
+
+    for (const time of ['12:15', '12:45', '13:15']) await runAt(time);
+    const waiting = await repo.getSeasonWatch(clubId);
+    assert.equal(waiting?.status, 'posible_transicion');
+    assert.equal(waiting.missing_count, 3);
+    assert.equal(waiting.last_valid_games, 63);
+    assert.equal(await count('club_seasons'), 1);
+    assert.equal(await count('club_snapshots'), 1, 'las capturas vacías sobrescribieron la foto diaria');
+    const publicStatus = await anon.from('v_club_season_status').select('*').eq('club_id', clubId).single();
+    assert.equal(publicStatus.error, null);
+    assert.deepEqual(Object.keys(publicStatus.data).sort(), ['club_id', 'since', 'status']);
+    assert.equal(publicStatus.data.status, 'posible_transicion');
+    assert.equal(Date.parse(publicStatus.data.since), Date.parse('2026-11-10T12:15:00Z'));
+    assert.ok((await anon.from('club_season_watch').select('*')).error);
+
+    simulated.listMatches = async (id, type) => id === String(clubId) && type === 'leagueMatch' ? [leagueMatch] : [];
+    simulated.getClubOverview = async (id, name) => id !== String(clubId) ? source.getClubOverview(id, name) : {
+      overall: { gamesPlayed: '105' },
+      season: { gamesPlayed: '1', points: '3' },
+    };
+    assert.equal((await runAt('13:30')).matchesNew, 1);
+    const confirmed = await repo.getSeasonWatch(clubId);
+    assert.equal(confirmed?.status, 'reinicio_confirmado');
+    assert.equal(confirmed.last_valid_games, 1);
+    assert.equal(confirmed.missing_count, 0);
+    assert.equal((await runAt('13:45')).matchesNew, 0);
+
+    const seasons = await service.from('club_seasons')
+      .select('season_no,started_at,ended_at,prev_games,prev_points,evidence,started_at_estimated').eq('club_id', clubId).order('season_no');
+    assert.equal(seasons.error, null);
+    assert.deepEqual(seasons.data?.map((row) => row.season_no), [2, 3]);
+    const [previous, current] = seasons.data!;
+    assert.equal(previous!.ended_at, current!.started_at);
+    assert.equal(Date.parse(current!.started_at), Date.parse('2026-11-10T12:15:00Z'));
+    assert.equal(current!.ended_at, null);
+    assert.equal(current!.prev_games, 63);
+    assert.equal(current!.prev_points, 47);
+    assert.equal(current!.evidence.partidos_liga_propios, 1);
+    assert.equal(current!.started_at_estimated, true);
+    assert.equal((await repo.getSeasonWatch(clubId))?.status, 'activa');
+  });
+
   test('respaldo: exporta todas las tablas y genera el SQL de restauración', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pc-backup-'));
     const counts = await exportTables(service, dir);
-    assert.equal(counts.matches, 10);
+    assert.equal(counts.matches, 11);
     assert.equal(counts.member_snapshots, 1);
-    assert.equal(counts.collector_runs, 2);
+    assert.equal(counts.collector_runs, 7);
     const sql = await buildRestoreSql(dir);
     // run.sh lo aplica a una base vacía y compara contra la original.
     if (process.env.INT_RESTORE_SQL) await writeFile(process.env.INT_RESTORE_SQL, sql);
