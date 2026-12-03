@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.73.1',
+    date: '2026-12-03',
+    internal: true,
+    title: 'Protección de la corrección de temporada',
+    changes: ['La migración 036 omite los clubes con partidos desde el inicio del intervalo de incertidumbre y conserva la hora estimada de inicio de temporada.'],
+  },
+  {
     version: '0.73.0',
     date: '2026-12-03',
     title: 'Cambio de temporada',

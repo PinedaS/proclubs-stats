@@ -1,10 +1,12 @@
 -- =============================================================================
 -- 036 · Corrige el inicio estimado de la temporada 3 de FC 27. Los clubes
--- con partidos desde el corte quedan pendientes de revisión manual.
+-- con partidos desde el borde inferior del intervalo (06:52 UTC) quedan
+-- pendientes de revisión manual. El inicio estimado sigue siendo a las 06:55 UTC.
 -- =============================================================================
 
 create function public.fix_season_reset(
-  p_game text, p_from_season integer, p_boundary timestamptz, p_evidence jsonb
+  p_game text, p_from_season integer, p_boundary timestamptz,
+  p_protect_from timestamptz, p_evidence jsonb
 )
 returns integer
 language plpgsql
@@ -17,6 +19,11 @@ declare
   previous_points integer;
   advanced integer := 0;
 begin
+  if p_boundary is null or p_protect_from is null or p_protect_from > p_boundary then
+    raise exception using errcode = '22023',
+      message = '036: el límite de protección debe ser anterior o igual al inicio estimado';
+  end if;
+
   for candidate_id in
     select s.club_id
       from public.club_seasons s
@@ -28,9 +35,9 @@ begin
   loop
     if exists (
       select 1 from public.matches m
-       where m.club_id = candidate_id and m.played_at >= p_boundary
+       where m.club_id = candidate_id and m.played_at >= p_protect_from
     ) then
-      raise notice '036: club % omitido porque tiene partidos desde el corte', candidate_id;
+      raise notice '036: club % omitido porque tiene partidos desde %', candidate_id, p_protect_from;
       continue;
     end if;
 
@@ -90,9 +97,9 @@ begin
 end;
 $$;
 
-revoke execute on function public.fix_season_reset(text, integer, timestamptz, jsonb)
+revoke execute on function public.fix_season_reset(text, integer, timestamptz, timestamptz, jsonb)
   from public, anon, authenticated;
-grant execute on function public.fix_season_reset(text, integer, timestamptz, jsonb)
+grant execute on function public.fix_season_reset(text, integer, timestamptz, timestamptz, jsonb)
   to service_role;
 
 revoke execute on function public.revert_season_reset(text)
@@ -100,13 +107,16 @@ revoke execute on function public.revert_season_reset(text)
 grant execute on function public.revert_season_reset(text)
   to service_role;
 
-select public.fix_season_reset('FC27', 2, timestamptz '2026-12-03 06:55:00+00', '{
-  "inicio_estimado": true,
-  "intervalo": {"desde": "2026-12-03T06:52:00Z", "hasta": "2026-12-03T06:58:00Z"},
-  "fuentes": [
-    "capturas propias: última con temporada 2026-12-03T06:32:01Z, primera vacía 2026-12-03T07:02:01Z",
-    "calendario PRO11 (no oficial): 2026-12-03T07:00:00Z",
-    "partidos de liga de 2 clubes rivales frente a su conteo de la temporada 3 en EA (suponiendo que la hora de EA es el final del partido)"
-  ],
-  "clubes_testigo": 2
-}'::jsonb);
+select public.fix_season_reset(
+  'FC27', 2, timestamptz '2026-12-03 06:55:00+00', timestamptz '2026-12-03 06:52:00+00',
+  '{
+    "inicio_estimado": true,
+    "intervalo": {"desde": "2026-12-03T06:52:00Z", "hasta": "2026-12-03T06:58:00Z"},
+    "fuentes": [
+      "capturas propias: última con temporada 2026-12-03T06:32:01Z, primera vacía 2026-12-03T07:02:01Z",
+      "calendario PRO11 (no oficial): 2026-12-03T07:00:00Z",
+      "partidos de liga de 2 clubes rivales frente a su conteo de la temporada 3 en EA (suponiendo que la hora de EA es el final del partido)"
+    ],
+    "clubes_testigo": 2
+  }'::jsonb
+);

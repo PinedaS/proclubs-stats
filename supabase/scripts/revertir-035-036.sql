@@ -33,7 +33,7 @@ end
 $$;
 
 drop function if exists public.revert_season_reset(text);
-drop function if exists public.fix_season_reset(text, integer, timestamptz, jsonb);
+drop function if exists public.fix_season_reset(text, integer, timestamptz, timestamptz, jsonb);
 drop function if exists public.advance_club_season(bigint, integer, timestamptz, boolean, integer, integer, jsonb);
 drop view if exists public.v_club_season_status;
 drop table if exists public.club_season_watch;
