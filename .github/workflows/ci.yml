@@ -79,7 +79,9 @@ jobs:
         run: node .github/scripts/check-version.mjs "$BASE"
 
   calidad:
-    # ESLint (errores comunes) y Prettier (formato uniforme). Configuración en eslint.config.mjs y .prettierrc.json.
+    # ESLint (errores comunes), Prettier (formato uniforme) y TypeScript (tipos del dashboard, solo revisa).
+    # Configuración en eslint.config.mjs, .prettierrc.json y tsconfig.dashboard.json. El nombre del job
+    # es un chequeo obligatorio de main: no cambiarlo sin actualizar el ruleset.
     name: Calidad del código (ESLint y formato)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -93,6 +95,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run typecheck
       - run: npm audit --audit-level=high
 
   dashboard:

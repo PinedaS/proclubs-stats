@@ -1,0 +1,15 @@
+{
+  "//": "Verificación de tipos del dashboard (JS sin compilar): solo revisa, no genera nada. npm run typecheck",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "skipLibCheck": true
+  },
+  "files": ["dashboard/app.js", "dashboard/api.js", "dashboard/sw.js", "dashboard/changelog.js", "dashboard/config.js"]
+}

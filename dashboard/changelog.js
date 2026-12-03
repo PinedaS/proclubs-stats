@@ -12,6 +12,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.72.0',
+    date: '2026-12-02',
+    title: 'Compartir como imagen, temporadas, alineación y "Con el balón" por arquetipo',
+    changes: [
+      'Cada sección tiene un botón ⤴ que la convierte en imagen: en el celular abre el menú de compartir y en el computador la descarga. Las tablas anchas salen completas.',
+      'Club → "Temporada a temporada": el equipo y cada jugador en cada temporada. Aparece cuando haya partidos de dos temporadas.',
+      'Alineación sugerida más precisa: la calificación descuenta lo que no depende del jugador (humanos en cancha y nivel del rival, medido en vivo con estos partidos) y los resultados se comparan con lo esperado por el nivel del rival. Muestra cómo le fue al equipo con esos humanos juntos y en esas líneas.',
+      'Con el balón: botón "Su arquetipo" para comparar a cada uno con los que usan su mismo arquetipo, en vez de su posición.',
+    ],
+  },
+  {
     version: '0.71.3',
     date: '2026-12-02',
     title: 'Mantenimiento: revisión automática del código',
