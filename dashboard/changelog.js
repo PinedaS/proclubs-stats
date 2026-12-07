@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.77.0',
+    date: '2026-12-07',
+    title: 'Escala A para Mejor jugador',
+    changes: [
+      'Cuando el rendimiento en un criterio es parecido, las notas quedan más cerca de 50. Esto puede cambiar el puntaje, el orden y los empates técnicos.',
+      'En cada revisión se comparan ambas escalas para comprobar la estabilidad del puntaje y la consistencia del orden.',
+    ],
+  },
+  {
     version: '0.76.1',
     date: '2026-12-07',
     internal: true,
