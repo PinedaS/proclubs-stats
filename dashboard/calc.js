@@ -1721,7 +1721,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
 }
 
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-export function computeBest(ranking = state.ranking, timeline = state.timeline) {
+export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD } = {}) {
   const clubMatches = ranking[0]?.club_matches ?? 0;
   const min = Math.max(1, Math.ceil(BEST_MIN_SHARE * clubMatches));
   const eligible = ranking.filter((r) => r.matches >= min);
@@ -1754,7 +1754,7 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline) 
       const vals = pre.map((r) => r.parts[k].adj).filter((v) => v != null);
       const m = vals.reduce((a, v) => a + v, 0) / (vals.length || 1);
       const sd = Math.sqrt(vals.reduce((a, v) => a + (v - m) ** 2, 0) / (vals.length || 1));
-      return [c.key, Math.max(BEST_MIN_SPREAD, sd)];
+      return [c.key, Math.max(minSpread, sd)];
     }),
   );
   const rows = pre

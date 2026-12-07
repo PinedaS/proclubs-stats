@@ -1,7 +1,8 @@
-import { computeBest, matchRoster, POINTS_OF } from '../../dashboard/calc.js';
+import { BEST_MIN_SPREAD, computeBest, matchRoster, POINTS_OF } from '../../dashboard/calc.js';
 
 const TOP = 3;
 const DAYS = 12;
+const VARIANT_A = { minSpread: 10 };
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
 const DIVISION_X2_FROM = Date.parse('2026-11-26T17:47:00Z');
@@ -58,7 +59,7 @@ function normalizedDivision(row, snapshots) {
   return Math.abs(asNew - expected) < Math.abs(division - expected) ? asNew : division;
 }
 
-function score(matches) {
+function score(matches, options) {
   const timeline = matches.flatMap((m) => m.rows);
   const roster = matchRoster(timeline);
   const people = new Map();
@@ -69,18 +70,16 @@ function score(matches) {
       people.set(id, p);
     }
   }
-  return computeBest([...people.values()], timeline)
+  return computeBest([...people.values()], timeline, options)
     .rows.filter(({ total }) => Number.isFinite(total))
     .map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
 }
 
-function leaders(ranking, limit) {
+function leaders(ranking, limit = ranking.length) {
   const groups = [];
-  let place = 0;
   for (const [i, player] of ranking.entries()) {
     if (i === 0 || player.total !== ranking[i - 1].total) {
-      place = i + 1;
-      if (place > limit) break;
+      if (i + 1 > limit) break;
       groups.push([]);
     }
     groups.at(-1).push(player);
@@ -88,9 +87,15 @@ function leaders(ranking, limit) {
   return groups;
 }
 
-function reliability(matches) {
-  const odd = score(matches.filter((_, i) => i % 2 === 0));
-  const even = score(matches.filter((_, i) => i % 2 === 1));
+function reliability(matches, options) {
+  const odd = score(
+    matches.filter((_, i) => i % 2 === 0),
+    options,
+  );
+  const even = score(
+    matches.filter((_, i) => i % 2 === 1),
+    options,
+  );
   const evenScores = new Map(even.map(({ id, total }) => [id, total]));
   const pairs = odd.filter(({ id }) => evenScores.has(id)).map(({ id, total }) => [total, evenScores.get(id)]);
   const oddTop = leaders(odd, TOP);
@@ -144,10 +149,10 @@ function predictiveValidity(matches) {
   return { firstMatches: first.length, nextMatches: matches.length - middle, completeNext: next.length, players, points: association('points'), rating: association('rating') };
 }
 
-function stability(matches) {
+function stability(matches, options) {
   const dayEnds = new Map();
   for (const [i, m] of matches.entries()) dayEnds.set(colombianDay.format(new Date(m.played_at)), i + 1);
-  const days = [...dayEnds.entries()].slice(-DAYS).map(([day, end]) => ({ day, ranking: score(matches.slice(0, end)) }));
+  const days = [...dayEnds.entries()].slice(-DAYS).map(([day, end]) => ({ day, ranking: score(matches.slice(0, end), options) }));
   const players = new Map();
   let changes = 0;
   let compared = 0;
@@ -167,7 +172,13 @@ function stability(matches) {
       players.set(player.id, change);
     }
   }
-  return { days, changes, compared, players: [...players.values()].map(({ name, values }) => ({ name, change: summarize(values) })) };
+  return {
+    days,
+    changes,
+    compared,
+    movement: summarize([...players.values()].flatMap(({ values }) => values)),
+    players: [...players].map(([id, { name, values }]) => ({ id, name, change: summarize(values) })),
+  };
 }
 
 function aiGoals(match, matchesByPublicKey, opponentRows) {
@@ -228,7 +239,13 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
         ai: aiGoals(m, matchesByPublicKey, opponentRows),
       });
     }
-    return { name: club.name, reliability: reliability(chronological), predictive: predictiveValidity(chronological), stability: stability(chronological) };
+    return {
+      name: club.name,
+      reliability: reliability(chronological),
+      predictive: predictiveValidity(chronological),
+      stability: stability(chronological),
+      variantA: { reliability: reliability(chronological, VARIANT_A), stability: stability(chronological, VARIANT_A) },
+    };
   });
   return {
     clubs: clubReports,
@@ -248,24 +265,47 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
 const decimal = (value) => (value == null ? '—' : value.toFixed(2));
 const estimateText = ({ n, mean: average, se }) => `${decimal(average)} ± ${decimal(se)} (n=${n})`;
 const correlationText = ({ n, r, ci95 }) => `r=${decimal(r)} (n=${n}; IC 95 % ${ci95 ? ci95.map(decimal).join(' a ') : '—'})`;
-const topText = (groups) => groups.map((group) => group.map((p) => p.name).join(' = ')).join(' > ') || '—';
+const sameOrderText = (sameOrder) => (sameOrder == null ? '—' : sameOrder ? 'sí' : 'no');
+const leaderText = (players) => players.map(({ name }) => name).join(' = ') || '—';
 const comparisonText = ({ actual, matchedActual, expected, difference }) =>
   `observado ${estimateText(actual)}; con nivel ${decimal(matchedActual.mean)} frente a esperado ${decimal(expected.mean)}; diferencia ${estimateText(difference)}`;
+
+function rankingText(groups) {
+  let place = 1;
+  return (
+    groups
+      .map((group) => {
+        const text = `${place}. ${group.map(({ name, total }) => `${name} (${decimal(total)})`).join(' = ')}`;
+        place += group.length;
+        return text;
+      })
+      .join(' · ') || '—'
+  );
+}
 
 export function printReview(capture) {
   const review = analyzeReview(capture);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, reliability: halves, predictive, stability: recent } of review.clubs) {
+  for (const { name, reliability: halves, predictive, stability: recent, variantA } of review.clubs) {
     console.log(`\n${name}`);
-    console.log(`  Fiabilidad (impares ${halves.oddMatches}, pares ${halves.evenMatches}): ${correlationText(halves.correlation)}`);
-    console.log(`    Primeros puestos: ${topText(halves.oddTop)} / ${topText(halves.evenTop)} · mismo orden: ${halves.sameOrder == null ? '—' : halves.sameOrder ? 'sí' : 'no'}`);
+    const compareScales = (label, actual, variant) => console.log(`    ${label}: actual ${actual} | A ${variant}`);
+    const { reliability: halvesA, stability: recentA } = variantA;
+    console.log(`  Escala de las notas (dispersión mínima actual ${BEST_MIN_SPREAD} | A ${VARIANT_A.minSpread})`);
+    console.log(`  Fiabilidad (impares ${halves.oddMatches}, pares ${halves.evenMatches})`);
+    compareScales('Correlación', correlationText(halves.correlation), correlationText(halvesA.correlation));
+    compareScales('Primeros puestos impares', rankingText(halves.oddTop), rankingText(halvesA.oddTop));
+    compareScales('Primeros puestos pares', rankingText(halves.evenTop), rankingText(halvesA.evenTop));
+    compareScales('Mismo orden en las dos mitades', sameOrderText(halves.sameOrder), sameOrderText(halvesA.sameOrder));
+    console.log(`  Estabilidad (últimos ${recent.days.length} días con partidos)`);
+    compareScales('Cambio absoluto medio diario del club', estimateText(recent.movement), estimateText(recentA.movement));
+    compareScales('Cambios de líder entre días con líder único', `${recent.changes}/${recent.compared}`, `${recentA.changes}/${recentA.compared}`);
+    for (const [i, day] of recent.days.entries()) compareScales(`Líder del ${day.day}`, leaderText(day.leaders), leaderText(recentA.days[i].leaders));
+    const changesA = new Map(recentA.players.map(({ id, change }) => [id, change]));
+    for (const { id, name: playerName, change } of recent.players) compareScales(`${playerName}, cambio absoluto medio`, estimateText(change), estimateText(changesA.get(id)));
+    compareScales('Puestos y puntajes al último día', rankingText(leaders(recent.days.at(-1)?.ranking ?? [])), rankingText(leaders(recentA.days.at(-1)?.ranking ?? [])));
     console.log(`  Validez predictiva (${predictive.firstMatches} → ${predictive.nextMatches} partidos, ${predictive.completeNext} completos en el segundo tramo)`);
     console.log(`    Calificación ajustada: ${correlationText(predictive.rating)} · puntos ajustados: ${correlationText(predictive.points)}`);
-    for (const p of predictive.players)
-      console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);
-    console.log(`  Estabilidad (últimos ${recent.days.length} días con partidos): ${recent.changes}/${recent.compared} cambios de líder en transiciones con líder único`);
-    console.log(`    Líder por día: ${recent.days.map((d) => `${d.day} ${topText([d.leaders])}`).join(' · ') || '—'}`);
-    for (const p of recent.players) console.log(`    ${p.name}: cambio absoluto medio ${estimateText(p.change)}`);
+    for (const p of predictive.players) console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);
   }
   console.log(`\n  Rivales por partidos jugados: ${review.completeMatches} partidos completos, ${review.missingSnapshot} sin contador del día`);
   console.log('  Referencia de puntos por partido del 2026-12-07 (153 partidos sin abandonos)');

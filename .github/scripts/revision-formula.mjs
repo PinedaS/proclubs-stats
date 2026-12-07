@@ -44,7 +44,8 @@ for (const c of clubs) {
 - Validez predictiva: contrastar el puntaje de un tramo con la calificación y los puntos del equipo con cada jugador en el siguiente, frente a lo esperado por nivel rival.
 - Estabilidad: revisar la variación media diaria del puntaje por jugador y los cambios de líder en los últimos 12 días con partidos.
 - Rivales por partidos jugados: comparar puntos y calificación observados con lo esperado por su nivel en los grupos <10, 10–29, 30–99 y 100+, sin abandonos.
-- IA de los rivales: medir los goles en contra que quedan al descontar los goles humanos rivales en esos mismos grupos, sin abandonos. Revisar tamaños de muestra y márgenes de error en las cinco medidas.
+- IA de los rivales: medir los goles en contra que quedan al descontar los goles humanos rivales en esos mismos grupos, sin abandonos.
+- Escala de las notas: comparar la actual (dispersión mínima 5) con la A (10) por club. Revisar fiabilidad entre impares y pares, cambio medio diario, cambios de líder, puestos y puntajes. Revisar tamaños de muestra y márgenes de error de las medidas.
 - Alineación sugerida: ejecutar \`node tools/evaluar-formula/alineacion.mjs <carpeta>\` con la misma captura. Revisar comparabilidad y estabilidad de humanos propios y rivales por posición según la guía, sin incorporar los resultados rivales a los pesos de producción.
 - Pocas personas de referencia (aplicado en la 0.58.0): ¿sigue haciendo falta?
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeBest } from '../calc.js';
-import { analyzeReview } from '../../tools/evaluar-formula/revision.mjs';
+import { BEST_MIN_SPREAD, computeBest } from '../calc.js';
+import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
 const match = (id, day, extra = {}) => ({
@@ -37,6 +37,55 @@ function snapshot(m, games, day = m.played_at.slice(0, 10)) {
   return { for_club_id: m.club_id, opponent_club_id: m.opponent_club_id, snapshot_date: day, games_played: games };
 }
 
+test('con dispersión baja, un mínimo de 10 reduce a la mitad la distancia de las notas a 50', () => {
+  const matches = Array.from({ length: 6 }, (_, i) => match(i + 1, i + 1));
+  const pms = matches.flatMap((m) => [player(m, 1, 8.2), player(m, 2, 8)]);
+  const ranking = [1, 2].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 6, club_matches: 6 }));
+  const actual = computeBest(ranking, pms);
+  const variant = computeBest(ranking, pms, { minSpread: 10 });
+  assert.deepEqual(actual, computeBest(ranking, pms, { minSpread: BEST_MIN_SPREAD }));
+  const rating = ({ rows }) => rows[0].parts.find(({ c }) => c.key === 'rating');
+  assert.ok(rating(actual).score > 50);
+  assert.equal(rating(variant).idx, rating(actual).idx);
+  assert.equal(rating(variant).score, 50 + (rating(actual).score - 50) / 2);
+  assert.ok(variant.rows[0].total < actual.rows[0].total);
+});
+
+test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({ mock }) => {
+  const matches = Array.from({ length: 12 }, (_, i) => match(i + 1, i + 1, { opponent_skill_rating: 400 }));
+  const grades = [
+    [8.3, 8.2, 8.1],
+    [8, 8.4, 8.2],
+    [8.2, 8.1, 8.3],
+    [8.1, 8.5, 8.4],
+  ];
+  const pms = matches.flatMap((m, i) => grades[i % grades.length].map((rating, j) => player(m, j + 1, rating, { is_mom: i === 5 && j === 0 })));
+  const capture = { clubs: [club], matches, pms };
+  const { reliability, stability, variantA } = analyzeReview(capture).clubs[0];
+  assert.equal(reliability.correlation.n, 3);
+  assert.equal(variantA.reliability.correlation.n, 3);
+  assert.ok(variantA.reliability.correlation.r > reliability.correlation.r);
+  assert.notDeepEqual(variantA.reliability.oddTop, reliability.oddTop);
+  assert.notDeepEqual(variantA.reliability.evenTop, reliability.evenTop);
+  assert.equal(stability.movement.n, 33);
+  assert.equal(variantA.stability.movement.n, 33);
+  assert.ok(variantA.stability.movement.mean < stability.movement.mean);
+  assert.equal(stability.changes, 1);
+  assert.equal(variantA.stability.changes, 1);
+  const ranking = [1, 2, 3].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 12, club_matches: 12 }));
+  const finalScores = (minSpread) => computeBest(ranking, pms, { minSpread }).rows.map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+  assert.deepEqual(stability.days.at(-1).ranking, finalScores(BEST_MIN_SPREAD));
+  assert.deepEqual(variantA.stability.days.at(-1).ranking, finalScores(10));
+
+  const log = mock.method(console, 'log', () => {});
+  printReview(capture);
+  const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
+  assert.match(output, /Correlación: actual r=0\.26 .* \| A r=0\.74/);
+  assert.match(output, /Cambio absoluto medio diario del club: actual 0\.11 .* \| A 0\.09/);
+  assert.match(output, /Cambios de líder entre días con líder único: actual 1\/\d+ \| A 1\/\d+/);
+  assert.match(output, /Puestos y puntajes al último día: actual 1\. Jugador 1 \(50\.69\).* \| A 1\. Jugador 1 \(50\.93\)/);
+});
+
 test('calcula el ranking real en impares y pares cronológicos del club y compara el orden', () => {
   const matches = Array.from({ length: 12 }, (_, i) => match(i + 1, i + 1));
   const people = [1, 2, 3, 4, 5];
@@ -51,7 +100,9 @@ test('calcula el ranking real en impares y pares cronológicos del club y compar
   const directScore = (parity) => {
     const rows = pms.filter((r) => Number(r.match_id) % 2 === parity).map((r) => ({ ...r, club_division: 5 }));
     const ranking = people.map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 6, club_matches: 6 }));
-    return computeBest(ranking, rows).rows.slice(0, 3).map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+    return computeBest(ranking, rows)
+      .rows.slice(0, 3)
+      .map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
   };
   assert.deepEqual([reliability.oddMatches, reliability.evenMatches], [6, 6]);
   assert.deepEqual(reliability.oddTop.flat(), directScore(1));
@@ -106,7 +157,10 @@ test('mide 12 días de Colombia con puntajes acumulados y cambios entre líderes
   assert.equal(stability.days.length, 12);
   assert.equal(stability.days[0].day, '2026-12-04');
   assert.equal(stability.days.at(-1).day, '2026-12-15');
-  assert.deepEqual(stability.days[0].leaders.map(({ id }) => id), [1, 2]);
+  assert.deepEqual(
+    stability.days[0].leaders.map(({ id }) => id),
+    [1, 2],
+  );
   assert.equal(stability.days.at(-1).leaders[0].id, 2);
   assert.equal(stability.changes, 1);
   assert.equal(stability.compared, 10);
@@ -122,11 +176,7 @@ test('agrupa la foto del día UTC y descuenta todos los goles humanos solo cuand
   matches[9].winner_by_dnf = true;
   matches[11].outcome = null;
   const pms = matches.flatMap((m, i) => [player(m, 1, 8, { incomplete: i === 10 }), player(m, 2, 6, { incomplete: i === 10 })]);
-  const opponentSnapshots = matches.flatMap((m, i) => [
-    snapshot(m, games[i]),
-    snapshot(m, 800, '2026-12-31'),
-    { ...snapshot(m, 900), for_club_id: 22 },
-  ]);
+  const opponentSnapshots = matches.flatMap((m, i) => [snapshot(m, games[i]), snapshot(m, 800, '2026-12-31'), { ...snapshot(m, 900), for_club_id: 22 }]);
   const opp = [
     { ...matches[0], goals: '1', seconds_played: 15 },
     { ...matches[0], goals: 0 },
@@ -147,8 +197,14 @@ test('agrupa la foto del día UTC y descuenta todos los goles humanos solo cuand
   const result = analyzeReview({ clubs: [club], matches, pms, opp, opponentSnapshots });
   assert.equal(result.completeMatches, 10);
   assert.equal(result.missingSnapshot, 1);
-  assert.deepEqual(result.rivals.map(({ matches }) => matches), [3, 2, 2, 2]);
-  assert.deepEqual(result.rivals.map(({ historicalPoints }) => historicalPoints), [2.28, 2.4, 1.09, 1.02]);
+  assert.deepEqual(
+    result.rivals.map(({ matches }) => matches),
+    [3, 2, 2, 2],
+  );
+  assert.deepEqual(
+    result.rivals.map(({ historicalPoints }) => historicalPoints),
+    [2.28, 2.4, 1.09, 1.02],
+  );
   assert.deepEqual(
     result.rivals.map(({ ai }) => ai),
     [
