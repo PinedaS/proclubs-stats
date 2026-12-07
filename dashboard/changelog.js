@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.76.1',
+    date: '2026-12-07',
+    internal: true,
+    title: 'Revisión periódica: validez de la fórmula',
+    changes: [
+      'La revisión periódica de Mejor jugador mide la fiabilidad del orden, la validez predictiva y la estabilidad del puntaje, y compara la escala actual de las notas con una alternativa.',
+      'También mide el rendimiento contra rivales según sus partidos jugados y los goles de su IA.',
+    ],
+  },
+  {
     version: '0.76.0',
     date: '2026-12-07',
     title: 'Empate técnico en el liderato',

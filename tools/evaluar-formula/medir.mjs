@@ -1,11 +1,14 @@
 // Mediciones de la fórmula del mejor jugador (revisión cada 15 partidos de un club).
 // Uso: node tools/evaluar-formula/medir.mjs <carpeta con r50.json>
-// Todo es "cada jugador contra sí mismo" (efecto fijo por persona): ± es el error típico; |t| ≥ 2 ≈ claro.
+// En las regresiones de criterios, cada jugador se compara consigo mismo (efecto fijo).
 // La salida lleva nombres de jugadores: es para mirarla en la terminal, NO para publicarla.
 import fs from 'node:fs';
 import { olsFE } from '../../dashboard/calc.js';
+import { printReview } from './revision.mjs';
 const S = process.argv[2];
-const { clubs, matches, pms, opp } = JSON.parse(fs.readFileSync(S + '/r50.json', 'utf8'));
+const capture = JSON.parse(fs.readFileSync(S + '/r50.json', 'utf8'));
+const { clubs, matches, pms, opp } = capture;
+printReview(capture);
 const N = (v) => (v == null || v === '' ? null : Number(v));
 const pts = (o) => (o === 'win' ? 3 : o === 'draw' ? 1 : 0);
 const mById = new Map(matches.map((m) => [m.match_id + '|' + m.club_id, m]));
