@@ -1803,6 +1803,70 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline) 
     .sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   return { rows, others, min, clubMatches };
 }
+
+/**
+ * 0.57.0 (pedido del usuario en la revisión de los 50 partidos): qué tan firme es el orden.
+ * Repite la fórmula BEST_SURE_RUNS veces, cada una con el 80 % de los partidos elegidos al
+ * azar (semilla fija: el resultado no cambia al recargar), y cuenta en qué puesto queda
+ * cada uno y cuántas veces cada par de puestos seguidos se invierte. No cambia el puntaje.
+ * Se calcula por tandas para no congelar la página; `alive()` corta si se volvió a dibujar.
+ */
+export const BEST_SURE_RUNS = 100;
+export const BEST_SURE_SHARE = 0.8;
+export const BEST_TIE_SWAP = 0.25;
+export const BEST_TITLE_MIN_SHARE = 0.75;
+export async function bestUncertainty(order, tl, ranking, alive) {
+  const ids = [...new Set(tl.map((t) => t.match_id))].sort();
+  const names = new Map(ranking.map((r) => [r.person_id, r.person_name]));
+  let seed = 20261202 + ids.length;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const place = new Map(order.map((id) => [id, new Array(order.length).fill(0)]));
+  const pairs = order.slice(1).map(() => ({ compared: 0, swaps: 0, tied: 0 }));
+  const excluded = new Map(order.map((id) => [id, 0]));
+  let runs = 0;
+  for (let b = 0; b < BEST_SURE_RUNS; b++) {
+    if (b % 10 === 0) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (!alive()) return null;
+    }
+    const keep = new Set(ids.filter(() => rnd() < BEST_SURE_SHARE));
+    const sub = tl.filter((t) => keep.has(t.match_id));
+    const per = new Map();
+    for (const t of sub) {
+      if (!per.has(t.person_id)) per.set(t.person_id, new Set());
+      per.get(t.person_id).add(t.match_id);
+    }
+    const sampleRanking = [...per].map(([id, s]) => ({ person_id: id, person_name: names.get(id) ?? '', matches: s.size, club_matches: keep.size }));
+    const scored = computeBest(sampleRanking, sub).rows;
+    const pos = new Map(scored.map((r, i) => [r.p.person_id, i]));
+    runs++;
+    for (const id of order) {
+      const i = pos.get(id);
+      if (i == null) excluded.set(id, excluded.get(id) + 1);
+      else if (i < order.length) place.get(id)[i]++;
+    }
+    pairs.forEach((pair, i) => {
+      const a = pos.get(order[i]),
+        b = pos.get(order[i + 1]);
+      if (a == null || b == null) return;
+      pair.compared++;
+      if (scored[a].total === scored[b].total) pair.tied++;
+      else if (b < a) pair.swaps++;
+    });
+  }
+  return { runs, place, pairs, excluded };
+}
+
+/** Resume la incertidumbre del liderato a partir de las repeticiones ya calculadas. */
+export function bestLeaderStatus(runs, firstPlaces, pairs) {
+  const ties = pairs.map((p) => p.compared > 0 && (p.swaps + p.tied) / p.compared >= BEST_TIE_SWAP);
+  const firstClearPair = ties.indexOf(false);
+  const tiedLeaders = ties[0] ? (firstClearPair === -1 ? ties.length : firstClearPair) + 1 : 0;
+  const leaderShare = firstPlaces / runs;
+  // El grupo puede existir incluso al alcanzar el umbral, porque cada par tiene su propia muestra.
+  return { ties, tiedLeaders, leaderShare, hasTitle: tiedLeaders === 0 && leaderShare >= BEST_TITLE_MIN_SHARE };
+}
+
 export function findGames() {
   const g = new Map();
   for (const t of state.timeline) {

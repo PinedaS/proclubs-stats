@@ -15,6 +15,57 @@ beforeEach(() => {
 });
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} no está a ±${tol} de ${b}`);
 
+describe('liderato de Mejor jugador', () => {
+  test('exige al menos el 75 % de todas las repeticiones para dar el título', () => {
+    const pairs = [{ compared: 80, swaps: 0, tied: 0 }];
+    for (const [firstPlaces, hasTitle] of [
+      [74, false],
+      [75, true],
+      [76, true],
+    ]) {
+      assert.deepEqual(C.bestLeaderStatus(100, firstPlaces, pairs), {
+        ties: [false],
+        tiedLeaders: 0,
+        leaderShare: firstPlaces / 100,
+        hasTitle,
+      });
+    }
+  });
+
+  test('agrupa la cadena desde arriba y conserva los empates separados', () => {
+    const pairs = [
+      { compared: 80, swaps: 20, tied: 0 },
+      { compared: 100, swaps: 23, tied: 2 },
+      { compared: 0, swaps: 0, tied: 0 },
+      { compared: 100, swaps: 30, tied: 0 },
+    ];
+    assert.deepEqual(C.bestLeaderStatus(100, 76, pairs), { ties: [true, true, false, true], tiedLeaders: 3, leaderShare: 0.76, hasTitle: false });
+    assert.equal(C.bestLeaderStatus(100, 76, pairs.slice(0, 2)).tiedLeaders, 3);
+    assert.equal(C.bestLeaderStatus(100, 76, pairs.slice(2)).tiedLeaders, 0);
+  });
+
+  test('mide el orden en vivo con la fórmula y una semilla fija', async () => {
+    const order = C.computeBest().rows.map((r) => r.p.person_id);
+    const u = await C.bestUncertainty(order, fx.timeline, fx.ranking, () => true);
+    assert.equal(u.runs, 100);
+    const status = C.bestLeaderStatus(u.runs, u.place.get(order[0])[0], u.pairs);
+    assert.deepEqual(status, { ties: [false, true, false, false], tiedLeaders: 0, leaderShare: 1, hasTitle: true });
+    assert.deepEqual(await C.bestUncertainty(order, fx.timeline, fx.ranking, () => true), u);
+    assert.equal(await C.bestUncertainty(order, fx.timeline, fx.ranking, () => false), null);
+  });
+
+  test('cuenta las repeticiones sin participación incluso con un solo candidato', async () => {
+    const timeline = fx.timeline.slice(0, 1);
+    const order = timeline.map((t) => t.person_id);
+    const u = await C.bestUncertainty(order, timeline, fx.ranking, () => true);
+    const firstPlaces = u.place.get(order[0])[0];
+    assert.ok(u.excluded.get(order[0]) > 0);
+    assert.equal(firstPlaces + u.excluded.get(order[0]), u.runs);
+    assert.deepEqual(u.pairs, []);
+    assert.equal(C.bestLeaderStatus(u.runs, firstPlaces, u.pairs).hasTitle, true);
+  });
+});
+
 describe('olsFE (regresión con efecto fijo por grupo)', () => {
   test('recupera la pendiente sembrada, sin importar el nivel de cada grupo', () => {
     const r = rng(3);
