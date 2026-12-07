@@ -21,6 +21,7 @@ export const CHANGELOG = [
     changes: [
       'Las etiquetas pequeñas y los encabezados de tabla tienen letra más grande. Mejoró el contraste del texto secundario y de la marca Experimental en la pestaña activa.',
       'Los controles compactos, como los desplegables y Quitar fechas, tienen más espacio para tocarlos en el celular.',
+      'Los nombres de las pestañas ya no se enciman en el celular.',
     ],
   },
   {
