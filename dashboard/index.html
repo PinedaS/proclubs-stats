@@ -41,14 +41,14 @@
           <select id="club-select" aria-label="Cambiar de club"></select>
         </label>
         <div id="collector-status" class="status" role="status" aria-live="polite">Cargando estado…</div>
-        <a id="recon-alert" class="status warning" href="#verificacion" hidden></a>
-        <div id="dispatch-alert" class="status warning" role="status" hidden></div>
         <button type="button" class="status guide-btn" id="open-guide" aria-haspopup="dialog">
           <span class="icon" aria-hidden="true">?</span><span>Cómo leer esto</span>
         </button>
         <button type="button" class="status guide-btn version-btn" id="open-changelog" aria-haspopup="dialog" title="Ver qué cambió en cada versión">
           <span id="version-label">v—</span><span class="beta-tag" title="Beta: las pestañas, gráficas y cálculos del dashboard todavía cambian y pueden moverse o desaparecer. Los datos de EA no: se guardan completos y tal cual, y no se pierden con estos cambios.">Beta</span><span class="muted">Novedades</span>
         </button>
+        <a id="recon-alert" class="status warning" href="#verificacion" hidden></a>
+        <div id="dispatch-alert" class="status warning" role="status" hidden></div>
       </div>
     </div>
     <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
@@ -77,7 +77,7 @@
         <label class="chip"><input type="checkbox" name="type" value="friendlyMatch" checked><span>Amistoso</span></label>
       </div>
       <details class="pop" id="dates-pop">
-        <summary><span>Fechas</span><span class="pop-value" id="dates-value"></span></summary>
+        <summary><span>Fechas</span><span class="pop-value" id="dates-value">Todas</span></summary>
         <div class="pop-panel">
           <label class="field" title="Temporadas de liga dentro del juego. Se detectan cuando EA reinicia los contadores de la temporada.">Temporada <select id="season-select"></select></label>
           <label class="field" title="Solo los últimos partidos del club (de los tipos elegidos), dentro de la temporada o las fechas si hay. Se aplica a todas las pestañas.">Últimos
