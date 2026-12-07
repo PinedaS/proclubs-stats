@@ -1081,7 +1081,7 @@ export const BEST_PEER_MIN = 5;
 // Nota (v2.16): 50 + BEST_NOTE_PER_SD × (índice corregido − 100) / dispersión del criterio.
 // La dispersión mínima evita que diferencias mínimas se agranden con pocos jugadores.
 export const BEST_NOTE_PER_SD = 15;
-export const BEST_MIN_SPREAD = 5;
+export const BEST_MIN_SPREAD = 10;
 // v2.17 (aprobado por el usuario): en la fórmula, un amistoso vale la mitad que un
 // partido de liga o de play-off. Los datos y las demás pestañas no cambian.
 export const BEST_FRIENDLY_WEIGHT = 0.5;

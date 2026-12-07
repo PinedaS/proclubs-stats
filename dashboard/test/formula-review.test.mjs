@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEST_MIN_SPREAD, computeBest } from '../calc.js';
+import { computeBest } from '../calc.js';
 import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -41,14 +41,14 @@ test('con dispersión baja, un mínimo de 10 reduce a la mitad la distancia de l
   const matches = Array.from({ length: 6 }, (_, i) => match(i + 1, i + 1));
   const pms = matches.flatMap((m) => [player(m, 1, 8.2), player(m, 2, 8)]);
   const ranking = [1, 2].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 6, club_matches: 6 }));
+  const reference = computeBest(ranking, pms, { minSpread: 5 });
   const actual = computeBest(ranking, pms);
-  const variant = computeBest(ranking, pms, { minSpread: 10 });
-  assert.deepEqual(actual, computeBest(ranking, pms, { minSpread: BEST_MIN_SPREAD }));
+  assert.deepEqual(actual, computeBest(ranking, pms, { minSpread: 10 }));
   const rating = ({ rows }) => rows[0].parts.find(({ c }) => c.key === 'rating');
-  assert.ok(rating(actual).score > 50);
-  assert.equal(rating(variant).idx, rating(actual).idx);
-  assert.equal(rating(variant).score, 50 + (rating(actual).score - 50) / 2);
-  assert.ok(variant.rows[0].total < actual.rows[0].total);
+  assert.ok(rating(reference).score > 50);
+  assert.equal(rating(actual).idx, rating(reference).idx);
+  assert.equal(rating(actual).score, 50 + (rating(reference).score - 50) / 2);
+  assert.ok(actual.rows[0].total < reference.rows[0].total);
 });
 
 test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({ mock }) => {
@@ -61,29 +61,31 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   ];
   const pms = matches.flatMap((m, i) => grades[i % grades.length].map((rating, j) => player(m, j + 1, rating, { is_mom: i === 5 && j === 0 })));
   const capture = { clubs: [club], matches, pms };
-  const { reliability, stability, variantA } = analyzeReview(capture).clubs[0];
+  const { scale5, scaleA } = analyzeReview(capture).clubs[0];
+  const { reliability, stability } = scale5;
   assert.equal(reliability.correlation.n, 3);
-  assert.equal(variantA.reliability.correlation.n, 3);
-  assert.ok(variantA.reliability.correlation.r > reliability.correlation.r);
-  assert.notDeepEqual(variantA.reliability.oddTop, reliability.oddTop);
-  assert.notDeepEqual(variantA.reliability.evenTop, reliability.evenTop);
+  assert.equal(scaleA.reliability.correlation.n, 3);
+  assert.ok(scaleA.reliability.correlation.r > reliability.correlation.r);
+  assert.notDeepEqual(scaleA.reliability.oddTop, reliability.oddTop);
+  assert.notDeepEqual(scaleA.reliability.evenTop, reliability.evenTop);
   assert.equal(stability.movement.n, 33);
-  assert.equal(variantA.stability.movement.n, 33);
-  assert.ok(variantA.stability.movement.mean < stability.movement.mean);
+  assert.equal(scaleA.stability.movement.n, 33);
+  assert.ok(scaleA.stability.movement.mean < stability.movement.mean);
   assert.equal(stability.changes, 1);
-  assert.equal(variantA.stability.changes, 1);
+  assert.equal(scaleA.stability.changes, 1);
   const ranking = [1, 2, 3].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 12, club_matches: 12 }));
   const finalScores = (minSpread) => computeBest(ranking, pms, { minSpread }).rows.map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
-  assert.deepEqual(stability.days.at(-1).ranking, finalScores(BEST_MIN_SPREAD));
-  assert.deepEqual(variantA.stability.days.at(-1).ranking, finalScores(10));
+  assert.deepEqual(stability.days.at(-1).ranking, finalScores(5));
+  assert.deepEqual(scaleA.stability.days.at(-1).ranking, finalScores(10));
 
   const log = mock.method(console, 'log', () => {});
   printReview(capture);
   const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
-  assert.match(output, /Correlación: actual r=0\.26 .* \| A r=0\.74/);
-  assert.match(output, /Cambio absoluto medio diario del club: actual 0\.11 .* \| A 0\.09/);
-  assert.match(output, /Cambios de líder entre días con líder único: actual 1\/\d+ \| A 1\/\d+/);
-  assert.match(output, /Puestos y puntajes al último día: actual 1\. Jugador 1 \(50\.69\).* \| A 1\. Jugador 1 \(50\.93\)/);
+  assert.match(output, /dispersión mínima vigente: 10/);
+  assert.match(output, /Correlación: escala 5 r=0\.26 .* \| A \(10\) r=0\.74/);
+  assert.match(output, /Cambio absoluto medio diario del club: escala 5 0\.11 .* \| A \(10\) 0\.09/);
+  assert.match(output, /Cambios de líder entre días con líder único: escala 5 1\/\d+ \| A \(10\) 1\/\d+/);
+  assert.match(output, /Puestos y puntajes al último día: escala 5 1\. Jugador 1 \(50\.69\).* \| A \(10\) 1\. Jugador 1 \(50\.93\)/);
 });
 
 test('calcula el ranking real en impares y pares cronológicos del club y compara el orden', () => {
@@ -96,7 +98,7 @@ test('calcula el ranking real en impares y pares cronológicos del club y compar
   const pms = matches.flatMap((m, i) => people.map((id, j) => player(m, id, grades[i % 2][j], { club_division: 10 })));
   const foreign = match(8, 2, { club_id: 22 });
   const result = analyzeReview({ clubs: [club, { club_id: 22 }], matches: [foreign, ...matches.toReversed()], pms: [...pms, player(foreign, 1, 10)] });
-  const { reliability } = result.clubs[0];
+  const { reliability } = result.clubs[0].scaleA;
   const directScore = (parity) => {
     const rows = pms.filter((r) => Number(r.match_id) % 2 === parity).map((r) => ({ ...r, club_division: 5 }));
     const ranking = people.map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 6, club_matches: 6 }));
@@ -112,7 +114,7 @@ test('calcula el ranking real en impares y pares cronológicos del club y compar
   assert.ok(reliability.correlation.r > 0 && reliability.correlation.r < 1);
   assert.ok(reliability.correlation.ci95[0] < reliability.correlation.r);
   assert.ok(reliability.correlation.ci95[1] > reliability.correlation.r);
-  assert.equal(result.clubs[1].reliability.sameOrder, null);
+  assert.equal(result.clubs[1].scaleA.reliability.sameOrder, null);
 });
 
 test('calibra lo esperado solo en el primer tramo y mide la aportación posterior por jugador', () => {
@@ -153,7 +155,7 @@ test('mide 12 días de Colombia con puntajes acumulados y cambios entre líderes
   // Dos partidos en el mismo día de Colombia, uno a cada lado de medianoche UTC.
   matches.push(match(30, 15, { played_at: '2026-12-15T23:00:00Z' }));
   const pms = matches.flatMap((m, i) => [player(m, 1, i < 7 ? 9.8 : 4), player(m, 2, i < 7 ? 6 : 10)]);
-  const { stability } = analyzeReview({ clubs: [club], matches, pms }).clubs[0];
+  const { stability } = analyzeReview({ clubs: [club], matches, pms }).clubs[0].scaleA;
   assert.equal(stability.days.length, 12);
   assert.equal(stability.days[0].day, '2026-12-04');
   assert.equal(stability.days.at(-1).day, '2026-12-15');

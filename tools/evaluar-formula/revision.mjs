@@ -2,7 +2,8 @@ import { BEST_MIN_SPREAD, computeBest, matchRoster, POINTS_OF } from '../../dash
 
 const TOP = 3;
 const DAYS = 12;
-const VARIANT_A = { minSpread: 10 };
+const SCALE_5 = { minSpread: 5 };
+const SCALE_A = { minSpread: 10 };
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
 const DIVISION_X2_FROM = Date.parse('2026-11-26T17:47:00Z');
@@ -241,10 +242,9 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
     }
     return {
       name: club.name,
-      reliability: reliability(chronological),
       predictive: predictiveValidity(chronological),
-      stability: stability(chronological),
-      variantA: { reliability: reliability(chronological, VARIANT_A), stability: stability(chronological, VARIANT_A) },
+      scale5: { reliability: reliability(chronological, SCALE_5), stability: stability(chronological, SCALE_5) },
+      scaleA: { reliability: reliability(chronological, SCALE_A), stability: stability(chronological, SCALE_A) },
     };
   });
   return {
@@ -286,11 +286,12 @@ function rankingText(groups) {
 export function printReview(capture) {
   const review = analyzeReview(capture);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, reliability: halves, predictive, stability: recent, variantA } of review.clubs) {
+  for (const { name, predictive, scale5, scaleA } of review.clubs) {
     console.log(`\n${name}`);
-    const compareScales = (label, actual, variant) => console.log(`    ${label}: actual ${actual} | A ${variant}`);
-    const { reliability: halvesA, stability: recentA } = variantA;
-    console.log(`  Escala de las notas (dispersión mínima actual ${BEST_MIN_SPREAD} | A ${VARIANT_A.minSpread})`);
+    const compareScales = (label, reference, variant) => console.log(`    ${label}: escala 5 ${reference} | A (10) ${variant}`);
+    const { reliability: halves, stability: recent } = scale5;
+    const { reliability: halvesA, stability: recentA } = scaleA;
+    console.log(`  Escala de las notas (dispersión mínima vigente: ${BEST_MIN_SPREAD})`);
     console.log(`  Fiabilidad (impares ${halves.oddMatches}, pares ${halves.evenMatches})`);
     compareScales('Correlación', correlationText(halves.correlation), correlationText(halvesA.correlation));
     compareScales('Primeros puestos impares', rankingText(halves.oddTop), rankingText(halvesA.oddTop));
@@ -303,7 +304,7 @@ export function printReview(capture) {
     const changesA = new Map(recentA.players.map(({ id, change }) => [id, change]));
     for (const { id, name: playerName, change } of recent.players) compareScales(`${playerName}, cambio absoluto medio`, estimateText(change), estimateText(changesA.get(id)));
     compareScales('Puestos y puntajes al último día', rankingText(leaders(recent.days.at(-1)?.ranking ?? [])), rankingText(leaders(recentA.days.at(-1)?.ranking ?? [])));
-    console.log(`  Validez predictiva (${predictive.firstMatches} → ${predictive.nextMatches} partidos, ${predictive.completeNext} completos en el segundo tramo)`);
+    console.log(`  Validez predictiva de la escala vigente (${predictive.firstMatches} → ${predictive.nextMatches} partidos, ${predictive.completeNext} completos en el segundo tramo)`);
     console.log(`    Calificación ajustada: ${correlationText(predictive.rating)} · puntos ajustados: ${correlationText(predictive.points)}`);
     for (const p of predictive.players) console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);
   }
