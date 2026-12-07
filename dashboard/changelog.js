@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.77.2',
+    date: '2026-12-07',
+    title: 'Etiquetas más legibles y controles más fáciles de tocar',
+    changes: [
+      'Las etiquetas pequeñas y los encabezados de tabla tienen letra más grande. Mejoró el contraste del texto secundario y de la marca Experimental en la pestaña activa.',
+      'Los controles compactos, como los desplegables y Quitar fechas, tienen más espacio para tocarlos en el celular.',
+    ],
+  },
+  {
     version: '0.77.1',
     date: '2026-12-07',
     title: 'Cabecera más compacta y menús visibles',
