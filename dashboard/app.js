@@ -42,6 +42,12 @@ import {
   BEST_IMPACT_MIN_WITHOUT,
   LEVEL_FACTOR_ON,
   BEST_CRITERIA,
+  BEST_SURE_RUNS,
+  BEST_SURE_SHARE,
+  BEST_TIE_SWAP,
+  BEST_TITLE_MIN_SHARE,
+  bestUncertainty,
+  bestLeaderStatus,
   SUB,
   ARCH_SPLIT,
   archFamily,
@@ -6730,59 +6736,6 @@ function bestHistoryChart(personId) {
   return box;
 }
 
-/**
- * 0.57.0 (pedido del usuario en la revisión de los 50 partidos): qué tan firme es el orden.
- * Repite la fórmula BEST_SURE_RUNS veces, cada una con el 80 % de los partidos elegidos al
- * azar (semilla fija: el resultado no cambia al recargar), y cuenta en qué puesto queda
- * cada uno y cuántas veces cada par de puestos seguidos se invierte. No cambia el puntaje.
- * Se calcula por tandas para no congelar la página; `alive()` corta si se volvió a dibujar.
- */
-const BEST_SURE_RUNS = 100;
-const BEST_SURE_SHARE = 0.8;
-const BEST_TIE_SWAP = 0.25; // empate técnico: el orden de dos puestos seguidos se invierte el 25 % o más
-async function bestUncertainty(order, alive) {
-  const tl = state.timeline ?? [];
-  const ids = [...new Set(tl.map((t) => t.match_id))].sort();
-  const names = new Map(state.ranking.map((r) => [r.person_id, r.person_name]));
-  let seed = 20261202 + ids.length;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const place = new Map(order.map((id) => [id, new Array(order.length).fill(0)]));
-  const pairs = order.slice(1).map(() => ({ compared: 0, swaps: 0, tied: 0 }));
-  const excluded = new Map(order.map((id) => [id, 0]));
-  let runs = 0;
-  for (let b = 0; b < BEST_SURE_RUNS; b++) {
-    if (b % 10 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
-      if (!alive()) return null;
-    }
-    const keep = new Set(ids.filter(() => rnd() < BEST_SURE_SHARE));
-    const sub = tl.filter((t) => keep.has(t.match_id));
-    const per = new Map();
-    for (const t of sub) {
-      if (!per.has(t.person_id)) per.set(t.person_id, new Set());
-      per.get(t.person_id).add(t.match_id);
-    }
-    const ranking = [...per].map(([id, s]) => ({ person_id: id, person_name: names.get(id) ?? '', matches: s.size, club_matches: keep.size }));
-    const scored = computeBest(ranking, sub).rows;
-    const pos = new Map(scored.map((r, i) => [r.p.person_id, i]));
-    runs++;
-    for (const id of order) {
-      const i = pos.get(id);
-      if (i == null) excluded.set(id, excluded.get(id) + 1);
-      else if (i < order.length) place.get(id)[i]++;
-    }
-    pairs.forEach((pair, i) => {
-      const a = pos.get(order[i]),
-        b = pos.get(order[i + 1]);
-      if (a == null || b == null) return;
-      pair.compared++;
-      if (scored[a].total === scored[b].total) pair.tied++;
-      else if (b < a) pair.swaps++;
-    });
-  }
-  return { runs, place, pairs, excluded };
-}
-
 async function renderBest(requestId) {
   const box = $('#best-body');
   if (state.timelineFailed) {
@@ -6982,7 +6935,7 @@ async function renderBest(requestId) {
             if (!detail.hidden && !detail.querySelector('.best-history')) detail.prepend(bestHistoryChart(r.p.person_id));
           },
         },
-        el('span', { class: `best-place m${i + 1}` }, String(i + 1)),
+        el('span', { class: i === 0 ? 'best-place' : `best-place m${i + 1}` }, String(i + 1)),
         avatar(r.p.person_name),
         el(
           'span',
@@ -6998,62 +6951,83 @@ async function renderBest(requestId) {
         el('span', { class: 'best-bar' }, el('i', { style: `width:${Math.max(2, r.total ?? 0)}%` })),
         el('span', { class: 'best-score' }, r.total == null ? '—' : fmtNum(r.total, 1)),
       );
-      return el('div', { class: 'best-item', 'data-person': String(r.p.person_id) }, head, detail);
+      return el('div', { class: 'best-item' }, head, detail);
     }),
   );
-  // 0.57.0: qué tan firme es el orden (se completa cuando termina el cálculo).
-  const gap = rows.length > 1 ? (rows[0].total ?? 0) - (rows[1].total ?? 0) : 0;
-  const leaderNote = el('p', { class: 'muted small best-leader-note', 'aria-live': 'polite' }, rows.length > 1 ? `Ventaja sobre el segundo puesto: ${fmtNum(gap, 2)} puntos.` : '');
-  if (rows.length > 1) list.querySelector('.best-item')?.after(leaderNote);
+  const leaderNote = el('p', { id: 'best-leader-note', class: 'best-leader-note', 'aria-live': 'polite' }, 'Comprobando el liderato…');
+  const sureState = el('span', { class: 'muted small' }, ' Calculando…');
   const sure = el(
     'details',
     { class: 'best-sure' },
-    el('summary', {}, el('strong', {}, '¿Qué tan seguro es este orden?'), el('span', { class: 'muted small best-sure-state' }, ' Calculando…')),
+    el('summary', {}, el('strong', {}, '¿Qué tan seguro es este orden?'), sureState),
     el(
       'p',
       { class: 'muted small' },
-      `Recalculamos ${BEST_SURE_RUNS} veces eligiendo cada partido con una probabilidad del ${Math.round(100 * BEST_SURE_SHARE)} %. Así medimos cuánto cambia el orden al variar la selección de partidos. Comparamos cada par solo cuando ambos cumplen el mínimo. Hay empate técnico si invierten el orden o igualan el puntaje en al menos el ${Math.round(100 * BEST_TIE_SWAP)} % de esas comparaciones.`,
+      `Recalculamos ${BEST_SURE_RUNS} veces. Cada partido tiene un ${fmtNum(100 * BEST_SURE_SHARE)} % de probabilidad de entrar en cada repetición. Para el título hay que liderar sin empate técnico y quedar primero en al menos el ${fmtNum(100 * BEST_TITLE_MIN_SHARE)} % de las repeticiones.`,
+    ),
+    el(
+      'p',
+      { class: 'muted small' },
+      `Hay empate técnico si dos puestos seguidos se invierten o igualan en puntaje en al menos el ${fmtNum(100 * BEST_TIE_SWAP)} % de las repeticiones donde ambos cumplen el mínimo.`,
     ),
   );
-  const token = (state.bestSureToken = (state.bestSureToken ?? 0) + 1);
-  if (rows.length > 1) {
-    bestUncertainty(
-      rows.map((r) => r.p.person_id),
-      () => state.bestSureToken === token && sure.isConnected,
-    )
-      .then((u) => {
-        if (!u) return;
-        rows.forEach((r, i) => {
-          const item = list.querySelector(`[data-person="${r.p.person_id}"]`);
-          const pct = Math.round((100 * u.place.get(r.p.person_id)[i]) / u.runs);
-          item?.querySelector('.best-name')?.append(el('span', { class: 'best-sure-line muted small' }, `${i + 1}.º en el ${pct} % de las repeticiones`));
-          const excluded = u.excluded.get(r.p.person_id);
-          if (excluded) item?.querySelector('.best-name')?.append(el('span', { class: 'best-sure-line muted small' }, `Fuera por el mínimo en ${excluded}/${u.runs} repeticiones`));
-        });
-        const disputed = (p) => p.compared > 0 && (p.swaps + p.tied) / p.compared >= BEST_TIE_SWAP;
-        u.pairs.forEach((p, i) => {
-          const sample = `${p.compared}/${u.runs} repeticiones con ambos elegibles`;
-          const counts = `${p.swaps} inversiones · ${p.tied} empates de puntaje · ${sample}`;
-          let label = `${i + 1}.º y ${i + 2}.º`;
-          if (disputed(p)) label = i === 0 ? 'Liderato disputado' : `Empate técnico entre el ${label}`;
-          if (i === 0) {
-            leaderNote.classList.toggle('best-tie', disputed(p));
-            leaderNote.textContent = `${label} · Diferencia de ${fmtNum(gap, 2)} puntos · ${counts}`;
-          } else {
-            sure.append(el('p', { class: disputed(p) ? 'best-tie' : 'muted small' }, `${label} · ${counts}`));
-          }
-        });
-        const ties = u.pairs.filter(disputed).length;
-        sure.querySelector('.best-sure-state').textContent = ties ? ` Empates técnicos: ${ties}.` : ' Ver comparaciones.';
-      })
-      .catch(() => {
-        sure.querySelector('.best-sure-state').textContent = ' No se pudo calcular.';
+  bestUncertainty(
+    rows.map((r) => r.p.person_id),
+    state.timeline ?? [],
+    state.ranking,
+    () => requestId === state.requestId && sure.isConnected,
+  )
+    .then((u) => {
+      if (!u) return;
+      const leader = rows[0].p;
+      const { ties, tiedLeaders, leaderShare, hasTitle } = bestLeaderStatus(u.runs, u.place.get(leader.person_id)[0], u.pairs);
+      const items = [...list.children];
+      if (tiedLeaders) {
+        const names = new Intl.ListFormat('es-CO').format(rows.slice(0, tiedLeaders).map((r) => r.p.person_name));
+        leaderNote.classList.add('best-tie');
+        leaderNote.textContent = `Empate técnico entre ${names}`;
+        const group = el('div', { class: 'best-leaders', role: 'group', 'aria-labelledby': leaderNote.id });
+        list.insertBefore(group, items[0]);
+        group.append(...items.slice(0, tiedLeaders));
+      } else if (hasTitle) {
+        leaderNote.textContent = `Mejor jugador — ${leader.person_name}`;
+        items[0].querySelector('.best-place').classList.add('m1');
+      } else {
+        leaderNote.textContent = `Sin título · ${leader.person_name} quedó primero en el ${fmtNum(100 * leaderShare)} % de las repeticiones.`;
+      }
+      rows.forEach((r, i) => {
+        const inGroup = i < tiedLeaders;
+        const item = items[i];
+        if (inGroup) {
+          const place = item.querySelector('.best-place');
+          place.textContent = '';
+          place.className = 'best-place best-place-tied';
+        }
+        const name = item.querySelector('.best-name');
+        const share = (100 * u.place.get(r.p.person_id)[inGroup ? 0 : i]) / u.runs;
+        const placeLabel = inGroup ? 'Al frente' : `${i + 1}.º`;
+        name.append(el('span', { class: 'best-sure-line muted small' }, `${placeLabel} en el ${fmtNum(share)} % de las repeticiones`));
+        const excluded = u.excluded.get(r.p.person_id);
+        if (excluded) name.append(el('span', { class: 'best-sure-line muted small' }, `Fuera por el mínimo en ${excluded}/${u.runs} repeticiones`));
       });
-  }
+      u.pairs.forEach((p, i) => {
+        const label = i < tiedLeaders ? `${rows[i].p.person_name} y ${rows[i + 1].p.person_name}` : `${i + 1}.º y ${i + 2}.º`;
+        const counts = `${p.swaps} inversiones · ${p.tied} empates de puntaje · ${p.compared}/${u.runs} repeticiones con ambos elegibles`;
+        const gap = i === 0 ? ` · Diferencia de ${fmtNum((rows[0].total ?? 0) - (rows[1].total ?? 0), 2)} puntos` : '';
+        sure.append(el('p', { class: ties[i] ? 'best-tie' : 'muted small' }, `${ties[i] ? 'Empate técnico · ' : ''}${label}${gap} · ${counts}`));
+      });
+      const tieCount = ties.filter(Boolean).length;
+      sureState.textContent = tieCount ? ` Empates técnicos: ${tieCount}.` : '';
+    })
+    .catch(() => {
+      leaderNote.textContent = 'No se pudo comprobar el liderato.';
+      sureState.textContent = ' No se pudo calcular.';
+    });
   box.replaceChildren(
     ...[
+      leaderNote,
       list,
-      rows.length > 1 ? sure : null,
+      sure,
       others.length ? el('p', { class: 'muted small best-others' }, `Todavía sin el mínimo de ${min} partidos: ${others.map((o) => `${o.person_name} (${o.matches} PJ)`).join(', ')}.`) : null,
       clubMatches < FEW_MATCHES ? el('p', { class: 'few-data' }, `Con ${clubMatches} partidos del club, este ranking todavía puede cambiar mucho.`) : null,
     ].filter(Boolean),

@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.76.0',
+    date: '2026-12-07',
+    title: 'Empate técnico en el liderato',
+    changes: [
+      'Los jugadores empatados arriba aparecen juntos y cada uno conserva su puntaje y desglose.',
+      'El título de Mejor jugador requiere quedar primero en al menos el 75 % de las repeticiones y tener un liderato sin empate técnico.',
+    ],
+  },
+  {
     version: '0.75.0',
     date: '2026-12-03',
     title: 'Mejor jugador con evidencia a la vista',
