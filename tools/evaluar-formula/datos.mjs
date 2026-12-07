@@ -16,14 +16,16 @@ async function get(path) {
   }
 }
 const clubs = await get('clubs?select=club_id,name');
-const matches = await get('matches?select=*&order=played_at.asc');
-const pms = await get('v_player_match_stats?select=*&order=played_at.asc');
+const matches = await get('matches?select=*&order=played_at.asc,match_id.asc');
+const pms = await get('v_player_match_stats?select=*&order=played_at.asc,match_id.asc,player_id.asc');
 const opp = await get('v_opponent_player_stats?select=*');
-fs.writeFileSync(out + '/r50.json', JSON.stringify({ clubs, matches, pms, opp }));
+const opponentSnapshots = await get('v_opponent_snapshots?select=for_club_id,opponent_club_id,snapshot_date,games_played&order=for_club_id,opponent_club_id,snapshot_date');
+const clubSnapshots = await get('club_snapshots?select=club_id,snapshot_date,promotions,relegations&order=club_id,snapshot_date');
+fs.writeFileSync(out + '/r50.json', JSON.stringify({ clubs, matches, pms, opp, opponentSnapshots, clubSnapshots }));
 for (const c of clubs) {
   const ms = matches.filter((m) => m.club_id === c.club_id);
   const byType = {};
   for (const m of ms) byType[m.match_type] = (byType[m.match_type] || 0) + 1;
   console.log(c.club_id, c.name, ms.length, JSON.stringify(byType), 'último', ms.at(-1)?.played_at);
 }
-console.log('filas jugador', pms.length, 'rivales', opp.length);
+console.log('filas jugador', pms.length, 'rivales', opp.length, 'fotos de clubes rivales', opponentSnapshots.length);

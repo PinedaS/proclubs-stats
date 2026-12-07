@@ -13,7 +13,7 @@ node tools/evaluar-formula/datos.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.
 node tools/evaluar-formula/medir.mjs /tmp/ev     # todas las mediciones
 ```
 
-Qué mide (cada jugador contra sí mismo, con efecto fijo por persona; ± es el error típico, |t| ≥ 2 ≈ claro):
+En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fijo por persona). ± es el error típico y |t| ≥ 2 indica una señal aproximada.
 
 - Humanos propios y rivales, nivel del rival y media del Pro (también controlando el paso de las semanas).
 - Ubicación por posición; defensa en cantidad frente a eficacia.
@@ -24,6 +24,20 @@ Qué mide (cada jugador contra sí mismo, con efecto fijo por persona; ± es el 
 - Costo de rotar de posición, dato por dato.
 - ¿Amarrar el balón perjudica al equipo?, por jugador.
 - "Defensa invisible" de cada medio.
+
+### Fiabilidad, validez predictiva, estabilidad y rivales
+
+`medir.mjs` empieza con cinco medidas de la revisión periódica. Las tres primeras se calculan club por club. Cada puntaje llama a `computeBest` con la línea de tiempo del corte y sus propios conteos de partidos por persona y club, como el historial del dashboard. La fórmula aplica sus pesos de amistosos y abandonos. La captura incluye los contadores de `club_snapshots` para interpretar la división propia con la misma regla del dashboard.
+
+1. **Fiabilidad.** Ordena los partidos cronológicamente y separa los impares y los pares. Muestra la correlación de Pearson de los puntajes de quienes clasificaron en ambos cortes, y compara los tres primeros puestos de cada lista, incluidos los empates.
+2. **Validez predictiva.** Toma el puntaje de la primera mitad cronológica y mide en la segunda la calificación y los puntos del equipo en los partidos completos que jugó cada persona. Muestra los valores observados, la diferencia media frente a lo esperado por nivel del rival y la correlación de esas diferencias con el puntaje anterior. Lo esperado se estima solo en la primera mitad.
+3. **Estabilidad.** En los últimos 12 días con partidos, en hora de Colombia, recalcula el puntaje acumulado hasta el cierre de cada día. Mide el cambio absoluto medio entre días consecutivos con puntaje para cada persona. Cuenta cambios de líder entre días consecutivos con un líder único en ambos.
+4. **Rivales por partidos jugados.** Usa `games_played` de `v_opponent_snapshots` (`clubs/overallStats`), con el club observado, el rival y el día UTC del partido. La foto es diaria y puede incluir partidos jugados después del cruce. Se informa cuántos partidos completos quedan fuera por falta de contador del día. Por grupo se muestran puntos por partido y calificación media propia frente a lo esperado por nivel. Referencia del 2026-12-07 (153 partidos sin abandonos): **<10** → 2,28; **10–29** → 2,40; **30–99** → 1,09; **100+** → 1,02 puntos por partido.
+5. **Goles de la IA rival.** En los mismos grupos, resta los goles de todos los humanos rivales a los goles en contra. Usa club observado, fecha con hora y tipo para unir la vista anónima. Exige un solo partido para esa clave, tantos registros como humanos indique el marcador y goles humanos conocidos que no superen el total. El tamaño de muestra indica cuántos partidos cumplen esas condiciones.
+
+Para lo esperado se ajusta una recta por club al nivel rival (`opponent_skill_rating`), con una observación por partido completo, puntos de 3/1/0 y calificación media de las personas del club en ese partido. Si todos los niveles conocidos coinciden, se usa la media de referencia. La revisión de rivales ajusta la recta con toda la captura y combina las diferencias por partido de los clubes. Un partido completo requiere que el marcador y la vista de actuaciones propias lo indiquen. Las diferencias incluyen solo pares con observado y esperado disponibles.
+
+± indica un error típico descriptivo y las correlaciones incluyen un intervalo aproximado del 95 % de Fisher cuando hay al menos cuatro pares y la correlación no es perfecta. La incertidumbre del ajuste por nivel, la dependencia entre compañeros y los rivales que se repiten no están incorporados en estos márgenes. `—` indica que la medida o el margen no se pueden estimar. Las capturas anteriores siguen funcionando y omiten las comparaciones por grupos hasta incorporar las fotos. `npm run test:dashboard` usa partidos inventados para comprobar las cinco medidas sin conexión.
 
 ### Alineación sugerida y humanos rivales
 
