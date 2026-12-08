@@ -16,7 +16,7 @@
 export const CHANGELOG = [
   {
     version: '0.78.6',
-    date: '2026-12-07',
+    date: '2026-12-08',
     title: 'Etiquetas más legibles y controles más fáciles de tocar',
     changes: [
       'Las etiquetas pequeñas y los encabezados de tabla tienen letra más grande. Mejoró el contraste del texto secundario y de la marca Experimental en la pestaña activa.',
