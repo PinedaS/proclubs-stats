@@ -15,12 +15,46 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.77.1',
+    version: '0.78.5',
     date: '2026-12-07',
     title: 'Cabecera más compacta y menús visibles',
     changes: [
       'La cabecera ocupa menos espacio en el celular y el contenido se mueve menos al cargar.',
       'Los menús de filtros y de columnas tienen en cuenta el espacio que ocupa la barra de pestañas.',
+    ],
+  },
+  {
+    version: '0.78.4',
+    date: '2026-12-07',
+    title: 'Imágenes sin franjas vacías',
+    changes: ['Al compartir una tarjeta con una tabla ancha abierta, el contenido usa todo el ancho de la imagen. Los desgloses cerrados no cambian su tamaño.'],
+  },
+  {
+    version: '0.78.3',
+    date: '2026-12-07',
+    title: 'Compartir como imagen en el celular',
+    changes: [
+      'Puedes revisar, descargar o compartir la imagen desde el celular, incluso si el navegador no abre el menú de envío.',
+      'Los PNG salen con fondo completo y sin los botones para cambiar las columnas del ranking.',
+      'El botón Compartir aparece en las tarjetas con contenido visible, incluidas las de Hallazgos que se cargan con los datos.',
+    ],
+  },
+  {
+    version: '0.78.2',
+    date: '2026-12-07',
+    title: 'Seguimiento de la fórmula de Mejor jugador',
+    changes: [
+      'Valores en evaluación explica qué se mide con tus filtros y qué se revisa cada 15 partidos nuevos.',
+      'La comparación de escalas indica cuándo faltan partidos, jugadores o días suficientes para interpretarla.',
+    ],
+  },
+  {
+    version: '0.78.0',
+    date: '2026-12-07',
+    title: 'Qué estamos revisando en Mejor jugador',
+    changes: [
+      'Valores en evaluación compara las dos escalas con los partidos que hayas filtrado y muestra los temas pendientes de revisión.',
+      'Los pesos que aparecen en el panel se toman directamente de la fórmula vigente.',
     ],
   },
   {

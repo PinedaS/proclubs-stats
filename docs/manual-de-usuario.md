@@ -141,7 +141,7 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 - **Dificultad en todo:** MVP y juego limpio también usan el rival y el nivel; impacto, el rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
 - **Impacto en el equipo:** compara el % de puntos (victoria 3, empate 1, derrota 0) con y sin el jugador, solo entre partidos con el mismo número de humanos: cuando alguien falta hay menos humanos, y eso cambia los resultados del equipo. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él, no cuenta para ese jugador y su peso se reparte entre sus demás criterios (desde el 29/11/2026; antes quedaba en 100, y eso restaba a quien rendía por encima en todo lo demás).
-- **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 5). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea.
+- **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea.
 - **Justo para quien rota:** todo se compara con el promedio de su posición. El portero se mide por % de atajadas en vez de por ataque.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.
 - **Para entrar:** jugar al menos el 30 % de los partidos del club.
@@ -150,7 +150,11 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 #### Valores en evaluación
 
-Debajo del puntaje: los temas que se revisan en cada revisión periódica de la fórmula (defensa, ataque, jugadores en cancha, ubicación, tarjetas, media del Pro), con el valor de hoy y el dato que lo sustenta, calculado en vivo. Si los datos ya piden un cambio, el tema se marca con ⚠ y arriba aparece un aviso. También está "Para la fórmula": cuántos puntos más (o menos) suma el equipo cuando un jugador hace "una vez más de lo normal" en cada dato. Nada cambia sin aprobación.
+Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación entre la escala anterior (5) y la vigente (A, 10), defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar.
+
+La ficha de escalas se calcula al abrirla. Para comparar las dos mitades hacen falta 10 partidos en cada una y 4 jugadores que califiquen en ambas. Para comparar cómo cambia el puntaje entre días hacen falta dos pares de días con al menos un jugador en común. Si faltan datos, la ficha indica «Muestra insuficiente». Los puestos que cambian al filtrar sirven como pista.
+
+La **revisión periódica** cubre los 20 temas cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se comprueba si la escala A mantiene la estabilidad de los puntajes y la consistencia del orden antes de proponer cambios.
 
 ### Por posición
 

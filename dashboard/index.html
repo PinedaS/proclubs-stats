@@ -478,6 +478,21 @@
     <div class="guide-body" id="changelog-body"></div>
   </dialog>
 
+  <dialog id="share-image" class="guide" aria-labelledby="share-title">
+    <div class="guide-head">
+      <h2 id="share-title">Compartir como imagen</h2>
+      <form method="dialog"><button type="submit" class="close">Cerrar</button></form>
+    </div>
+    <div class="share-image-body">
+      <img id="share-preview" alt="">
+      <p id="share-status" role="status"></p>
+      <div class="share-image-actions">
+        <a id="share-download" class="close" download>Descargar PNG</a>
+        <button type="button" id="share-send" class="close">Compartir imagen</button>
+      </div>
+    </div>
+  </dialog>
+
   <footer class="foot">
     <p>Datos de la API pública de EA, capturados automáticamente cada 15 min y comparados todos los días con el original de EA: <a href="#verificacion">verificar los datos</a> · <a href="https://github.com/PinedaS/proclubs-stats">código</a></p>
     <p>* <strong>Experimental:</strong> regates, intercepciones, posesión, duelos, faltas, pases filtrados, posicionamiento, decisiones y similares salen de contadores que EA no documenta,
