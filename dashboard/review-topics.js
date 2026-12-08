@@ -17,13 +17,13 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'attack',
-    title: 'Ataque: terminar o conducir',
+    title: 'Ataque · tiros, acierto y conducciones*',
     question: 'Revisar el aporte de tiros, definición, regates y conducciones a los resultados y si se sostiene en dos tramos.',
     review: 'Separar tiros y conversión de regates, rivales superados, conducciones y faltas recibidas*. Comparar con puntos y comprobar que la señal se mantenga.',
   },
   {
     id: 'passing',
-    title: 'Pase: avanzar o acumular',
+    title: 'Pase · precisión, cantidad y avance',
     question: 'Comparar la precisión y el volumen con los pases que progresan el balón y crean ocasiones.',
     review: 'Comparar filtrados, pase adelante, decisiones, pase corto, largo y primer toque frente a goles y puntos. Simular cambios de peso antes de recomendarlos.',
   },
@@ -46,50 +46,50 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'level',
-    title: 'Media del Pro (factor de nivel)',
+    title: 'Ajuste por media del Pro',
     question: 'Comprobar si la media del Pro se relaciona con el rendimiento al tener en cuenta el paso de las semanas.',
   },
   {
     id: 'prediction',
-    title: 'Validez predictiva',
+    title: '¿El puntaje ayuda a anticipar el rendimiento?',
     question: 'Comprobar si el puntaje de un tramo anticipa la calificación y los puntos del equipo en el siguiente, frente a lo esperado por el nivel del rival.',
     review: 'Calibrar lo esperado por dificultad solo en el primer tramo y usarlo para evaluar el siguiente.',
   },
   {
     id: 'rivals',
     title: 'Nivel y experiencia del rival',
-    question: 'Revisar la corrección por nivel para cada criterio. Comparar el rendimiento y los goles de la IA rival según cuántos partidos ha jugado el rival.',
+    question: '¿Conviene ajustar cada criterio según el nivel del rival? ¿Cómo se relaciona la experiencia del rival con el rendimiento y los goles de su IA?',
     review:
       'Separar rivales con <10, 10–29, 30–99 y 100+ partidos. Excluir abandonos. Para los goles de su IA, descontar los de los humanos rivales y revisar cuántos partidos permiten hacer la comparación.',
   },
   {
     id: 'context',
-    title: 'Ajuste conjunto de la dificultad',
+    title: 'Ajuste por nivel del rival y jugadores en cancha',
     question: 'Simular un ajuste único que tenga en cuenta el nivel del rival y la cantidad de humanos.',
   },
   {
     id: 'rotation',
     title: 'Rotación y referencias por posición',
-    question: 'Revisar la compensación al rotar de posición y arquetipo, los perfiles de la alineación y la comparación cuando hay pocos compañeros de referencia.',
+    question: '¿Cuánto conviene compensar al cambiar de posición o arquetipo? Revisamos los perfiles de la alineación y los casos con pocos compañeros de referencia.',
     review:
       'Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción.',
   },
   {
     id: 'mvp',
     title: 'MVP y jugadores en cancha',
-    question: 'Comprobar si el MVP debe valer más cuantos más jugadores humanos disputan el partido.',
+    question: 'El MVP vale más cuando juegan más humanos entre ambos equipos. Revisamos si ese ajuste es adecuado.',
   },
   {
     id: 'impact',
     title: 'Impacto en el equipo',
-    question: 'Comparar pesos y comprobar que los partidos con y sin cada jugador sean comparables por dificultad, número de humanos y alineación.',
+    question: '¿Cuánto debería pesar Impacto? Comparamos partidos con y sin cada jugador, teniendo en cuenta el nivel del rival, cuántos humanos jugaron y quiénes estuvieron en la alineación.',
     review:
       'Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
   },
   {
     id: 'overlap',
     title: 'Goles y asistencias en varios criterios',
-    question: 'Medir cuánto se repiten los goles y las asistencias en el puntaje y qué añaden al comparar con la calificación, los tiros y la conversión.',
+    question: '¿Cuánto cuentan en total los goles y las asistencias? Revisamos qué aportan además de la calificación, los tiros y la conversión de tiros.',
     review: 'Ejecutar el bloque de solapamiento de `medir.mjs` y comprobar ambos clubes en dos tramos antes de proponer otras ponderaciones.',
   },
   {
@@ -101,8 +101,8 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'creation',
-    title: 'Creación sin asistencia',
-    question: 'Buscar un contador validado o eventos que permitan saber qué pase dio origen a un tiro.',
+    title: 'Pases que generan un tiro',
+    question: 'Buscamos un dato fiable que vincule un tiro con el pase que lo generó.',
     review: 'Buscar documentación de EA o de la comunidad reproducible. Incorporar el indicador solo si se puede enlazar un pase concreto con el tiro.',
   },
   {
@@ -112,7 +112,7 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'availability',
-    title: 'Disponibilidad con pocos jugadores',
+    title: 'Participación cuando faltan compañeros',
     question: 'Medir si jugar cuando hay pocos humanos aporta información que el puntaje debería tener en cuenta.',
   },
   {

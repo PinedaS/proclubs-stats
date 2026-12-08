@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.16',
+    date: '2026-12-08',
+    title: 'Mejor jugador más fácil de leer',
+    changes: [
+      'Mejor jugador y Valores en evaluación explican con textos más cortos cómo se calcula el puntaje y qué significa cada criterio.',
+      'Los nombres de los datos de la fórmula coinciden con los del resto de las pestañas.',
+    ],
+  },
+  {
     version: '0.78.15',
     date: '2026-12-08',
     title: 'Cuándo cambia la fórmula',
