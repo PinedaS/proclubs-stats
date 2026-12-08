@@ -34,7 +34,7 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'position',
-    title: 'Ubicación: salir de posición',
+    title: 'Ubicación* · avisos fuera de posición',
     question: 'Medir si respetar la posición mejora los resultados y si la señal se mantiene por posición y por jugador.',
     review: 'Medir goles a favor, goles recibidos y puntos. Comparar dentro de la posición y cada jugador consigo mismo.',
   },
@@ -52,7 +52,7 @@ export const REVIEW_TOPICS = [
   {
     id: 'prediction',
     title: 'Validez predictiva',
-    question: 'Comprobar si el puntaje de un tramo anticipa la calificación y los puntos del equipo en el siguiente, frente a lo esperado por el nivel rival.',
+    question: 'Comprobar si el puntaje de un tramo anticipa la calificación y los puntos del equipo en el siguiente, frente a lo esperado por el nivel del rival.',
     review: 'Calibrar lo esperado por dificultad solo en el primer tramo y usarlo para evaluar el siguiente.',
   },
   {
@@ -94,8 +94,8 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'ballcare',
-    title: 'Cuida el balón: pérdidas y pases fallidos',
-    question: 'Revisar cómo cambia la tasa de pérdidas al cambiar el denominador y buscar evidencia que permita interpretar el aviso «Amarra y la pierde».',
+    title: 'Cuida el balón*: pérdidas y pases fallidos',
+    question: '¿Cómo cambia la tasa de pérdidas si contamos los toques de otra forma? Seguimos comprobando qué significa «Amarra y la pierde*».',
     review:
       'Comparar por actuación los pases fallidos y las pérdidas y simular otros denominadores. Consultar el [repertorio comunitario](https://github.com/Interactive-63/eafc-pro-clubs-api-research#decoded-stat-formulas) para el código 212. Distinguir el aviso «Use the ball» de la interpretación de pérdida por retener. Registrar la fuente y la fecha de cualquier validación reproducible. Conservar el indicador, el denominador y el peso vigentes hasta una decisión aprobada.',
   },

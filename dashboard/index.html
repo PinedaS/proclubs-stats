@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stats del club · EA FC</title>
+  <title>Estadísticas del club · EA SPORTS FC</title>
   <meta name="description" content="Estadísticas de nuestro club de Clubes (Pro Clubs) en EA SPORTS FC">
   <meta name="referrer" content="no-referrer">
 <!-- 2026-12-01 (auditoría de seguridad): la página solo puede cargar código propio y hablar con
@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Stats club">
+  <meta name="apple-mobile-web-app-title" content="Estadísticas del club">
   <link rel="stylesheet" href="styles.css?v=__V__">
   <script type="module" src="app.js?v=__V__"></script>
 </head>
@@ -31,8 +31,8 @@
         </div>
         <div>
           <p class="eyebrow" id="game-label">EA SPORTS FC · Clubes</p>
-          <h1 id="club-name">Stats del club</h1>
-          <p class="subtitle" id="club-season">Temporada FC27</p>
+          <h1 id="club-name">Estadísticas del club</h1>
+          <p class="subtitle" id="club-season">FC 27</p>
         </div>
       </div>
       <div class="hero-side">
@@ -40,12 +40,12 @@
           <span class="visually-hidden">Club</span>
           <select id="club-select" aria-label="Cambiar de club"></select>
         </label>
-        <div id="collector-status" class="status" role="status" aria-live="polite">Cargando estado…</div>
+        <div id="collector-status" class="status" role="status" aria-live="polite">Consultando la última captura…</div>
         <button type="button" class="status guide-btn" id="open-guide" aria-haspopup="dialog">
           <span class="icon" aria-hidden="true">?</span><span>Cómo leer esto</span>
         </button>
         <button type="button" class="status guide-btn version-btn" id="open-changelog" aria-haspopup="dialog" title="Ver qué cambió en cada versión">
-          <span id="version-label">v—</span><span class="beta-tag" title="Beta: las pestañas, gráficas y cálculos del dashboard todavía cambian y pueden moverse o desaparecer. Los datos de EA no: se guardan completos y tal cual, y no se pierden con estos cambios.">Beta</span><span class="muted">Novedades</span>
+          <span id="version-label">v—</span><span class="beta-tag" title="La página sigue en prueba. Pueden cambiar las pestañas, las gráficas y los cálculos. Los datos de EA se guardan completos.">Beta</span><span class="muted">Novedades</span>
         </button>
         <a id="recon-alert" class="status warning" href="#verificacion" hidden></a>
         <div id="dispatch-alert" class="status warning" role="status" hidden></div>
@@ -57,14 +57,14 @@
   <nav class="tabs" aria-label="Vistas">
     <div class="tabs-inner">
       <button type="button" class="tab" data-view="ranking" aria-pressed="true">Ranking</button>
-      <button type="button" class="tab" data-view="best" aria-pressed="false">Mejor jugador <span class="tab-tag">exp.</span></button>
+      <button type="button" class="tab" data-view="best" aria-pressed="false">Mejor jugador <span class="tab-tag">*</span></button>
       <button type="button" class="tab" data-view="roles" aria-pressed="false">Por posición</button>
       <button type="button" class="tab" data-view="h2h" aria-pressed="false">Cara a cara</button>
       <button type="button" class="tab" data-view="compare" aria-pressed="false">Comparar</button>
       <button type="button" class="tab" data-view="pairs" aria-pressed="false">Compañeros</button>
       <button type="button" class="tab" data-view="matches" aria-pressed="false">Partidos</button>
       <button type="button" class="tab" data-view="club" aria-pressed="false">Club</button>
-      <button type="button" class="tab" data-view="findings" aria-pressed="false">Hallazgos <span class="tab-tag">exp.</span></button>
+      <button type="button" class="tab" data-view="findings" aria-pressed="false">Hallazgos <span class="tab-tag">*</span></button>
     </div>
   </nav>
 
@@ -79,8 +79,8 @@
       <details class="pop" id="dates-pop">
         <summary><span>Fechas</span><span class="pop-value" id="dates-value">Todas</span></summary>
         <div class="pop-panel">
-          <label class="field" title="Temporadas de liga dentro del juego. Se detectan cuando EA reinicia los contadores de la temporada.">Temporada <select id="season-select"></select></label>
-          <label class="field" title="Solo los últimos partidos del club (de los tipos elegidos), dentro de la temporada o las fechas si hay. Se aplica a todas las pestañas.">Últimos
+          <label class="field" title="Elige una temporada del juego. El cambio se confirma con los datos de EA.">Temporada <select id="season-select"></select></label>
+          <label class="field" title="Toma los últimos partidos que coinciden con los tipos y las fechas elegidos.">Últimos
             <select id="last-n">
               <option value="">Todos los partidos</option>
               <option value="5">5 partidos</option>
@@ -91,22 +91,22 @@
           </label>
           <label class="field">Desde <input type="date" id="from"></label>
           <label class="field">Hasta <input type="date" id="to"></label>
-          <button type="button" class="link-btn" id="clear-dates">Quitar fechas</button>
+          <button type="button" class="link-btn" id="clear-dates">Quitar filtros de fechas</button>
         </div>
       </details>
       <details class="pop" id="view-pop">
-        <summary><span>Vista</span><span class="pop-value" id="view-value"></span></summary>
+        <summary><span>Opciones de vista</span><span class="pop-value" id="view-value"></span></summary>
         <div class="pop-panel">
           <label class="field" title="Mínimo de partidos para aparecer en las tablas">Mín. partidos
             <input type="number" id="min-matches" min="1" value="1" inputmode="numeric">
           </label>
-          <label class="switch" title="Excluye abandonos y partidos donde nadie del club llegó al 90 % del tiempo">
+          <label class="switch" title="Omite victorias por abandono y partidos en los que nadie del club jugó al menos el 90 % del tiempo.">
             <input type="checkbox" id="exclude-incomplete"><span class="track" aria-hidden="true"></span>Excluir partidos abandonados
           </label>
-          <label class="switch" title="Muestra u oculta todas las gráficas. Cada gráfica también se puede ocultar sola con su botón.">
+          <label class="switch" title="Muestra u oculta todas las gráficas.">
             <input type="checkbox" id="show-charts" checked><span class="track" aria-hidden="true"></span>Gráficas
           </label>
-          <label class="switch" title="Datos que EA no documenta; ver nota al pie">
+          <label class="switch" title="Muestra datos aproximados que EA no documenta. Llevan un asterisco.">
             <input type="checkbox" id="show-exp" checked><span class="track" aria-hidden="true"></span>Experimentales*
           </label>
         </div>
@@ -163,7 +163,7 @@
     <section id="view-best" class="view" hidden>
       <div class="card">
         <div class="card-head">
-          <h2>Mejor jugador <span class="tag tag-exp">experimental</span></h2>
+          <h2>Mejor jugador <span class="tag tag-exp">experimental*</span></h2>
           <p class="muted small">Un puntaje de 0 a 100. Varios criterios comparan al jugador con <strong>los demás en su posición</strong>. Abre su desglose para ver cuánto aporta cada criterio y con qué evidencia.</p>
           <div id="best-eval-alert"></div>
         </div>
@@ -183,7 +183,7 @@
             <li><strong>MVP, juego limpio e impacto</strong> también usan la dificultad: cada MVP vale según la dificultad del partido y los humanos en cancha de los dos equipos (el MVP se elige entre todos ellos: ganarlo entre 8 vale el doble que entre 4); las sanciones se dividen por ese factor, y en impacto se comparan puntos (victoria 3, empate 1), cada uno según el nivel del rival, y solo entre partidos con el mismo número de humanos.</li>
             <li><strong>Corrección por pocos partidos:</strong> con pocos partidos el índice se acerca al promedio, para que nadie gane por dos buenos partidos. Índice corregido = 100 + (índice − 100) × PJ ÷ (PJ + 5), donde un amistoso cuenta como medio partido. Con 2 PJ cuenta el 29 % de la diferencia; con 20 PJ, el 80 %. En <strong>Impacto</strong> se usa el menor entre partidos con él y sin él, y con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.</li>
             <li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
-            <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un portero), su peso se reparte entre los demás.</li>
+            <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li>
             <li><strong>Para entrar:</strong> <span id="best-min">—</span>.</li>
           </ol>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
@@ -196,7 +196,7 @@
     <section id="view-roles" class="view" hidden>
       <div class="card" id="lineup-card">
         <div class="card-head">
-          <h2>Alineación sugerida · 4-3-3 (2) <span class="tag tag-exp">Experimental</span></h2>
+          <h2>Alineación sugerida · 4-3-3 (2) <span class="tag tag-exp">Experimental*</span></h2>
           <p class="muted small">Dónde poner a cada humano según su rendimiento y cómo le va al equipo con él en cada posición. Elige quiénes juegan; la IA cubre el resto. Es una idea para probar, no una regla.</p>
           <details class="small muted fold"><summary>¿Cómo se calcula?</summary><p>EA no da la formación ni el puesto exacto: el puesto se deduce de los datos (varios experimentales*). Se usan todos los partidos con los filtros de arriba y cambia con cada partido nuevo.</p></details>
         </div>
@@ -209,12 +209,12 @@
           <details class="col-help small">
             <summary>¿Cómo se calcula?</summary>
             <ul>
-              <li><strong>Eje horizontal, retención:</strong> conducciones* por cada pase completado. A la derecha, quien conduce más de lo que pasa; a la izquierda, quien la suelta rápido. No es bueno ni malo: depende de qué haga con el balón.</li>
-              <li><strong>¿Cuánto peligro crea?:</strong> tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón.</li>
-              <li><strong>¿Elige bien a quién pasar?*:</strong> avisos del juego de "debió pasar a otro" por cada pase intentado (menos es mejor, por eso el eje va al revés).</li>
+              <li><strong>Eje horizontal · Conducciones por pase*.</strong> Mide conducciones por pase completado. A la derecha del 100 hay más que la referencia y a la izquierda hay menos.</li>
+              <li><strong>Peligro por toque*.</strong> Combina tiros, goles, asistencias, pases filtrados*, rivales superados* y segundas asistencias*. Goles y asistencias cuentan doble. Los toques se aproximan sumando pases completados y conducciones*.</li>
+              <li><strong>% de pases con aviso «debió pasar a otro»*.</strong> Divide los avisos del juego entre los pases intentados. Más arriba significa menos avisos por pase.</li>
               <li><strong>¿Cuida el balón?*:</strong> balones perdidos por cada vez que toca el balón (menos es mejor, por eso el eje va al revés).</li>
               <li><strong>100 = un jugador típico de su posición:</strong> por defecto, todos los humanos que jugaron esa posición en nuestros partidos, nuestros y rivales (un jugador de nuestro nivel); con "Compañeros", solo los del club. 200 es el doble y 50 la mitad.</li>
-              <li><strong>Tamaño del punto:</strong> cuántas veces toca el balón por 90 minutos.</li>
+              <li><strong>Tamaño del punto · Toques aproximados por 90 min*.</strong> Suma pases completados y conducciones*.</li>
               <li><strong>Qué partidos entran:</strong> de 45+ minutos, sin abandonos, jugados de delantero o de medio, con 5+ partidos en esa posición. No entra en la fórmula del mejor jugador.</li>
             </ul>
           </details>
@@ -246,7 +246,7 @@
                 <option value="forward">Delanteros</option>
                 <option value="midfielder">Mediocampistas</option>
                 <option value="defender">Defensas</option>
-                <option value="goalkeeper">Porteros</option>
+                <option value="goalkeeper">Arqueros</option>
               </select>
             </label>
             <p class="muted small">Estadísticas de cada jugador en los partidos que disputó en la posición elegida.</p>
@@ -332,7 +332,7 @@
     <section id="view-matches" class="view" hidden>
       <div class="card"><div class="card-head"><h2>Rivales repetidos</h2><p class="muted small">Equipos que enfrentamos 2 veces o más, con los filtros actuales. Toca uno para ver todos los partidos contra él y cómo rindió cada jugador frente a su promedio.</p></div><div id="rivals-repeat" class="rivals-repeat"></div></div>
       <div class="card table-card">
-        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel rival:</strong> skillRating del rival según EA al capturar el partido. Toca un partido para ver a los jugadores.</p></div>
+        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Toca un partido para ver a los jugadores.</p></div>
         <div id="matches-chart" data-chart class="viz"></div>
         <div class="table-wrap"><table id="matches-table" class="data"></table></div>
       </div>
@@ -342,34 +342,34 @@
     <section id="view-members" class="view" hidden>
       <div class="card">
         <div class="card-head">
-          <h2>¿Los datos son confiables? <span class="tag tag-ea">EA vs. guardado</span></h2>
+          <h2>Verificar los datos <span class="tag tag-ea">Registros guardados frente al original de EA</span></h2>
         </div>
         <div id="integrity-body" class="integrity"></div>
         <details class="col-help small integrity-help">
-          <summary>¿Cómo funciona y qué garantiza?</summary>
-          <p class="muted">Cada partido se guarda dos veces: el <strong>JSON original que manda EA</strong>, tal cual, y las tablas que usa el dashboard. Este chequeo vuelve a leer cada dato del JSON de EA (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado…) y lo compara con lo guardado. Si alguien hubiera cambiado un número, aparece aquí. Lo puede correr cualquiera, cuando quiera, y también corre solo todos los días.</p>
-          <p class="muted"><strong>Qué garantiza y qué no:</strong> el JSON original solo lo escribe el colector automático; ni el dashboard ni quien aporta código al repositorio lo pueden modificar. El chequeo es un código aparte del que guarda los datos, así que un cambio en el colector no lo engaña. Lo único que no detectaría es que alguien con la clave de la base modificara a mano el JSON y las tablas a la vez. <a href="https://github.com/PinedaS/proclubs-stats/blob/main/supabase/migrations/20261201000030_integrity_check.sql">Ver el código del chequeo</a> · <a href="https://github.com/PinedaS/proclubs-stats/actions/workflows/integrity.yml">Ver los chequeos diarios</a></p>
-          <p class="muted"><strong>Audítalo tú mismo, sin depender de nadie:</strong> compara con la web de EA o corre el script de auditoría, que pide los partidos directo a EA y revisa que ningún partido viejo haya cambiado. <a href="https://github.com/PinedaS/proclubs-stats/blob/main/docs/auditoria.md">Cómo auditar los datos</a></p>
+          <summary>¿Qué comprueba esta verificación?</summary>
+          <p class="muted">Cada día comparamos los datos guardados de cada partido con su <strong>registro original de EA</strong> cuando está disponible. Puedes volver a comprobarlos aquí.</p>
+          <p class="muted"><strong>La verificación detecta diferencias</strong> entre el original de EA y el registro guardado. Consulta la tabla de abajo para identificar posibles partidos sin guardar. <a href="https://github.com/PinedaS/proclubs-stats/blob/main/supabase/migrations/20261201000030_integrity_check.sql">Ver el código de la verificación</a> · <a href="https://github.com/PinedaS/proclubs-stats/actions/workflows/integrity.yml">Ver las comprobaciones diarias</a></p>
+          <p class="muted"><strong>Comprobación independiente.</strong> Puedes comparar con la web de EA o seguir la <a href="https://github.com/PinedaS/proclubs-stats/blob/main/docs/auditoria.md">guía de verificación independiente</a>.</p>
         </details>
       </div>
       <div class="card table-card">
         <div class="card-head">
-          <h2>Verificación <span class="tag tag-ea">EA vs. capturado</span></h2>
-          <p class="muted small">Compara lo que EA sumó a cada miembro desde la <strong>primera foto</strong> de members/stats con lo que guardó el colector en ese período. <strong>⚠ faltan</strong> = posible partido perdido. Aún no se confirma qué tipos de partido cuenta EA, así que <strong>extra</strong> no es necesariamente un error. <a href="#" id="close-verification">Volver al ranking</a></p>
+          <h2>Posibles partidos sin guardar <span class="tag tag-ea">EA frente al registro</span></h2>
+          <p class="muted small">Compara los totales de EA con lo guardado desde el primer registro. <strong>⚠ Faltan</strong> indica un posible hueco. <strong>Más datos guardados</strong> puede deberse a qué partidos cuenta EA. <a href="#" id="close-verification">Volver al ranking</a></p>
         </div>
         <div class="table-wrap"><table id="recon-table" class="data"></table></div>
       </div>
       <div class="card table-card">
         <div class="card-head">
-          <h2>Miembros <span class="tag tag-ea">EA · histórico</span></h2>
-          <p class="muted small">Totales oficiales de EA desde que cada jugador está en el club (no solo lo capturado). No usan los filtros.</p>
+          <h2>Totales de jugadores según EA <span class="tag tag-ea">Histórico</span></h2>
+          <p class="muted small">EA suma estos totales desde que el jugador está en el club. Se muestran para todo ese periodo.</p>
         </div>
         <div class="table-wrap"><table id="members-table" class="data"></table></div>
       </div>
     </section>
 
     <section id="view-findings" class="view" hidden>
-      <div class="card"><div class="card-head"><h2>Hallazgos <span class="tag tag-exp">Experimental</span></h2><p class="muted small">Qué nos hace ganar, como equipo y por jugador. En vivo con los filtros de arriba; son relaciones, no causas.</p></div></div>
+      <div class="card"><div class="card-head"><h2>Hallazgos <span class="tag tag-exp">Experimental*</span></h2><p class="muted small">Qué nos hace ganar, como equipo y por jugador. En vivo con los filtros de arriba; son relaciones, no causas.</p></div></div>
       <div id="findings" class="find-grid"></div>
       <div class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Nuestros humanos frente a los rivales, dato por dato, por jugador y por 90 minutos.</p></div><div id="club-vs"></div></div>
       <div class="card"><div class="card-head"><h2>Por dónde nos hacen daño <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde nos tiran, en victorias y derrotas.</p></div><div id="club-hurt"></div></div>
@@ -379,7 +379,7 @@
     <section id="view-club" class="view" hidden>
       <div class="grid-2">
         <div class="card"><div class="card-head"><h2>Temporada actual</h2></div><div id="club-season-card"></div></div>
-        <div class="card chart-card"><div class="card-head"><h2>Nivel del club</h2><p class="muted small">skillRating según EA, una foto por día.</p></div><div id="club-chart" data-chart class="chart"></div></div>
+        <div class="card chart-card"><div class="card-head"><h2>Nivel del club</h2><p class="muted small">Puntos de nivel del club. Se guarda un registro diario de EA.</p></div><div id="club-chart" data-chart class="chart"></div></div>
       </div>
       <div class="grid-2">
         <div class="card chart-card"><div class="card-head"><h2>Resultados por semana</h2><p class="muted small">Victorias, empates y derrotas de cada semana (lunes a domingo), con los filtros actuales.</p></div><div id="club-results" data-chart class="chart"></div></div>
@@ -403,70 +403,70 @@
     </div>
     <div class="guide-body">
       <h3>Versión beta</h3>
-      <p>Las pestañas, gráficas y cálculos del dashboard todavía cambian: pueden aparecer, moverse o desaparecer. Los <strong>datos de EA no son beta</strong>: se guardan completos y tal cual, y no se pierden con estos cambios. Deja de ser beta cuando la detección de temporadas funcione en un cambio de temporada real, haya al menos 50 partidos capturados y pasen dos semanas sin cambios de estructura (pestañas o fórmula).</p>
+      <p>La versión beta sigue en ajustes. Pueden cambiar las vistas y los cálculos. Los <strong>datos de EA</strong> se conservan completos y tal como llegan. Deja de ser beta cuando la detección de temporadas funcione en un cambio de temporada real, haya al menos 50 partidos y pasen dos semanas sin cambios de pestañas ni de la fórmula.</p>
 
       <h3>Gráficas e instalación</h3>
-      <p>Cada gráfica tiene un botón para ocultarla o mostrarla, y en "Vista" puedes apagar todas a la vez; se recuerda en este navegador. El dashboard también se puede instalar como app: en Chrome, menú ⋮ → "Instalar app" (o "Agregar a la pantalla principal"). Siempre muestra la última versión y necesita conexión.</p>
+      <p>En «Opciones de vista» puedes ocultar todas las gráficas. Cada gráfica tiene su propio botón. La página recuerda tus ajustes en este navegador. En Chrome, usa el menú ⋮ para instalarla. Necesita conexión.</p>
 
-      <h3>Mejor jugador (experimental)</h3>
-      <p>Compara el rendimiento con un puntaje de 0 a 100. En la pestaña «Mejor jugador», abre «¿Cómo se calcula?» para ver los criterios, el mínimo de participación y la referencia por posición. El desglose de cada jugador muestra los pesos efectivos y la evidencia disponible.</p>
+      <h3>Mejor jugador*</h3>
+      <p>El puntaje va de 0 a 100 y sigue en revisión. Abre «¿Cómo se calcula?» para ver los criterios y el mínimo de participación. Abre un jugador para ver qué aporta cada criterio.</p>
 
       <h3>De dónde salen los datos</h3>
-      <p>De la web pública de Clubes de EA, que se consulta sola cada 15 minutos. Nadie carga nada a mano. EA solo guarda los <strong>últimos 10 partidos</strong> de cada tipo, por eso hay que capturarlos seguido. Cuentan liga, play-off y amistosos; arriba puedes filtrar por tipo, fechas y un mínimo de partidos.</p>
+      <p>La web de EA muestra hasta <strong>10 partidos recientes por tipo</strong>. Buscamos partidos nuevos cada 15 minutos. Puedes filtrar por tipo (liga, play-off o amistoso), fechas y mínimo de partidos.</p>
 
       <h3>Ranking</h3>
-      <p>Totales y promedios de cada jugador. Toca un encabezado para ordenar y un jugador para ver su detalle. Con los botones <strong>Datos</strong> eliges qué datos importantes ver: <strong>Totales</strong> (goles, entradas…), <strong>Proporciones</strong> (por 90 minutos y porcentajes, que no favorecen a quien jugó más), <strong>Oficiales</strong> (los que publica EA) y <strong>Experimentales</strong> (marcados con <strong>*</strong>, ver abajo). Con <strong>+ Añadir dato</strong> sumas a la tabla otros datos menos importantes; se quitan con la <strong>×</strong> de su columna. Todo se recuerda en este navegador.</p>
-      <p><strong>Gráficas del ranking:</strong> "Dos datos a la vez" cruza los dos datos que elijas (las líneas punteadas son la mediana del equipo); el "Mapa de calor" colorea cada dato según el puesto en el equipo (más intenso = mejor); Cada jugador tiene siempre el mismo color, con su nombre al lado.</p>
+      <p>Toca un encabezado para ordenar y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, proporciones y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> y <strong>×</strong> para ajustar las columnas.</p>
+      <p><strong>Gráficas del ranking.</strong> En «Dos datos a la vez» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (las de menos del 10 % se ven al pasar el cursor).</p>
 
       <h3>Índice 100 (Por posición)</h3>
-      <p>Compara a cada uno con el <strong>promedio del club en su misma posición</strong> o arquetipo. <strong>100 = promedio</strong>; 120 = 20 % mejor; 80 = 20 % peor. Así un defensa no queda abajo por marcar pocos goles. Si alguien jugó varias posiciones, cuenta cada una según los minutos. Con el selector <em>Datos por posición</em> ves los números sin comparar.</p>
+      <p>En «Por posición», <strong>100 es el promedio del club</strong> para la posición o el arquetipo. Cada posición cuenta según los minutos jugados. En «Datos por posición» ves los valores originales.</p>
 
       <h3>Arquetipos</h3>
-      <p>Los nombres de los arquetipos (Mago, Rematador, Jefe…) son los oficiales de EA en español. Pero EA solo dice el <strong>número</strong> del arquetipo de cada partido, y qué número es cada arquetipo lo descubrió la comunidad de jugadores. Solo dos llevan <strong>?</strong> (Reciclador y Creador): se dedujeron por estadísticas y podrían estar cruzados. Al pasar el cursor se ve el nombre en inglés.</p>
+      <p>Usamos los <strong>nombres oficiales de EA</strong>. La comunidad identificó qué arquetipo corresponde a cada registro. <strong>?</strong> indica que la correspondencia está sin confirmar. Pasa el cursor para ver el nombre en inglés.</p>
 
       <h3>Cara a cara</h3>
-      <p>Elige dos jugadores (azul y naranja) y ves, dato por dato, quién es mejor: su barra sale en color fuerte y la del otro, atenuada. Arriba, un marcador muestra cuántos datos gana cada uno. Primero va el rendimiento por partido o por 90 minutos (no los totales, para no favorecer a quien jugó más); después, los índices relativos a su posición, que son justos aunque jueguen en posiciones distintas. Solo es empate si los dos valores son iguales tal como se muestran. Los datos experimentales (*) van junto a los demás de su tema, con fondo teñido. En el jugador B puedes elegir <strong>Promedio del equipo</strong>: junta los números de todos los jugadores que cumplen el mínimo de partidos. El enlace de la página sirve para compartir esa comparación.</p>
+      <p>Elige dos jugadores o usa <strong>Promedio del equipo</strong> como segundo. La barra más intensa señala el mejor resultado de cada dato. Los empates se basan en los valores que ves. Comparte el enlace para conservar la selección.</p>
 
       <h3>Posición recomendada (detalle del jugador)</h3>
-      <p><strong>Índice:</strong> su calificación en cada posición que jugó frente al promedio del club ahí (solo con 3 o más partidos). <strong>Perfil:</strong> cuánto de su forma de jugar (goles, asistencias, tiros, pases, entradas…) se parece a cada posición, comparado con los demás jugadores; suma 100 %. Es una pista, no una orden.</p>
+      <p>El <strong>índice</strong> compara su calificación con la de otros en esa posición. El <strong>perfil</strong> muestra a qué posiciones se parecen sus estadísticas. Consulta los requisitos en el detalle.</p>
 
       <h3>Comparar</h3>
-      <p>El mismo jugador en distintas situaciones: rival fuerte o débil, liga o amistoso, cuántos estábamos en cancha, en qué división y cuántos humanos tenía el rival. En <strong>Dato</strong> eliges qué comparar: calificación, G+A, % de victorias o MVP, o datos de ataque, pase y defensa (en pérdidas, menos es mejor). Fíjate en los <strong>PJ</strong> de cada celda: 2 partidos no se comparan con 30.</p>
+      <p>Elige una situación y un <strong>dato</strong> para comparar. Mira cuántos partidos hay detrás de cada cifra. En un grupo pequeño, un solo partido puede cambiar mucho el resultado.</p>
 
       <h3>Compañeros</h3>
-      <p>Arriba, cómo le va al equipo <strong>con y sin</strong> cada jugador (% de victorias y goles). Abajo eliges un jugador: a un lado, los partidos <strong>con él</strong>, junto a cada compañero; al otro, los partidos <strong>sin él</strong>, y cuánto cambia la calificación de cada compañero con y sin él. Muestra que las cosas van juntas, no que uno cause el rendimiento del otro: también influyen el rival, la posición y la suerte.</p>
+      <p>Arriba puedes comparar los resultados del equipo <strong>con y sin</strong> cada jugador. Abajo, elige a un jugador para ver cómo rinde cada compañero cuando juega con él y cuando falta. También pueden influir el rival y la posición.</p>
 
       <h3>Juego y temporadas</h3>
-      <p>Cada juego (FC 27, FC 28) tiene varias temporadas de liga, que terminan con una semana de Play-offs. Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22 de octubre al 3 de diciembre), porque EA no da el número en sus datos. Una nueva se detecta sola cuando EA reinicia los partidos y puntos de la temporada. En "Fechas" puedes ver una temporada sola o todas las del juego, y con "Últimos", solo los últimos 5, 10, 20 o 30 partidos (también dentro de una temporada). Se aplica a todas las pestañas. La ficha "Temporada" de la cabecera siempre muestra la temporada en curso.</p>
+      <p>Cada juego tiene varias temporadas. En «Fechas» puedes elegir una temporada o limitar la vista a los últimos partidos. La cabecera identifica la temporada en curso cuando está disponible.</p>
 
       <h3>Datos parciales</h3>
-      <p>Algunos datos se empezaron a guardar después que otros. Cuando un dato falta en parte de los partidos, lleva la etiqueta <strong>Parcial</strong>; si falta en más de la mitad, no se muestra (queda guardado para usarlo cuando haya suficiente).</p>
+      <p>En las tablas de partidos, <strong>Parcial</strong> indica que el dato existe solo en algunos partidos. La ayuda indica la cobertura. Si el dato está disponible en menos de la mitad, se oculta la columna.</p>
 
       <h3>* Experimentales</h3>
-      <p>Regates, intercepciones, posesión y otros salen de contadores que EA no documenta. Son aproximaciones: frente a datos oficiales coinciden entre el 65 % y el 98 %.</p>
+      <p>Los datos con * son aproximaciones a partir de contadores que EA no explica. «Sin confirmar» indica que su interpretación sigue pendiente.</p>
 
-      <h3>Partidos incompletos</h3>
-      <p>Los datos se muestran tal cual los da EA. Un partido que se cortó o que un equipo abandonó lleva la etiqueta <strong>Abandonado</strong>; su marcador es el que asigna EA (por ejemplo, 0-3). Si prefieres no contarlos, actívalo en "Vista".</p>
+      <h3>Partidos abandonados</h3>
+      <p><strong>Abandonado</strong> indica que EA registró una victoria por abandono o que nadie del club jugó al menos el 90 % del tiempo. Se muestra el marcador de EA. Puedes omitir estos partidos en «Opciones de vista» con «Excluir partidos abandonados».</p>
 
       <h3>Banca y salidas</h3>
-      <p>Los números no cambian: son los de EA. Solo se marca quién <strong>↑ entró</strong> desde la banca y en qué minuto, y quién <strong>↓ salió</strong> antes de tiempo. Se deduce de los tiempos que da EA (minutos jugados y minuto en que terminó su participación).</p>
+      <p><strong>↑</strong> marca una entrada desde la banca y <strong>↓</strong> una salida antes del final. Las marcas y los minutos se deducen de los tiempos que da EA.</p>
 
       <h3>Goles de la IA</h3>
-      <p>EA solo da los datos de los jugadores humanos, pero el marcador incluye los goles de los jugadores que maneja la IA. En Partidos se muestran como "IA", y en Club está el total de goles de jugadores y de la IA.</p>
+      <p>Estimamos los goles de la IA restando los goles humanos al marcador. Los ves en Partidos y en Club. Se omite la estimación en partidos marcados como abandonados.</p>
 
-      <h3>Datos guardados que no se muestran</h3>
-      <p>Se guarda <strong>todo</strong> lo que entrega EA, aunque no todo aparezca aquí. Así se puede usar después sin haberlo perdido (EA solo deja ver los últimos 10 partidos). Guardado, pero sin mostrar:</p>
+      <h3>Qué datos se guardan</h3>
+      <p>Se conserva <strong>todo</strong> lo que entrega EA, incluidos datos que todavía no se muestran.</p>
       <ul>
-        <li><strong>Más contadores del juego</strong> (unos 120 tipos por jugador y partido). Los más útiles ya se pueden sumar a la tabla con "+ Añadir dato" (pases por distancia, tiros por zona, barridas, tipos de atajada…). Quedan guardados, sin mostrar, los avisos del juego ("usa el balón", "elige tu pase"…), los tipos de gol sin nombre conocido y unos 28 códigos que nadie ha descifrado.</li>
-        <li><strong>Datos de los rivales</strong>: sus jugadores en cada partido, su nivel y su ficha del club y de la temporada. La <strong>división del rival</strong> se empezó a guardar el 16/11/2026 y aparecerá en Partidos cuando esté en la mayoría de los partidos.</li>
-        <li><strong>Carrera de cada miembro</strong> según EA (todos sus partidos en el club), <strong>logros de play-off</strong> y la <strong>ficha del club</strong> (uniformes y escudo), una foto por día.</li>
-        <li>Tiempos internos de cada jugador (por ejemplo, segundos inactivo), que podrían servir para detectar a quien se queda quieto.</li>
+        <li><strong>Más contadores del juego.</strong> En «+ Añadir dato» hay pases por distancia, tiros por zona y avisos del juego marcados como estimaciones*. Otros contadores siguen sin identificar.</li>
+        <li><strong>Datos de los rivales.</strong> En Partidos puedes ver el rival, su nivel y su división cuando hay datos suficientes. <strong>«Rivales repetidos»</strong> muestra su último registro.</li>
+        <li><strong>Datos históricos.</strong> En Verificación están los totales de jugadores según EA y en Club está la <strong>ficha de la temporada</strong>. También se guardan <strong>logros de play-off</strong>.</li>
+        <li>Se guardan otros tiempos de juego que aún no aparecen en las pestañas.</li>
       </ul>
-      <p>EA <strong>no</strong> da: goles de penal, porcentaje de regates exitosos (solo los completados), distancia recorrida, posesión en % ni quién le pasa a quién.</p>
+      <p>EA <strong>no publica</strong> quién le pasa a quién, la distancia recorrida, el porcentaje de posesión ni el porcentaje de regates exitosos. Las estimaciones de penales llevan * y siguen sin confirmar.</p>
 
-      <h3>¿Y el mejor jugador?</h3>
-      <p>Hay una fórmula experimental en la pestaña "Mejor jugador" (ver arriba). Puede ajustarse cuando haya más partidos.</p>
+      <h3>Verificar los datos</h3>
+      <p>Abre «Verificar los datos» en el pie para comparar el registro guardado con el original de EA.</p>
     </div>
   </dialog>
 
@@ -487,16 +487,16 @@
       <img id="share-preview" alt="">
       <p id="share-status" role="status"></p>
       <div class="share-image-actions">
-        <a id="share-download" class="close" download>Descargar PNG</a>
+        <a id="share-download" class="close" download>Descargar imagen</a>
         <button type="button" id="share-send" class="close">Compartir imagen</button>
       </div>
     </div>
   </dialog>
 
   <footer class="foot">
-    <p>Datos de la API pública de EA, capturados automáticamente cada 15 min y comparados todos los días con el original de EA: <a href="#verificacion">verificar los datos</a> · <a href="https://github.com/PinedaS/proclubs-stats">código</a></p>
-    <p>* <strong>Experimental:</strong> regates, intercepciones, posesión, duelos, faltas, pases filtrados, posicionamiento, decisiones y similares salen de contadores que EA no documenta,
-    interpretados según la <a href="https://github.com/Interactive-63/eafc-pro-clubs-api-research">investigación de la comunidad</a>. Son aproximaciones: frente a datos oficiales coinciden entre el 65 % y el 98 %.</p>
+    <p>Datos de EA. Se buscan partidos nuevos cada 15 minutos. <a href="#verificacion">Verificar los datos</a> abre la comparación diaria · <a href="https://github.com/PinedaS/proclubs-stats">Código del proyecto</a></p>
+    <p>* <strong>Experimentales.</strong> Incluyen estimaciones de regates, recuperaciones, pérdidas y otros datos que EA no documenta, interpretados con la
+    <a href="https://github.com/Interactive-63/eafc-pro-clubs-api-research">investigación de la comunidad</a>.</p>
   </footer>
 </body>
 </html>
