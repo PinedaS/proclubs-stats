@@ -1266,6 +1266,8 @@ body.first-load main .view { display: none; }
 .eval-list { display: grid; gap: 10px; padding: 0 18px 12px; }
 .eval-item { background: var(--surface-2); border: 1px solid var(--grid); border-left: 4px solid var(--good); border-radius: 12px; padding: 10px 14px; }
 .eval-item.eval-alert { border-left-color: var(--warning); }
+.eval-item.eval-followup { border-left-color: var(--grid); }
+.eval-pending li + li { margin-top: 6px; }
 .eval-warn { margin: 6px 0; color: var(--warning); font-weight: 600; }
 .eval-ok { margin: 6px 0; }
 .eval-ev { margin: 0; padding-left: 18px; display: grid; gap: 3px; }

@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.77.3',
+    date: '2026-12-07',
+    title: 'Qué estamos revisando en Mejor jugador',
+    changes: [
+      'Valores en evaluación compara las dos escalas con los partidos que hayas filtrado y muestra los temas pendientes de revisión.',
+      'Los pesos que aparecen en el panel se toman directamente de la fórmula vigente.',
+    ],
+  },
+  {
     version: '0.77.0',
     date: '2026-12-07',
     title: 'Escala A para Mejor jugador',

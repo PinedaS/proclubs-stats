@@ -8,6 +8,8 @@ import { loadRefreshData, withMatchCutoff } from './refresh-data.js?v=__V__';
 import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
+import { REVIEW_TOPICS } from './review-topics.js?v=__V__';
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
@@ -39,6 +41,11 @@ import {
   BEST_PEER_SHARE,
   BEST_NOTE_PER_SD,
   BEST_MIN_SPREAD,
+  BEST_REFERENCE_SPREAD,
+  BEST_SCALE_A_SPREAD,
+  compareBestScales,
+  scaleReviewMatches,
+  RIVAL_ELASTICITY,
   BEST_IMPACT_MIN_WITHOUT,
   LEVEL_FACTOR_ON,
   BEST_CRITERIA,
@@ -8372,6 +8379,10 @@ function evalPerSd(f, y = (t) => POINTS_OF[t.outcome] ?? 0) {
   return { ...fit, b: fit.b * sd, se: fit.se * sd };
 }
 const p90of = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+const evalWeight = (key) => BEST_CRITERIA.find((criterion) => criterion.key === key)?.weight;
+const evalTotal = (parts) => parts.reduce((total, { w }) => total + w, 0);
+const evalSubWeights = (parts) => `${parts.map(({ label, w }) => `${label} ${w}`).join(' · ')} (de ${evalTotal(parts)})`;
+
 function evalItems() {
   const items = [];
   const ev = (label, fit, unit) => ({ label, fit, unit });
@@ -8391,13 +8402,14 @@ function evalItems() {
     dEffBox = evalFit(mrow(tackPct, (g) => g.box)),
     dVolPts = evalFit(mrow(defVol, (g) => g.pts)),
     dVolGa = evalFit(mrow(defVol, (g) => g.ga));
+  const defenseTotal = evalTotal(SUB.defense);
+  const tackleWeight = SUB.defense.find(({ label }) => label === '% de entradas')?.w ?? 0;
   let alert = null;
   if ((dVolPts?.clear && dVolPts.b > 0) || (dVolGa?.clear && dVolGa.b < 0)) alert = 'La cantidad de acciones defensivas ya se relaciona con los resultados: revisar si vuelve a pesar más.';
-  else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar subir la eficacia a 60.';
+  else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar si la eficacia debe pesar más.';
   items.push({
-    title: 'Defensa: eficacia o cantidad',
-    current: '% de entradas ganadas 45 · cantidad 45 (de 90)',
-    since: '0.68.0',
+    id: 'defense',
+    current: `% de entradas ganadas ${tackleWeight} · cantidad ${defenseTotal - tackleWeight} (de ${defenseTotal})`,
     alert,
     evidence: [
       ev('+10 puntos de % de entradas ganadas → puntos', dEffPts, 'pts'),
@@ -8408,21 +8420,23 @@ function evalItems() {
   });
 
   // 2. Ataque: terminar o conducir (efecto de una desviación típica en los puntos).
-  /** @type {Array<[string, (t: any) => number | null, number]>} */
+  /** @type {Array<[string, (t: any) => number | null]>} */
   const A = [
-    ['Tiros por 90', p90of('shots'), 15],
-    ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null), 15],
-    ['Regates* por 90', p90of('dribbles_exp'), 5],
-    ['Rival superado* por 90', p90of('beats_exp'), 5],
-    ['Conducciones* por 90', p90of('carries_exp'), 5],
-    ['Faltas recibidas* por 90', p90of('fouls_won_exp'), 5],
+    ['Tiros por 90', p90of('shots')],
+    ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null)],
+    ['Regates por 90*', p90of('dribbles_exp')],
+    ['Rival superado por 90*', p90of('beats_exp')],
+    ['Conducciones por 90*', p90of('carries_exp')],
+    ['Faltas recibidas por 90*', p90of('fouls_won_exp')],
   ];
-  const aFits = A.map(([l, f, w]) => ({ l, w, fit: evalPerSd(f) }));
+  const aFits = A.flatMap(([l, f]) => {
+    const part = SUB.attack.find(({ label }) => label === l);
+    return part ? [{ l, w: part.w, fit: evalPerSd(f) }] : [];
+  });
   const rising = aFits.filter((x) => x.w <= 5 && x.fit?.clear && x.fit.b > 0).map((x) => x.l);
   items.push({
-    title: 'Ataque: terminar o conducir',
-    current: 'tiros 15 · conversión 15 · regates 5 · rival superado 5 · conducciones 5 · faltas recibidas 5 (de 100)',
-    since: '0.69.0',
+    id: 'attack',
+    current: evalSubWeights(SUB.attack),
     alert: rising.length ? `${rising.join(', ')} se relaciona con sumar puntos en ambos tramos: evaluar su peso.` : null,
     evidence: aFits.map((x) => ev(`${x.l} (+1 desviación típica) → puntos`, x.fit, 'pts')),
   });
@@ -8434,19 +8448,18 @@ function evalItems() {
     return t[ok[0]] == null || a + b === 0 ? null : (100 * a) / (a + b);
   };
   const P = [
-    ['Filtrados* por 90', p90of('through_passes_exp'), 15],
-    ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp']), 10],
-    ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp']), 5],
-    ['Pases por 90', p90of('passes_made'), 15],
-    ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp']), 5],
-    ['Primer toque* por 90', p90of('first_time_passes_exp'), 5],
+    ['Filtrados* por 90', p90of('through_passes_exp')],
+    ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
+    ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
+    ['Pases por 90', p90of('passes_made')],
+    ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
+    ['Primer toque* por 90', p90of('first_time_passes_exp')],
   ];
-  const pFits = P.map(([l, f, w]) => ({ l, w, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
+  const pFits = P.map(([l, f]) => ({ l, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
   const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);
   items.push({
-    title: 'Pase: avanzar o acumular',
-    current: 'precisión 25 · pases/90 15 · filtrados 15 · pase adelante 10 · decisiones 5 · pase largo 5 · primer toque 5 · a fuera de juego 5 (de 85)',
-    since: '0.71.2',
+    id: 'passing',
+    current: evalSubWeights(SUB.passing),
     alert: pRise.length ? `${pRise.join(', ')} ya se relaciona claramente con sumar puntos: evaluar subir su peso.` : null,
     evidence: pFits.flatMap((x) => [ev(`${x.l} (+1 desviación típica) → puntos`, x.pts, 'pts'), ev(`${x.l} (+1 desviación típica) → goles a favor`, x.gf, 'goles')]),
   });
@@ -8463,9 +8476,8 @@ function evalItems() {
     ['sk'],
   );
   items.push({
-    title: 'Jugadores en cancha',
+    id: 'humans',
     current: 'la calificación y los datos por 90 se ajustan por los humanos de cada partido',
-    since: '0.21',
     alert: hPts.clear ? 'El número de humanos se relaciona con el resultado en ambos tramos: revisar la corrección.' : null,
     evidence: [ev('+1 humano propio → calificación de cada jugador', hRating, 'de calificación'), ev('+1 humano propio → puntos del equipo', hPts, 'pts')],
   });
@@ -8483,9 +8495,8 @@ function evalItems() {
   const uGa = evalFit(pl(oop, (t) => Number(t.goals_against))),
     uPts = evalFit(pl(oop, (t) => POINTS_OF[t.outcome] ?? 0));
   items.push({
-    title: 'Ubicación: salir de posición',
-    current: 'peso 5, frente a los demás de la posición',
-    since: '0.66.0',
+    id: 'position',
+    current: `peso ${evalWeight('positioning')}, frente a los demás de la posición`,
     alert: (uGa?.clear && uGa.b > 0) || (uPts?.clear && uPts.b < 0) ? 'Salir de posición ya se relaciona claramente con peores resultados: evaluar subir su peso.' : null,
     evidence: [ev('+10 puntos de % fuera de posición → goles recibidos', uGa, 'goles'), ev('+10 puntos de % fuera de posición → puntos', uPts, 'pts')],
   });
@@ -8495,9 +8506,8 @@ function evalItems() {
   const cPts = evalFit(mrow(cards, (g) => g.pts)),
     cGa = evalFit(mrow(cards, (g) => g.ga));
   items.push({
-    title: 'Tarjetas y faltas',
-    current: 'Juego limpio, peso 5',
-    since: '0.18',
+    id: 'cards',
+    current: `Juego limpio, peso ${evalWeight('fairplay')}`,
     alert: (cPts?.clear && cPts.b < 0) || (cGa?.clear && cGa.b > 0) ? 'Las tarjetas ya se relacionan claramente con peores resultados: evaluar que cada tarjeta reste.' : null,
     evidence: [ev('+1 tarjeta del equipo (roja = 3) → puntos', cPts, 'pts'), ev('+1 tarjeta del equipo (roja = 3) → goles recibidos', cGa, 'goles')],
   });
@@ -8518,19 +8528,90 @@ function evalItems() {
     ['sk', 'own', 'wk'],
   );
   items.push({
-    title: 'Media del Pro (factor de nivel)',
+    id: 'level',
     current: LEVEL_FACTOR_ON ? 'encendido' : 'apagado',
-    since: '0.52',
     alert: !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media más alta ya se relaciona claramente con mejor calificación: evaluar encender el factor.' : null,
     evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
   });
   return items;
 }
 
+// Se calcula al abrir la ficha para no retrasar el ranking.
+function renderScaleEvaluation(topic, timeline) {
+  const list = el('ul', { class: 'eval-ev small' });
+  const details = el(
+    'details',
+    { class: 'eval-item eval-followup' },
+    el(
+      'summary',
+      { class: 'eval-head' },
+      el('strong', {}, topic.title),
+      ' ',
+      el('span', { class: 'eval-ok muted small' }, 'Seguimiento en vivo'),
+      el('div', { class: 'muted small' }, `Hoy: dispersión mínima ${BEST_MIN_SPREAD} · comparación entre ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD}`),
+    ),
+    list,
+  );
+  details.addEventListener('toggle', () => {
+    if (!details.open || list.childElementCount) return;
+    const matches = scaleReviewMatches(timeline);
+    const { scale5, scaleA } = compareBestScales(matches);
+    const missing = 'muestra insuficiente';
+    const line = (label, metric) => el('li', {}, `${label}: `, el('strong', {}, `${BEST_REFERENCE_SPREAD}: ${metric(scale5)} · A (${BEST_SCALE_A_SPREAD}): ${metric(scaleA)}`));
+    const sameOrder = ({ reliability }) => {
+      if (reliability.correlation.n < 2 || reliability.sameOrder == null) return missing;
+      return reliability.sameOrder ? 'sí' : 'no';
+    };
+    const agreement = ({ reliability }) => (reliability.correlation.r == null ? missing : `${fmtNum(reliability.correlation.r, 2)} (${reliability.correlation.n} jugadores)`);
+    const movement = ({ stability }) => (stability.movement.mean == null ? missing : `${fmtNum(stability.movement.mean, 2)} puntos (${stability.movement.n} comparaciones)`);
+    const changes = ({ stability }) => (stability.compared ? `${stability.changes} de ${stability.compared}` : missing);
+    const lastRanking = ({ stability }) =>
+      stability.days
+        .at(-1)
+        ?.ranking.map(({ name, total }) => `${name} (${fmtNum(total, 1)})`)
+        .join(' · ') || missing;
+    list.replaceChildren(
+      el('li', {}, `Mismos partidos para ambas escalas (${matches.length} con los filtros actuales).`),
+      line('Coincidencia de puntajes entre partidos impares y pares (de −1 a 1)', agreement),
+      line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),
+      line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
+      line('Cambios de líder entre días con un único líder', changes),
+      line('Orden y puntajes al último día', lastRanking),
+    );
+  });
+  return details;
+}
+
+function renderPendingEvaluations(topics) {
+  const current = {
+    rivals: `ajuste por nivel del rival con exponente ${fmtNum(RIVAL_ELASTICITY, 1)}`,
+    mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
+    impact: `peso base ${evalWeight('impact')}`,
+    overlap: `G+A en Ataque: ${SUB.attack.find(({ label }) => label === 'G+A por 90')?.w ?? 0} de ${evalTotal(SUB.attack)}`,
+    ballcare: evalSubWeights(SUB.ballcare),
+  };
+  return el(
+    'details',
+    { class: 'small muted eval-how eval-pending' },
+    el('summary', {}, `Otros temas en revisión periódica (${topics.length})`),
+    el(
+      'ul',
+      { class: 'eval-ev' },
+      topics.map(({ id, title, question }) => el('li', {}, el('strong', {}, title), el('div', {}, question), current[id] ? el('div', {}, `Hoy: ${current[id]}`) : null)),
+    ),
+  );
+}
+
 function renderBestEval() {
   const box = $('#best-eval');
   if (!box) return;
-  const items = evalItems();
+  const evalById = new Map(evalItems().map((item) => [item.id, item]));
+  const items = REVIEW_TOPICS.flatMap((topic) => {
+    const item = evalById.get(topic.id);
+    return item ? [{ ...topic, ...item }] : [];
+  });
+  const scaleTopic = REVIEW_TOPICS.find(({ id }) => id === 'scale');
+  const pending = REVIEW_TOPICS.filter(({ id }) => id !== 'scale' && !evalById.has(id));
   const alerts = items.filter((i) => i.alert).length;
   const fitText = ({ fit, unit }) => {
     const sample = `${fit.matches} PJ · ${fit.players} jugadores`;
@@ -8546,11 +8627,12 @@ function renderBestEval() {
         'div',
         { class: 'card-head' },
         el('h2', {}, 'Valores en evaluación'),
-        el('p', { class: 'muted small' }, 'Lo que se revisa en cada revisión periódica, con su sustento en vivo. Si los datos ya piden un cambio, aparece una alerta. Nada cambia sin aprobación.'),
+        el('p', { class: 'muted small' }, 'Las mediciones en vivo usan los filtros del club. Una alerta indica que hay evidencia para revisar un valor.'),
       ),
       el(
         'div',
         { class: 'eval-list' },
+        scaleTopic ? renderScaleEvaluation(scaleTopic, state.timeline ?? []) : null,
         items.map((i) =>
           el(
             'details',
@@ -8582,6 +8664,7 @@ function renderBestEval() {
           ),
         ),
       ),
+      pending.length ? renderPendingEvaluations(pending) : null,
       el(
         'details',
         { class: 'small muted eval-how' },
