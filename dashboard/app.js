@@ -38,6 +38,7 @@ import {
   matchRoster,
   POINTS_OF,
   BEST_SHRINK_K,
+  BEST_MIN_SHARE,
   BEST_PEER_SHARE,
   BEST_NOTE_PER_SD,
   BEST_MIN_SPREAD,
@@ -6689,6 +6690,9 @@ function teamPlaceSection(personId) {
   );
 }
 
+const bestScaleName = BEST_MIN_SPREAD === BEST_SCALE_A_SPREAD ? 'Escala A' : 'Escala vigente';
+const bestNoteFormula = `50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}).`;
+
 // Encabezados de la tabla de criterios del mejor jugador, con la explicación
 // que se ve al pasar el cursor (title).
 const BEST_COLS = [
@@ -6701,10 +6705,7 @@ const BEST_COLS = [
     'Con corrección',
     `El índice acercado a 100 según cuántos partidos jugó, para que pocos partidos no den un número extremo por suerte: 100 + (índice − 100) × PJ / (PJ + ${BEST_SHRINK_K}), donde un amistoso cuenta como medio partido. En Impacto, PJ es el menor entre partidos con él y sin él. Con muchos partidos casi no cambia.`,
   ],
-  [
-    'Nota',
-    `El índice corregido pasado a una nota de 0 a 100: 50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}). Así cada criterio mueve el puntaje según su peso y no según lo disperso que sea. 50 = promedio; se recorta a 0 y 100.`,
-  ],
+  ['Nota', `El índice corregido se convierte en una nota: ${bestNoteFormula} Un índice de 100 da una nota de 50. La nota se limita a 0–100.`],
   ['Peso efectivo', 'Porcentaje del puntaje para este jugador después de repartir ataque y defensa según el arquetipo y redistribuir los criterios sin dato.'],
   ['Aporta', 'Puntos que suma este criterio. Se obtienen al multiplicar la nota por el peso efectivo. La suma de esta columna es el puntaje.'],
 ];
@@ -6826,7 +6827,9 @@ async function renderBest(requestId) {
   $('#best-archetype-share').textContent = pct(30);
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
-  $('#best-min').textContent = clubMatches ? `${min} ${min === 1 ? 'partido' : 'partidos'} (30 % de los ${clubMatches} del club con los filtros actuales)` : 'Sin partidos en este rango';
+  $('#best-min').textContent = clubMatches
+    ? `${min} ${min === 1 ? 'partido' : 'partidos'} (${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales)`
+    : 'Sin partidos en este rango';
   if (!rows.length) {
     box.replaceChildren(
       el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, clubMatches ? `Nadie alcanza el mínimo de participación con estos filtros (${min} PJ).` : 'Sin partidos en este rango.'),
@@ -7813,6 +7816,9 @@ function setupShareButtons() {
 }
 
 async function init() {
+  $('#best-note-rule').textContent =
+    `${bestScaleName} (mínimo ${BEST_MIN_SPREAD}). Un índice de 100 da una nota de 50. Cuando los jugadores rinden parecido en un criterio, el mínimo hace que esas diferencias muevan menos la nota.`;
+  $('#best-level-rule').textContent = LEVEL_FACTOR_ON ? 'La fórmula ajusta el rendimiento según la media del Pro.' : 'El ajuste está desactivado y se sigue evaluando con partidos nuevos.';
   watchPlayerColumns();
   setupChartToggles();
   setupShareButtons();
@@ -8775,13 +8781,13 @@ function renderScaleEvaluation(topic, timeline, open) {
       'summary',
       { class: 'eval-head' },
       el('strong', {}, topic.title),
-      el('div', { class: 'muted small' }, `Hoy: dispersión mínima ${BEST_MIN_SPREAD} · comparación entre ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD}`),
+      el('div', { class: 'muted small' }, `Hoy: ${bestScaleName} (mínimo ${BEST_MIN_SPREAD}) · comparación entre ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD}`),
     ),
     list,
     el(
       'p',
       { class: 'muted small eval-ev' },
-      'Los cambios de puesto al filtrar dan pistas. Con partidos nuevos, la revisión periódica comprueba si la escala A reduce los vaivenes del puntaje y mantiene un orden consistente.',
+      'Los puestos en esta ficha se ordenan por puntaje. El título usa además la regla de empate técnico del ranking. Con partidos nuevos, la revisión comprueba si la escala A reduce los vaivenes del puntaje y mantiene un orden consistente.',
     ),
   );
   details.addEventListener('toggle', () => {
@@ -8822,7 +8828,7 @@ function renderScaleEvaluation(topic, timeline, open) {
         {},
         `Para comparar mitades se requieren ${SCALE_MIN_HALF_MATCHES} partidos en cada una y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Para ver cambios diarios se requieren al menos ${SCALE_MIN_DAYS} días con partidos y dos comparaciones entre días.`,
       ),
-      line('Coincidencia de puntajes entre partidos impares y pares (de −1 a 1)', agreement),
+      line('Acuerdo entre los puntajes de las dos mitades (de −1 a 1)', agreement),
       line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),
       line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
       line('Cambios de líder entre días con un único líder', changes),
@@ -8880,7 +8886,7 @@ function renderBestEval() {
         el('h2', {}, 'Valores en evaluación'),
         el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
         el('h3', {}, 'Mediciones en vivo'),
-        el('p', { class: 'muted small' }, 'Usan los filtros del club. Una alerta indica que hay evidencia para revisar un valor.'),
+        el('p', { class: 'muted small' }, 'Se recalculan con los partidos que coinciden con tus filtros. Una alerta señala un tema que vale la pena revisar.'),
       ),
       el(
         'div',
@@ -8921,11 +8927,16 @@ function renderBestEval() {
       el(
         'details',
         { class: 'small muted eval-how' },
-        el('summary', {}, '¿Cómo se calcula?'),
+        el('summary', {}, '¿Cómo se leen las mediciones?'),
         el(
           'p',
           {},
-          'Comparamos actuaciones del mismo jugador o resultados del equipo, con controles por nivel del rival y cantidad de humanos según el dato. Agrupamos el error por partido. Para sugerir un cambio pedimos una señal fuerte en el conjunto y en la misma dirección en dos mitades cronológicas de al menos 10 partidos cada una. Las asociaciones son exploratorias. * = experimental.',
+          'En Escala de las notas se alternan partidos por fecha para armar dos mitades comparables. Un acuerdo cercano a 1 indica que quienes puntúan más alto en una mitad suelen puntuar más alto en la otra. Una variación diaria menor indica que el puntaje se mueve menos.',
+        ),
+        el(
+          'p',
+          {},
+          `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta el nivel del rival y cuántos humanos jugaron. Una alerta pide una señal fuerte que se repita en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
         ),
       ),
     ),
