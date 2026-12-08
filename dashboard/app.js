@@ -9,7 +9,7 @@ import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
-import { REVIEW_TOPICS } from './review-topics.js?v=__V__';
+import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from './review-topics.js?v=__V__';
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
@@ -45,6 +45,10 @@ import {
   BEST_SCALE_A_SPREAD,
   compareBestScales,
   scaleReviewMatches,
+  scaleEvidence,
+  SCALE_MIN_HALF_MATCHES,
+  SCALE_MIN_SHARED_PLAYERS,
+  SCALE_MIN_DAYS,
   RIVAL_ELASTICITY,
   BEST_IMPACT_MIN_WITHOUT,
   LEVEL_FACTOR_ON,
@@ -8683,34 +8687,50 @@ function evalItems() {
 }
 
 // Se calcula al abrir la ficha para no retrasar el ranking.
-function renderScaleEvaluation(topic, timeline) {
+function renderScaleEvaluation(topic, timeline, open) {
   const list = el('ul', { class: 'eval-ev small' });
   const details = el(
     'details',
-    { class: 'eval-item eval-followup' },
+    { class: 'eval-item eval-followup', open: open || null },
     el(
       'summary',
       { class: 'eval-head' },
       el('strong', {}, topic.title),
-      ' ',
-      el('span', { class: 'eval-ok muted small' }, 'Seguimiento en vivo'),
       el('div', { class: 'muted small' }, `Hoy: dispersión mínima ${BEST_MIN_SPREAD} · comparación entre ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD}`),
     ),
     list,
+    el(
+      'p',
+      { class: 'muted small eval-ev' },
+      'Los cambios de puesto al filtrar dan pistas. Con partidos nuevos, la revisión periódica comprueba si la escala A reduce los vaivenes del puntaje y mantiene un orden consistente.',
+    ),
   );
   details.addEventListener('toggle', () => {
     if (!details.open || list.childElementCount) return;
     const matches = scaleReviewMatches(timeline);
     const { scale5, scaleA } = compareBestScales(matches);
-    const missing = 'muestra insuficiente';
+    const missing = 'Muestra insuficiente';
+    const evidence = new Map([scale5, scaleA].map((result) => [result, scaleEvidence(result)]));
     const line = (label, metric) => el('li', {}, `${label}: `, el('strong', {}, `${BEST_REFERENCE_SPREAD}: ${metric(scale5)} · A (${BEST_SCALE_A_SPREAD}): ${metric(scaleA)}`));
-    const sameOrder = ({ reliability }) => {
-      if (reliability.correlation.n < 2 || reliability.sameOrder == null) return missing;
+    const sameOrder = (result) => {
+      const { reliability } = result;
+      if (!evidence.get(result).halves || reliability.sameOrder == null) return missing;
       return reliability.sameOrder ? 'sí' : 'no';
     };
-    const agreement = ({ reliability }) => (reliability.correlation.r == null ? missing : `${fmtNum(reliability.correlation.r, 2)} (${reliability.correlation.n} jugadores)`);
-    const movement = ({ stability }) => (stability.movement.mean == null ? missing : `${fmtNum(stability.movement.mean, 2)} puntos (${stability.movement.n} comparaciones)`);
-    const changes = ({ stability }) => (stability.compared ? `${stability.changes} de ${stability.compared}` : missing);
+    const agreement = (result) => {
+      const { correlation } = result.reliability;
+      const sample = `${correlation.n} jugadores`;
+      if (!evidence.get(result).halves) return `${missing} (${sample})`;
+      return correlation.r == null ? `Sin variación suficiente (${sample})` : `${fmtNum(correlation.r, 2)} (${sample})`;
+    };
+    const movement = (result) => {
+      const { movement } = result.stability;
+      return evidence.get(result).movement ? `${fmtNum(movement.mean, 2)} puntos (${movement.n} comparaciones de jugadores)` : missing;
+    };
+    const changes = (result) => {
+      const { changes, compared } = result.stability;
+      return evidence.get(result).changes ? `${changes} de ${compared}` : missing;
+    };
     const lastRanking = ({ stability }) =>
       stability.days
         .at(-1)
@@ -8718,6 +8738,11 @@ function renderScaleEvaluation(topic, timeline) {
         .join(' · ') || missing;
     list.replaceChildren(
       el('li', {}, `Mismos partidos para ambas escalas (${matches.length} con los filtros actuales).`),
+      el(
+        'li',
+        {},
+        `Para comparar mitades se requieren ${SCALE_MIN_HALF_MATCHES} partidos en cada una y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Para ver cambios diarios se requieren al menos ${SCALE_MIN_DAYS} días con partidos y dos comparaciones entre días.`,
+      ),
       line('Coincidencia de puntajes entre partidos impares y pares (de −1 a 1)', agreement),
       line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),
       line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
@@ -8739,7 +8764,7 @@ function renderPendingEvaluations(topics) {
   return el(
     'details',
     { class: 'small muted eval-how eval-pending' },
-    el('summary', {}, `Otros temas en revisión periódica (${topics.length})`),
+    el('summary', {}, `Solo en la revisión periódica (${topics.length})`),
     el(
       'ul',
       { class: 'eval-ev' },
@@ -8751,6 +8776,7 @@ function renderPendingEvaluations(topics) {
 function renderBestEval() {
   const box = $('#best-eval');
   if (!box) return;
+  const scaleOpen = Boolean(box.querySelector('.eval-followup[open]'));
   const evalById = new Map(evalItems().map((item) => [item.id, item]));
   const items = REVIEW_TOPICS.flatMap((topic) => {
     const item = evalById.get(topic.id);
@@ -8773,12 +8799,14 @@ function renderBestEval() {
         'div',
         { class: 'card-head' },
         el('h2', {}, 'Valores en evaluación'),
-        el('p', { class: 'muted small' }, 'Las mediciones en vivo usan los filtros del club. Una alerta indica que hay evidencia para revisar un valor.'),
+        el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
+        el('h3', {}, 'Mediciones en vivo'),
+        el('p', { class: 'muted small' }, 'Usan los filtros del club. Una alerta indica que hay evidencia para revisar un valor.'),
       ),
       el(
         'div',
         { class: 'eval-list' },
-        scaleTopic ? renderScaleEvaluation(scaleTopic, state.timeline ?? []) : null,
+        scaleTopic ? renderScaleEvaluation(scaleTopic, state.timeline ?? [], scaleOpen) : null,
         items.map((i) =>
           el(
             'details',

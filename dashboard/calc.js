@@ -1900,6 +1900,7 @@ function stability(matches, options) {
   const players = new Map();
   let changes = 0;
   let compared = 0;
+  let movementDays = 0;
   for (const [i, day] of days.entries()) {
     const previous = days[i - 1];
     if (!previous) continue;
@@ -1908,17 +1909,21 @@ function stability(matches, options) {
       if (previous.leaders[0].id !== day.leaders[0].id) changes++;
     }
     const previousScores = new Map(previous.ranking.map(({ id, total }) => [id, total]));
+    let hasComparablePlayer = false;
     for (const player of day.ranking) {
       if (!previousScores.has(player.id)) continue;
+      hasComparablePlayer = true;
       const change = players.get(player.id) ?? { name: player.name, values: [] };
       change.values.push(Math.abs(player.total - previousScores.get(player.id)));
       players.set(player.id, change);
     }
+    if (hasComparablePlayer) movementDays++;
   }
   return {
     days,
     changes,
     compared,
+    movementDays,
     movement: summarizeReview([...players.values()].flatMap(({ values }) => values)),
     players: [...players].map(([id, { name, values }]) => ({ id, name, change: summarizeReview(values) })),
   };
@@ -1931,6 +1936,19 @@ export function compareBestScales(matches) {
     return { reliability: reliability(matches, options), stability: stability(matches, options) };
   };
   return { scale5: measure(BEST_REFERENCE_SPREAD), scaleA: measure(BEST_SCALE_A_SPREAD) };
+}
+
+export const SCALE_MIN_HALF_MATCHES = 10;
+export const SCALE_MIN_SHARED_PLAYERS = 4;
+export const SCALE_MIN_DAYS = 3;
+
+/** Decide qué indicadores en vivo tienen datos suficientes para mostrarse. */
+export function scaleEvidence({ reliability, stability }) {
+  return {
+    halves: Math.min(reliability.oddMatches, reliability.evenMatches) >= SCALE_MIN_HALF_MATCHES && reliability.correlation.n >= SCALE_MIN_SHARED_PLAYERS,
+    movement: stability.movementDays >= SCALE_MIN_DAYS - 1,
+    changes: stability.compared >= SCALE_MIN_DAYS - 1,
+  };
 }
 
 /** Agrupa las actuaciones filtradas por partido antes de simular ambas escalas. */
