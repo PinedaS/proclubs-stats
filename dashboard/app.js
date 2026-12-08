@@ -7651,9 +7651,9 @@ function showShareImage(file, title, trigger) {
 
 let creatingShareImage = false;
 async function shareCard(card, btn) {
-  if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open) return;
+  if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open || !cardHasShareContent(card)) return;
   const clubName = $('#club-name').textContent.trim();
-  const title = card.querySelector('h2')?.firstChild?.textContent.trim() || 'Sección';
+  const title = btn.parentElement?.firstChild?.textContent.trim() || 'Sección';
   const name = `${title} - ${clubName}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
   const label = btn.querySelector('.share-label');
   creatingShareImage = true;
@@ -7681,24 +7681,54 @@ async function shareCard(card, btn) {
   }
 }
 
-function setupShareButtons() {
-  for (const card of document.querySelectorAll('.card')) {
-    const h2 = card.querySelector(':scope > .card-head h2');
-    if (!h2 || card.id === 'first-load') continue;
-    // 0.72.1 (pedido del usuario: "⤴" no se entendía): ícono de imagen + "Compartir".
-    const icon = svg('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
-    icon.append(
-      svg('rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }),
-      svg('circle', { cx: 5.5, cy: 6.5, r: 1.3, fill: 'currentColor' }),
-      svg('path', { d: 'M2.5 12 6.5 8.5 9 10.5 11.5 8 14 10.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+function cardHasShareContent(card) {
+  return [...card.children].some((part) => {
+    if (part.matches('.card-head, .chart-toggle, details:not([open])') || !part.getClientRects().length) return false;
+    return (
+      part.matches('canvas, img, svg') ||
+      (part instanceof HTMLElement && part.innerText.trim() !== '') ||
+      [...part.querySelectorAll('canvas, img, svg')].some((graphic) => graphic.getClientRects().length)
     );
-    const btn = el('button', { type: 'button', class: 'share-btn', title: 'Descargar o compartir esta sección como imagen' }, icon, el('span', { class: 'share-label' }, 'Compartir'));
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      shareCard(card, btn);
+  });
+}
+
+function addShareButton(card, heading) {
+  const icon = svg('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
+  icon.append(
+    svg('rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }),
+    svg('circle', { cx: 5.5, cy: 6.5, r: 1.3, fill: 'currentColor' }),
+    svg('path', { d: 'M2.5 12 6.5 8.5 9 10.5 11.5 8 14 10.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+  );
+  const btn = el('button', { type: 'button', class: 'share-btn', title: 'Descargar o compartir esta sección como imagen' }, icon, el('span', { class: 'share-label' }, 'Compartir'));
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    shareCard(card, btn);
+  });
+  heading.append(btn);
+}
+
+function setupShareButtons() {
+  let pending = false;
+  const observer = new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      // La tarjeta puede aparecer al cambiar de pestaña o al volver a obtener datos.
+      const cards = [...document.querySelectorAll('main .view:not([hidden]) .card')].flatMap((card) => {
+        const heading = card.querySelector(':scope > .card-head > h2');
+        if (!heading) return [];
+        return [{ card, heading, button: heading.querySelector(':scope > .share-btn'), canShare: cardHasShareContent(card) }];
+      });
+      for (const { card, heading, button, canShare } of cards) {
+        if (canShare && !button) addShareButton(card, heading);
+        if (!canShare) button?.remove();
+      }
     });
-    h2.append(btn);
-  }
+  });
+  observer.observe(document.querySelector('main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'] });
+  // Ocultar todas las gráficas y salir del esqueleto cambia clases del body.
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
 async function init() {

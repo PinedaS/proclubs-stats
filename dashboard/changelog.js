@@ -21,6 +21,7 @@ export const CHANGELOG = [
     changes: [
       'Puedes revisar, descargar o compartir la imagen desde el celular, incluso si el navegador no abre el menú de envío.',
       'Los PNG salen con fondo completo y sin los botones para cambiar las columnas del ranking.',
+      'El botón Compartir aparece en las tarjetas con contenido visible, incluidas las de Hallazgos que se cargan con los datos.',
     ],
   },
   {
