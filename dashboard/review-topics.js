@@ -1,10 +1,13 @@
+export const REVIEW_EVERY_MATCHES = 15;
+
 export const REVIEW_TOPICS = [
   {
     id: 'scale',
     title: 'Escala de las notas',
     question:
       'Comparar las escalas 5 y 10 con los mismos partidos. Revisar la fiabilidad entre impares y pares, la estabilidad diaria, los cambios de líder, los puestos y los puntajes. La escala de regla fija se mantiene como alternativa para simular.',
-    review: 'Indicar el tamaño de muestra y los márgenes de error disponibles. Recalcular puestos y puntajes con ambas escalas antes de proponer cambios.',
+    review:
+      'Con los partidos nuevos, comprobar si la A sigue reduciendo el movimiento diario del puntaje y si el orden de los primeros se sostiene frente a la escala anterior. Mostrar puestos, tamaños de muestra y márgenes de error antes de proponer cambios.',
   },
   {
     id: 'defense',

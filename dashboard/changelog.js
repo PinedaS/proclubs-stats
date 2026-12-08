@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.2',
+    date: '2026-12-07',
+    title: 'Seguimiento de la fórmula de Mejor jugador',
+    changes: [
+      'Valores en evaluación explica qué se mide con tus filtros y qué se revisa cada 15 partidos nuevos.',
+      'La comparación de escalas indica cuándo faltan partidos, jugadores o días suficientes para interpretarla.',
+    ],
+  },
+  {
     version: '0.78.0',
     date: '2026-12-07',
     title: 'Qué estamos revisando en Mejor jugador',
