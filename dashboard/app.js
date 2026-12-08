@@ -6747,6 +6747,46 @@ const BEST_COLS = [
 const ARCH_FAMILY_LABEL = { offensive: 'ofensivo', balanced: 'equilibrado', defensive: 'defensivo' };
 
 /**
+ * #115: "Cuida el balón*" explicado en el desglose (desplegable, legible en el celular).
+ * Los pesos se leen de SUB.ballcare: si cambian, el texto cambia con ellos.
+ */
+function bestBallcareHelp() {
+  const [losses, feedback] = SUB.ballcare;
+  const total = losses.w + feedback.w;
+  return el(
+    'details',
+    { class: 'col-help small' },
+    el('summary', {}, '¿Cómo se calcula «Cuida el balón»?'),
+    el(
+      'dl',
+      {},
+      el('dt', {}, 'Los dos datos'),
+      el('dd', {}, 'Pérdidas por toque* = pérdidas ÷ (pases completados + conducciones*). Esa suma aproxima cuántas veces tuvo el balón.'),
+      el(
+        'dd',
+        {},
+        'Amarra y la pierde por toque* = un dato de EA sin documentar, que la comunidad llama aviso «Usa el balón», ÷ la misma suma. ⚠ Sin confirmar que cada aviso sea una pérdida por quedarse con el balón.',
+      ),
+      el('dd', {}, `Con los dos datos, las pérdidas valen ${losses.w} de cada ${total} partes del criterio y el aviso ${feedback.w}. Si falta uno, el otro lleva todo el peso.`),
+      el('dt', {}, 'Ejemplo'),
+      el('dd', {}, '8 pases completados, 4 conducciones y 3 pérdidas: 3 ÷ (8 + 4) = 25 % de pérdidas por toque.'),
+      el('dt', {}, 'Cómo leer el índice'),
+      el(
+        'dd',
+        {},
+        'Cada dato se compara con los demás de su posición y se ajusta por dificultad; el índice combina los dos. Más de 100 = mejor que ellos en conjunto; 100 = igual, o sin con quién compararlo. Conducir mucho no resta: solo perderla.',
+      ),
+      el('dt', {}, '¿Por qué no se usan los pases intentados?'),
+      el(
+        'dd',
+        {},
+        'Un pase fallido no siempre es una pérdida: el equipo puede recuperar el balón en la jugada siguiente. EA solo da los totales, no el orden de las jugadas, así que no se puede separar un caso del otro. Por eso se divide por los pases completados.',
+      ),
+    ),
+  );
+}
+
+/**
  * v2.58 (pedido del usuario): cómo cambió el puntaje de una persona. Para cada día con
  * partidos del rango, la misma fórmula con los partidos jugados HASTA ese día (acumulado):
  * el último punto es el puntaje de hoy. PJ y partidos del club salen de la línea de tiempo.
@@ -7005,6 +7045,7 @@ async function renderBest(requestId) {
             r.parts.flatMap((x) => [el('dt', {}, x.c.label), el('dd', {}, x.c.help)]),
           ),
         ),
+        bestBallcareHelp(),
       );
       const head = el(
         'button',

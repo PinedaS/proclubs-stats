@@ -1161,7 +1161,7 @@ export const BEST_CRITERIA = [
     key: 'ballcare',
     label: 'Cuida el balón*',
     weight: 15,
-    help: 'Pérdidas* por cada vez que tiene el balón (pases completados + conducciones*), y "Amarra y la pierde*": veces que pierde el balón por quedarse con él (⚠ dato sin confirmar), frente a su posición y ajustadas por dificultad. Menos = más puntos. Conducir mucho no resta: solo perderla.',
+    help: 'Pérdidas* y "Amarra y la pierde*" (⚠ sin confirmar), cada uno por pase completado o conducción*, frente a su posición y ajustados por dificultad. Menos = más puntos. Conducir mucho no resta: solo perderla.',
   },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
