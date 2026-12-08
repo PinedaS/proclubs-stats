@@ -7237,11 +7237,11 @@ function setView(view) {
 function positionPop(pop) {
   const panel = /** @type {HTMLElement} */ (pop.querySelector('.pop-panel'));
   const anchor = pop.getBoundingClientRect();
-  const width = document.documentElement.clientWidth;
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
   const margin = 12;
   panel.style.maxWidth = `${width - 2 * margin}px`;
   const left = Math.max(margin, Math.min(anchor.left, width - panel.offsetWidth - margin));
-  const below = window.innerHeight - anchor.bottom - margin - 6;
+  const below = height - anchor.bottom - margin - 6;
   const tabs = document.querySelector('.tabs').getBoundingClientRect();
   const above = anchor.top - Math.max(margin, tabs.bottom) - 6;
   const openUp = below < Math.min(panel.scrollHeight, 320) && above > below;
