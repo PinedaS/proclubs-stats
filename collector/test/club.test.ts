@@ -41,3 +41,15 @@ test('club: un número ≤ 6 sin contadores después del corte no cuenta para la
   assert.equal(row?.current_division, 4);
   assert.equal(row?.best_division, 5);
 });
+
+test('club: conserva por separado los ascensos y descensos del juego y de la temporada 3', () => {
+  const overall = { promotions: '5', relegations: '1' };
+  const at = new Date('2026-12-08T12:00:00Z');
+  const row = toClubSnapshotRow(overall, { currentDivision: '5', promotions: '1', relegations: '0' }, '1', at)!;
+  assert.equal(row.current_division, 5);
+  assert.deepEqual([row.promotions, row.relegations], [5, 1]);
+  assert.deepEqual([row.season_promotions, row.season_relegations], [1, 0]);
+
+  const missing = toClubSnapshotRow(overall, null, '1', at)!;
+  assert.deepEqual([missing.season_promotions, missing.season_relegations], [null, null]);
+});

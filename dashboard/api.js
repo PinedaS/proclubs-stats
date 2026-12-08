@@ -33,8 +33,9 @@ async function request(path, { method = 'GET', body, fresh = false } = {}) {
       cache: fresh ? 'no-store' : undefined,
     });
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 300);
-      throw new Error(`Supabase respondió ${res.status}: ${detail}`);
+      const detail = await res.text();
+      const code = /"code"\s*:\s*"([A-Z0-9]+)"/.exec(detail)?.[1];
+      throw Object.assign(new Error(`Supabase respondió ${res.status}: ${detail.slice(0, 300)}`), { code });
     }
     return res.json();
   };
@@ -57,26 +58,41 @@ async function request(path, { method = 'GET', body, fresh = false } = {}) {
  *   - número ≥ 7: solo puede ser de la escala nueva → ⌈n ÷ 2⌉;
  *   - número ≤ 6: la escala que coincide con los contadores de ese día (los nuestros, de
  *     club_snapshots; los del rival, de v_opponent_snapshots, migración 029);
- *   - número ≤ 6 sin contadores: no se puede saber → null ("sin dato"), antes que inventar.
+ *   - número ≤ 6 sin contadores: null ("sin dato"), salvo para nuestro club desde la temporada 3.
  * En la base todo queda tal cual EA; el original queda en `<campo>_ea` para el tooltip.
  */
 export const DIVISION_X2_FROM = '2026-11-26T17:47:00Z';
+const SEASON_3_FROM = Date.parse('2026-12-03T06:55:00Z');
 const DIVISION_KEYS = ['current_division', 'club_division', 'opponent_division'];
 const fromCounters = (p, r) => (p == null || r == null ? null : Math.min(6, Math.max(1, 6 - Number(p) + Number(r))));
+const fromSeason3 = (at) => Date.parse(at) >= SEASON_3_FROM;
+const snapshotAt = (row) => row.captured_at ?? `${row.snapshot_date}T23:59:59Z`;
+
+function ownExpected(row) {
+  if ('season_promotions' in row) return fromCounters(row.season_promotions, row.season_relegations);
+  return fromSeason3(snapshotAt(row)) ? null : fromCounters(row.promotions, row.relegations);
+}
+
+async function requestClubSnapshots(select, params) {
+  const path = `club_snapshots?select=${select}`;
+  try {
+    return await request(`${path},season_promotions,season_relegations${params}`);
+  } catch (err) {
+    if (!['PGRST204', '42703'].includes(err?.code)) throw err;
+    return request(`${path}${params}`);
+  }
+}
 
 // Contadores de la temporada por club y día (loadDivisionContext).
-const divCtx = { clubId: null, own: new Map(), opp: new Map() };
-/** Último valor de `map` (club → [[día, división]] ordenado) en o antes de `day`; si no hay, el primero después. */
-function lookup(map, id, day) {
+const divCtx = { clubId: null, ownBefore: new Map(), ownAfter: new Map(), opp: new Map() };
+/** Último valor de `map` (club → [[día, división]] ordenado) en o antes de `day`. */
+function lookup(map, id, day, allowLater = true) {
   const list = map.get(String(id));
   if (!list?.length) return null;
-  let best = null;
+  let best = allowLater ? list[0][1] : null;
   for (const [d, v] of list) {
-    if (d <= day) best = v;
-    else {
-      if (best == null) best = v;
-      break;
-    }
+    if (d > day) break;
+    best = v;
   }
   return best;
 }
@@ -84,30 +100,41 @@ export async function loadDivisionContext(clubId) {
   if (!clubId) return;
   const generation = cacheGeneration;
   const [own, opp] = await Promise.all([
-    request(`club_snapshots?select=club_id,snapshot_date,promotions,relegations&club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
+    requestClubSnapshots('club_id,snapshot_date,captured_at,promotions,relegations', `&order=snapshot_date.asc${clubParam(clubId)}`).catch(() => []),
     request(`v_opponent_snapshots?select=opponent_club_id,snapshot_date,season_promotions,season_relegations&for_club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
   ]);
   if (generation !== cacheGeneration) return;
-  const group = (rows, idKey, p, r) => {
+  const group = (rows, idKey, expected, keepMissing = false) => {
     const m = new Map();
     for (const x of rows) {
-      const v = fromCounters(x[p], x[r]);
-      if (v == null) continue;
+      const v = expected(x);
+      if (v == null && !keepMissing) continue;
       const k = String(x[idKey]);
       if (!m.has(k)) m.set(k, []);
       m.get(k).push([x.snapshot_date, v]);
     }
     return m;
   };
-  divCtx.own = group(own, 'club_id', 'promotions', 'relegations');
-  divCtx.opp = group(opp, 'opponent_club_id', 'season_promotions', 'season_relegations');
+  // Una foto de antes del reinicio no da contexto para partidos de la nueva temporada ni al revés.
+  divCtx.ownBefore = group(
+    own.filter((row) => !fromSeason3(snapshotAt(row))),
+    'club_id',
+    ownExpected,
+  );
+  divCtx.ownAfter = group(
+    own.filter((row) => fromSeason3(snapshotAt(row))),
+    'club_id',
+    ownExpected,
+    true,
+  );
+  divCtx.opp = group(opp, 'opponent_club_id', (row) => fromCounters(row.season_promotions, row.season_relegations));
   divCtx.clubId = clubId;
 }
 
 /** Número de EA → división en la escala de siempre, usando los contadores si hace falta. */
-function resolveDivision(v, expected) {
+function resolveDivision(v, expected, useOldScale) {
   if (v >= 7) return Math.ceil(v / 2);
-  if (expected == null) return null;
+  if (expected == null) return useOldScale ? v : null;
   const asNew = Math.ceil(v / 2);
   if (asNew === expected && v !== expected) return asNew;
   if (v === expected) return v;
@@ -124,16 +151,22 @@ function normalizeDivisions(row) {
     const v = row[k];
     if (v == null || !Number.isInteger(Number(v))) continue;
     let expected = null;
+    let useOldScale = false;
     if (k === 'current_division') {
-      // Rival (v_opponent_snapshots): contadores de la temporada; nuestro club (club_snapshots): los suyos.
-      expected = 'season_promotions' in row ? fromCounters(row.season_promotions, row.season_relegations) : 'opponent_club_id' in row ? null : fromCounters(row.promotions, row.relegations);
+      if ('opponent_club_id' in row) expected = fromCounters(row.season_promotions, row.season_relegations);
+      else {
+        expected = ownExpected(row);
+        useOldScale = fromSeason3(snapshotAt(row));
+      }
     } else if (k === 'club_division') {
-      expected = lookup(divCtx.own, row.club_id ?? divCtx.clubId, day);
+      useOldScale = fromSeason3(at);
+      expected = lookup(useOldScale ? divCtx.ownAfter : divCtx.ownBefore, row.club_id ?? divCtx.clubId, day, !useOldScale);
     } else if (k === 'opponent_division') {
       expected = row.opponent_club_id != null ? lookup(divCtx.opp, row.opponent_club_id, day) : null;
     }
     row[`${k}_ea`] = Number(v); // número tal cual EA, para el tooltip
-    row[k] = resolveDivision(Number(v), expected);
+    // Desde el reinicio, las fotos del club traen 4, 5 y 6 en la escala de siempre.
+    row[k] = resolveDivision(Number(v), expected, useOldScale);
   }
 }
 
@@ -215,8 +248,9 @@ export function getClubs() {
 }
 
 export function getClubSnapshots(clubId) {
-  return request(
-    `club_snapshots?select=snapshot_date,captured_at,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak&order=snapshot_date.asc${clubParam(clubId)}`,
+  return requestClubSnapshots(
+    'snapshot_date,captured_at,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak',
+    `&order=snapshot_date.asc${clubParam(clubId)}`,
   );
 }
 

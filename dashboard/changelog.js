@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.9',
+    date: '2026-12-08',
+    title: 'División del club corregida',
+    changes: ['Desde la temporada 3, el dashboard podía mostrar una división más alta que la del juego. Ya se muestra la división correcta.'],
+  },
+  {
     version: '0.78.8',
     date: '2026-12-08',
     title: 'Ayuda actualizada de Mejor jugador',

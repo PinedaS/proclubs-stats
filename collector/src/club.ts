@@ -72,6 +72,8 @@ export function toClubSnapshotRow(overall: unknown, season: unknown, clubId: str
     season_losses: positive(s?.losses),
     season_goals: positive(s?.goals),
     season_goals_against: positive(s?.goalsAgainst),
+    season_promotions: pro,
+    season_relegations: rel,
     games_played: positive(o?.gamesPlayed),
     wins: positive(o?.wins),
     draws: positive(o?.ties),

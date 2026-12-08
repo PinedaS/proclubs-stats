@@ -132,7 +132,15 @@ export class SupabaseStatsRepository implements StatsRepository {
   }
 
   async saveClubSnapshot(row: ClubSnapshotRow): Promise<void> {
-    const { error } = await this.#db.from('club_snapshots').upsert(row, { onConflict: 'club_id,snapshot_date' });
+    const options = { onConflict: 'club_id,snapshot_date' };
+    const { error } = await this.#db.from('club_snapshots').upsert(row, options);
+    if (error && ['PGRST204', '42703'].includes(error.code) && /\bseason_(promotions|relegations)\b/.test(error.message)) {
+      console.warn('Fotos del club: faltan las columnas de ascensos y descensos de temporada (migración 038). Se guarda la foto sin ellas.');
+      const { season_promotions, season_relegations, ...legacyRow } = row;
+      const retry = await this.#db.from('club_snapshots').upsert(legacyRow, options);
+      check('saveClubSnapshot', retry.error);
+      return;
+    }
     check('saveClubSnapshot', error);
   }
 

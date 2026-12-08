@@ -1085,3 +1085,42 @@ select pg_temp.assert_eq('036: los partidos anteriores quedan intactos al revert
   (select jsonb_agg(to_jsonb(m) order by match_id) from historial_partidos m));
 
 rollback;
+
+-- =============================================================================
+-- 038. Contadores de temporada del club y permisos de lectura.
+-- =============================================================================
+begin;
+
+select pg_temp.assert_eq('038: ambas columnas son integer',
+  (select array_agg(data_type::text order by column_name) from information_schema.columns
+    where table_schema = 'public' and table_name = 'club_snapshots'
+      and column_name in ('season_promotions', 'season_relegations')),
+  array['integer', 'integer']);
+
+insert into public.clubs (club_id, name, platform, season)
+values (3801, 'Prueba contadores de temporada', 'common-gen5', 'FC27');
+
+insert into public.club_snapshots (club_id, snapshot_date, promotions, relegations, raw) values
+  (3801, '2026-12-08', 5, 1, '{"currentSeason":{"promotions":"1","relegations":0}}'),
+  (3801, '2026-12-09', 5, 1, '{"currentSeason":{"promotions":"1.5","relegations":"2147483648"}}'),
+  (3801, '2026-12-10', 5, 1, '{"currentSeason":null}'),
+  (3801, '2026-12-11', 5, 1, '{"currentSeason":{"promotions":2,"relegations":""}}');
+
+-- Las fotos de prueba se agregan después de montar el esquema. Repetir la
+-- migración ejecuta el mismo relleno sobre las fotos históricas.
+\ir ../migrations/20261208000038_club_season_counters.sql
+
+select pg_temp.assert_eq('038: authenticated puede leer ambos contadores',
+  has_column_privilege('authenticated', 'public.club_snapshots', 'season_promotions', 'SELECT')
+  and has_column_privilege('authenticated', 'public.club_snapshots', 'season_relegations', 'SELECT'), true);
+
+set local role anon;
+select pg_temp.assert_eq('038: anon lee los contadores rellenados desde la temporada',
+  (select jsonb_agg(jsonb_build_array(promotions, relegations, season_promotions, season_relegations) order by snapshot_date)
+     from public.club_snapshots where club_id = 3801),
+  '[[5,1,1,0],[5,1,null,null],[5,1,null,null],[5,1,2,null]]'::jsonb);
+
+select pg_temp.assert_eq('038: anon sigue sin poder leer raw',
+  has_column_privilege('public.club_snapshots', 'raw', 'SELECT'), false);
+
+rollback;

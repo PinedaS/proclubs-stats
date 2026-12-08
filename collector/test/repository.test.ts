@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServiceClient, RepositoryError, SupabaseStatsRepository } from '../src/repository.ts';
+import { toClubSnapshotRow } from '../src/club.ts';
 
 type MockResponse = { status?: number; data: unknown };
 function mockRest(...responses: MockResponse[]) {
@@ -77,6 +78,24 @@ test('fotos del club, de los miembros y crudos de EA (y listas vacías sin petic
   await repo.saveEaSnapshots([{ for_club_id: 1, club_id: 1, endpoint: 'clubs/info', snapshot_date: '2026-12-03' } as never]);
   assert.deepEqual(requests.map((r) => `${r.method} ${path(r)}`), ['POST club_snapshots', 'POST member_snapshots', 'POST ea_snapshots']);
   assert.equal(requests[0]?.url.searchParams.get('on_conflict'), 'club_id,snapshot_date');
+});
+
+test('reintenta la foto sin los contadores de temporada si falta una columna de la 038', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const row = toClubSnapshotRow({}, { promotions: 1, relegations: 0 }, '1', new Date('2026-12-08T12:00:00Z'))!;
+  const { season_promotions, season_relegations, ...legacyRow } = row;
+  assert.deepEqual([season_promotions, season_relegations], [1, 0]);
+  for (const code of ['PGRST204', '42703']) {
+    const { repo, requests } = mockRest({ status: 400, data: { code, message: 'Falta season_promotions' } }, ok());
+    await repo.saveClubSnapshot(row);
+    assert.deepEqual(requests.map((r) => r.body), [row, legacyRow]);
+    assert.ok(requests.every((r) => r.url.searchParams.get('on_conflict') === 'club_id,snapshot_date'));
+  }
+  assert.equal(warn.mock.callCount(), 2);
+
+  const unrelated = mockRest({ status: 400, data: { code: '42703', message: 'Falta season_games' } });
+  await assert.rejects(unrelated.repo.saveClubSnapshot(row), RepositoryError);
+  assert.equal(unrelated.requests.length, 1);
 });
 
 test('temporadas: abierta, del juego y avance de compatibilidad sin la función atómica', async () => {
