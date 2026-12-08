@@ -15,7 +15,7 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.77.3',
+    version: '0.78.0',
     date: '2026-12-07',
     title: 'Qué estamos revisando en Mejor jugador',
     changes: [

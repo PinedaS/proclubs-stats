@@ -8448,12 +8448,12 @@ function evalItems() {
     return t[ok[0]] == null || a + b === 0 ? null : (100 * a) / (a + b);
   };
   const P = [
-    ['Filtrados* por 90', p90of('through_passes_exp')],
+    ['Filtrados por 90*', p90of('through_passes_exp')],
     ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
     ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
     ['Pases por 90', p90of('passes_made')],
     ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
-    ['Primer toque* por 90', p90of('first_time_passes_exp')],
+    ['Primer toque por 90*', p90of('first_time_passes_exp')],
   ];
   const pFits = P.map(([l, f]) => ({ l, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
   const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);

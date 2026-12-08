@@ -41,8 +41,9 @@ for (const c of clubs) {
 ## Temas en revisión periódica
 
 Revisar cada criterio y dato. Comparar rendimiento, repetición de señales y estabilidad antes de proponer cambios.
+Las propuestas las decide el dueño. Consultar el [historial de decisiones y mediciones](https://github.com/${repo}/blob/main/CLAUDE.md) para contrastar los resultados.
 
-${REVIEW_TOPICS.map(({ title, question }) => `- [ ] **${title}:** ${question}`).join('\n')}`;
+${REVIEW_TOPICS.map(({ title, question, review }) => `- [ ] **${title}:** ${question}${review ? ` ${review}` : ''}`).join('\n')}`;
   if (dry) {
     console.log(`[prueba] abriría: ${prefix}${n} partidos`);
     continue;
