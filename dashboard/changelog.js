@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.11',
+    date: '2026-12-08',
+    title: 'Goles de la temporada actual',
+    changes: ['Club → "Temporada actual": "Goles: jugadores / IA" cuenta solo los partidos de la temporada en curso, como el resto de la tarjeta (antes sumaba todo el período elegido).'],
+  },
+  {
     version: '0.78.10',
     date: '2026-12-08',
     title: 'Inicio de temporada en la gráfica de división',

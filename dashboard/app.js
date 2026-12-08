@@ -1476,9 +1476,24 @@ function timeBadges(f) {
  * filtros actuales). Los abandonos no cuentan: su marcador lo asigna EA.
  */
 function goalSplitTile() {
+  // #141: va en "Temporada actual", así que cuenta solo los partidos de la temporada en curso
+  // (los capturados con los tipos de partido elegidos). Si el período elegido recorta la
+  // temporada (por "Desde", "Hasta" o "Últimos N"), lo dice en vez de mostrar una cifra parcial
+  // como si fuera toda. Sin temporada en curso conocida no hay cifra.
+  const label = 'Goles: jugadores / IA';
+  const current = (state.seasons ?? []).find((s) => s.ended_at == null);
+  if (!current) {
+    const t = tile(label, '—');
+    t.title = 'No se pudo identificar la temporada en curso';
+    return t;
+  }
+  const start = Date.parse(current.started_at);
+  const { from, to } = readFilters();
+  const partial = (from != null && Date.parse(from) > start) || to != null;
   const by = new Map();
   for (const r of state.timeline) {
     if (r.incomplete) continue;
+    if (Date.parse(r.played_at) < start) continue;
     if (!by.has(r.match_id)) by.set(r.match_id, { team: r.goals_for ?? 0, human: 0 });
     by.get(r.match_id).human += r.goals ?? 0;
   }
@@ -1488,8 +1503,8 @@ function goalSplitTile() {
     human += m.human;
     ai += Math.max(0, m.team - m.human);
   }
-  const t = tile('Goles: jugadores / IA', by.size ? `${human} / ${ai}` : '—');
-  t.title = 'Goles de los jugadores humanos y goles de la IA de nuestro equipo, en los partidos capturados (sin abandonos)';
+  const t = tile(partial ? `${label} (período elegido)` : label, by.size ? `${human} / ${ai}` : '—');
+  t.title = `Goles de los jugadores humanos y goles de la IA de nuestro equipo en los partidos capturados desde el inicio de la temporada ${current.season_no}${partial ? ', solo dentro del período elegido' : ''}, con los tipos de partido elegidos y sin abandonos`;
   return t;
 }
 
