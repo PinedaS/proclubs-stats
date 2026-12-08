@@ -8579,7 +8579,7 @@ function renderScaleEvaluation(topic, timeline, open) {
     };
     const movement = (result) => {
       const { movement } = result.stability;
-      return evidence.get(result).movement ? `${fmtNum(movement.mean, 2)} puntos (${movement.n} comparaciones)` : missing;
+      return evidence.get(result).movement ? `${fmtNum(movement.mean, 2)} puntos (${movement.n} comparaciones de jugadores)` : missing;
     };
     const changes = (result) => {
       const { changes, compared } = result.stability;
@@ -8595,7 +8595,7 @@ function renderScaleEvaluation(topic, timeline, open) {
       el(
         'li',
         {},
-        `Para comparar mitades se requieren ${SCALE_MIN_HALF_MATCHES} partidos en cada una y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Para ver cambios diarios se requieren al menos ${SCALE_MIN_DAYS} días con partidos y dos comparaciones disponibles.`,
+        `Para comparar mitades se requieren ${SCALE_MIN_HALF_MATCHES} partidos en cada una y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Para ver cambios diarios se requieren al menos ${SCALE_MIN_DAYS} días con partidos y dos comparaciones entre días.`,
       ),
       line('Coincidencia de puntajes entre partidos impares y pares (de −1 a 1)', agreement),
       line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),

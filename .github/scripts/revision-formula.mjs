@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from '../../dashboard/review-topics.js';
+
 const cfg = readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
 const URL_ = cfg.match(/SUPABASE_URL\s*=\s*['"]([^'"]+)/)[1];
 const KEY = cfg.match(/SUPABASE_PUBLISHABLE_KEY\s*=\s*['"]([^'"]+)/)[1];
