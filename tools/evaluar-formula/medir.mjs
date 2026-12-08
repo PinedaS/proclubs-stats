@@ -130,6 +130,32 @@ console.log('\n== 3. Media del Pro (exacta por partido) → calificación, con h
 const wo = field.filter((r) => r.ovr != null);
 console.log(fmt(feOls(wo, 'rat', ['ovr', 'own', 'sk'], (r) => r.grp)));
 console.log('   → puntos: ' + fmt(feOls(wo, 'pts', ['ovr', 'own', 'sk'], (r) => r.grp)));
+// #146: la media del Pro y la calificación suben con el tiempo. Con las semanas como control
+// se separa el efecto de la media del de "todos mejoran" (revisión del 2026-12-08: t 2,9 → 0,5).
+{
+  const t0 = Math.min(...wo.map((r) => Date.parse(r.played_at)));
+  const withWeeks = wo.map((r) => ({ ...r, wk: (Date.parse(r.played_at) - t0) / (7 * 864e5) }));
+  const base3 = ['ovr', 'own', 'sk'];
+  const vars = ['ovr', 'wk', 'own', 'sk'];
+  // Si la media y el tiempo avanzan juntos, el modelo no puede separarlos: "no estimable", no NaN.
+  const show = (rows, y, xs) => {
+    const o = feOls(rows, y, xs, (r) => r.grp);
+    const ok = o && Object.values(o.coef).every(([b, se]) => Number.isFinite(b) && Number.isFinite(se) && se > 0);
+    return ok ? fmt(o) : `no estimable (n=${o?.n ?? rows.length}; la media del Pro y el tiempo se mueven juntos o hay muy pocos datos)`;
+  };
+  console.log('   con las semanas como control → calificación: ' + show(withWeeks, 'rat', vars));
+  console.log('   con las semanas como control → puntos: ' + show(withWeeks, 'pts', vars));
+  for (const c of clubs) {
+    const rs = withWeeks.filter((r) => r.club_id === c.club_id);
+    for (const [y, name] of [
+      ['rat', 'calificación'],
+      ['pts', 'puntos'],
+    ]) {
+      console.log(`   ${c.name} → ${name}: sin semanas ${show(rs, y, base3)}`);
+      console.log(`   ${c.name} → ${name}: con semanas ${show(rs, y, vars)}`);
+    }
+  }
+}
 
 // --- 4. Ubicación por posición ---
 console.log('\n== 4. Ubicación* (% en posición) por posición');
