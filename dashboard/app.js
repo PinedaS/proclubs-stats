@@ -18,7 +18,6 @@ import {
   ARCHETYPES,
   archetypeName,
   ROTATION_KINDS,
-  rotationTrustText,
   olsFE,
   mainPositionAndArchetype,
   isArchRotated,
@@ -40,6 +39,7 @@ import {
   BEST_SHRINK_K,
   BEST_MIN_SHARE,
   BEST_PEER_SHARE,
+  BEST_PEER_MIN,
   BEST_NOTE_PER_SD,
   BEST_MIN_SPREAD,
   BEST_REFERENCE_SPREAD,
@@ -51,6 +51,7 @@ import {
   SCALE_MIN_SHARED_PLAYERS,
   SCALE_MIN_DAYS,
   RIVAL_ELASTICITY,
+  RIVAL_CAP,
   BEST_IMPACT_MIN_WITHOUT,
   LEVEL_FACTOR_ON,
   BEST_CRITERIA,
@@ -1808,7 +1809,7 @@ function rotationEffectsBlock() {
         )
       : rotationEffectsTable(
           res.rows,
-          `Calculado en vivo con los partidos del club y los filtros de arriba: cada jugador comparado consigo mismo ${K.home} y ${K.off}, contra rivales de nivel parecido y con los mismos humanos (${res.n} partidos de 30+ minutos sin abandonos, ${res.off} ${K.off}). En Por posición → "Quién rota" se puede ver también por jugador. ${rotationUnitsNote(kind)}`,
+          `Comparamos a cada jugador consigo mismo ${K.home} y ${K.off}, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Hay ${res.n} actuaciones de al menos 30 min en partidos sin abandonos, ${res.off} ${K.off}. Ve el detalle por jugador en «Quién rota de posición o de arquetipo» (Por posición). ${rotationUnitsNote(kind)}`,
           kind,
         ),
   );
@@ -6797,18 +6798,18 @@ const bestNoteFormula = `50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100)
 // Encabezados de la tabla de criterios del mejor jugador, con la explicación
 // que se ve al pasar el cursor (title).
 const BEST_COLS = [
-  ['Criterio', 'Qué se mide. Los datos pequeños de abajo son los que forman el criterio, cada uno con su índice (100 = promedio de los demás en su posición). Los marcados con * son experimentales.'],
+  ['Criterio', 'Qué se evalúa. Debajo están los datos que usa cada criterio y sus índices. El asterisco (*) marca un dato experimental.'],
   [
     'Índice',
-    'Cómo le fue frente al promedio: 100 = igual al promedio de los DEMÁS jugadores en su posición (la general que da EA: delantero, medio, defensa o arquero; no distingue extremo de delantero centro) (no se cuenta a sí mismo; si nadie más jugó esa posición, esos minutos no cuentan, y si los demás jugaron pocos partidos ahí o son pocas personas, la comparación pesa menos: con una sola persona de referencia, la mitad). En MVP y juego limpio, al de los jugadores del ranking). 120 = 20 % mejor; 80 = 20 % peor. En Impacto se suma a 100 la diferencia de puntos posibles con él y sin él, ponderados por nivel del rival y comparados con el mismo número de humanos. En Ubicación, menos salidas de posición que los demás de su posición = más de 100. En calificación, ataque, defensa y pase ya incluye el ajuste por la dificultad de cada partido.',
+    `100 es la referencia y un índice más alto mejora la nota. La referencia por posición usa a los demás compañeros con al menos ${BEST_PEER_MIN} partidos y el ${fmtNum(100 * BEST_PEER_SHARE)} % de los partidos del club. MVP ajustado y Juego limpio usan el promedio de la clasificación. En Impacto, 100 indica el mismo porcentaje de puntos con y sin el jugador.`,
   ],
   [
-    'Con corrección',
-    `El índice acercado a 100 según cuántos partidos jugó, para que pocos partidos no den un número extremo por suerte: 100 + (índice − 100) × PJ / (PJ + ${BEST_SHRINK_K}), donde un amistoso cuenta como medio partido. En Impacto, PJ es el menor entre partidos con él y sin él. Con muchos partidos casi no cambia.`,
+    'Índice ajustado por partidos',
+    `Con pocos partidos, el índice se acerca a 100. Se calcula como 100 + (índice − 100) × partidos ponderados ÷ (partidos ponderados + ${BEST_SHRINK_K}). Para Impacto se suman los menores recuentos de partidos con y sin el jugador para cada tamaño de equipo comparable.`,
   ],
   ['Nota', `El índice corregido se convierte en una nota: ${bestNoteFormula} Un índice de 100 da una nota de 50. La nota se limita a 0–100.`],
   ['Peso efectivo', 'Porcentaje del puntaje para este jugador después de repartir ataque y defensa según el arquetipo y redistribuir los criterios sin dato.'],
-  ['Aporta', 'Puntos que suma este criterio. Se obtienen al multiplicar la nota por el peso efectivo. La suma de esta columna es el puntaje.'],
+  ['Puntos que aporta', 'Puntos que suma este criterio. Se obtienen al multiplicar la nota por el peso efectivo. La suma de esta columna es el puntaje.'],
 ];
 const ARCH_FAMILY_LABEL = { offensive: 'ofensivo', balanced: 'equilibrado', defensive: 'defensivo' };
 
@@ -6828,7 +6829,7 @@ function bestBallcareHelp() {
       {},
       el('dt', {}, 'Los dos datos'),
       el('dd', {}, 'Pérdidas por toque* = pérdidas ÷ (pases completados + conducciones*). Esa suma aproxima cuántas veces tuvo el balón.'),
-      el('dd', {}, 'Amarra y la pierde por toque* = avisos de EA ÷ la misma suma. ⚠ Sin confirmar que cada aviso sea una pérdida por quedarse con el balón.'),
+      el('dd', {}, '«Amarra y la pierde*» por toque = avisos de EA divididos por los toques aproximados. Sigue sin confirmar que cada aviso indique una pérdida por retener el balón.'),
       el('dd', {}, `Con los dos datos, las pérdidas valen ${losses.w} de cada ${total} partes del criterio y el aviso ${feedback.w}. Si falta uno, el otro lleva todo el peso.`),
       el('dt', {}, 'Ejemplo'),
       el('dd', {}, '8 pases completados, 4 conducciones y 3 pérdidas: 3 ÷ (8 + 4) = 25 % de pérdidas por toque.'),
@@ -6836,7 +6837,7 @@ function bestBallcareHelp() {
       el(
         'dd',
         {},
-        'Cada dato se compara con los demás de su posición y se ajusta por dificultad; el índice combina los dos. Más de 100 = mejor que ellos en conjunto; 100 = igual, o sin con quién compararlo. Conducir mucho no resta: solo perderla.',
+        'El índice combina ambos datos con ajuste por nivel del rival. Menos pérdidas y avisos por toque mejoran el índice. El valor 100 indica que igualó la referencia de su posición o que faltaron datos para comparar.',
       ),
       el('dt', {}, '¿Por qué no se usan los pases intentados?'),
       el(
@@ -6886,7 +6887,7 @@ function bestHistoryChart(personId) {
     el(
       'p',
       { class: 'muted small' },
-      'Cada punto es el puntaje con todos los partidos jugados hasta ese día (con los filtros de arriba). También se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Sin puntos los días en que aún no tenía el mínimo de partidos.',
+      'Cada punto usa los partidos hasta ese día y los filtros actuales. El rendimiento de los demás también influye en el puntaje. La gráfica empieza cuando el jugador alcanza el mínimo de partidos.',
     ),
   );
   if (pts.length < 2) {
@@ -6950,18 +6951,23 @@ async function renderBest(requestId) {
   const { rows, others, min, clubMatches } = computeBest();
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
+  /** @param {'attack' | 'defense'} key */
+  const archetypeWeightRange = (key) => {
+    const weights = Object.values(ARCH_SPLIT).map((split) => split[key]);
+    return `${pct(Math.min(...weights))}–${pct(Math.max(...weights))}`;
+  };
   $('#best-weights').replaceChildren(
     ...BEST_CRITERIA.map((c) =>
       el(
         'tr',
         {},
         el('td', { class: 'left' }, c.label),
-        el('td', {}, c.key === 'attack' || c.key === 'defense' ? `${pct(10)}–${pct(20)}` : pct(c.weight)),
+        el('td', {}, c.key === 'attack' || c.key === 'defense' ? archetypeWeightRange(c.key) : pct(c.weight)),
         el('td', { class: 'left muted small wrap' }, c.help),
       ),
     ),
   );
-  $('#best-archetype-share').textContent = pct(30);
+  $('#best-archetype-share').textContent = pct(ARCH_SPLIT.balanced.attack + ARCH_SPLIT.balanced.defense);
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
   $('#best-min').textContent = clubMatches
@@ -6988,7 +6994,7 @@ async function renderBest(requestId) {
       const detail = el(
         'div',
         { class: 'best-detail', hidden: true },
-        r.difficulty != null ? el('p', { class: 'muted small' }, `Dificultad media de sus partidos: ×${fmtNum(r.difficulty, 2)} (1,00 = rival de nivel medio; la división ya no cuenta).`) : null,
+        r.difficulty != null ? el('p', { class: 'muted small' }, `Ajuste medio por nivel del rival: ×${fmtNum(r.difficulty, 2)}. Con ×1,00 el dato conserva su valor.`) : null,
         // v2.52: el factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
         LEVEL_FACTOR_ON && r.level != null
           ? el(
@@ -7004,8 +7010,8 @@ async function renderBest(requestId) {
               'p',
               { class: 'muted small' },
               r.exactLevels === r.levelRows
-                ? 'Media del Pro de cada partido: exacta en todos (la del arquetipo con que jugó).'
-                : `Media del Pro exacta del partido en ${r.exactLevels} de ${r.levelRows}; en el resto, aproximada con la foto del día (puede ser la de otro arquetipo).`,
+                ? 'Hay una media del Pro registrada en cada partido. Sigue por confirmar a qué arquetipo corresponde.'
+                : `Media del Pro registrada en ${r.exactLevels} de ${r.levelRows} actuaciones. Cuando falta el dato del partido, se usan registros de EA si están disponibles. Sigue por confirmar a qué arquetipo corresponde.`,
             )
           : null,
         r.keeperShare > 0
@@ -7020,24 +7026,24 @@ async function renderBest(requestId) {
           ? el(
               'p',
               { class: 'muted small' },
-              `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos su calificación se compara con los demás de esa posición dividida por ${fmtNum(r.rotFactor, 3)}: lo que baja el equipo al rotar, contado ${rotationTrustText(r.rotPeople)}.` : 'Con estos partidos, rotar no baja la calificación del equipo: no se descuenta nada.'} ${r.rotAttack?.length ? `En ataque se compensan los datos con baja clara: ${r.rotAttack.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}.` : 'En ataque no se compensa nada (ningún dato baja de forma clara).'} Defensa y pase no se ajustan. Qué cambia al rotar, dato por dato: "¿Cómo se calcula?", abajo.`,
+              `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos ponderados fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos, su calificación se divide por ${fmtNum(r.rotFactor, 3)} para compensar la baja del equipo al rotar.` : 'La calificación queda igual con estos partidos.'} ${r.rotAttack?.length ? `Datos de Ataque compensados: ${r.rotAttack.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}.` : 'Los datos de Ataque quedan igual con estos partidos.'} Ve el detalle en «¿Cómo se calcula?».`,
             )
           : null,
         r.archRotatedShare > 0.005
           ? el(
               'p',
               { class: 'muted small' },
-              `Jugó el ${fmtNum(100 * r.archRotatedShare, 0)} % de sus minutos en su posición principal con otro arquetipo que el habitual. ${r.archFactor < 1 ? `En esos minutos su calificación se divide por ${fmtNum(r.archFactor, 3)}: lo que baja el equipo al cambiar de arquetipo, calculado con estos mismos partidos.` : 'Con estos partidos, cambiar de arquetipo no baja la calificación del equipo: no se descuenta nada.'} Ataque y defensa ya se reparten según el arquetipo de cada partido.`,
+              `Jugó el ${fmtNum(100 * r.archRotatedShare, 0)} % de sus minutos ponderados en su posición principal con otro arquetipo. ${r.archFactor < 1 ? `En esos minutos, su calificación se divide por ${fmtNum(r.archFactor, 3)} para compensar la baja del equipo al cambiar de arquetipo.` : 'La calificación queda igual con estos partidos.'}`,
             )
           : null,
         r.impactNeutral
           ? el(
               'p',
               { class: 'muted small' },
-              `Impacto en el equipo no cuenta para él: el club jugó ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)} partido${(r.impactWithout ?? 0) === 1 ? '' : 's'} sin él con el mismo número de humanos que cuando juega él, y hacen falta al menos ${BEST_IMPACT_MIN_WITHOUT} para comparar. Su peso se repartió entre sus demás criterios.`,
+              `Impacto requiere al menos ${BEST_IMPACT_MIN_WITHOUT} partidos ponderados sin él con el mismo número de jugadores del club que cuando juega. Hay ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)}, contando el peso de amistosos y abandonos. Su peso se reparte entre los demás criterios.`,
             )
           : null,
-        r.neutral?.length ? el('p', { class: 'muted small' }, `Índice neutral de 100 por falta de una comparación utilizable: ${r.neutral.join(', ')}.`) : null,
+        r.neutral?.length ? el('p', { class: 'muted small' }, `Se usa 100 como referencia por falta de datos comparables en ${r.neutral.join(', ')}.`) : null,
         r.uncomparedPositions.length
           ? el('p', { class: 'muted small' }, `Posiciones sin referencia utilizable: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`)
           : null,
@@ -7045,10 +7051,10 @@ async function renderBest(requestId) {
           ? el(
               'p',
               { class: 'muted small' },
-              `Ataque y defensa según su arquetipo: ${Object.entries(r.families)
+              `Minutos de campo por tipo de arquetipo: ${Object.entries(r.families)
                 .filter(([, s]) => s > 0)
                 .map(([f, s]) => `${ARCH_FAMILY_LABEL[f]} ${fmtNum(100 * s, 0)} %`)
-                .join(', ')} de sus minutos de campo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20).`,
+                .join(', ')}. Los pesos de Ataque y Defensa aparecen en el desglose.`,
             )
           : null,
         el('p', { class: 'm-only-block muted small' }, 'Desliza la tabla hacia los lados para ver todas las columnas disponibles.'),
@@ -7097,7 +7103,7 @@ async function renderBest(requestId) {
           'details',
           { class: 'col-help small' },
           el('summary', {}, '¿Qué significa cada columna y cada criterio?'),
-          el('p', { class: 'm-only-block muted' }, 'En el celular se ocultan las columnas Índice y Con corrección; se ven en la computadora o con la pantalla horizontal.'),
+          el('p', { class: 'm-only-block muted' }, 'Las columnas Índice e Índice ajustado por partidos se ven en la computadora o con el celular en horizontal.'),
           el(
             'dl',
             {},
@@ -7134,7 +7140,7 @@ async function renderBest(requestId) {
           el(
             'span',
             { class: 'best-sure-line muted small' },
-            `${r.parts.length - r.neutral.length - r.missing.length} con evidencia · ${r.neutral.length} neutrales · ${r.missing.length} con peso repartido`,
+            `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
           ),
         ),
         el('span', { class: 'best-bar' }, el('i', { style: `width:${Math.max(2, r.total ?? 0)}%` })),
@@ -7152,12 +7158,12 @@ async function renderBest(requestId) {
     el(
       'p',
       { class: 'muted small' },
-      `Recalculamos ${BEST_SURE_RUNS} veces. Cada partido tiene un ${fmtNum(100 * BEST_SURE_SHARE)} % de probabilidad de entrar en cada repetición. Para el título hay que liderar sin empate técnico y quedar primero en al menos el ${fmtNum(100 * BEST_TITLE_MIN_SHARE)} % de las repeticiones.`,
+      `Volvemos a calcular el puntaje ${BEST_SURE_RUNS} veces con grupos de partidos que se eligen al azar. Cada partido tiene un ${fmtNum(100 * BEST_SURE_SHARE)} % de probabilidad de entrar en cada prueba. Para el título, el líder debe quedar fuera de un empate técnico y estar primero en al menos el ${fmtNum(100 * BEST_TITLE_MIN_SHARE)} % de las pruebas.`,
     ),
     el(
       'p',
       { class: 'muted small' },
-      `Hay empate técnico si dos puestos seguidos se invierten o igualan en puntaje en al menos el ${fmtNum(100 * BEST_TIE_SWAP)} % de las repeticiones donde ambos cumplen el mínimo.`,
+      `Hay empate técnico si dos jugadores en puestos consecutivos cambian de orden o igualan en puntaje en al menos el ${fmtNum(100 * BEST_TIE_SWAP)} % de las pruebas en las que ambos cumplen el mínimo de partidos.`,
     ),
   );
   bestUncertainty(
@@ -7182,7 +7188,7 @@ async function renderBest(requestId) {
         leaderNote.textContent = `Mejor jugador — ${leader.person_name}`;
         items[0].querySelector('.best-place').classList.add('m1');
       } else {
-        leaderNote.textContent = `Sin título · ${leader.person_name} quedó primero en el ${fmtNum(100 * leaderShare)} % de las repeticiones.`;
+        leaderNote.textContent = `Liderazgo por confirmar. ${leader.person_name} quedó primero en el ${fmtNum(100 * leaderShare)} % de las pruebas.`;
       }
       rows.forEach((r, i) => {
         const inGroup = i < tiedLeaders;
@@ -7201,7 +7207,7 @@ async function renderBest(requestId) {
       });
       u.pairs.forEach((p, i) => {
         const label = i < tiedLeaders ? `${rows[i].p.person_name} y ${rows[i + 1].p.person_name}` : `${i + 1}.º y ${i + 2}.º`;
-        const counts = `${p.swaps} inversiones · ${p.tied} empates de puntaje · ${p.compared}/${u.runs} repeticiones con ambos elegibles`;
+        const counts = `Cambiaron de orden ${p.swaps} veces y empataron ${p.tied}. Ambos cumplieron el mínimo en ${p.compared} de ${u.runs} pruebas.`;
         const gap = i === 0 ? ` · Diferencia de ${fmtNum((rows[0].total ?? 0) - (rows[1].total ?? 0), 2)} puntos` : '';
         sure.append(el('p', { class: ties[i] ? 'best-tie' : 'muted small' }, `${ties[i] ? 'Empate técnico · ' : ''}${label}${gap} · ${counts}`));
       });
@@ -7960,8 +7966,10 @@ function setupShareButtons() {
 
 async function init() {
   $('#best-note-rule').textContent =
-    `${bestScaleName} (mínimo ${BEST_MIN_SPREAD}). Un índice de 100 da una nota de 50. Cuando los jugadores rinden parecido en un criterio, el mínimo hace que esas diferencias muevan menos la nota.`;
-  $('#best-level-rule').textContent = LEVEL_FACTOR_ON ? 'La fórmula ajusta el rendimiento según la media del Pro.' : 'El ajuste está desactivado y se sigue evaluando con partidos nuevos.';
+    `Un índice de 100 da una nota de 50. La escala vigente usa una dispersión mínima de ${BEST_MIN_SPREAD} para reducir el efecto de diferencias pequeñas entre jugadores.`;
+  $('#best-level-rule').textContent = LEVEL_FACTOR_ON
+    ? 'La fórmula ajusta el rendimiento según la media del Pro.'
+    : 'La media del Pro queda fuera del puntaje por ahora. Seguimos evaluando el ajuste.';
   watchPlayerColumns();
   setupChartToggles();
   setupShareButtons();
@@ -8609,7 +8617,7 @@ function findFormula() {
     ['G+A por 90', (t) => ((Number(t.goals) + Number(t.assists)) * 5400) / Number(t.seconds_played)],
     ['Tiros por 90', p90('shots')],
     [
-      'Tiros desde el área %*',
+      '% de tiros desde el área*',
       (t) => {
         const b = Number(t.box_shots_on_exp ?? NaN) + Number(t.box_shots_off_exp ?? 0),
           o = Number(t.outside_shots_on_exp ?? 0) + Number(t.outside_shots_off_exp ?? 0);
@@ -8617,8 +8625,8 @@ function findFormula() {
       },
     ],
     ['Precisión de pase', (t) => (Number(t.pass_attempts) > 0 ? (100 * Number(t.passes_made)) / Number(t.pass_attempts) : null)],
-    ['Pases por 90', p90('passes_made')],
-    ['Entradas ganadas %', (t) => (Number(t.tackle_attempts) > 0 ? (100 * Number(t.tackles_made)) / Number(t.tackle_attempts) : null)],
+    ['Pases completados por 90 min', p90('passes_made')],
+    ['% de entradas ganadas', (t) => (Number(t.tackle_attempts) > 0 ? (100 * Number(t.tackles_made)) / Number(t.tackle_attempts) : null)],
     ['Entradas intentadas por 90', p90('tackle_attempts')],
     ['Intercepciones por 90*', p90('interceptions_exp')],
     ['Pérdidas por 90*', p90('possession_lost_exp')],
@@ -8631,7 +8639,7 @@ function findFormula() {
   const max = Math.max(...rows.map((r) => Math.abs(r.b) + r.se), 0.1);
   return fcard(
     'Para la fórmula: qué se relaciona con ganar',
-    'Cuántos puntos más (o menos) suma el equipo cuando un jugador hace "una vez más de lo normal" en cada dato (una desviación típica), comparado consigo mismo, con nivel del rival y humanos. Sirve para la revisión periódica de la fórmula: no cambia nada por sí solo.',
+    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Sirve para la revisión periódica de la fórmula: no cambia nada por sí solo.',
     el(
       'div',
       { class: 'find-rows' },
@@ -8644,7 +8652,7 @@ function findFormula() {
             { class: 'fr-label' },
             r.label,
             el('span', { class: 'muted small' }, ` · ${r.matches} PJ · ${r.players} jugadores`),
-            r.clear ? el('span', { class: 'badge find-clear' }, 'Se repite en ambos tramos') : null,
+            r.clear ? el('span', { class: 'badge find-clear' }, 'Misma dirección en las dos mitades') : null,
           ),
           el(
             'div',
@@ -8787,10 +8795,10 @@ function evalItems() {
   else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar si la eficacia debe pesar más.';
   items.push({
     id: 'defense',
-    current: `% de entradas ganadas ${tackleWeight} · cantidad ${defenseTotal - tackleWeight} (de ${defenseTotal})`,
+    current: `Pesos de Defensa (de ${defenseTotal}): acierto en entradas ${tackleWeight} · cantidad ${defenseTotal - tackleWeight}`,
     alert,
     evidence: [
-      ev('+10 puntos de % de entradas ganadas → puntos', dEffPts, 'pts'),
+      ev('Diez puntos porcentuales más de entradas ganadas · cambio en puntos por partido', dEffPts, 'pts'),
       ev('Diez puntos porcentuales más de entradas ganadas · cambio en tiros del rival desde el área*', dEffBox, 'tiros'),
       ev('Una acción defensiva más por jugador y por 90 min* · cambio en puntos', dVolPts, 'pts'),
       ev('Una acción defensiva más por jugador y por 90 min* · cambio en goles recibidos', dVolGa, 'goles'),
@@ -8801,9 +8809,9 @@ function evalItems() {
   /** @type {Array<[string, (t: any) => number | null]>} */
   const A = [
     ['Tiros por 90', p90of('shots')],
-    ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null)],
+    ['Conversión de tiros', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null)],
     ['Regates por 90*', p90of('dribbles_exp')],
-    ['Rival superado por 90*', p90of('beats_exp')],
+    ['Rivales superados por 90 min*', p90of('beats_exp')],
     ['Conducciones por 90*', p90of('carries_exp')],
     ['Faltas recibidas por 90*', p90of('fouls_won_exp')],
   ];
@@ -8816,7 +8824,7 @@ function evalItems() {
     id: 'attack',
     current: evalSubWeights(SUB.attack),
     alert: rising.length ? `${rising.join(', ')} se relaciona con sumar puntos en ambos tramos: evaluar su peso.` : null,
-    evidence: aFits.map((x) => ev(`${x.l} (+1 desviación típica) → puntos`, x.fit, 'pts')),
+    evidence: aFits.map((x) => ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.fit, 'pts')),
   });
 
   // 2b. Pase: avanzar o acumular (0.71.2). Efecto de una desviación típica en los puntos y en los goles a favor.
@@ -8826,12 +8834,12 @@ function evalItems() {
     return t[ok[0]] == null || a + b === 0 ? null : (100 * a) / (a + b);
   };
   const P = [
-    ['Filtrados por 90*', p90of('through_passes_exp')],
+    ['Pases filtrados por 90 min*', p90of('through_passes_exp')],
     ['% de acierto en pases hacia adelante*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
-    ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
-    ['Pases por 90', p90of('passes_made')],
-    ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
-    ['Primer toque por 90*', p90of('first_time_passes_exp')],
+    ['% de mejores decisiones de pase*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
+    ['Pases completados por 90 min', p90of('passes_made')],
+    ['% de acierto en pases largos*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
+    ['Pases al primer toque por 90 min*', p90of('first_time_passes_exp')],
   ];
   const pFits = P.map(([l, f]) => ({ l, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
   const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);
@@ -8839,7 +8847,10 @@ function evalItems() {
     id: 'passing',
     current: evalSubWeights(SUB.passing),
     alert: pRise.length ? `${pRise.join(', ')} ya se relaciona claramente con sumar puntos: evaluar subir su peso.` : null,
-    evidence: pFits.flatMap((x) => [ev(`${x.l} (+1 desviación típica) → puntos`, x.pts, 'pts'), ev(`${x.l} (+1 desviación típica) → goles a favor`, x.gf, 'goles')]),
+    evidence: pFits.flatMap((x) => [
+      ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.pts, 'pts'),
+      ev(`${x.l} por encima de su valor habitual · cambio en goles a favor por partido`, x.gf, 'goles'),
+    ]),
   });
 
   // 3. Humanos en cancha.
@@ -8855,7 +8866,7 @@ function evalItems() {
   );
   items.push({
     id: 'humans',
-    current: 'la calificación y los datos por 90 se ajustan por los humanos de cada partido',
+    current: 'La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha.',
     alert: hPts.clear ? 'El número de humanos se relaciona con el resultado en ambos tramos: revisar la corrección.' : null,
     evidence: [ev('+1 humano propio → calificación de cada jugador', hRating, 'de calificación'), ev('+1 humano propio → puntos del equipo', hPts, 'pts')],
   });
@@ -8913,8 +8924,9 @@ function evalItems() {
   );
   items.push({
     id: 'level',
-    current: LEVEL_FACTOR_ON ? 'encendido' : 'apagado',
-    alert: !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media más alta ya se relaciona claramente con mejor calificación: evaluar encender el factor.' : null,
+    current: LEVEL_FACTOR_ON ? 'Ajuste por media del Pro activo' : 'La media del Pro queda fuera del puntaje',
+    alert:
+      !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media del Pro más alta se relaciona con una mejor calificación en ambos tramos. Conviene revisar el ajuste, que sigue desactivado.' : null,
     evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
   });
   return items;
@@ -8930,13 +8942,17 @@ function renderScaleEvaluation(topic, timeline, open) {
       'summary',
       { class: 'eval-head' },
       el('strong', {}, topic.title),
-      el('div', { class: 'muted small' }, `Hoy: ${bestScaleName} (mínimo ${BEST_MIN_SPREAD}) · comparación entre ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD}`),
+      el(
+        'div',
+        { class: 'muted small' },
+        `En uso: ${bestScaleName} (dispersión mínima de ${BEST_MIN_SPREAD}). Comparamos mínimos de ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD} para ver cuánto cambian las notas.`,
+      ),
     ),
     list,
     el(
       'p',
       { class: 'muted small eval-ev' },
-      'Los puestos en esta ficha se ordenan por puntaje. El título usa además la regla de empate técnico del ranking. Con partidos nuevos, la revisión comprueba si la escala A reduce los vaivenes del puntaje y mantiene un orden consistente.',
+      'Esta ficha ordena por puntaje. Para el título también cuenta el empate técnico. La revisión comprueba si la escala A da puntajes más estables y conserva el orden.',
     ),
   );
   details.addEventListener('toggle', () => {
@@ -8975,9 +8991,9 @@ function renderScaleEvaluation(topic, timeline, open) {
       el(
         'li',
         {},
-        `Para comparar mitades se requieren ${SCALE_MIN_HALF_MATCHES} partidos en cada una y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Para ver cambios diarios se requieren al menos ${SCALE_MIN_DAYS} días con partidos y dos comparaciones entre días.`,
+        `Se necesitan al menos ${SCALE_MIN_HALF_MATCHES} partidos por mitad y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Los cambios diarios requieren al menos ${SCALE_MIN_DAYS} días con partidos y ${SCALE_MIN_DAYS - 1} comparaciones entre días.`,
       ),
-      line('Acuerdo entre los puntajes de las dos mitades (de −1 a 1)', agreement),
+      line('Coincidencia de puntajes entre mitades (de −1 a 1). Cerca de 1, quienes puntúan alto en una mitad tienden a puntuar alto en la otra', agreement),
       line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),
       line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
       line('Cambios de líder entre días con un único líder', changes),
@@ -8989,7 +9005,7 @@ function renderScaleEvaluation(topic, timeline, open) {
 
 function renderPendingEvaluations(topics) {
   const current = {
-    rivals: `ajuste por nivel del rival con exponente ${fmtNum(RIVAL_ELASTICITY, 1)}`,
+    rivals: `El nivel del rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
     mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
     impact: `peso base ${evalWeight('impact')}`,
     overlap: `G+A en Ataque: ${SUB.attack.find(({ label }) => label === 'G+A por 90')?.w ?? 0} de ${evalTotal(SUB.attack)}`,
@@ -8998,7 +9014,7 @@ function renderPendingEvaluations(topics) {
   return el(
     'details',
     { class: 'small muted eval-how eval-pending' },
-    el('summary', {}, `Solo en la revisión periódica (${topics.length})`),
+    el('summary', {}, `Temas que se revisan fuera de esta página (${topics.length})`),
     el(
       'ul',
       { class: 'eval-ev' },
@@ -9034,7 +9050,7 @@ function renderBestEval() {
         { class: 'card-head' },
         el('h2', {}, 'Valores en evaluación'),
         el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
-        el('h3', {}, 'Mediciones en vivo'),
+        el('h3', {}, 'Resultados con los filtros actuales'),
         el('p', { class: 'muted small' }, 'Se recalculan con los partidos que coinciden con tus filtros. Una alerta señala un tema que vale la pena revisar.'),
       ),
       el(
@@ -9065,7 +9081,7 @@ function renderBestEval() {
                   { class: e.fit?.clear ? null : 'muted' },
                   `${e.label}: `,
                   el('strong', {}, fitText(e)),
-                  e.fit.clear ? el('span', { class: 'badge find-clear' }, 'Se repite en ambos tramos') : null,
+                  e.fit.clear ? el('span', { class: 'badge find-clear' }, 'Misma dirección en las dos mitades') : null,
                 ),
               ),
             ),
@@ -9077,15 +9093,11 @@ function renderBestEval() {
         'details',
         { class: 'small muted eval-how' },
         el('summary', {}, '¿Cómo se leen las mediciones?'),
+        el('p', {}, 'En «Escala de las notas», ordenamos los partidos por fecha y los alternamos entre dos mitades. Menos variación diaria indica un puntaje más estable.'),
         el(
           'p',
           {},
-          'En Escala de las notas se alternan partidos por fecha para armar dos mitades comparables. Un acuerdo cercano a 1 indica que quienes puntúan más alto en una mitad suelen puntuar más alto en la otra. Una variación diaria menor indica que el puntaje se mueve menos.',
-        ),
-        el(
-          'p',
-          {},
-          `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta el nivel del rival y cuántos humanos jugaron. Una alerta pide una señal fuerte que se repita en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
+          `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta el nivel del rival y cuántos jugadores del club jugaron. En Ataque y Pase, cada resultado corresponde a una desviación típica más en el dato. Una alerta exige una señal clara en la misma dirección en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
         ),
         // #153: la regla de evidencia (#149) se comprueba en la revisión periódica, no aquí. Sin
         // nombrar otros clubes (regla del dueño): "todos los partidos que mira la revisión".

@@ -1130,13 +1130,13 @@ export const BEST_CRITERIA = [
     key: 'rating',
     label: 'Calificación frente a su posición',
     weight: 25,
-    help: 'Su calificación de EA frente al promedio del club en las posiciones que jugó, ajustada por la dificultad de cada partido.',
+    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival y por cuántos jugadores del club estuvieron en cancha.',
   },
   {
     key: 'attack',
     label: 'Ataque frente a su posición',
     weight: 15,
-    help: 'G+A, conversión, regates*, rival superado*, segundas asistencias*, tiros, tiros a puerta*, conducciones*, faltas recibidas* y tiros desde el área %* frente a su posición, ajustados por dificultad.',
+    help: 'Compara goles más asistencias, acierto y otras acciones de ataque con los demás en su posición, con ajuste por nivel del rival. Ve los datos en el desglose.',
   },
   {
     key: 'defense',
@@ -1148,7 +1148,7 @@ export const BEST_CRITERIA = [
     key: 'passing',
     label: 'Pase frente a su posición',
     weight: 10,
-    help: 'Precisión, pases completados, filtrados*, pase adelante*, pase largo*, primer toque*, decisiones* y pases a fuera de juego* (menos es mejor) frente a su posición, ajustados por dificultad.',
+    help: 'Compara la precisión, la cantidad y la elección de pases* con los demás en su posición, con ajuste por nivel del rival. Los pases a fuera de juego* restan. Ve los datos en el desglose.',
   },
   // v2.47 (aprobado por el usuario, 2026-11-29): las pérdidas por toque salen de Pase (pesaban
   // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
@@ -1161,7 +1161,7 @@ export const BEST_CRITERIA = [
     key: 'ballcare',
     label: 'Cuida el balón*',
     weight: 15,
-    help: 'Pérdidas* y "Amarra y la pierde*" (⚠ sin confirmar), cada uno por pase completado o conducción*, frente a su posición y ajustados por dificultad. Menos = más puntos. Conducir mucho no resta: solo perderla.',
+    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por nivel del rival. Menos pérdidas y avisos mejoran la nota. El significado del aviso sigue sin confirmar.',
   },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
@@ -1175,13 +1175,13 @@ export const BEST_CRITERIA = [
     key: 'impact',
     label: 'Impacto en el equipo',
     weight: 10,
-    help: '% de puntos que gana el equipo con él (victoria 3, empate 1, derrota 0) menos el % sin él, comparando solo partidos con el mismo número de humanos (cuando alguien falta hay menos humanos, y eso cambia los resultados); cada punto de diferencia suma o resta un punto al índice. Los puntos se ponderan por el nivel del rival. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él no cuenta para ese jugador: su peso se reparte entre sus demás criterios.',
+    help: `Compara el porcentaje de puntos posibles que ganó el club con y sin el jugador, con ajuste por nivel del rival. Cada punto porcentual de diferencia suma o resta un punto al índice. Usa partidos con igual número de jugadores del club y requiere al menos ${BEST_IMPACT_MIN_WITHOUT} partidos comparables sin él. Si faltan, el peso se reparte entre los demás criterios.`,
   },
   {
     key: 'mvp',
-    label: 'MVP',
+    label: 'MVP ajustado',
     weight: 5,
-    help: 'Su % de MVP frente al promedio de los jugadores que entran al ranking. Cada MVP vale según la dificultad del partido y los humanos en cancha de los dos equipos: el MVP se elige entre todos ellos, así que ganarlo entre 8 humanos vale el doble que entre 4.',
+    help: 'Compara su porcentaje de MVP con el promedio de la clasificación. Cada premio se ajusta por el nivel del rival y el número de humanos de ambos equipos.',
   },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
   // v2.42 (aprobado por el usuario, 2026-11-25): se quitó "Regularidad" (5). Medida con 91
@@ -1204,21 +1204,21 @@ export const has =
 export const SUB = {
   attack: [
     { label: 'G+A por 90', w: 30, kind: 'p90', num: sum('goals', 'assists') },
-    { label: 'Conversión', w: 15, kind: 'ratio', num: n('goals'), den: n('shots') },
+    { label: 'Conversión de tiros', w: 15, kind: 'ratio', num: n('goals'), den: n('shots') },
     // 0.69.0 (aprobado por el usuario: variante A): regates y rival superado no se relacionan con los
     // puntos (medido el 2026-12-02, cada uno contra sí mismo); los tiros sí. Se revisa periódicamente.
     { label: 'Regates por 90*', w: 5, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
-    { label: 'Rival superado por 90*', w: 5, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
-    { label: '2ª asistencias por 90*', w: 10, kind: 'p90', num: n('second_assists_exp'), ok: has('second_assists_exp') },
+    { label: 'Rivales superados por 90 min*', w: 5, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
+    { label: 'Segundas asistencias por 90 min*', w: 10, kind: 'p90', num: n('second_assists_exp'), ok: has('second_assists_exp') },
     { label: 'Tiros por 90', w: 15, kind: 'p90', num: n('shots') },
-    { label: 'Tiros a puerta %*', w: 5, kind: 'ratio', num: n('shots_on_target_exp'), den: sum('shots_on_target_exp', 'shots_off_target_exp'), ok: has('shots_on_target_exp') },
+    { label: '% de tiros a puerta*', w: 5, kind: 'ratio', num: n('shots_on_target_exp'), den: sum('shots_on_target_exp', 'shots_off_target_exp'), ok: has('shots_on_target_exp') },
     { label: 'Conducciones por 90*', w: 5, kind: 'p90', num: n('carries_exp'), ok: has('carries_exp') },
     { label: 'Faltas recibidas por 90*', w: 5, kind: 'p90', num: n('fouls_won_exp'), ok: has('fouls_won_exp') },
     // v2.33 (aprobado por el usuario): selección de tiro, qué parte de sus tiros fueron desde el
     // área. Con los datos del 2026-11-22 se relaciona con los puntos del equipo (r 0,20) y casi
     // no repite lo que ya se cuenta (0,21 con G+A/90). Tiros por zona verificados (166/176).
     {
-      label: 'Tiros desde el área %*',
+      label: '% de tiros desde el área*',
       w: 5,
       kind: 'ratio',
       num: sum('box_shots_on_exp', 'box_shots_off_exp'),
@@ -1231,12 +1231,12 @@ export const SUB = {
     // cantidad 45 (antes 75). Medido el 2026-12-02: ir más a cortar no se relaciona con puntos ni con
     // goles recibidos; ganar más las entradas apunta a menos tiros rivales desde el área (no claro aún).
     // Se revisa en cada revisión periódica.
-    { label: 'Entradas por 90', w: 10, kind: 'p90', num: n('tackles_made') },
+    { label: 'Entradas ganadas por 90 min', w: 10, kind: 'p90', num: n('tackles_made') },
     { label: '% de entradas ganadas', w: 45, kind: 'ratio', num: n('tackles_made'), den: n('tackle_attempts') },
     { label: 'Intercepciones por 90*', w: 15, kind: 'p90', num: n('interceptions_exp'), ok: has('interceptions_exp') },
     { label: 'Recuperaciones por 90*', w: 10, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
     { label: 'Balones quitados por 90*', w: 5, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
-    { label: 'Duelos aéreos por 90*', w: 5, kind: 'p90', num: n('aerial_duels_won_exp'), ok: has('aerial_duels_won_exp') },
+    { label: 'Duelos aéreos ganados por 90 min*', w: 5, kind: 'p90', num: n('aerial_duels_won_exp'), ok: has('aerial_duels_won_exp') },
     // v2.32: quitados "% de entradas limpias*" (código 164) y "Entradas peligrosas por 90*"
     // (163). Verificado el 2026-11-22 con los datos oficiales: 164 es igual a las entradas
     // ganadas (168 de 176 registros), así que el % daba ~100 % para todos; 163 es siempre
@@ -1245,15 +1245,15 @@ export const SUB = {
   ],
   // Arquero (aprobado por el usuario el 2026-11-16): se usa en los minutos que jugó de arquero.
   defenseGk: [
-    { label: 'Arquero: % de atajadas', w: 50, kind: 'ratio', num: n('saves'), den: sum('saves', 'goals_conceded') },
-    { label: 'Arquero: goles recibidos por 90', w: 20, kind: 'p90', low: true, num: n('goals_conceded') },
-    { label: 'Arquero: atajadas por 90', w: 15, kind: 'p90', num: n('saves') },
-    { label: 'Arquero: vallas invictas por partido', w: 15, kind: 'ratio', num: n('clean_sheets_gk'), den: () => 1 },
+    { label: 'Arquero · % de atajadas', w: 50, kind: 'ratio', num: n('saves'), den: sum('saves', 'goals_conceded') },
+    { label: 'Arquero · Goles recibidos por 90 min', w: 20, kind: 'p90', low: true, num: n('goals_conceded') },
+    { label: 'Arquero · Atajadas por 90 min', w: 15, kind: 'p90', num: n('saves') },
+    { label: 'Arquero · Vallas invictas por partido', w: 15, kind: 'ratio', num: n('clean_sheets_gk'), den: () => 1 },
   ],
   passing: [
     { label: 'Precisión de pase', w: 25, kind: 'ratio', num: n('passes_made'), den: n('pass_attempts') },
-    { label: 'Pases por 90', w: 15, kind: 'p90', num: n('passes_made') },
-    { label: 'Filtrados por 90*', w: 15, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
+    { label: 'Pases completados por 90 min', w: 15, kind: 'p90', num: n('passes_made') },
+    { label: 'Pases filtrados por 90 min*', w: 15, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
     // v2.47: "Pérdidas por toque*" pasó a su propio criterio (SUB.ballcare, "Cuida el balón*").
     {
       label: '% de acierto en pases hacia adelante*',
@@ -1263,9 +1263,9 @@ export const SUB = {
       den: sum('forward_passes_ok_exp', 'forward_passes_failed_exp'),
       ok: has('forward_passes_ok_exp'),
     },
-    { label: 'Pase largo %*', w: 5, kind: 'ratio', num: n('long_passes_ok_exp'), den: sum('long_passes_ok_exp', 'long_passes_failed_exp'), ok: has('long_passes_ok_exp') },
-    { label: 'Primer toque por 90*', w: 5, kind: 'p90', num: n('first_time_passes_exp'), ok: has('first_time_passes_exp') },
-    { label: 'Decisiones %*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
+    { label: '% de acierto en pases largos*', w: 5, kind: 'ratio', num: n('long_passes_ok_exp'), den: sum('long_passes_ok_exp', 'long_passes_failed_exp'), ok: has('long_passes_ok_exp') },
+    { label: 'Pases al primer toque por 90 min*', w: 5, kind: 'p90', num: n('first_time_passes_exp'), ok: has('first_time_passes_exp') },
+    { label: '% de mejores decisiones de pase*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
     { label: 'Pases a fuera de juego por 90*', w: 5, kind: 'p90', low: true, num: n('offside_passes_exp'), ok: has('offside_passes_exp') },
   ],
   // v2.47 (aprobado por el usuario): criterio propio "Cuida el balón*". Pérdidas por cada vez
@@ -1275,7 +1275,7 @@ export const SUB = {
     { label: 'Pérdidas por toque*', w: 67, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
     // 0.59.0: código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
     {
-      label: '⚠ Amarra y la pierde por toque* (sin confirmar)',
+      label: '«Amarra y la pierde*» por toque (sin confirmar)',
       w: 33,
       kind: 'ratio',
       low: true,
