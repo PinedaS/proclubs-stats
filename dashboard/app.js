@@ -4939,7 +4939,7 @@ function weekKey(iso) {
  */
 function renderResultsByWeek(box, games) {
   if (!games.length) {
-    box.replaceChildren(el('p', { class: 'muted' }, 'Sin partidos en este rango.'));
+    box.replaceChildren(el('p', { class: 'muted chart-empty' }, 'Sin partidos en este rango.'));
     return;
   }
   const weeks = new Map();
@@ -4983,7 +4983,7 @@ function renderResultsByWeek(box, games) {
  */
 function renderGoalsPerMatch(box, games) {
   if (!games.length) {
-    box.replaceChildren(el('p', { class: 'muted' }, 'Sin partidos en este rango.'));
+    box.replaceChildren(el('p', { class: 'muted chart-empty' }, 'Sin partidos en este rango.'));
     return;
   }
   const list = games.slice(-20);
@@ -7688,9 +7688,10 @@ async function shareCard(card, btn) {
 function cardHasShareContent(card) {
   return [...card.children].some((part) => {
     if (part.matches('.card-head, .chart-toggle, details:not([open])') || !part.getClientRects().length) return false;
+    if (part.matches('[data-chart]') && part.querySelector(':scope > .chart-empty')) return false;
     return (
       part.matches('canvas, img, svg') ||
-      (part instanceof HTMLElement && part.innerText.trim() !== '') ||
+      (part instanceof HTMLElement && part.textContent.trim() && part.innerText.trim() !== '') ||
       [...part.querySelectorAll('canvas, img, svg')].some((graphic) => graphic.getClientRects().length)
     );
   });
