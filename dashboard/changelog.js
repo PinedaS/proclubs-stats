@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.12',
+    date: '2026-12-08',
+    title: '«Cuida el balón» explicado',
+    changes: ['Mejor jugador: el desglose de cada jugador explica cómo se calcula «Cuida el balón», con un ejemplo, cómo leer su índice y por qué no se usan los pases intentados.'],
+  },
+  {
     version: '0.78.11',
     date: '2026-12-08',
     title: 'Goles de la temporada actual',
