@@ -1,6 +1,6 @@
 {
   "name": "proclubs-stats-collector",
-  "version": "0.78.16",
+  "version": "0.78.17",
   "private": true,
   "description": "Colector de partidos de Clubes (EA FC) hacia Supabase",
   "type": "module",
@@ -11,6 +11,7 @@
     "collect": "node --env-file-if-exists=.env src/main.ts",
     "fetch-fixture": "node --env-file-if-exists=.env scripts/fetch-fixture.ts",
     "backup": "node --env-file-if-exists=.env scripts/backup.ts",
+    "check-schema": "node scripts/check-schema.ts",
     "restore-sql": "node scripts/restore-sql.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=90 \"test/**/*.test.ts\"",

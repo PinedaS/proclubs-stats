@@ -174,7 +174,7 @@ Se revierte en el orden inverso, y cada paso por separado:
    - Pausar el colector y comprobar que no haya ejecuciones activas ni en cola.
    - Correr `huellas-tablas.sql`.
    - Correr [`supabase/scripts/revertir-037.sql`](../supabase/scripts/revertir-037.sql): en una sola transacción borra las funciones de la 037 y su entrada en el registro de migraciones. Reconoce el identificador del archivo `20261203000037` y las entradas del conector por el nombre `content_hashes` y el SHA-256 exacto del SQL publicado. En producción quedó registrada como `20261203201706`. Si el SQL de esa entrada difiere, se cancela la operación completa. No toca los datos ni la 032.
-   - Volver a correr `huellas-tablas.sql` (deben salir los mismos valores) y reactivar el colector.
+   - Volver a correr `huellas-tablas.sql` (deben salir los mismos valores) y ejecutar `npm --prefix collector run check-schema`. Reactivar el colector solo si sale con código 0.
 3. **PR A:** solo si hace falta quitar también el código, con un PR de reversión.
 
 La CI prueba la reversión de la 037 en cada cambio (`supabase/tests/reversion_037.sh`):

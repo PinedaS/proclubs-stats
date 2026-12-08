@@ -7,7 +7,12 @@ import { SEASON_MAX_WITNESS_QUERIES, type SeasonAdvance, type SeasonCounters, ty
 type ValidSeasonSnapshot = SeasonCounters & { games_played: number | null };
 type SeasonOpponent = { opponent_club_id: number; opponent_name: string };
 
+export interface SchemaFeatures {
+  seasonWatch: boolean;
+}
+
 export interface StatsRepository {
+  getSchemaFeatures(): Promise<SchemaFeatures>;
   /** Foto diaria del club (upsert por club y día). */
   saveClubSnapshot(row: ClubSnapshotRow): Promise<void>;
   /** Foto diaria de members/stats (upsert por club, miembro y día). */
@@ -33,7 +38,7 @@ export interface StatsRepository {
   getOpenSeason(clubId: number): Promise<{ season_no: number; started_at: string; expected_end_at: string | null } | null>;
   /** Temporada en curso del juego según los otros clubes del mismo juego (las temporadas son globales), o null. */
   getGameSeasonNo(game: string): Promise<number | null>;
-  /** Compatibilidad temporal con el esquema previo a la migración 035. */
+  /** Detección anterior, disponible aunque falten migraciones de seguimiento. */
   startSeasonLegacy(row: ClubSeasonRow): Promise<void>;
   /** Media del Pro observada después de cada partido (022). Solo llena donde está vacía. */
   setPlayerOverall(rows: { match_id: string; player_id: string; pro_overall: number }[]): Promise<void>;
@@ -55,8 +60,6 @@ export class RepositoryError extends Error {
   override name = 'RepositoryError';
 }
 
-export class SeasonSchemaUnavailable extends RepositoryError {}
-
 interface PgError {
   message: string;
   code?: string;
@@ -66,11 +69,24 @@ function check(op: string, error: PgError | null): void {
   if (error) throw new RepositoryError(`${op}: ${error.message}${error.code ? ` (${error.code})` : ''}`);
 }
 
-function checkSeasonSchema(op: string, error: PgError | null, status: number): void {
-  if (error && (status === 404 || ['PGRST202', '42P01'].includes(error.code ?? ''))) {
-    throw new SeasonSchemaUnavailable(`${op}: ${error.message}`);
+export async function readSchemaFeatures(db: SupabaseClient): Promise<Record<string, boolean> & { season_watch: boolean }> {
+  const signal = AbortSignal.timeout(5_000);
+  let response;
+  try {
+    response = await db.rpc('schema_features').abortSignal(signal);
+  } finally {
+    if (signal.aborted) throw new RepositoryError('schema_features: tiempo de espera agotado (5 s)');
   }
-  check(op, error);
+  const { data, error, status } = response;
+  if (status === 404 || error?.code === 'PGRST202' || error?.code === '42883') {
+    throw new RepositoryError(`schema_features: función no disponible (${error?.code || status})`);
+  }
+  check('schema_features', error);
+  if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.season_watch !== 'boolean'
+      || Object.values(data).some((value) => typeof value !== 'boolean')) {
+    throw new RepositoryError('schema_features: respuesta inválida (se esperaba un objeto con indicadores booleanos)');
+  }
+  return data;
 }
 
 export function createServiceClient(url: string, serviceRoleKey: string, fetchImpl?: typeof fetch): SupabaseClient {
@@ -82,9 +98,21 @@ export function createServiceClient(url: string, serviceRoleKey: string, fetchIm
 
 export class SupabaseStatsRepository implements StatsRepository {
   readonly #db: SupabaseClient;
+  readonly #warn: (message: string) => void;
 
-  constructor(db: SupabaseClient) {
+  constructor(db: SupabaseClient, warn: (message: string) => void = console.warn) {
     this.#db = db;
+    this.#warn = warn;
+  }
+
+  async getSchemaFeatures(): Promise<SchemaFeatures> {
+    try {
+      const features = await readSchemaFeatures(this.#db);
+      return { seasonWatch: features.season_watch };
+    } catch (error) {
+      this.#warn(`Funciones opcionales del colector desactivadas: ${error instanceof Error ? error.message : String(error)}`);
+      return { seasonWatch: false };
+    }
   }
 
   async startRun(runner: string): Promise<number> {
@@ -231,24 +259,24 @@ export class SupabaseStatsRepository implements StatsRepository {
   }
 
   async getSeasonWatch(clubId: number): Promise<SeasonWatch | null> {
-    const { data, error, status } = await this.#db.from('club_season_watch')
+    const { data, error } = await this.#db.from('club_season_watch')
       .select('status,last_valid_at,last_valid_games,last_valid_points,last_valid_total_games,missing_since,missing_count,unavailable_since,updated_at')
       .eq('club_id', clubId)
       .maybeSingle();
-    checkSeasonSchema('getSeasonWatch', error, status);
+    check('getSeasonWatch', error);
     return data as SeasonWatch | null;
   }
 
   async saveSeasonWatch(clubId: number, watch: SeasonWatch, previous: SeasonWatch | null): Promise<void> {
     // Una ejecución solapada no debe sobrescribir la captura que ya guardó otra.
-    const { error, status } = await (previous
+    const { error } = await (previous
       ? this.#db.from('club_season_watch').update(watch).eq('club_id', clubId).eq('updated_at', previous.updated_at)
       : this.#db.from('club_season_watch').upsert({ club_id: clubId, ...watch }, { onConflict: 'club_id', ignoreDuplicates: true }));
-    checkSeasonSchema('saveSeasonWatch', error, status);
+    check('saveSeasonWatch', error);
   }
 
   async advanceSeason(clubId: number, fromSeason: number, advance: SeasonAdvance): Promise<string> {
-    const { data, error, status } = await this.#db.rpc('advance_club_season', {
+    const { data, error } = await this.#db.rpc('advance_club_season', {
       p_club_id: clubId,
       p_from_season: fromSeason,
       p_started_at: advance.startedAt,
@@ -257,7 +285,7 @@ export class SupabaseStatsRepository implements StatsRepository {
       p_prev_points: advance.prevPoints,
       p_evidence: advance.evidence,
     });
-    checkSeasonSchema('advanceSeason', error, status);
+    check('advanceSeason', error);
     return data as string;
   }
 
@@ -330,7 +358,7 @@ export class SupabaseStatsRepository implements StatsRepository {
   }
 
   async startSeasonLegacy(row: ClubSeasonRow): Promise<void> {
-    // Solo para despliegues que aún no tienen la función atómica.
+    // Cierra y abre con las columnas del esquema anterior a la 035.
     const closed = await this.#db
       .from('club_seasons')
       .update({ ended_at: row.started_at })

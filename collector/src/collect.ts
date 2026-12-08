@@ -9,7 +9,7 @@ import {
   SEASON_MAX_WITNESS_QUERIES, SEASON_MIN_CAPTURES, SEASON_PERSISTENCE_MS, SEASON_UNAVAILABLE_WARNING_MS,
   type SeasonCapture, type SeasonContext,
 } from './seasons.ts';
-import { SeasonSchemaUnavailable, type StatsRepository } from './repository.ts';
+import type { SchemaFeatures, StatsRepository } from './repository.ts';
 import { crestOf, toClubSnapshotRow } from './club.ts';
 import { toMemberSnapshotRows } from './members.ts';
 import { TransformError, matchIdOf, normalizeMatch, toRawRow } from './transform.ts';
@@ -20,8 +20,9 @@ export interface Logger {
 }
 
 export interface CollectDeps {
-  /** Un club por ejecución: main.ts llama a collect() una vez por cada club configurado. */
+  /** Una captura por club. */
   config: Pick<Config, 'platform' | 'season' | 'runner' | 'matchTypes'> & { clubName: string };
+  schemaFeatures: SchemaFeatures;
   source: MatchSource;
   repo: StatsRepository;
   log: Logger;
@@ -52,6 +53,31 @@ export function errorCodeOf(err: unknown): string {
 
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+export async function collectClubs(deps: Omit<CollectDeps, 'config' | 'schemaFeatures'> & {
+  config: Omit<CollectDeps['config'], 'clubName'> & Pick<Config, 'clubNames'>;
+}): Promise<boolean> {
+  const { config, repo, log } = deps;
+  const schemaFeatures = await repo.getSchemaFeatures();
+  let success = true;
+  for (const clubName of config.clubNames) {
+    const prefix = `[${clubName}]`;
+    const clubLog: Logger = { info: (m) => log.info(`${prefix} ${m}`), error: (m) => log.error(`${prefix} ${m}`) };
+    try {
+      const result = await collect({ ...deps, config: { ...config, clubName }, log: clubLog, schemaFeatures });
+      clubLog.info(`Fin: ${result.status}, ${result.matchesSeen} vistos, ${result.matchesNew} nuevos`);
+      if (result.status !== 'success') {
+        clubLog.error(result.errorMessage ?? 'falla sin detalle');
+        success = false;
+      }
+    } catch (err) {
+      // collect() ya registró la falla en collector_runs.
+      clubLog.error(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+      success = false;
+    }
+  }
+  return success;
 }
 
 /**
@@ -298,8 +324,7 @@ async function trackSeason(deps: CollectDeps, clubId: number, capture: SeasonCap
       }
     }
 
-    let advanced = false;
-    try {
+    if (deps.schemaFeatures.seasonWatch) {
       const saved = await repo.getSeasonWatch(clubId);
       // Un avance puede haberse aplicado sin guardar todavía su seguimiento.
       // En ese caso no se arrastra la referencia de la temporada cerrada.
@@ -326,7 +351,6 @@ async function trackSeason(deps: CollectDeps, clubId: number, capture: SeasonCap
           log.error(`Temporada ${open.season_no}: ${result}`);
           return;
         }
-        advanced = true;
         log.info(`Temporada ${open.season_no + 1}: reinicio de EA desde ${decision.advance.startedAt} (${result})`);
       }
       if (decision.watch.unavailable_since && Date.parse(at) - Date.parse(decision.watch.unavailable_since) > SEASON_UNAVAILABLE_WARNING_MS) {
@@ -334,19 +358,14 @@ async function trackSeason(deps: CollectDeps, clubId: number, capture: SeasonCap
       }
       await repo.saveSeasonWatch(clubId, decision.watch, saved);
       if (decision.advance) return;
-    } catch (err) {
-      if (!(err instanceof SeasonSchemaUnavailable)) throw err;
-      log.error(`Seguimiento de temporada aún no disponible. Se usa la detección anterior. ${messageOf(err)}`);
-      if (advanced) return;
-      if (open && capture.hasSeasonRow) {
-        const prev = await repo.getLatestClubSnapshot(clubId);
-        if (prev && isSeasonReset(prev, capture)) {
-          await repo.startSeasonLegacy({
-            club_id: clubId, season_no: open.season_no + 1, started_at: prev.captured_at, detected_by: 'reinicio de EA',
-            prev_games: prev.season_games, prev_points: prev.season_points,
-          });
-          return;
-        }
+    } else if (open && capture.hasSeasonRow) {
+      const prev = await repo.getLatestClubSnapshot(clubId);
+      if (prev && isSeasonReset(prev, capture)) {
+        await repo.startSeasonLegacy({
+          club_id: clubId, season_no: open.season_no + 1, started_at: prev.captured_at, detected_by: 'reinicio de EA',
+          prev_games: prev.season_games, prev_points: prev.season_points,
+        });
+        return;
       }
     }
     if (open && isSeasonOverdue(open.expected_end_at, new Date(at))) {
