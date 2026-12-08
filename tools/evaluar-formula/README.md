@@ -13,9 +13,9 @@ node tools/evaluar-formula/datos.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.
 node tools/evaluar-formula/medir.mjs /tmp/ev     # todas las mediciones
 ```
 
-En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fijo por persona). ± es el error típico y |t| ≥ 2 indica una señal aproximada.
+En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fijo por persona). ± es el error típico y |t| ≥ 2 indica una señal aproximada. Límite: las actuaciones de compañeros en el mismo partido se cuentan como observaciones independientes, así que los errores típicos son algo optimistas (falta agruparlos por partido).
 
-- Humanos propios y rivales, nivel del rival y media del Pro (también controlando el paso de las semanas).
+- Humanos propios y rivales, nivel del rival y media del Pro (sin y con el paso de las semanas como control, en total y por club: la media sube con el tiempo igual que la calificación, así que sin ese control puede parecer que importa).
 - Ubicación por posición; defensa en cantidad frente a eficacia.
 - Cada dato frente a los puntos del equipo y frente a la calificación.
 - Calificación, G+A y MVP contados varias veces.
@@ -50,11 +50,11 @@ Para las pérdidas por toque aproximado de la alineación, compara la cobertura 
 
 ## 2. Simular con la fórmula real
 
-Copia del dashboard con la fórmula expuesta en la consola del navegador (no toca el repo):
+Copia del dashboard con la fórmula expuesta en la consola del navegador (no toca el repo). Desde la 0.72.2 los cálculos viven en `calc.js`: la copia lo importa entero (el navegador usa el mismo módulo que ya cargó `app.js`, así que los cambios se ven en la fórmula real) y le suma el estado de la página:
 
 ```bash
 rm -rf /tmp/simf && cp -r dashboard /tmp/simf
-printf '\nwindow.__sim = { computeBest, SUB, BEST_CRITERIA, state, n, sum, has };\n' >> /tmp/simf/app.js
+printf "\nimport * as __calc from './calc.js?v=__V__';\nwindow.__sim = { ...__calc, state };\n" >> /tmp/simf/app.js
 cd /tmp/simf && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
