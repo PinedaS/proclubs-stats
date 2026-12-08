@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.13',
+    date: '2026-12-08',
+    internal: true,
+    title: 'Errores agrupados por partido en la revisión de la fórmula',
+    changes: ['tools/evaluar-formula: las regresiones de medir.mjs agrupan el error típico por partido (ols.mjs) y tienen pruebas propias.'],
+  },
+  {
     version: '0.78.12',
     date: '2026-12-08',
     title: '«Cuida el balón» explicado',
