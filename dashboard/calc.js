@@ -18,7 +18,7 @@ export function fmtNum(value, digits = 0) {
   }
   return fmtCache.get(digits).format(Number(value));
 }
-export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', goalkeeper: 'POR' };
+export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', goalkeeper: 'ARQ' };
 
 // ---------------------------------------------------------------------------
 // Por posición: rendimiento relativo al promedio del club en cada posición/arquetipo
@@ -31,7 +31,7 @@ export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', g
  * comunidad (Interactive-63/eafc-pro-clubs-api-research, issue #5), no oficial.
  * how: 'game' verificado con el juego por nosotros (11 = Mago, PinedaDS, 2026-11-30);
  * 'player' confirmado por jugadores de la comunidad; 'elimination' por descarte (EA confirma
- * 13 arquetipos: 2 porteros, y el 1 y el 4 son el único nombre que queda para su posición);
+ * 13 arquetipos: 2 arqueros, y el 1 y el 4 son el único nombre que queda para su posición);
  * 'stats' (sure=false) deducido por estadísticas: el 7 y el 9 podrían estar cruzados.
  * Revisado contra el issue #5 el 2026-11-30. Con nuestros datos: 4, 5, 8 y 12 cuadran.
  */
@@ -54,11 +54,11 @@ export const ARCHETYPES = {
 /** Nombre del arquetipo; con "?" si la comunidad lo dedujo sin confirmarlo. */
 export function archetypeName(id) {
   const a = ARCHETYPES[id];
-  if (!a) return id === '?' || id == null ? 'Arquetipo ?' : `Arquetipo #${id}`;
+  if (!a) return 'Arquetipo sin identificar';
   return a.sure ? a.name : `${a.name}?`;
 }
 export const ROTATION_FORMULA_TEXT = {
-  attack: 'Ataque: se compensa en vivo (ver rotationAttackFactors).',
+  attack: 'El ajuste de ataque se calcula con los partidos seleccionados.',
   none: 'No se ajusta en la fórmula.',
   ballcare: 'No se compensa: perderla depende de cada jugador, no de dónde juegue.',
 };
@@ -199,7 +199,7 @@ export const ROTATION_METRICS = [
   { part: 'Ataque', item: 'Rival superado por 90*', f: rp90('beats_exp') },
   { part: 'Ataque', item: 'Faltas recibidas por 90*', f: rp90('fouls_won_exp') },
   { part: 'Defensa', item: 'Entradas por 90', f: rp90('tackles_made'), formula: ROTATION_FORMULA_TEXT.none },
-  { part: 'Defensa', item: '% de entradas', f: rratio(rn('tackles_made'), rn('tackle_attempts')) },
+  { part: 'Defensa', item: '% de entradas ganadas', f: rratio(rn('tackles_made'), rn('tackle_attempts')) },
   { part: 'Defensa', item: 'Intercepciones por 90*', f: rp90('interceptions_exp') },
   { part: 'Defensa', item: 'Recuperaciones por 90*', f: rp90('possession_won_exp') },
   { part: 'Defensa', item: 'Duelos aéreos por 90*', f: rp90('aerial_duels_won_exp') },
@@ -207,14 +207,14 @@ export const ROTATION_METRICS = [
   { part: 'Pase', item: 'Pases por 90', f: rp90('passes_made') },
   { part: 'Pase', item: 'Filtrados por 90*', f: rp90('through_passes_exp') },
   {
-    part: 'Cuida el balón',
+    part: 'Cuida el balón*',
     item: 'Pérdidas por toque*',
     f: rratio(rn('possession_lost_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)),
     low: true,
     formula: ROTATION_FORMULA_TEXT.ballcare,
   },
   {
-    part: 'Cuida el balón',
+    part: 'Cuida el balón*',
     item: '⚠ Amarra y la pierde por toque* (sin confirmar)',
     f: rratio(rn('fb_use_the_ball_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)),
     low: true,
@@ -548,7 +548,7 @@ export const LINEUP_SLOTS = [
   { id: 'cm', label: 'Interior', short: 'MC', line: 'midfielder', cap: 2, sub: -1 },
   { id: 'cdm', label: 'Pivote', short: 'MCD', line: 'midfielder', cap: 1, sub: 1 },
   { id: 'def', label: 'Defensa', short: 'DEF', line: 'defender', cap: 4, sub: 0 },
-  { id: 'gk', label: 'Portero', short: 'POR', line: 'goalkeeper', cap: 1, sub: 0 },
+  { id: 'gk', label: 'Arquero', short: 'ARQ', line: 'goalkeeper', cap: 1, sub: 0 },
 ];
 export const LINEUP_MIN = 3; // partidos observados en una línea para sugerirla
 export const LINEUP_CTX_WEIGHT = 8; // puntos de índice por cada punto por partido de diferencia del equipo con él en esa línea
@@ -1142,7 +1142,7 @@ export const BEST_CRITERIA = [
     key: 'defense',
     label: 'Defensa frente a su posición',
     weight: 15,
-    help: 'Entradas, % de entradas, intercepciones*, recuperaciones*, balones quitados* y duelos aéreos* frente a su posición, ajustados por dificultad. Sus minutos de arquero se miden con % de atajadas, goles recibidos (menos es mejor), atajadas y vallas invictas.',
+    help: 'Entradas, % de entradas ganadas, intercepciones*, recuperaciones*, balones quitados* y duelos aéreos* frente a su posición, ajustados por dificultad. Sus minutos de arquero se miden con % de atajadas, goles recibidos (menos es mejor), atajadas y vallas invictas.',
   },
   {
     key: 'passing',
@@ -1169,7 +1169,7 @@ export const BEST_CRITERIA = [
     key: 'positioning',
     label: 'Ubicación*',
     weight: 5,
-    help: 'Cuánto sale de su posición (avisos del juego de "fuera de posición" ÷ todos los avisos sobre su ubicación) frente a los DEMÁS en su misma posición: quien sale menos que lo normal de su posición sube y quien sale más baja. Los delanteros no quedan abajo por salir algo más por naturaleza. Desde la 0.66.0; antes era el % tal cual.',
+    help: 'En minutos de campo, compara el porcentaje de avisos «fuera de posición» sobre todos los avisos de ubicación con el de los demás en su posición. Recibir menos avisos en proporción mejora la nota.',
   },
   {
     key: 'impact',
@@ -1232,7 +1232,7 @@ export const SUB = {
     // goles recibidos; ganar más las entradas apunta a menos tiros rivales desde el área (no claro aún).
     // Se revisa en cada revisión periódica.
     { label: 'Entradas por 90', w: 10, kind: 'p90', num: n('tackles_made') },
-    { label: '% de entradas', w: 45, kind: 'ratio', num: n('tackles_made'), den: n('tackle_attempts') },
+    { label: '% de entradas ganadas', w: 45, kind: 'ratio', num: n('tackles_made'), den: n('tackle_attempts') },
     { label: 'Intercepciones por 90*', w: 15, kind: 'p90', num: n('interceptions_exp'), ok: has('interceptions_exp') },
     { label: 'Recuperaciones por 90*', w: 10, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
     { label: 'Balones quitados por 90*', w: 5, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
@@ -1255,7 +1255,14 @@ export const SUB = {
     { label: 'Pases por 90', w: 15, kind: 'p90', num: n('passes_made') },
     { label: 'Filtrados por 90*', w: 15, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
     // v2.47: "Pérdidas por toque*" pasó a su propio criterio (SUB.ballcare, "Cuida el balón*").
-    { label: 'Pase adelante %*', w: 10, kind: 'ratio', num: n('forward_passes_ok_exp'), den: sum('forward_passes_ok_exp', 'forward_passes_failed_exp'), ok: has('forward_passes_ok_exp') },
+    {
+      label: '% de acierto en pases hacia adelante*',
+      w: 10,
+      kind: 'ratio',
+      num: n('forward_passes_ok_exp'),
+      den: sum('forward_passes_ok_exp', 'forward_passes_failed_exp'),
+      ok: has('forward_passes_ok_exp'),
+    },
     { label: 'Pase largo %*', w: 5, kind: 'ratio', num: n('long_passes_ok_exp'), den: sum('long_passes_ok_exp', 'long_passes_failed_exp'), ok: has('long_passes_ok_exp') },
     { label: 'Primer toque por 90*', w: 5, kind: 'p90', num: n('first_time_passes_exp'), ok: has('first_time_passes_exp') },
     { label: 'Decisiones %*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },

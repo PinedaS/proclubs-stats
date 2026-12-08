@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.14',
+    date: '2026-12-08',
+    title: 'Nombres y avisos más claros',
+    changes: [
+      'La posición se llama Arquero en todas las pestañas y los datos experimentales se distinguen con un asterisco.',
+      'La guía, los filtros y los avisos explican mejor de dónde salen los datos y qué se pudo verificar.',
+      'Las mismas estadísticas usan los mismos nombres en las distintas vistas, como Precisión de pase y Media del Pro.',
+    ],
+  },
+  {
     version: '0.78.13',
     date: '2026-12-08',
     internal: true,

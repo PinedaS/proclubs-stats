@@ -72,7 +72,7 @@ import {
 } from './calc.js?v=__V__';
 
 const TYPE_LABEL = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
-const POS_LABEL = { forward: 'Delantero', midfielder: 'Mediocampista', defender: 'Defensa', goalkeeper: 'Portero' };
+const POS_LABEL = { forward: 'Delantero', midfielder: 'Mediocampista', defender: 'Defensa', goalkeeper: 'Arquero' };
 const PLATFORM_LABEL = { ps5: 'PS5', pc: 'PC', 'xbox-series': 'Xbox Series', ps4: 'PS4', 'xbox-one': 'Xbox One', switch: 'Switch' };
 const OUTCOME = {
   win: { letter: 'V', label: 'Victoria' },
@@ -217,7 +217,12 @@ const avatar = (name, big = false) => {
 /** Insignia de posición: texto completo en escritorio, abreviado en el celular (CSS). */
 const posBadge = (pos) =>
   pos
-    ? el('span', { class: `badge pos-${pos}`, title: POS_LABEL[pos] ?? pos }, el('span', { class: 'pos-long' }, POS_LABEL[pos] ?? pos), el('span', { class: 'pos-short' }, POS_SHORT[pos] ?? pos))
+    ? el(
+        'span',
+        { class: `badge pos-${pos}`, title: POS_LABEL[pos] ?? 'Posición sin identificar' },
+        el('span', { class: 'pos-long' }, POS_LABEL[pos] ?? 'Posición sin identificar'),
+        el('span', { class: 'pos-short' }, POS_SHORT[pos] ?? 'Sin identificar'),
+      )
     : null;
 const platformLabel = (p) => PLATFORM_LABEL[p] ?? p;
 
@@ -289,7 +294,7 @@ function renderCrest(club) {
 }
 
 // v2.49: desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
-const divisionTitle = (apiDiv) => (apiDiv == null ? null : 'División del juego, traducida del número que envía EA (ver "Cómo leer esto").');
+const divisionTitle = (apiDiv) => (apiDiv == null ? null : 'División que muestra el juego.');
 
 function playerCell(name, sub) {
   return el('span', { class: 'player-cell' }, avatar(name), el('span', {}, el('span', { class: 'person' }, name), sub ? el('span', { class: 'muted small' }, ` ${sub}`) : null));
@@ -307,7 +312,7 @@ function showError(err) {
     box.hidden = true;
     return;
   }
-  box.textContent = `No se pudieron cargar los datos. ${err.message ?? err}`;
+  box.textContent = 'No pudimos cargar los datos del club. Recarga la página para volver a intentar.';
   box.hidden = false;
 }
 
@@ -372,7 +377,7 @@ async function loadSeasons() {
   state.seasons = seasons;
   if (!state.seasons.some((s) => s.season_no === state.seasonNo)) state.seasonNo = null;
   const sel = $('#season-select');
-  sel.replaceChildren(el('option', { value: '' }, 'Todas las del juego'), ...state.seasons.map((s) => el('option', { value: s.season_no }, seasonLabel(s))));
+  sel.replaceChildren(el('option', { value: '' }, 'Todas las temporadas'), ...state.seasons.map((s) => el('option', { value: s.season_no }, seasonLabel(s))));
   sel.value = state.seasonNo == null ? '' : String(state.seasonNo);
   for (const id of ['#from', '#to']) $(id).disabled = state.seasonNo != null;
   return true;
@@ -404,20 +409,20 @@ async function renderDispatchAlert() {
   const minutes = s.last_response_at ? (Date.now() - new Date(s.last_response_at).getTime()) / 60000 : Infinity;
   if (!s.token_configured) {
     level = 'warning';
-    text = 'Disparo desde Supabase sin token';
+    text = 'La actualización automática necesita configuración.';
   } else if (s.last_problem) {
     level = 'critical';
-    text = `Disparo falló${s.last_status_code ? ` (HTTP ${s.last_status_code})` : ''}: ${s.last_problem}`;
+    text = 'Falló el inicio de la actualización automática.';
   } else if (minutes > 45) {
     level = 'warning';
-    text = 'Disparo desde Supabase sin respuestas recientes';
+    text = 'La actualización automática lleva un tiempo sin responder.';
   }
   if (!level) {
     box.hidden = true;
     return;
   }
   box.className = `status ${level}`;
-  box.title = 'Supabase le pide a GitHub ejecutar el colector cada 15 min. Ver CLAUDE.md, pendiente 8.';
+  box.title = 'El sistema intenta traer partidos nuevos cada 15 minutos.';
   box.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, level === 'critical' ? '✕' : '⚠'), el('span', {}, text));
   box.hidden = false;
 }
@@ -435,7 +440,7 @@ async function renderStatus() {
     if (!last) {
       level = 'critical';
       icon = '✕';
-      text = 'Sin capturas exitosas todavía';
+      text = 'Todavía no hay una actualización registrada.';
     } else {
       if (minutes > STALE_CRITICAL_MINUTES) {
         level = 'critical';
@@ -444,7 +449,7 @@ async function renderStatus() {
         level = 'warning';
         icon = '⚠';
       }
-      text = `Captura automática · ${fmtAgo(minutes)}`;
+      text = `Última actualización de partidos · ${fmtAgo(minutes)}`;
     }
     const failures = Number(s?.consecutive_failures ?? 0);
     if (failures > 0 && level === 'good') {
@@ -459,7 +464,7 @@ async function renderStatus() {
     box.title = last ? `Última captura exitosa: ${fmtDate(last.toISOString())}` : '';
   } catch {
     box.className = 'status critical';
-    box.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '✕'), el('span', {}, 'Estado no disponible'));
+    box.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '✕'), el('span', {}, 'No se pudo consultar la última actualización.'));
   }
 }
 
@@ -501,14 +506,14 @@ async function renderHeader(requestId) {
     $('#crest-initials').textContent = initials(club.name);
     renderCrest(club);
     $('#game-label').textContent = `EA SPORTS ${game} · Clubes`;
-    document.title = `${club.name} · Stats EA ${game}`;
+    document.title = `${club.name} · Estadísticas de ${game}`;
   }
   const first = snaps[0];
   const delta = last && first && last.skill_rating != null && first.skill_rating != null ? last.skill_rating - first.skill_rating : null;
   const capturedMatches = state.ranking[0]?.club_matches;
   if (club) {
     $('#club-season').textContent = [game, seasonText, `${fmtNum(capturedMatches ?? 0)} partido${capturedMatches === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-    $('#club-season').title = 'Juego, temporada y partidos capturados con los filtros actuales. Las temporadas se numeran como el juego, según su calendario (EA no da el número en la API).';
+    $('#club-season').title = 'Juego, temporada y partidos con los filtros actuales.';
   }
   const form = el(
     'div',
@@ -537,7 +542,7 @@ async function renderHeader(requestId) {
     kpi(
       'Nivel del club',
       fmtNum(last?.skill_rating),
-      delta == null || snaps.length < 2 ? 'skillRating de EA' : `${fmtSigned(delta)} desde ${fmtDate(`${first.snapshot_date}T12:00:00Z`, false)}`,
+      delta == null || snaps.length < 2 ? 'Puntos de nivel del club según EA' : `${fmtSigned(delta)} desde ${fmtDate(`${first.snapshot_date}T12:00:00Z`, false)}`,
       delta > 0 ? 'up' : delta < 0 ? 'down' : null,
     ),
     // Sin repetir: el ícono ya trae el número (el texto queda para lectores de pantalla
@@ -566,9 +571,9 @@ async function renderHeader(requestId) {
           .filter(Boolean)
           .join(' · '),
       ),
-      { title: current?.expected_end_at ? 'Fin estimado según el calendario del juego (EA no lo da en la API). La temporada nueva se detecta sola cuando EA reinicia sus contadores.' : '' },
+      { title: current?.expected_end_at ? 'Fecha estimada según el calendario del juego.' : '' },
     ),
-    kpi('Forma (últ. 5)', form, streakText(recent ?? [])),
+    kpi('Últimos 5 resultados del club', form, streakText(recent ?? [])),
   );
 }
 
@@ -618,26 +623,35 @@ const RANKING_COLUMNS = [
   },
   {
     key: 'pro_overall',
-    label: 'Media (EA)',
+    label: 'Media del Pro',
+    pick: 'Media del Pro',
     kind: 'base',
-    title: 'Media del Pro según EA. Con datos por partido, una por arquetipo, del más usado al menos usado (la media es la de su último partido con ese arquetipo); si no, la única que da EA.',
+    title: 'Última media del Pro registrada junto a un partido de cada arquetipo, del más usado al menos usado. Si no hay ninguna media por partido, se muestra la del club según EA.',
     render: (r) => archLevelsCell(r),
   },
   { key: 'matches', label: 'PJ', kind: 'base', title: 'Partidos jugados (capturados)' },
   { key: 'wins', label: 'V-E-D', kind: 'base', title: 'Victorias, empates y derrotas (ordena por victorias)', render: (r) => `${r.wins}-${r.draws}-${r.losses}` },
   // --- Rendimiento
   { theme: 'Rendimiento', key: 'avg_rating', label: 'Calif.', kind: 'rate', important: true, title: 'Calificación media de EA', digits: 2 },
-  { theme: 'Rendimiento', key: 'mom_pct', label: 'MVP %', kind: 'rate', important: true, title: 'MVP en SUS partidos: partidos como mejor jugador ÷ partidos que jugó él', digits: 1 },
+  {
+    theme: 'Rendimiento',
+    key: 'mom_pct',
+    label: '% MVP en sus partidos',
+    pick: '% MVP en sus partidos',
+    kind: 'rate',
+    important: true,
+    title: 'Veces que fue MVP divididas por los partidos que jugó',
+    digits: 1,
+  },
   { theme: 'Rendimiento', key: 'mom_count', label: 'MVP', kind: 'abs', title: 'Partidos como mejor jugador' },
   // 0.71.1 (pedido del usuario): el mismo MVP sobre todos los partidos del club, con nombre distinto para no confundirlos.
   {
     theme: 'Rendimiento',
     key: 'mom_club_pct',
-    label: 'MVP sobre PJ del club %',
-    pick: 'MVP sobre partidos del club %',
+    label: '% MVP en partidos del club',
+    pick: '% MVP en partidos del club',
     kind: 'rate',
-    title:
-      'MVP sobre TODOS los partidos del club en el rango, los juegue o no: partidos como mejor jugador ÷ partidos del club. También premia jugar mucho. No es lo mismo que «MVP %», que es sobre sus propios partidos.',
+    title: 'Veces que fue MVP divididas por todos los partidos del club con estos filtros.',
     digits: 1,
   },
   { theme: 'Rendimiento', key: 'win_pct', label: '% Vic.', kind: 'rate', important: true, title: 'Porcentaje de partidos ganados', digits: 1 },
@@ -659,10 +673,19 @@ const RANKING_COLUMNS = [
   { theme: 'Ataque', key: 'dribbles_exp_p90', label: 'Regates/90*', kind: 'rate', important: true, title: 'Regates completados por cada 90 minutos', digits: 2, exp: true },
   { theme: 'Ataque', key: 'goal_participation_pct', label: 'Part. goles %', kind: 'rate', title: '(Goles + asistencias) / goles del equipo en sus partidos', digits: 1 },
   // --- Pase
-  { theme: 'Pase', key: 'pass_accuracy_pct', label: 'Pases %', kind: 'rate', important: true, title: 'Pases completados / intentados', digits: 1 },
+  { theme: 'Pase', key: 'pass_accuracy_pct', label: 'Precisión de pase', pick: 'Precisión de pase', kind: 'rate', important: true, title: 'Pases completados / intentados', digits: 1 },
   { theme: 'Pase', key: 'passes_made', label: 'Pases', kind: 'abs', title: 'Pases completados' },
   { theme: 'Pase', key: 'passes_made_p90', label: 'Pases/90', kind: 'rate', title: 'Pases completados por cada 90 minutos', digits: 1 },
-  { theme: 'Pase', key: 'forward_pass_pct_exp', label: 'Pase adel. %*', kind: 'rate', title: 'Pases hacia adelante completados', digits: 1, exp: true },
+  {
+    theme: 'Pase',
+    key: 'forward_pass_pct_exp',
+    label: '% de acierto en pases hacia adelante*',
+    pick: '% de acierto en pases hacia adelante*',
+    kind: 'rate',
+    title: 'Pases hacia adelante completados ÷ intentados',
+    digits: 1,
+    exp: true,
+  },
   { theme: 'Pase', key: 'through_passes_exp', label: 'Filtrados*', kind: 'abs', important: true, title: 'Pases filtrados completados', exp: true },
   { theme: 'Pase', key: 'through_passes_exp_p90', label: 'Filtrados/90*', kind: 'rate', title: 'Pases filtrados por cada 90 minutos', digits: 2, exp: true },
   {
@@ -678,7 +701,7 @@ const RANKING_COLUMNS = [
   { theme: 'Pase', key: 'possession_lost_exp', label: 'Pérdidas*', kind: 'abs', title: 'Posesiones perdidas', exp: true, better: 'low' },
   { theme: 'Pase', key: 'possession_lost_exp_p90', label: 'Pérdidas/90*', kind: 'rate', important: true, title: 'Posesiones perdidas por cada 90 minutos', digits: 2, exp: true, better: 'low' },
   // --- Defensa
-  { theme: 'Defensa', key: 'tackle_success_pct', label: 'Entradas %', kind: 'rate', important: true, title: 'Entradas ganadas / intentadas', digits: 1 },
+  { theme: 'Defensa', key: 'tackle_success_pct', label: '% de entradas ganadas', pick: '% de entradas ganadas', kind: 'rate', important: true, title: 'Entradas ganadas / intentadas', digits: 1 },
   { theme: 'Defensa', key: 'tackles_made', label: 'Entradas', kind: 'abs', important: true, title: 'Entradas ganadas' },
   { theme: 'Defensa', key: 'tackles_made_p90', label: 'Entradas/90', kind: 'rate', important: true, title: 'Entradas ganadas por cada 90 minutos', digits: 2 },
   { theme: 'Defensa', key: 'interceptions_exp', label: 'Intercep.*', kind: 'abs', important: true, title: 'Intercepciones', exp: true },
@@ -694,7 +717,7 @@ const RANKING_COLUMNS = [
     label: 'Fuera de posición %*',
     kind: 'rate',
     important: true,
-    title: 'De los avisos del juego sobre su ubicación, qué parte fue "fuera de posición" (el resto, bien ubicado). Los delanteros salen algo más por naturaleza.',
+    title: 'Porcentaje de avisos «fuera de posición» sobre todos los avisos de ubicación.',
     digits: 1,
     exp: true,
     better: 'low',
@@ -705,14 +728,14 @@ const RANKING_COLUMNS = [
     label: 'Fuera grave/90*',
     kind: 'rate',
     important: true,
-    title: 'Avisos de "fuera de posición" del nivel más alejado (nivel 3) por cada 90 minutos: dejó su zona por completo',
+    title: 'Avisos del nivel más grave por estar fuera de su posición, por 90 minutos',
     digits: 2,
     exp: true,
     better: 'low',
   },
-  { theme: 'Defensa', key: 'clean_sheets', label: 'Vallas', kind: 'abs', title: 'Vallas invictas (defensa + portero)' },
+  { theme: 'Defensa', key: 'clean_sheets', label: 'Vallas', kind: 'abs', title: 'Vallas invictas (defensa + arquero)' },
   { theme: 'Defensa', key: 'saves', label: 'Atajadas', kind: 'abs', important: true, title: 'Atajadas' },
-  { theme: 'Defensa', key: 'save_pct', label: '% Atajadas', kind: 'rate', important: true, title: 'Porteros: atajadas / (atajadas + goles recibidos)', digits: 1 },
+  { theme: 'Defensa', key: 'save_pct', label: '% Atajadas', kind: 'rate', important: true, title: 'Arqueros: atajadas / (atajadas + goles recibidos)', digits: 1 },
   // --- Disciplina
   { theme: 'Disciplina', key: 'red_cards', label: 'Rojas', kind: 'abs', important: true, title: 'Tarjetas rojas', better: 'low' },
   { theme: 'Disciplina', key: 'yellow_cards_exp', label: 'Amarillas*', kind: 'abs', important: true, title: 'Tarjetas amarillas', exp: true, better: 'low' },
@@ -747,7 +770,8 @@ const RANKING_COLUMNS = [
   {
     theme: 'Pase',
     key: 'forward_share_pct_exp',
-    label: 'Pases hacia adelante %*',
+    label: '% de pases completados hacia adelante*',
+    pick: '% de pases completados hacia adelante*',
     kind: 'rate',
     title: 'De los pases completados, qué parte fue hacia adelante (el resto, hacia atrás o a los lados)',
     digits: 1,
@@ -774,7 +798,7 @@ const RANKING_COLUMNS = [
     key: 'penalties_taken_exp',
     label: 'Penales tirados* (sin confirmar)',
     kind: 'abs',
-    title: 'Penales tirados según una propuesta reciente de la comunidad. SIN CONFIRMAR: muy pocos casos en nuestros partidos.',
+    title: 'Estimación de penales tirados. Dato sin confirmar.',
     exp: true,
   },
   {
@@ -782,7 +806,7 @@ const RANKING_COLUMNS = [
     key: 'penalty_goals_exp',
     label: 'Goles de penal* (sin confirmar)',
     kind: 'abs',
-    title: 'Goles de penal según una propuesta de la comunidad. SIN CONFIRMAR: muy pocos casos, y a veces aparece sin un penal tirado.',
+    title: 'Estimación de goles de penal. Dato sin confirmar.',
     exp: true,
   },
   {
@@ -790,7 +814,7 @@ const RANKING_COLUMNS = [
     key: 'headed_goals_exp',
     label: 'Goles de cabeza* (sin confirmar)',
     kind: 'abs',
-    title: 'Goles de cabeza según una propuesta de la comunidad. SIN CONFIRMAR: todavía no aparece en ninguno de nuestros partidos.',
+    title: 'Estimación de goles de cabeza. Dato sin confirmar.',
     exp: true,
   },
   { theme: 'Pase', key: 'short_pass_pct_exp', label: 'Pase corto %*', kind: 'rate', title: 'Pases cortos completados', digits: 1, exp: true },
@@ -806,7 +830,8 @@ const RANKING_COLUMNS = [
   {
     theme: 'Pase',
     key: 'should_have_passed_exp',
-    label: 'Elige un pase peor*',
+    label: 'Avisos «debió pasar a otro»*',
+    pick: 'Avisos «debió pasar a otro»*',
     kind: 'abs',
     title: 'Avisos del juego de "debió pasar a otro": después de un pase, había un compañero en mejor posición. No mide quedarse con el balón.',
     exp: true,
@@ -815,7 +840,8 @@ const RANKING_COLUMNS = [
   {
     theme: 'Pase',
     key: 'should_have_passed_pct_exp',
-    label: 'Elige un pase peor %*',
+    label: '% de pases con aviso «debió pasar a otro»*',
+    pick: '% de pases con aviso «debió pasar a otro»*',
     kind: 'rate',
     title: 'Avisos de "debió pasar a otro" por cada 100 pases intentados (solo partidos con este dato)',
     digits: 1,
@@ -837,9 +863,9 @@ const RANKING_COLUMNS = [
     better: 'low',
     unconfirmed: true,
     digits: kind === 'rate' ? 2 : undefined,
-    pick: `Amarra y la pierde${suf}`,
+    pick: `Amarra y la pierde${suf}*`,
     label: `⚠ Amarra y la pierde${suf}* (sin confirmar)`,
-    title: `⚠ SIN CONFIRMAR. Código 212 de EA, que la comunidad identifica como el aviso del juego "Use the ball", ${how}. Con nuestros partidos y con los de cientos de jugadores rivales encaja con "perdió el balón por quedarse con él": nunca aparece sin una pérdida, casi nunca pasa de las pérdidas ni de las conducciones, va con las pérdidas y no con los pases fallados, y casi nunca le sale a un arquero. Pero no se ha comparado con lo que muestra el juego, así que puede significar otra cosa. Cuenta en "Cuida el balón*" del mejor jugador (un tercio).`,
+    title: `⚠ SIN CONFIRMAR. Avisos de EA, ${how}. Podrían indicar pérdidas por retener el balón. Falta comprobarlo en el juego. Este dato cuenta en «Cuida el balón*».`,
   })),
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
@@ -860,20 +886,28 @@ const RANKING_COLUMNS = [
     exp: true,
     better: 'low',
   },
-  // --- Portero: tipos de atajada (oficiales de EA)
-  { theme: 'Portero', key: 'reflex_saves', label: 'At. reflejo', kind: 'abs', title: 'Atajadas de reflejo' },
-  { theme: 'Portero', key: 'ball_dive_saves', label: 'At. estirada', kind: 'abs', title: 'Atajadas en estirada' },
-  { theme: 'Portero', key: 'parry_saves', label: 'At. desviadas', kind: 'abs', title: 'Atajadas desviando el balón' },
-  { theme: 'Portero', key: 'punch_saves', label: 'At. puños', kind: 'abs', title: 'Atajadas con los puños' },
-  { theme: 'Portero', key: 'cross_saves', label: 'At. centros', kind: 'abs', title: 'Centros atajados' },
-  { theme: 'Portero', key: 'good_direction_saves', label: 'At. buena dirección', kind: 'abs', title: 'Atajadas que dejan el balón en buena dirección' },
+  // --- Arquero: tipos de atajada (oficiales de EA)
+  { theme: 'Arquero', key: 'reflex_saves', label: 'At. reflejo', kind: 'abs', title: 'Atajadas de reflejo' },
+  { theme: 'Arquero', key: 'ball_dive_saves', label: 'At. estirada', kind: 'abs', title: 'Atajadas en estirada' },
+  { theme: 'Arquero', key: 'parry_saves', label: 'At. desviadas', kind: 'abs', title: 'Atajadas desviando el balón' },
+  { theme: 'Arquero', key: 'punch_saves', label: 'At. puños', kind: 'abs', title: 'Atajadas con los puños' },
+  { theme: 'Arquero', key: 'cross_saves', label: 'At. centros', kind: 'abs', title: 'Centros atajados' },
+  { theme: 'Arquero', key: 'good_direction_saves', label: 'At. buena dirección', kind: 'abs', title: 'Atajadas que dejan el balón en buena dirección' },
   // --- Equipo y contexto
   { theme: 'Equipo y contexto', key: 'minutes_played', label: 'Min.', kind: 'abs', title: 'Minutos jugados (tiempo de juego)' },
   { theme: 'Equipo y contexto', key: 'goal_diff', label: 'Dif. goles', kind: 'abs', title: 'Goles a favor menos en contra en los partidos que jugó', render: (r) => fmtSigned(r.goal_diff) },
   { theme: 'Equipo y contexto', key: 'attendance_pct', label: 'Presencia %', kind: 'rate', title: 'Partidos jugados / partidos del club en el rango filtrado', digits: 1 },
   { theme: 'Equipo y contexto', key: 'form_rating', label: 'Forma', kind: 'rate', title: 'Calificación media de sus últimos 5 partidos', digits: 2 },
   { theme: 'Equipo y contexto', key: 'rating_stddev', label: 'Variación', kind: 'rate', title: 'Desviación de su calificación: más bajo = más regular', digits: 2, better: 'low' },
-  { theme: 'Equipo y contexto', key: 'avg_opponent_skill', label: 'Nivel rival', kind: 'rate', title: 'Nivel medio (skillRating) de los rivales que enfrentó', better: null },
+  {
+    theme: 'Equipo y contexto',
+    key: 'avg_opponent_skill',
+    label: 'Nivel medio del rival',
+    pick: 'Nivel medio del rival',
+    kind: 'rate',
+    title: 'Promedio de los puntos de nivel de los rivales que enfrentó',
+    better: null,
+  },
   { theme: 'Equipo y contexto', key: 'avg_team_size', label: 'Jug. prom.', kind: 'rate', title: 'Jugadores del club en cancha, en promedio', digits: 1, better: null },
   { theme: 'Equipo y contexto', key: 'incomplete_matches', label: 'Abandonos', kind: 'abs', title: 'Partidos abandonados o cortados antes de tiempo', better: null },
 ];
@@ -903,7 +937,8 @@ function archLevelsByPerson(rows) {
   return new Map([...by].map(([id, m]) => [id, [...m.values()].sort((a, b) => b.n - a.n || b.at.localeCompare(a.at))]));
 }
 const archLevelText = (a) => `${archetypeName(a.arch)}${a.ovr != null ? ` ${a.ovr}` : ''}`;
-const archLevelTitle = (a) => `${archetypeTitle(a.arch)}. ${a.n} PJ con él en este rango${a.ovr != null ? `; media ${a.ovr} después de su último partido con él` : '; sin media registrada'}.`;
+const archLevelTitle = (a) =>
+  `${archetypeTitle(a.arch)} ${a.n} partidos con este arquetipo en el rango${a.ovr != null ? ` · Última media del Pro registrada junto a uno de esos partidos: ${a.ovr}` : ' · Sin media del Pro registrada'}.`;
 /** Celda "Media (EA)": por arquetipo si hay datos por partido; si no, la única media de EA. */
 function archLevelsCell(r) {
   const list = state.archLevels?.get(r.person_id);
@@ -949,7 +984,7 @@ function addExtraCounters(rows, timeline) {
     if (t.outside_goals_exp != null) s.goals_with_counters = (s.goals_with_counters ?? 0) + Number(t.goals ?? 0);
     // Segundos solo de los partidos con conducciones (para el por 90 sin mezclar partidos sin dato).
     if (t.carries_exp != null) s.carries_sec = (s.carries_sec ?? 0) + Number(t.seconds_played ?? 0);
-    // v2.59: "Elige un pase peor*" (código 182) y los pases intentados de esos mismos partidos.
+    // v2.59: "% de pases con aviso «debió pasar a otro»*" (código 182) y los pases intentados de esos mismos partidos.
     if (t.should_have_passed_exp != null) {
       s.should_have_passed_exp = (s.should_have_passed_exp ?? 0) + Number(t.should_have_passed_exp);
       s.shp_attempts = (s.shp_attempts ?? 0) + Number(t.pass_attempts ?? 0);
@@ -1007,7 +1042,8 @@ function deriveRow(r) {
 }
 
 const isAdded = (c) => state.addedCols.includes(c.key);
-const metricOptionLabel = (c) => c.pick ?? (c.title?.length <= 58 ? c.title : c.label);
+const metricLabel = (c, text) => (c.exp && !text.includes('*') ? `${text}*` : text);
+const metricOptionLabel = (c) => metricLabel(c, c.pick ?? (c.title?.length <= 58 ? c.title : c.label));
 /** ¿El dato pasa los filtros de "Datos" (totales/proporciones, oficiales/experimentales)? */
 const passesKinds = (c) => {
   const k = state.colKinds;
@@ -1136,7 +1172,7 @@ function positionShares(personId, fallback, compact = false) {
   // minutos. En la tarjeta del celular (compact), solo las 2 principales con 10 %+ y un "+N"
   // que avisa de las demás (todas se ven al abrir el detalle del jugador).
   const pct = (p) => (p.pct > 0 && p.pct < 1 ? '<1' : String(Math.round(p.pct)));
-  const title = list.map((p) => `${POS_LABEL[p.pos] ?? p.pos} ${pct(p)} %`).join(' · ');
+  const title = list.map((p) => `${POS_LABEL[p.pos] ?? 'Posición sin identificar'} ${pct(p)} %`).join(' · ');
   const shown = compact ? list.filter((p, i) => i === 0 || p.pct >= 10).slice(0, 2) : list;
   const hidden = list.length - shown.length;
   return el(
@@ -1158,7 +1194,7 @@ function positionShares(personId, fallback, compact = false) {
             class: 'badge',
             title: `También: ${list
               .slice(shown.length)
-              .map((p) => `${POS_LABEL[p.pos] ?? p.pos} ${pct(p)} %`)
+              .map((p) => `${POS_LABEL[p.pos] ?? 'Posición sin identificar'} ${pct(p)} %`)
               .join(' · ')}`,
           },
           `+${hidden}`,
@@ -1369,7 +1405,7 @@ function renderRanking() {
           'p',
           { id: 'unconfirmed-note', class: 'unconfirmed-note', role: 'note' },
           el('strong', {}, '⚠ Sin confirmar: '),
-          '"Amarra y la pierde" es el código 212 de EA, que la comunidad llama aviso "Use the ball". Con nuestros partidos y con los de cientos de jugadores rivales encaja con perder el balón por quedarse con él (nunca aparece sin una pérdida y va con las pérdidas, no con los pases fallados), pero todavía no se ha comparado con lo que muestra el juego: puede significar otra cosa. Cuenta en "Cuida el balón*" del mejor jugador (un tercio).',
+          '«Amarra y la pierde*» podría indicar pérdidas por retener el balón. Falta comprobarlo en el juego. El aviso cuenta en «Cuida el balón*».',
         ),
       );
   }
@@ -1399,7 +1435,7 @@ function renderRanking() {
   const cardKeys = [
     ['avg_rating', 'Calif.', 2],
     ['goal_contributions', 'G+A', 0],
-    ['mom_pct', 'MVP %', 0],
+    ['mom_pct', '% MVP en sus partidos', 0],
     ['matches', 'PJ', 0],
   ];
   const extra = sortCol && !sortCol.text && !cardKeys.some(([k]) => k === sortCol.key) ? sortCol : null;
@@ -1566,7 +1602,7 @@ function sparkline(values) {
   s.prepend(t);
   return s;
 }
-const ARCHETYPE_SOURCE = 'Nombre oficial de EA; EA solo da el número, y qué número es cada arquetipo lo dedujo la comunidad';
+const ARCHETYPE_SOURCE = 'Nombre oficial de EA. La comunidad identificó a qué arquetipo corresponde el registro';
 const ARCHETYPE_HOW = {
   game: 'confirmado con el juego',
   player: 'confirmado por jugadores',
@@ -1575,10 +1611,10 @@ const ARCHETYPE_HOW = {
 };
 const archetypeTitle = (id) => {
   const a = ARCHETYPES[id];
-  return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE}: n.º ${id}, ${ARCHETYPE_HOW[a.how] ?? 'sin confirmar'}` : `Número ${id}: sin nombre conocido`;
+  return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE} (${ARCHETYPE_HOW[a.how] ?? 'sin confirmar'}).` : 'Arquetipo sin identificar';
 };
 
-const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : (POS_LABEL[key] ?? key));
+const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : (POS_LABEL[key] ?? 'Posición sin identificar'));
 
 const roleReference = (group) => (group === 'archetype' ? 'del arquetipo' : 'de la posición');
 
@@ -1597,9 +1633,9 @@ function idxCell(v, extraClass = '', group = 'position') {
 const ROLE_COLUMNS = [
   { key: 'rating_idx', label: 'Calificación', title: 'Calificación media' },
   { key: 'ga90_idx', label: 'G+A / 90', title: 'Goles + asistencias por 90 min' },
-  { key: 'pass_idx', label: 'Pases %', title: 'Precisión de pase' },
+  { key: 'pass_idx', label: 'Precisión de pase', title: 'Precisión de pase' },
   { key: 'tackles90_idx', label: 'Entradas / 90', title: 'Entradas ganadas por 90 min' },
-  { key: 'save_idx', label: '% Atajadas', title: 'Solo porteros: porcentaje de atajadas' },
+  { key: 'save_idx', label: '% Atajadas', title: 'Solo arqueros: porcentaje de atajadas' },
   { key: 'interceptions90_idx_exp', label: 'Intercep. / 90*', title: 'Experimental: intercepciones por 90 min', exp: true },
 ];
 
@@ -1688,7 +1724,7 @@ async function renderRoles(filters, requestId) {
                     'PJ',
                     'Calif. (él / promedio)',
                     'G+A/90 (él / promedio)',
-                    'Pases % (él / promedio)',
+                    'Precisión de pase (él / promedio)',
                     'Entradas/90 (él / promedio)',
                     'Partidos de referencia',
                   ].map((h, k) => el('th', { scope: 'col', class: k === 0 ? 'left' : null }, h)),
@@ -1989,11 +2025,11 @@ function renderRotation(table) {
 // el título del eje con la dirección. Los cálculos no cambian.
 const BALL_Y = {
   danger: {
-    label: '¿Cuánto peligro crea?',
-    axis: '↑ crea más peligro por toque',
+    label: 'Peligro por toque*',
+    axis: '↑ más peligro por toque*',
     key: 'danger',
     invert: false,
-    quads: ['Conduce y genera', 'Juega simple y genera', 'Amarra sin generar', 'Juega simple, genera poco'],
+    quads: ['Más de ambos*', 'Más peligro*', 'Más conducciones*', 'Menos de ambos*'],
     what: 'Tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón (pase completado o conducción*).',
     up: 'Arriba = crea más peligro que un jugador típico de su posición.',
     example: (v, t = 'un jugador típico de su posición') =>
@@ -2005,8 +2041,8 @@ const BALL_Y = {
       ),
   },
   worse: {
-    label: '¿Elige bien a quién pasar?*',
-    axis: '↑ elige mejor a quién pasar',
+    label: '% de pases con aviso «debió pasar a otro»*',
+    axis: '↑ menos avisos de pase*',
     key: 'worseIdx',
     invert: true,
     quads: ['Conduce y elige bien', 'Suelta rápido y elige bien', 'Amarra y elige mal', 'Suelta rápido y elige mal'],
@@ -2025,7 +2061,7 @@ const BALL_Y = {
     axis: '↑ pierde menos el balón',
     key: 'lossIdx',
     invert: true,
-    quads: ['Conduce y no la pierde', 'Suelta rápido y no la pierde', 'Amarra y la pierde', 'Suelta rápido y la pierde'],
+    quads: ['Conduce y no la pierde', 'Suelta rápido y no la pierde', 'Amarra y la pierde*', 'Suelta rápido y la pierde'],
     what: 'Balones perdidos por cada vez que toca el balón (pase completado o conducción*).',
     up: 'Arriba = pierde menos balones que un jugador típico de su posición.',
     example: (v, t = 'un jugador típico de su posición') =>
@@ -2153,7 +2189,7 @@ function renderBallUse(box) {
   const explain = el(
     'p',
     { class: 'ball-explain small' },
-    el('strong', {}, `${Y.label.replaceAll('*', '')} `),
+    el('strong', {}, `${Y.label} `),
     `${Y.what} `,
     el('strong', {}, Y.up.replace('su posición', grp)),
     top ? ` Por ejemplo, ${top.label} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top), `un jugador típico de ${grp}`)}.` : '',
@@ -2162,7 +2198,8 @@ function renderBallUse(box) {
   const outY = ballOutcome(state.timeline, state.ballY in BALL_METRIC ? (state.ballY ?? 'danger') : 'danger');
   const outR = ballOutcome(state.timeline, 'retention');
   const f2 = (v) => fmtNum(v, 2);
-  const yName = { danger: 'genera más peligro por toque', worse: 'elige un pase peor más seguido', loss: 'pierde más balones por toque' }[state.ballY ?? 'danger'] ?? 'genera más peligro por toque';
+  const yName =
+    { danger: 'genera más peligro por toque', worse: 'recibe más avisos «debió pasar a otro»', loss: 'pierde más balones por toque' }[state.ballY ?? 'danger'] ?? 'genera más peligro por toque';
   const evidence = el(
     'p',
     { class: 'ball-evidence small' },
@@ -2170,7 +2207,7 @@ function renderBallUse(box) {
     outY
       ? `en los partidos en que un jugador ${yName} que de costumbre, el equipo suma ${f2(outY.hi)} puntos por partido; cuando lo hace menos, ${f2(outY.lo)}. `
       : 'todavía hay pocos partidos para medirlo. ',
-    outR ? `Retener más que de costumbre: ${f2(outR.hi)} frente a ${f2(outR.lo)}${Math.abs(outR.hi - outR.lo) < 0.3 ? ' (casi sin diferencia)' : ''}. ` : '',
+    outR ? `Más conducciones por pase* de lo habitual. ${f2(outR.hi)} frente a ${f2(outR.lo)} puntos por partido${Math.abs(outR.hi - outR.lo) < 0.3 ? ' (casi sin diferencia)' : ''}. ` : '',
     'Cada uno comparado consigo mismo; son relaciones, no causas, y con pocos partidos pueden ser casualidad.',
   );
   const W = Math.max(280, widthOf(box, 300) - 36),
@@ -2194,7 +2231,7 @@ function renderBallUse(box) {
     height: H,
     class: 'pchart-svg ball-svg',
     role: 'img',
-    'aria-label': `Cada jugador según su retención (horizontal) y ${Y.label.replaceAll('*', '')} (vertical; arriba = mejor)`,
+    'aria-label': `Eje horizontal, conducciones por pase*. Eje vertical, ${Y.label}. Más arriba indica mejor resultado en el dato elegido.`,
   });
   // Cuadrantes y su nombre.
   s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
@@ -2209,7 +2246,7 @@ function renderBallUse(box) {
     s.append(svgText(sx(v), H - B + 16, String(v), { class: 'axis', 'text-anchor': 'middle' }));
     s.append(svgText(L - 6, sy(v) + 4, String(v), { class: 'axis', 'text-anchor': 'end' }));
   }
-  s.append(svgText((L + W - R) / 2, H - 6, 'Retención → (conduce más de lo que pasa)', { class: 'axis', 'text-anchor': 'middle' }));
+  s.append(svgText((L + W - R) / 2, H - 6, 'Conducciones por pase* →', { class: 'axis', 'text-anchor': 'middle' }));
   s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
   // v0.56.1: la línea del 100 dice qué es.
   s.append(svgText(W - R - 4, sy(100) - 5, 'jugador típico (100)', { class: 'quad-label', 'text-anchor': 'end' }));
@@ -2270,12 +2307,12 @@ function renderBallUse(box) {
             [
               ['Jugador'],
               ['PJ'],
-              ['Toques/90'],
-              ['Retención'],
-              ['Peligro por toque'],
+              ['Toques aproximados por 90 min*'],
+              ['Conducciones por pase*'],
+              ['Peligro por toque*'],
               ['Pérdidas por toque*'],
               [
-                'Elige un pase peor*',
+                '% de pases con aviso «debió pasar a otro»*',
                 'Avisos del juego "debió pasar a otro": pasó, pero había un compañero mejor ubicado. % de sus pases intentados y, entre paréntesis, frente a los demás de su posición (100 = igual; menos es mejor). Mide la elección del pase, no si se quedó con el balón. Dato experimental, sin un dato oficial de EA para comprobarlo.',
               ],
               ['Equipo: retiene más / menos'],
@@ -2621,7 +2658,7 @@ function renderLineup(box) {
         corr.length
           ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
           : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
-        'El perfil combina volumen por 90, acierto y consecuencias como pérdidas por toque y salidas de posición. ',
+        'El perfil combina acciones por 90 min, acierto y avisos de ubicación*. Las pérdidas por toque* se dividen por la suma de pases intentados y conducciones*. ',
         'Los pesos de partida se ajustan cuando la asociación con el marcador tiene respaldo en suficientes partidos y mantiene el sentido en ambas mitades del periodo. Los goles, asistencias y tasas directamente ligadas al marcador conservan su peso de partida. ',
         adjusted.length ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. ` : 'Con estos filtros se usan los pesos de partida. ',
         'EA no da formación, puesto exacto ni lado. * = experimental. Las asociaciones son observacionales.',
@@ -2670,9 +2707,9 @@ const H2H_RELATIVE = {
   rows: [
     { label: 'Calificación vs. su posición', key: 'rating_idx', better: 'high' },
     { label: 'G+A/90 vs. su posición', key: 'ga90_idx', better: 'high' },
-    { label: 'Pases % vs. su posición', key: 'pass_idx', better: 'high' },
+    { label: 'Precisión de pase frente a su posición', key: 'pass_idx', better: 'high' },
     { label: 'Entradas/90 vs. su posición', key: 'tackles90_idx', better: 'high' },
-    { label: '% Atajadas vs. porteros', key: 'save_idx', better: 'high' },
+    { label: '% Atajadas vs. arqueros', key: 'save_idx', better: 'high' },
     { label: 'Intercepciones/90 vs. su posición*', key: 'interceptions90_idx_exp', better: 'high', exp: true },
   ],
 };
@@ -2681,7 +2718,7 @@ const H2H_GROUPS = [
     title: 'Rendimiento',
     rows: [
       { label: 'Calificación media', key: 'avg_rating', better: 'high', digits: 2 },
-      { label: '% MVP', key: 'mom_pct', better: 'high', digits: 1, pct: true },
+      { label: '% MVP en sus partidos', key: 'mom_pct', better: 'high', digits: 1, pct: true },
       { label: '% Victorias', value: (r) => (r.matches ? (100 * r.wins) / r.matches : null), better: 'high', digits: 0, pct: true },
       // Experimentales (*) junto a los datos seguros de su mismo tema (pedido del usuario).
       // Ataque
@@ -2694,13 +2731,13 @@ const H2H_GROUPS = [
       { label: 'Participación en goles', key: 'goal_participation_pct', better: 'high', digits: 1, pct: true },
       // Pase
       { label: 'Precisión de pase', key: 'pass_accuracy_pct', better: 'high', digits: 1, pct: true },
-      { label: 'Pases hacia adelante %*', key: 'forward_pass_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
+      { label: '% de acierto en pases hacia adelante*', key: 'forward_pass_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
       { label: 'Pases filtrados por 90*', value: (r) => per90(r, 'through_passes_exp'), better: 'high', digits: 2, exp: true },
       { label: 'Centros completados %*', key: 'cross_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
       { label: 'Mejores decisiones %*', key: 'best_option_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
       { label: 'Posesiones perdidas por 90*', value: (r) => per90(r, 'possession_lost_exp'), better: 'low', digits: 2, exp: true },
       // Defensa
-      { label: 'Entradas ganadas %', key: 'tackle_success_pct', better: 'high', digits: 1, pct: true },
+      { label: '% de entradas ganadas', key: 'tackle_success_pct', better: 'high', digits: 1, pct: true },
       { label: 'Entradas ganadas por 90', value: (r) => per90(r, 'tackles_made'), better: 'high', digits: 2 },
       { label: 'Intercepciones por 90*', value: (r) => per90(r, 'interceptions_exp'), better: 'high', digits: 2, exp: true },
       { label: 'Posesiones ganadas por 90*', value: (r) => per90(r, 'possession_won_exp'), better: 'high', digits: 2, exp: true },
@@ -2725,7 +2762,7 @@ const H2H_GROUPS = [
       { label: 'Minutos', value: (r) => (r._team ? null : r.minutes_played), better: null },
       { label: 'Presencia', value: (r) => (r._team ? null : r.attendance_pct), better: null, digits: 1, pct: true },
       { label: 'Nivel medio del rival', key: 'avg_opponent_skill', better: null },
-      { label: 'Media del Pro (EA)', key: 'pro_overall', better: null },
+      { label: 'Media del Pro', key: 'pro_overall', better: null },
     ],
   },
 ];
@@ -2967,7 +3004,7 @@ function compareWith(personId) {
 // ---------------------------------------------------------------------------
 
 const SPLIT_HELP = {
-  rival: 'Rival fuerte = nivel (skillRating) igual o mayor que la mediana de los rivales del rango filtrado.',
+  rival: '«Rival fuerte» agrupa equipos con un nivel igual o superior a la mediana de los rivales con estos filtros.',
   type: 'Útil para ver si los amistosos inflan los números frente a la liga.',
   team_size: 'Cuántos jugadores del club estaban en cancha en ese partido.',
   opp_humans: 'Cuántos humanos tenía el rival (el resto de su equipo es IA). El MVP se elige entre los humanos de los dos equipos, así que con más rivales humanos es más difícil ganarlo.',
@@ -2982,18 +3019,18 @@ const METRIC = {
   avg_rating: { label: 'Calificación', digits: 2, theme: 'General' },
   ga_per90: { label: 'G+A / 90', digits: 2, theme: 'General' },
   win_pct: { label: '% Victorias', digits: 1, theme: 'General' },
-  mom_pct: { label: '% MVP', digits: 1, theme: 'General' },
+  mom_pct: { label: '% MVP en sus partidos', digits: 1, theme: 'General' },
   goals_p90: { label: 'Goles / 90', digits: 2, theme: 'Ataque', p90: n0('goals') },
   assists_p90: { label: 'Asistencias / 90', digits: 2, theme: 'Ataque', p90: n0('assists') },
   shots_p90: { label: 'Tiros / 90', digits: 2, theme: 'Ataque', p90: n0('shots') },
   conversion_pct: { label: 'Conversión %', digits: 1, theme: 'Ataque', num: n0('goals'), den: n0('shots') },
   dribbles_p90: { label: 'Regates / 90*', digits: 2, theme: 'Ataque', p90: n0('dribbles_exp'), exp: 'dribbles_exp' },
-  pass_pct: { label: 'Precisión de pase %', digits: 1, theme: 'Pase', num: n0('passes_made'), den: n0('pass_attempts') },
+  pass_pct: { label: 'Precisión de pase', digits: 1, theme: 'Pase', num: n0('passes_made'), den: n0('pass_attempts') },
   passes_p90: { label: 'Pases / 90', digits: 1, theme: 'Pase', p90: n0('passes_made') },
   through_p90: { label: 'Filtrados / 90*', digits: 2, theme: 'Pase', p90: n0('through_passes_exp'), exp: 'through_passes_exp' },
   lost_p90: { label: 'Pérdidas / 90* (menos es mejor)', digits: 2, theme: 'Pase', p90: n0('possession_lost_exp'), exp: 'possession_lost_exp', low: true },
   tackles_p90: { label: 'Entradas / 90', digits: 2, theme: 'Defensa', p90: n0('tackles_made') },
-  tackle_pct: { label: '% de entradas', digits: 1, theme: 'Defensa', num: n0('tackles_made'), den: n0('tackle_attempts') },
+  tackle_pct: { label: '% de entradas ganadas', digits: 1, theme: 'Defensa', num: n0('tackles_made'), den: n0('tackle_attempts') },
   interceptions_p90: { label: 'Intercepciones / 90*', digits: 2, theme: 'Defensa', p90: n0('interceptions_exp'), exp: 'interceptions_exp' },
   recoveries_p90: { label: 'Recuperaciones / 90*', digits: 2, theme: 'Defensa', p90: n0('possession_won_exp'), exp: 'possession_won_exp' },
   oop_pct: {
@@ -3445,7 +3482,7 @@ async function renderPositions(filters, requestId) {
   if (requestId !== state.requestId) return;
   const list = rows.filter((r) => r.player_position === state.position && r.matches >= state.minMatches).sort((a, b) => Number(b.avg_rating) - Number(a.avg_rating));
   const isGk = state.position === 'goalkeeper';
-  const cols = ['#', 'Jugador', 'PJ', 'Calif.', 'G', 'A', 'G+A/90', 'Pases %', 'Entradas %', 'Vallas', 'MVP %', '% Vic.'];
+  const cols = ['#', 'Jugador', 'PJ', 'Calif.', 'G', 'A', 'G+A/90', 'Precisión de pase', '% de entradas ganadas', 'Vallas', '% MVP en sus partidos', '% Vic.'];
   $('#positions-table').replaceChildren(
     el(
       'thead',
@@ -3596,9 +3633,17 @@ async function renderMatches(filters, requestId) {
   const covDiv = coverage(shown, (m) => flags.get(m.match_id)?.club_division);
   // División del rival: se guarda desde el 2026-11-16 (migración 019), solo en partidos nuevos.
   const covOppDiv = coverage(shown, (m) => m.opponent_division);
-  const cols = ['Fecha', 'Tipo', 'Rival', covSkill.show && ['Nivel rival', covSkill], covOppDiv.show && ['Div. rival', covOppDiv], covDiv.show && ['Div.', covDiv], 'Jug.', 'Marcador', 'Res.'].filter(
-    Boolean,
-  );
+  const cols = [
+    'Fecha',
+    'Tipo',
+    'Rival',
+    covSkill.show && ['Nivel del rival', covSkill],
+    covOppDiv.show && ['Div. rival', covOppDiv],
+    covDiv.show && ['Div.', covDiv],
+    'Jug.',
+    'Marcador',
+    'Res.',
+  ].filter(Boolean);
   const body = el('tbody');
   if (!shown.length) body.append(emptyRow(cols.length, 'Sin partidos para estos filtros.'));
   // 0.71.0: se ven los últimos MATCHES_PAGE; el resto con "Ver más".
@@ -3614,14 +3659,16 @@ async function renderMatches(filters, requestId) {
         { class: 'left date-cell' },
         el('span', {}, new Date(m.played_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })),
         el('span', { class: 'muted small' }, new Date(m.played_at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })),
-        el('span', { class: 'badge m-only' }, TYPE_LABEL[m.match_type] ?? m.match_type),
+        el('span', { class: 'badge m-only' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar'),
       ),
-      el('td', { class: 'left m-hide' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? m.match_type)),
+      el('td', { class: 'left m-hide' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar')),
       el(
         'td',
         { class: 'left' },
         m.opponent_name ?? '—',
-        f?.incomplete ? [' ', el('span', { class: 'badge warn', title: 'El partido se cortó antes del 90 % del tiempo o un equipo abandonó. El marcador es el que da EA.' }, 'Abandonado')] : null,
+        f?.incomplete
+          ? [' ', el('span', { class: 'badge warn', title: 'EA registró una victoria por abandono o nadie del club jugó al menos el 90 % del tiempo. Se muestra el marcador de EA.' }, 'Abandonado')]
+          : null,
         highlights(m, f?.incomplete),
       ),
       covSkill.show ? el('td', { class: 'm-hide' }, fmtNum(m.opponent_skill_rating)) : null,
@@ -3649,7 +3696,7 @@ async function renderMatches(filters, requestId) {
     body.append(row);
   }
   // En el celular se ocultan las columnas secundarias (m-hide): quedan fecha, rival, marcador y resultado.
-  const mobileHidden = new Set(['Tipo', 'Nivel rival', 'Div. rival', 'Div.', 'Jug.', 'Res.']);
+  const mobileHidden = new Set(['Tipo', 'Nivel del rival', 'Div. rival', 'Div.', 'Jug.', 'Res.']);
   {
     const more = moreMatchesRow(body, cols.length);
     if (more) body.append(more);
@@ -3720,7 +3767,7 @@ function renderRepeatRivals(box, matches, flags) {
           el(
             'tr',
             {},
-            ['Fecha', 'Tipo', 'Marcador', 'Res.', 'Nivel rival', 'Humanos (nos. / ellos)', 'Div.'].map((h, i) =>
+            ['Fecha', 'Tipo', 'Marcador', 'Res.', 'Nivel del rival', 'Humanos (nos. / ellos)', 'Div.'].map((h, i) =>
               el('th', { scope: 'col', class: [i < 2 ? 'left' : '', i >= 4 ? 'm-hide' : ''].join(' ').trim() || null }, h),
             ),
           ),
@@ -3734,7 +3781,7 @@ function renderRepeatRivals(box, matches, flags) {
               'tr',
               {},
               el('td', { class: 'left' }, fmtDate(m.played_at, true)),
-              el('td', { class: 'left' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? m.match_type)),
+              el('td', { class: 'left' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar')),
               el('td', {}, el('strong', {}, `${m.goals_for} – ${m.goals_against}`), f?.incomplete ? [' ', el('span', { class: 'badge warn' }, 'Abandonado')] : null),
               el('td', {}, resultBadge(m.outcome, m.winner_by_dnf)),
               el('td', { class: 'm-hide' }, fmtNum(m.opponent_skill_rating)),
@@ -3872,7 +3919,7 @@ function opponentLine(s, prefix) {
   if (!parts.length) return null;
   return el(
     'p',
-    { class: 'muted small opp-line', title: 'Datos del club rival según EA, en la foto que guarda el colector al enfrentarlo' },
+    { class: 'muted small opp-line', title: 'Datos del rival que se guardaron al enfrentarlo' },
     el('span', { class: 'hl-tag' }, prefix),
     ' ',
     parts.flatMap((p, i) => (i ? [' · ', p] : [p])),
@@ -3937,8 +3984,8 @@ async function toggleMatchPlayers(row, matchId, colspan) {
         ),
       ),
     );
-  } catch (err) {
-    cell.replaceChildren(el('span', { class: 'muted' }, `Error: ${err.message}`));
+  } catch {
+    cell.replaceChildren(el('span', { class: 'muted' }, 'No se pudieron cargar los jugadores de este partido.'));
   }
 }
 
@@ -3964,8 +4011,8 @@ async function toggleMatchPlayerDetail(row, matchId, p, colspan) {
       return;
     }
     cell.replaceChildren(matchPlayerDetail(d));
-  } catch (err) {
-    cell.replaceChildren(el('span', { class: 'muted' }, `Error: ${err.message}`));
+  } catch {
+    cell.replaceChildren(el('span', { class: 'muted' }, 'No se pudieron cargar los datos de este jugador en el partido.'));
   }
 }
 
@@ -3993,7 +4040,7 @@ function matchPlayerDetail(d) {
     group('En este partido', [
       tile('Calificación', num('rating', 1)),
       tile('Minutos', mins != null ? `${mins}'` : '—'),
-      tile('Posición', POS_LABEL[d.position] ?? d.position ?? '—'),
+      tile('Posición', POS_LABEL[d.position] ?? (d.position == null ? '—' : 'Posición sin identificar')),
       d.archetype_id != null ? Object.assign(tile('Arquetipo', archetypeName(d.archetype_id)), { title: archetypeTitle(d.archetype_id) ?? '' }) : null,
       tile('Goles', num('goals')),
       tile('Asistencias', num('assists')),
@@ -4013,20 +4060,20 @@ function matchPlayerDetail(d) {
     ]),
     group('Pase', [
       tile('Pases', ratio(v('passes_made') ?? 0, v('pass_attempts') ?? 0)),
-      exp && fwdTot ? tile('Hacia adelante*', ratio(v('forward_passes_ok_exp') ?? 0, fwdTot), 'exp') : null,
+      exp && fwdTot ? tile('% de acierto en pases hacia adelante*', ratio(v('forward_passes_ok_exp') ?? 0, fwdTot), 'exp') : null,
       exp && longTot ? tile('Largos*', ratio(v('long_passes_ok_exp') ?? 0, longTot), 'exp') : null,
       has('through_passes_exp') ? xt('Filtrados', num('through_passes_exp')) : null,
       has('possession_lost_exp') ? xt('Balones perdidos', num('possession_lost_exp')) : null,
     ]),
     group('Defensa', [
-      tile('Entradas ganadas', ratio(v('tackles_made') ?? 0, v('tackle_attempts') ?? 0)),
+      tile('% de entradas ganadas', ratio(v('tackles_made') ?? 0, v('tackle_attempts') ?? 0)),
       has('interceptions_exp') ? xt('Intercepciones', num('interceptions_exp')) : null,
       has('possession_won_exp') ? xt('Balones recuperados', num('possession_won_exp')) : null,
       has('aerial_won_def_exp') ? xt('Aéreos ganados', num('aerial_won_def_exp')) : null,
       exp && has('in_position_exp') && sumK('in_position_exp', 'out_of_position_exp')
         ? tile('Fuera de posición*', ratio(v('out_of_position_exp') ?? 0, sumK('in_position_exp', 'out_of_position_exp')), 'exp')
         : null,
-      has('out_of_position_sev3_exp') ? xt('Fuera grave (nivel 3)', num('out_of_position_sev3_exp')) : null,
+      has('out_of_position_sev3_exp') ? xt('Avisos del nivel más grave por estar fuera de posición', num('out_of_position_sev3_exp')) : null,
     ]),
     group('Disciplina', [has('fouls_exp') ? xt('Faltas', num('fouls_exp')) : null, has('yellow_cards_exp') ? xt('Amarillas', num('yellow_cards_exp')) : null, tile('Rojas', num('red_cards'))]),
     el(
@@ -4043,9 +4090,9 @@ function matchPlayerDetail(d) {
 // ---------------------------------------------------------------------------
 
 const RECON_STATUS = {
-  ok: { icon: '✓', label: 'Cuadra' },
+  ok: { icon: '✓', label: 'Coincide con EA' },
   faltan: { icon: '⚠', label: 'Faltan' },
-  extra: { icon: '•', label: 'Extra' },
+  extra: { icon: '•', label: 'Más datos guardados' },
   sin_datos: { icon: '–', label: 'Sin datos' },
 };
 
@@ -4060,13 +4107,25 @@ async function renderReconAlert(requestId) {
     return;
   }
   link.hidden = false;
-  link.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '⚠'), el('span', {}, `Posible partido perdido · ${missing.length} miembro${missing.length === 1 ? '' : 's'}`));
-  link.title = 'EA sumó más partidos, goles o asistencias de los que capturamos. Ver verificación.';
+  link.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '⚠'), el('span', {}, `Posibles datos sin guardar · ${missing.length} jugador${missing.length === 1 ? '' : 's'}`));
+  link.title = 'EA contó más partidos, goles o asistencias de los que guardamos. Consulta la verificación.';
 }
 
 function renderRecon(rows) {
   const diff = (v) => (v == null ? '—' : v === 0 ? '0' : fmtSigned(v));
-  const cols = ['Estado', 'Miembro', 'Desde', 'PJ (cap. / EA)', 'Dif.', 'Goles (cap. / EA)', 'Dif.', 'Asist. (cap. / EA)', 'Dif.', 'MVP (cap. / EA)', 'Dif.'];
+  const cols = [
+    'Estado',
+    'Miembro',
+    'Desde',
+    'Partidos guardados / EA',
+    'Diferencia de partidos',
+    'Goles guardados / EA',
+    'Diferencia de goles',
+    'Asistencias guardadas / EA',
+    'Diferencia de asistencias',
+    'MVP guardados / EA',
+    'Diferencia de MVP',
+  ];
   $('#recon-table').replaceChildren(
     el(
       'thead',
@@ -4108,7 +4167,7 @@ function renderRecon(rows) {
               el('td', {}, diff(r.diff_mom)),
             );
           })
-        : [emptyRow(cols.length, 'Todavía no hay fotos de members/stats.')],
+        : [emptyRow(cols.length, 'Aún no hay registros de EA para comparar lo que se guardó.')],
     ),
   );
 }
@@ -4122,13 +4181,13 @@ async function renderIntegrity(requestId) {
   const box = $('#integrity-body');
   const run = async (recheck = false) => {
     const runRequestId = recheck ? state.requestId : requestId;
-    box.replaceChildren(el('p', { class: 'muted' }, 'Comparando cada dato con el JSON de EA…'));
+    box.replaceChildren(el('p', { class: 'muted' }, 'Comparando el registro guardado con los datos originales de EA…'));
     let r;
     try {
       r = await api.getIntegrityReport(state.clubId, recheck);
-    } catch (err) {
+    } catch {
       if (runRequestId !== state.requestId) return;
-      box.replaceChildren(el('p', { class: 'few-data' }, `No se pudo correr el chequeo: ${err.message}`), again());
+      box.replaceChildren(el('p', { class: 'few-data' }, 'No se pudo verificar el registro. Intenta de nuevo.'), again());
       return;
     }
     if (runRequestId !== state.requestId) return;
@@ -4142,8 +4201,8 @@ async function renderIntegrity(requestId) {
     if (!r.mismatch_count) {
       box.replaceChildren(
         ...[
-          el('p', { class: 'integrity-ok' }, el('strong', {}, '✔ Todo cuadra con EA'), el('span', { class: 'muted' }, ` · ${scope}, sin diferencias.`), ' ', meta()),
-          missingRaw > 0 ? el('p', { class: 'muted small' }, `${missingRaw} partido(s) no tienen JSON de EA para comparar.`) : null,
+          el('p', { class: 'integrity-ok' }, el('strong', {}, '✔ Sin diferencias en los datos comparados'), el('span', { class: 'muted' }, ` · ${scope} en el registro.`), ' ', meta()),
+          missingRaw > 0 ? el('p', { class: 'muted small' }, `Falta el registro original de EA de ${fmtNum(missingRaw)} partido${missingRaw === 1 ? '' : 's'}.`) : null,
         ].filter(Boolean),
       );
       return;
@@ -4154,8 +4213,8 @@ async function renderIntegrity(requestId) {
         el(
           'p',
           { class: 'integrity-bad' },
-          el('strong', {}, `⚠ ${fmtNum(r.mismatch_count)} diferencia(s) con EA. `),
-          `Se compararon ${scope}. Estos datos guardados no coinciden con lo que mandó EA:`,
+          el('strong', {}, `⚠ ${fmtNum(r.mismatch_count)} diferencia${r.mismatch_count === 1 ? '' : 's'} entre los datos guardados y el original de EA. `),
+          `Alcance del registro: ${scope}.`,
         ),
         el(
           'div',
@@ -4207,14 +4266,14 @@ async function renderMembers(requestId) {
     ['Miembro', 'left'],
     ['Personaje', 'left'],
     ['Pos. favorita', 'left'],
-    ['Media', null, 'Media (overall) del Pro'],
-    ['Δ media', null, 'Cambio de la media desde la primera foto'],
+    ['Media del Pro', null, 'Media que EA registra para el club'],
+    ['Cambio en la media del Pro', null, 'Desde el primer registro'],
     ['PJ (EA, histórico)', null, 'Partidos según EA, desde que está en el club'],
     ['Goles (EA)', null],
     ['Asist. (EA)', null],
     ['% Vic.', null],
-    ['% Pases', null],
-    ['% Tiros', null, 'Tiros acertados según EA'],
+    ['Precisión de pase', null],
+    ['% de tiros acertados según EA', null],
     ['MVP', null],
     ['Calif. (EA)', null],
     ['Capturados / EA', null, 'Desde la primera foto: partidos capturados por el colector / partidos que EA le sumó'],
@@ -4262,7 +4321,7 @@ async function renderMembers(requestId) {
               ),
             );
           })
-        : [emptyRow(cols.length, 'Todavía no hay fotos de members/stats.')],
+        : [emptyRow(cols.length, 'Aún no hay totales de jugadores según EA.')],
     ),
   );
 }
@@ -4367,13 +4426,20 @@ const VS_METRICS = [
   { label: 'Pases por 90', kind: 'p90', num: (t) => Number(t.passes_made ?? 0) },
   { label: 'Precisión de pase', kind: 'ratio', num: (t) => Number(t.passes_made ?? 0), den: (t) => Number(t.pass_attempts ?? 0) },
   {
-    label: 'Pase hacia adelante %*',
+    label: '% de acierto en pases hacia adelante*',
     kind: 'ratio',
     num: (t) => Number(t.forward_passes_ok_exp ?? 0),
     den: (t) => Number(t.forward_passes_ok_exp ?? 0) + Number(t.forward_passes_failed_exp ?? 0),
     ok: (t) => t.forward_passes_ok_exp != null,
   },
-  { label: 'Elige un pase peor*', kind: 'ratio', low: true, num: (t) => Number(t.should_have_passed_exp ?? 0), den: (t) => Number(t.pass_attempts ?? 0), ok: (t) => t.should_have_passed_exp != null },
+  {
+    label: '% de pases con aviso «debió pasar a otro»*',
+    kind: 'ratio',
+    low: true,
+    num: (t) => Number(t.should_have_passed_exp ?? 0),
+    den: (t) => Number(t.pass_attempts ?? 0),
+    ok: (t) => t.should_have_passed_exp != null,
+  },
   {
     label: 'Pérdidas por toque*',
     kind: 'ratio',
@@ -4384,7 +4450,7 @@ const VS_METRICS = [
     digits: 3,
   },
   { label: 'Entradas ganadas por 90', kind: 'p90', num: (t) => Number(t.tackles_made ?? 0) },
-  { label: '% de entradas', kind: 'ratio', num: (t) => Number(t.tackles_made ?? 0), den: (t) => Number(t.tackle_attempts ?? 0) },
+  { label: '% de entradas ganadas', kind: 'ratio', num: (t) => Number(t.tackles_made ?? 0), den: (t) => Number(t.tackle_attempts ?? 0) },
   { label: 'Intercepciones por 90*', kind: 'p90', num: (t) => Number(t.interceptions_exp ?? 0), ok: (t) => t.interceptions_exp != null },
   { label: 'Recuperaciones por 90*', kind: 'p90', num: (t) => Number(t.possession_won_exp ?? 0), ok: (t) => t.possession_won_exp != null },
   { label: 'Duelos aéreos ganados por 90*', kind: 'p90', num: (t) => Number(t.aerial_duels_won_exp ?? 0), ok: (t) => t.aerial_duels_won_exp != null },
@@ -4511,7 +4577,7 @@ const KEY_METRICS = [
     ok: (t) => t.box_shots_on_exp != null,
   },
   {
-    label: 'Pase hacia adelante %*',
+    label: '% de acierto en pases hacia adelante*',
     kind: 'ratio',
     num: (t) => Number(t.forward_passes_ok_exp ?? 0),
     den: (t) => Number(t.forward_passes_ok_exp ?? 0) + Number(t.forward_passes_failed_exp ?? 0),
@@ -4525,7 +4591,7 @@ const KEY_METRICS = [
   { label: 'Intercepciones*', kind: 'p90', num: (t) => Number(t.interceptions_exp ?? 0), ok: (t) => t.interceptions_exp != null },
   { label: 'Recuperaciones*', kind: 'p90', num: (t) => Number(t.possession_won_exp ?? 0), ok: (t) => t.possession_won_exp != null },
   { label: 'Entradas ganadas', kind: 'p90', num: (t) => Number(t.tackles_made ?? 0) },
-  { label: '% de entradas', kind: 'ratio', num: (t) => Number(t.tackles_made ?? 0), den: (t) => Number(t.tackle_attempts ?? 0) },
+  { label: '% de entradas ganadas', kind: 'ratio', num: (t) => Number(t.tackles_made ?? 0), den: (t) => Number(t.tackle_attempts ?? 0) },
   { label: 'Duelos aéreos ganados*', kind: 'p90', num: (t) => Number(t.aerial_duels_won_exp ?? 0), ok: (t) => t.aerial_duels_won_exp != null },
   { label: 'Faltas*', kind: 'p90', low: true, num: (t) => Number(t.fouls_exp ?? 0), ok: (t) => t.fouls_exp != null },
 ];
@@ -4596,7 +4662,7 @@ function renderWhereHurt(box) {
           el(
             'tr',
             {},
-            el('td', { class: 'left' }, POS_LABEL[p] ?? p),
+            el('td', { class: 'left' }, POS_LABEL[p] ?? 'Posición sin identificar'),
             el('td', {}, `${e.goals} (${share(e.goals, humanGoals)})`),
             el('td', {}, `${e.shots} (${share(e.shots, shotsTot)})`),
             el('td', {}, e.sec ? fmtNum((e.goals * 5400) / e.sec, 2) : '—'),
@@ -4699,7 +4765,7 @@ function renderTeamImprove(box, games, timeline) {
     { label: 'Pases completados', p90: n('passes_made') },
     { label: 'Precisión de pase', pct: [n('passes_made'), n('pass_attempts')] },
     { label: 'Entradas ganadas', p90: n('tackles_made') },
-    { label: '% de entradas', pct: [n('tackles_made'), n('tackle_attempts')] },
+    { label: '% de entradas ganadas', pct: [n('tackles_made'), n('tackle_attempts')] },
     { label: 'Intercepciones*', p90: n('interceptions_exp'), exp: 'interceptions_exp' },
     { label: 'Recuperaciones*', p90: n('possession_won_exp'), exp: 'possession_won_exp' },
     { label: 'Pérdidas de balón*', p90: n('possession_lost_exp'), exp: 'possession_lost_exp', low: true },
@@ -5154,7 +5220,7 @@ function improveSection(personId, ref = 'team') {
   // v2.46: con "Todos los humanos", la referencia suma a los humanos rivales de esa posición.
   const rivals = ref === 'all' ? (state.oppPlayers ?? []).filter((t) => t.position === pos && Number(t.seconds_played) > 0) : [];
   const peers = [...mates, ...rivals];
-  const posName = (POS_LABEL[pos] ?? pos).toLowerCase();
+  const posName = (POS_LABEL[pos] ?? 'Posición sin identificar').toLowerCase();
   if (myRows.length < IMPROVE_MIN) return note(`Hacen falta al menos ${IMPROVE_MIN} partidos de ${posName} para comparar (tiene ${myRows.length}).`);
   if (peers.length < IMPROVE_MIN) return note(`No hay suficientes partidos de otros jugadores como ${posName} para comparar.`);
   const rating = { label: 'Calificación', kind: 'mean', num: (t) => Number(t.rating), ok: (t) => t.rating != null };
@@ -5363,12 +5429,12 @@ function tile(label, value, cls = '') {
 function divisionContext(matches, summary, levelTiles) {
   const first = matches.find((m) => m.club_division != null); // vienen de más viejo a más nuevo
   levelTiles.replaceChildren(
-    tile('Media al entrar', '…'),
-    tile('Media actual', summary?.pro_overall != null ? fmtNum(summary.pro_overall) : '…'),
+    tile('Media del Pro al inicio del registro', '…'),
+    tile('Media actual del Pro', summary?.pro_overall != null ? fmtNum(summary.pro_overall) : '…'),
     tile('Entró en', first ? `${gameDivision(first.club_division)}${Number(first.club_division) > 1 ? ' división' : ''}` : '—'),
-    tile('Nivel medio de sus rivales', fmtNum(summary?.avg_opponent_skill)),
+    tile('Nivel medio del rival', fmtNum(summary?.avg_opponent_skill)),
   );
-  levelTiles.lastElementChild.title = 'skillRating medio de los rivales que enfrentó: más alto = rivales más difíciles';
+  levelTiles.lastElementChild.title = 'Promedio de los puntos de nivel de los rivales que enfrentó. Un nivel más alto indica rivales más difíciles.';
   levelTiles.children[2].title = first ? `Su primer partido con división registrada: ${fmtDate(first.played_at, false)}` : 'Sus partidos son anteriores al registro de la división';
 
   // Rendimiento por división (1ª arriba; los partidos sin dato, al final).
@@ -5403,7 +5469,7 @@ function divisionContext(matches, summary, levelTiles) {
             ['PJ', 'Partidos jugados'],
             ['Calif.', 'Calificación media'],
             ['V-E-D', 'Victorias, empates y derrotas'],
-            ['Rival', 'Nivel medio (skillRating) de los rivales'],
+            ['Nivel medio del rival', 'Promedio de los puntos de nivel de los rivales que enfrentó'],
           ].map(([h, t], i) => el('th', { scope: 'col', title: t, class: i === 0 ? 'left' : null }, h)),
         ),
       ),
@@ -5481,9 +5547,9 @@ function fillLevelTiles(box, history, matches) {
   const before = Number(start.games_played ?? 0) - matches.filter((m) => m.played_at.slice(0, 10) <= firstDate).length;
   box.children[0].title =
     before > 1
-      ? `Primera foto: ${fmtDate(`${firstDate}T12:00:00Z`, false)}. Ya llevaba ${start.games_played} partidos en el club según EA, así que es su media al empezar el registro, no al entrar.`
-      : `Primera foto: ${fmtDate(`${firstDate}T12:00:00Z`, false)}`;
-  if (before > 1) box.children[0].querySelector('.label').textContent = 'Media al iniciar registro';
+      ? `Primer registro: ${fmtDate(`${firstDate}T12:00:00Z`, false)}. Ya llevaba ${start.games_played} partidos en el club según EA.`
+      : `Primer registro: ${fmtDate(`${firstDate}T12:00:00Z`, false)}`;
+  if (before > 1) box.children[0].querySelector('.label').textContent = 'Media del Pro al inicio del registro';
 }
 
 // ---------------------------------------------------------------------------
@@ -5540,7 +5606,7 @@ function chartRatingVsRival(rows, W = 560) {
   }
   s.append(svgText(L, H - 8, fmtNum(x0), { class: 'axis' }));
   s.append(svgText(W - R, H - 8, fmtNum(x1), { class: 'axis', 'text-anchor': 'end' }));
-  s.append(svgText((L + W - R) / 2, H - 8, W < 380 ? 'Nivel del rival →' : 'Nivel del rival (skillRating) →', { class: 'axis', 'text-anchor': 'middle' }));
+  s.append(svgText((L + W - R) / 2, H - 8, 'Nivel del rival →', { class: 'axis', 'text-anchor': 'middle' }));
   // Tendencia (mínimos cuadrados) con 3 o más partidos: ¿baja contra rivales más fuertes?
   let slopeText = null;
   if (pts.length >= 3) {
@@ -5629,11 +5695,11 @@ function chartPositions(rows) {
   const list = [...by.entries()].sort((a, b) => b[1].sec - a[1].sec);
   const bar = el(
     'div',
-    { class: 'pos-bar', role: 'img', 'aria-label': list.map(([p, e]) => `${POS_LABEL[p] ?? p} ${Math.round((100 * e.sec) / total)} %`).join(', ') },
+    { class: 'pos-bar', role: 'img', 'aria-label': list.map(([p, e]) => `${POS_LABEL[p] ?? 'Posición sin identificar'} ${Math.round((100 * e.sec) / total)} %`).join(', ') },
     list.map(([p, e]) =>
       el(
         'span',
-        { class: `seg pos-${p}`, style: `flex:${e.sec}`, title: `${POS_LABEL[p] ?? p}: ${Math.round((100 * e.sec) / total)} % de sus minutos` },
+        { class: `seg pos-${p}`, style: `flex:${e.sec}`, title: `${POS_LABEL[p] ?? 'Posición sin identificar'}: ${Math.round((100 * e.sec) / total)} % de sus minutos` },
         (100 * e.sec) / total >= 18 ? `${Math.round((100 * e.sec) / total)} %` : '',
       ),
     ),
@@ -5784,8 +5850,8 @@ function photoControls(personId, name) {
       busy('Subiendo…');
       await api.uploadPlayerPhoto(personId, await toAvatarWebp(file));
       await reload();
-    } catch (err) {
-      busy(err.message);
+    } catch {
+      busy('No se pudo guardar la foto. Prueba con otra imagen o vuelve a intentar.');
     }
   });
   const has = state.photos.has(personId);
@@ -5805,8 +5871,8 @@ function photoControls(personId, name) {
                 busy('Quitando…');
                 await api.deletePlayerPhoto(personId);
                 await reload();
-              } catch (err) {
-                busy(err.message);
+              } catch {
+                busy('No se pudo quitar la foto.');
               }
             },
           },
@@ -5847,7 +5913,7 @@ function careerTiles(rows) {
 /** v2.34: perfil del Pro (nombre, altura, posición favorita y nacionalidad), según EA. */
 function profileTiles(rows) {
   if (!rows.length) return null;
-  const posName = (p) => POS_LABEL[p] ?? p ?? '—';
+  const posName = (p) => POS_LABEL[p] ?? (p == null ? '—' : 'Posición favorita sin identificar');
   return el(
     'div',
     { class: 'tiles' },
@@ -5903,7 +5969,7 @@ async function renderPerson(filters, requestId) {
     tile('V-E-D', summary ? `${summary.wins}-${summary.draws}-${summary.losses}` : '—'),
     tile('Goles + asist.', fmtNum(summary?.goal_contributions)),
     tile('Calif. media', fmtNum(summary?.avg_rating, 2)),
-    tile('MVP', fmtPct(summary?.mom_pct)),
+    tile('% MVP en sus partidos', fmtPct(summary?.mom_pct)),
     tile('Pases', fmtPct(summary?.pass_accuracy_pct)),
   );
   const rel = state.relative.get(state.personId);
@@ -5948,7 +6014,7 @@ async function renderPerson(filters, requestId) {
   const divisionSection = divisionContext(matches, summary, levelTiles);
 
   const chartBox = el('div', { class: 'chart' }, el('h3', {}, 'Calificación por partido'));
-  const overallBox = el('div', { class: 'chart' }, el('h3', {}, 'Media del Pro (EA), día a día'));
+  const overallBox = el('div', { class: 'chart' }, el('h3', {}, 'Media del Pro, día a día'));
   const table = el(
     'div',
     { class: 'table-wrap' },
@@ -5980,7 +6046,7 @@ async function renderPerson(filters, requestId) {
                 'tr',
                 {},
                 el('td', { class: 'left' }, fmtDate(m.played_at, false)),
-                el('td', { class: 'left' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? m.match_type)),
+                el('td', { class: 'left' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar')),
                 el(
                   'td',
                   { class: 'left' },
@@ -6151,7 +6217,7 @@ async function renderPerson(filters, requestId) {
               platforms.map((p) => el('span', { class: 'badge' }, platformLabel(p))),
               ...(state.archLevels?.get(state.personId) ?? []).map((a) => el('span', { class: 'badge', title: archLevelTitle(a) }, archLevelText(a))),
               !state.archLevels?.get(state.personId)?.some((a) => a.ovr != null) && summary?.pro_overall != null
-                ? el('span', { class: 'badge', title: 'Media (overall) del Pro según EA (EA da una sola, sin decir de qué arquetipo)' }, `Media ${summary.pro_overall}`)
+                ? el('span', { class: 'badge', title: 'Media del Pro que EA registra para el club. EA no indica a qué arquetipo corresponde.' }, `Media del Pro ${summary.pro_overall}`)
                 : null,
               summary?.pro_name ? el('span', { class: 'badge', title: 'Nombre del personaje' }, summary.pro_name) : null,
             ),
@@ -6202,14 +6268,14 @@ async function renderPerson(filters, requestId) {
       min: 40,
       max: 99,
       pad: 1,
-      emptyText: 'Sin fotos de members/stats para este jugador.',
+      emptyText: 'Aún no hay registros de la media del Pro de este jugador.',
       tooltip: (h) => [
-        el('div', {}, el('strong', {}, `Media ${h.pro_overall}`), names.length > 1 ? ` · ${h.member_name}` : ''),
+        el('div', {}, el('strong', {}, `Media del Pro ${h.pro_overall}`), names.length > 1 ? ` · ${h.member_name}` : ''),
         el('div', { class: 'muted' }, `${fmtDate(`${h.snapshot_date}T12:00:00Z`, false)} · ${h.games_played} partidos según EA`),
       ],
     });
-  } catch (err) {
-    overallBox.append(el('p', { class: 'muted' }, `No se pudo cargar la media: ${err.message}`));
+  } catch {
+    overallBox.append(el('p', { class: 'muted' }, 'No se pudo cargar el historial de la media del Pro.'));
     fillLevelTiles(levelTiles, [], matches);
   }
 }
@@ -6261,7 +6327,7 @@ function niceRange(vals, pad = 0.1) {
 }
 const colLabel = (key) => {
   const c = RANKING_COLUMNS.find((x) => x.key === key);
-  return c ? `${c.title ?? c.label}${c.exp ? ' *' : ''}` : key;
+  return c ? metricLabel(c, c.title ?? c.label) : key;
 };
 const colValue = (key, r) => {
   const c = RANKING_COLUMNS.find((x) => x.key === key);
@@ -6711,7 +6777,7 @@ function teamPlaceSection(personId) {
         el(
           'div',
           { class: `place-row${c.exp ? ' exp' : ''}`, title: `${c.title ?? c.label}: ${place}º de ${n}` },
-          el('span', { class: 'place-label' }, `${c.title ?? c.label}${c.exp ? ' *' : ''}`),
+          el('span', { class: 'place-label' }, metricLabel(c, c.pick ?? c.title ?? c.label)),
           el('span', { class: 'place-track' }, el('i', { style: `width:${Math.max(3, pct)}%` }), el('b', { 'aria-hidden': 'true' })),
           el('span', { class: 'place-val' }, `${place}º de ${n}`),
         ),
@@ -6756,17 +6822,13 @@ function bestBallcareHelp() {
   return el(
     'details',
     { class: 'col-help small' },
-    el('summary', {}, '¿Cómo se calcula «Cuida el balón»?'),
+    el('summary', {}, '¿Cómo se calcula «Cuida el balón*»?'),
     el(
       'dl',
       {},
       el('dt', {}, 'Los dos datos'),
       el('dd', {}, 'Pérdidas por toque* = pérdidas ÷ (pases completados + conducciones*). Esa suma aproxima cuántas veces tuvo el balón.'),
-      el(
-        'dd',
-        {},
-        'Amarra y la pierde por toque* = un dato de EA sin documentar, que la comunidad llama aviso «Usa el balón», ÷ la misma suma. ⚠ Sin confirmar que cada aviso sea una pérdida por quedarse con el balón.',
-      ),
+      el('dd', {}, 'Amarra y la pierde por toque* = avisos de EA ÷ la misma suma. ⚠ Sin confirmar que cada aviso sea una pérdida por quedarse con el balón.'),
       el('dd', {}, `Con los dos datos, las pérdidas valen ${losses.w} de cada ${total} partes del criterio y el aviso ${feedback.w}. Si falta uno, el otro lleva todo el peso.`),
       el('dt', {}, 'Ejemplo'),
       el('dd', {}, '8 pases completados, 4 conducciones y 3 pérdidas: 3 ÷ (8 + 4) = 25 % de pérdidas por toque.'),
@@ -6976,7 +7038,9 @@ async function renderBest(requestId) {
             )
           : null,
         r.neutral?.length ? el('p', { class: 'muted small' }, `Índice neutral de 100 por falta de una comparación utilizable: ${r.neutral.join(', ')}.`) : null,
-        r.uncomparedPositions.length ? el('p', { class: 'muted small' }, `Posiciones sin referencia utilizable: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? pos).join(', ')}.`) : null,
+        r.uncomparedPositions.length
+          ? el('p', { class: 'muted small' }, `Posiciones sin referencia utilizable: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`)
+          : null,
         r.families && Object.values(r.families).some((s) => s > 0)
           ? el(
               'p',
@@ -7420,7 +7484,7 @@ function renderChangelog() {
         'p',
         { class: 'beta-note' },
         el('span', { class: 'beta-tag' }, 'Beta'),
-        ' Las pestañas, gráficas y cálculos todavía cambian y pueden moverse o desaparecer. Los datos de EA no: se guardan completos y tal cual, y no se pierden con estos cambios. Por eso las versiones empiezan con 0; la 1.0 será la primera estable.',
+        ' La versión beta sigue en ajustes. Los datos de EA se conservan completos y tal como llegan. La primera versión estable será la 1.0.0.',
       ),
       // 0.73.0 (pedido del usuario): solo lo que nota quien usa el dashboard; las versiones
       // técnicas (internal: true) siguen en changelog.js y en las Releases de GitHub.
@@ -7508,7 +7572,7 @@ function updateFiltersSummary() {
   const opts = [];
   if (state.minMatches > 1) opts.push(`mín. ${state.minMatches} PJ`);
   // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
-  if ($('#exclude-incomplete').checked) opts.push('sin abandonos');
+  if ($('#exclude-incomplete').checked) opts.push('sin partidos abandonados');
   if (!$('#show-charts').checked) opts.push('sin gráficas');
   $('#view-value').textContent = opts.join(' · ');
 }
@@ -7519,8 +7583,7 @@ function renderFewData() {
   const n = state.ranking[0]?.club_matches ?? 0;
   const box = $('#few-data');
   box.hidden = !(n > 0 && n < FEW_MATCHES);
-  if (!box.hidden)
-    box.textContent = `Con ${n} partido${n === 1 ? '' : 's'}, las diferencias entre jugadores todavía no son confiables: pueden ser casualidad. Los jugadores con menos de ${PODIUM_MIN_MATCHES} partidos se ven atenuados.`;
+  if (!box.hidden) box.textContent = `Solo hay ${n} partido${n === 1 ? '' : 's'}. Lee las diferencias con cautela. En el ranking se atenúan los jugadores con menos de ${PODIUM_MIN_MATCHES} partidos.`;
 }
 
 /**
@@ -7820,7 +7883,7 @@ async function shareCard(card, btn) {
   const name = `${title} - ${clubName}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
   const label = btn.querySelector('.share-label');
   creatingShareImage = true;
-  label.textContent = 'Creando…';
+  label.textContent = 'Creando imagen…';
   btn.disabled = true;
   try {
     const blob = await cardToPng(card, clubName);
@@ -8332,7 +8395,7 @@ function findCombos() {
           el(
             'tr',
             {},
-            [['Humanos', 'left'], ['PJ'], ['Pts/partido'], ['Goles'], ['Nivel rival']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)),
+            [['Humanos', 'left'], ['PJ'], ['Pts/partido'], ['Goles'], ['Nivel del rival']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)),
           ),
         ),
         el(
@@ -8718,7 +8781,7 @@ function evalItems() {
     dVolPts = evalFit(mrow(defVol, (g) => g.pts)),
     dVolGa = evalFit(mrow(defVol, (g) => g.ga));
   const defenseTotal = evalTotal(SUB.defense);
-  const tackleWeight = SUB.defense.find(({ label }) => label === '% de entradas')?.w ?? 0;
+  const tackleWeight = SUB.defense.find(({ label }) => label === '% de entradas ganadas')?.w ?? 0;
   let alert = null;
   if ((dVolPts?.clear && dVolPts.b > 0) || (dVolGa?.clear && dVolGa.b < 0)) alert = 'La cantidad de acciones defensivas ya se relaciona con los resultados: revisar si vuelve a pesar más.';
   else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar si la eficacia debe pesar más.';
@@ -8728,9 +8791,9 @@ function evalItems() {
     alert,
     evidence: [
       ev('+10 puntos de % de entradas ganadas → puntos', dEffPts, 'pts'),
-      ev('+10 puntos de % de entradas ganadas → tiros rivales desde el área', dEffBox, 'tiros'),
-      ev('+1 acción defensiva por humano/90 → puntos', dVolPts, 'pts'),
-      ev('+1 acción defensiva por humano/90 → goles recibidos', dVolGa, 'goles'),
+      ev('Diez puntos porcentuales más de entradas ganadas · cambio en tiros del rival desde el área*', dEffBox, 'tiros'),
+      ev('Una acción defensiva más por jugador y por 90 min* · cambio en puntos', dVolPts, 'pts'),
+      ev('Una acción defensiva más por jugador y por 90 min* · cambio en goles recibidos', dVolGa, 'goles'),
     ],
   });
 
@@ -8764,7 +8827,7 @@ function evalItems() {
   };
   const P = [
     ['Filtrados por 90*', p90of('through_passes_exp')],
-    ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
+    ['% de acierto en pases hacia adelante*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
     ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
     ['Pases por 90', p90of('passes_made')],
     ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
@@ -8813,7 +8876,10 @@ function evalItems() {
     id: 'position',
     current: `peso ${evalWeight('positioning')}, frente a los demás de la posición`,
     alert: (uGa?.clear && uGa.b > 0) || (uPts?.clear && uPts.b < 0) ? 'Salir de posición ya se relaciona claramente con peores resultados: evaluar subir su peso.' : null,
-    evidence: [ev('+10 puntos de % fuera de posición → goles recibidos', uGa, 'goles'), ev('+10 puntos de % fuera de posición → puntos', uPts, 'pts')],
+    evidence: [
+      ev('Diez puntos porcentuales más de avisos fuera de posición* · cambio en goles recibidos', uGa, 'goles'),
+      ev('Diez puntos porcentuales más de avisos fuera de posición* · cambio en puntos', uPts, 'pts'),
+    ],
   });
 
   // 5. Tarjetas.
@@ -8824,7 +8890,10 @@ function evalItems() {
     id: 'cards',
     current: `Juego limpio, peso ${evalWeight('fairplay')}`,
     alert: (cPts?.clear && cPts.b < 0) || (cGa?.clear && cGa.b > 0) ? 'Las tarjetas ya se relacionan claramente con peores resultados: evaluar que cada tarjeta reste.' : null,
-    evidence: [ev('+1 tarjeta del equipo (roja = 3) → puntos', cPts, 'pts'), ev('+1 tarjeta del equipo (roja = 3) → goles recibidos', cGa, 'goles')],
+    evidence: [
+      ev('Un punto más de tarjetas del equipo* (una roja pesa tres) · cambio en puntos', cPts, 'pts'),
+      ev('Un punto más de tarjetas del equipo* (una roja pesa tres) · cambio en goles recibidos', cGa, 'goles'),
+    ],
   });
 
   // 6. Media del Pro (factor de nivel, apagado), con el paso de las semanas como control.
