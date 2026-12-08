@@ -76,7 +76,7 @@ Estas reglas salen de decisiones del equipo; el resumen vigente está en `CLAUDE
 - **Los datos de EA se guardan y se muestran tal cual.** No se "corrigen" ni se ajustan. Lo especial (partido abandonado, entró tarde, dato parcial) se señala con etiquetas, sin tocar el número.
 - **Lo experimental lleva `*`.** Los datos que salen de los contadores sin documentar de EA (`match_event_aggregate`) son aproximaciones: se marcan con `*` en la etiqueta y con `exp: true` en el código.
 - **Verificar antes de afirmar.** Un dato nuevo se contrasta con los datos oficiales o con el juego antes de usarlo. La investigación de la comunidad es útil, pero no es EA: si algo no está confirmado, se dice ("sin confirmar").
-- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos).
+- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos). Un dato o criterio solo se propone cambiar si cumple la [regla de evidencia](tools/evaluar-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia): la señal se repite en dos revisiones, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés. Lo que no la cumple queda como pista.
 
 ### Dashboard
 
