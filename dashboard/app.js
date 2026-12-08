@@ -7237,12 +7237,13 @@ function setView(view) {
 function positionPop(pop) {
   const panel = /** @type {HTMLElement} */ (pop.querySelector('.pop-panel'));
   const anchor = pop.getBoundingClientRect();
-  const width = document.documentElement.clientWidth;
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
   const margin = 12;
   panel.style.maxWidth = `${width - 2 * margin}px`;
   const left = Math.max(margin, Math.min(anchor.left, width - panel.offsetWidth - margin));
-  const below = window.innerHeight - anchor.bottom - margin - 6;
-  const above = anchor.top - margin - 6;
+  const below = height - anchor.bottom - margin - 6;
+  const tabs = document.querySelector('.tabs').getBoundingClientRect();
+  const above = anchor.top - Math.max(margin, tabs.bottom) - 6;
   const openUp = below < Math.min(panel.scrollHeight, 320) && above > below;
   pop.toggleAttribute('data-open-up', openUp);
   pop.style.setProperty('--panel-left', `${left - anchor.left}px`);
@@ -7827,9 +7828,11 @@ async function init() {
       event.preventDefault();
     });
   }
-  window.addEventListener('resize', () => {
+  const positionOpenPop = () => {
     for (const pop of pops) if (pop.open) positionPop(pop);
-  });
+  };
+  window.addEventListener('resize', positionOpenPop);
+  window.addEventListener('scroll', positionOpenPop, { passive: true });
   document.addEventListener('click', (event) => {
     const target = /** @type {Node} */ (event.target);
     // Añadir un dato puede sustituir el botón pulsado al redibujar la lista.
