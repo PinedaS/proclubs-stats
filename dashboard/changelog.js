@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.5',
+    date: '2026-12-07',
+    title: 'Cabecera más compacta y menús visibles',
+    changes: [
+      'La cabecera ocupa menos espacio en el celular y el contenido se mueve menos al cargar.',
+      'Los menús de filtros y de columnas tienen en cuenta el espacio que ocupa la barra de pestañas.',
+    ],
+  },
+  {
     version: '0.78.4',
     date: '2026-12-07',
     title: 'Imágenes sin franjas vacías',
