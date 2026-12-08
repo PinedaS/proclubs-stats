@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.8',
+    date: '2026-12-08',
+    title: 'Ayuda actualizada de Mejor jugador',
+    changes: ['La ayuda muestra la escala vigente, explica el empate técnico y aclara cómo leer las mediciones en vivo y el seguimiento periódico.'],
+  },
+  {
     version: '0.78.5',
     date: '2026-12-07',
     title: 'Cabecera más compacta y menús visibles',
