@@ -1081,7 +1081,9 @@ export const BEST_PEER_MIN = 5;
 // Nota (v2.16): 50 + BEST_NOTE_PER_SD × (índice corregido − 100) / dispersión del criterio.
 // La dispersión mínima evita que diferencias mínimas se agranden con pocos jugadores.
 export const BEST_NOTE_PER_SD = 15;
-export const BEST_MIN_SPREAD = 10;
+export const BEST_REFERENCE_SPREAD = 5;
+export const BEST_SCALE_A_SPREAD = 10;
+export const BEST_MIN_SPREAD = BEST_SCALE_A_SPREAD;
 // v2.17 (aprobado por el usuario): en la fórmula, un amistoso vale la mitad que un
 // partido de liga o de play-off. Los datos y las demás pestañas no cambian.
 export const BEST_FRIENDLY_WEIGHT = 0.5;
@@ -1802,6 +1804,144 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
     })
     .sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
   return { rows, others, min, clubMatches };
+}
+
+const SCALE_REVIEW_TOP = 3;
+const SCALE_REVIEW_DAYS = 12;
+const scaleReviewDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', dateStyle: 'short' });
+const scaleMean = (values) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
+
+export function summarizeReview(values) {
+  const n = values.length;
+  const average = scaleMean(values);
+  const se = n > 1 ? Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (n * (n - 1))) : null;
+  return { n, mean: average, se };
+}
+
+export function fitReviewLine(pairs) {
+  if (pairs.length < 2) return null;
+  const xMean = scaleMean(pairs.map(([x]) => x));
+  const yMean = scaleMean(pairs.map(([, y]) => y));
+  const xx = pairs.reduce((sum, [x]) => sum + (x - xMean) ** 2, 0);
+  const yy = pairs.reduce((sum, [, y]) => sum + (y - yMean) ** 2, 0);
+  const xy = pairs.reduce((sum, [x, y]) => sum + (x - xMean) * (y - yMean), 0);
+  return { xMean, yMean, xx, yy, xy };
+}
+
+export function reviewCorrelation(pairs) {
+  const n = pairs.length;
+  const fit = fitReviewLine(pairs);
+  if (!fit?.xx || !fit.yy) return { n, r: null, ci95: null };
+  const r = Math.max(-1, Math.min(1, fit.xy / Math.sqrt(fit.xx * fit.yy)));
+  // Intervalo de Fisher para muestras con variación y sin correlación perfecta.
+  const ci95 = n > 3 && Math.abs(r) < 1 ? [-1, 1].map((sign) => Math.tanh(Math.atanh(r) + (sign * 1.96) / Math.sqrt(n - 3))) : null;
+  return { n, r, ci95 };
+}
+
+export function scoreReviewMatches(matches, options) {
+  const timeline = matches.flatMap((m) => m.rows);
+  const roster = matchRoster(timeline);
+  const people = new Map();
+  for (const { people: participants } of roster.values()) {
+    for (const [id, { name }] of participants) {
+      const p = people.get(id) ?? { person_id: id, person_name: name, matches: 0, club_matches: roster.size };
+      p.matches++;
+      people.set(id, p);
+    }
+  }
+  return computeBest([...people.values()], timeline, options)
+    .rows.filter(({ total }) => Number.isFinite(total))
+    .map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+}
+
+export function reviewLeaders(ranking, limit = ranking.length) {
+  const groups = [];
+  for (const [i, player] of ranking.entries()) {
+    if (i === 0 || player.total !== ranking[i - 1].total) {
+      if (i + 1 > limit) break;
+      groups.push([]);
+    }
+    groups.at(-1).push(player);
+  }
+  return groups;
+}
+
+function reliability(matches, options) {
+  const odd = scoreReviewMatches(
+    matches.filter((_, i) => i % 2 === 0),
+    options,
+  );
+  const even = scoreReviewMatches(
+    matches.filter((_, i) => i % 2 === 1),
+    options,
+  );
+  const evenScores = new Map(even.map(({ id, total }) => [id, total]));
+  const pairs = odd.filter(({ id }) => evenScores.has(id)).map(({ id, total }) => [total, evenScores.get(id)]);
+  const oddTop = reviewLeaders(odd, SCALE_REVIEW_TOP);
+  const evenTop = reviewLeaders(even, SCALE_REVIEW_TOP);
+  const order = (groups) => groups.map((group) => group.map(({ id }) => id).sort());
+  return {
+    oddMatches: Math.ceil(matches.length / 2),
+    evenMatches: Math.floor(matches.length / 2),
+    correlation: reviewCorrelation(pairs),
+    oddTop,
+    evenTop,
+    sameOrder: oddTop.length && evenTop.length ? JSON.stringify(order(oddTop)) === JSON.stringify(order(evenTop)) : null,
+  };
+}
+
+function stability(matches, options) {
+  const dayEnds = new Map();
+  for (const [i, m] of matches.entries()) dayEnds.set(scaleReviewDay.format(new Date(m.played_at)), i + 1);
+  const days = [...dayEnds.entries()].slice(-SCALE_REVIEW_DAYS).map(([day, end]) => {
+    const ranking = scoreReviewMatches(matches.slice(0, end), options);
+    return { day, ranking, leaders: reviewLeaders(ranking, 1)[0] ?? [] };
+  });
+  const players = new Map();
+  let changes = 0;
+  let compared = 0;
+  for (const [i, day] of days.entries()) {
+    const previous = days[i - 1];
+    if (!previous) continue;
+    if (previous.leaders.length === 1 && day.leaders.length === 1) {
+      compared++;
+      if (previous.leaders[0].id !== day.leaders[0].id) changes++;
+    }
+    const previousScores = new Map(previous.ranking.map(({ id, total }) => [id, total]));
+    for (const player of day.ranking) {
+      if (!previousScores.has(player.id)) continue;
+      const change = players.get(player.id) ?? { name: player.name, values: [] };
+      change.values.push(Math.abs(player.total - previousScores.get(player.id)));
+      players.set(player.id, change);
+    }
+  }
+  return {
+    days,
+    changes,
+    compared,
+    movement: summarizeReview([...players.values()].flatMap(({ values }) => values)),
+    players: [...players].map(([id, { name, values }]) => ({ id, name, change: summarizeReview(values) })),
+  };
+}
+
+/** Compara las dos escalas en los mismos partidos, ya ordenados cronológicamente. */
+export function compareBestScales(matches) {
+  const measure = (minSpread) => {
+    const options = { minSpread };
+    return { reliability: reliability(matches, options), stability: stability(matches, options) };
+  };
+  return { scale5: measure(BEST_REFERENCE_SPREAD), scaleA: measure(BEST_SCALE_A_SPREAD) };
+}
+
+/** Agrupa las actuaciones filtradas por partido antes de simular ambas escalas. */
+export function scaleReviewMatches(timeline) {
+  const matches = new Map();
+  for (const row of timeline) {
+    const match = matches.get(row.match_id) ?? { match_id: row.match_id, played_at: row.played_at, rows: [] };
+    match.rows.push(row);
+    matches.set(row.match_id, match);
+  }
+  return [...matches.values()].sort((a, b) => Date.parse(a.played_at) - Date.parse(b.played_at) || String(a.match_id).localeCompare(String(b.match_id)));
 }
 
 /**

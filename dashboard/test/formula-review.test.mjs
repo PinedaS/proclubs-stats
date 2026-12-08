@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeBest } from '../calc.js';
+import { compareBestScales, computeBest, scaleReviewMatches } from '../calc.js';
 import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -49,6 +49,28 @@ test('con dispersión baja, un mínimo de 10 reduce a la mitad la distancia de l
   assert.equal(rating(actual).idx, rating(reference).idx);
   assert.equal(rating(actual).score, 50 + (rating(reference).score - 50) / 2);
   assert.ok(actual.rows[0].total < reference.rows[0].total);
+});
+
+test('la comparación del panel usa solo los partidos filtrados y los ordena una vez', () => {
+  const early = match(1, 1);
+  const late = match(2, 3);
+  const rows = [player(late, 1, 8), player(early, 1, 8.4), player(early, 2, 8.1)];
+  const matches = scaleReviewMatches(rows);
+  assert.deepEqual(
+    matches.map(({ match_id, rows }) => [match_id, rows.length]),
+    [
+      ['1', 2],
+      ['2', 1],
+    ],
+  );
+  const full = compareBestScales(matches);
+  assert.equal(full.scale5.reliability.evenMatches, 1);
+  assert.equal(full.scaleA.stability.days.length, 2);
+
+  const filtered = compareBestScales(scaleReviewMatches(rows.filter(({ match_id }) => match_id === early.match_id)));
+  assert.equal(filtered.scale5.reliability.evenMatches, 0);
+  assert.equal(filtered.scaleA.stability.days.length, 1);
+  assert.equal(filtered.scaleA.stability.movement.mean, null);
 });
 
 test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({ mock }) => {

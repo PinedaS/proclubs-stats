@@ -1,0 +1,121 @@
+export const REVIEW_TOPICS = [
+  {
+    id: 'scale',
+    title: 'Escala de las notas',
+    question:
+      'Comparar las escalas 5 y 10 con los mismos partidos. Revisar la fiabilidad entre impares y pares, la estabilidad diaria, los cambios de líder, los puestos y los puntajes. La escala de regla fija se mantiene como alternativa para simular.',
+    review: 'Indicar el tamaño de muestra y los márgenes de error disponibles. Recalcular puestos y puntajes con ambas escalas antes de proponer cambios.',
+  },
+  {
+    id: 'defense',
+    title: 'Defensa: eficacia o cantidad',
+    question: 'Comprobar qué se relaciona con sumar puntos y recibir menos goles: ganar las entradas o hacer más acciones defensivas.',
+    review: 'Separar eficacia y volumen. Incluir tiros rivales desde el área, goles recibidos y puntos.',
+  },
+  {
+    id: 'attack',
+    title: 'Ataque: terminar o conducir',
+    question: 'Revisar el aporte de tiros, definición, regates y conducciones a los resultados y si se sostiene en dos tramos.',
+    review: 'Separar tiros y conversión de regates, rivales superados, conducciones y faltas recibidas*. Comparar con puntos y comprobar que la señal se mantenga.',
+  },
+  {
+    id: 'passing',
+    title: 'Pase: avanzar o acumular',
+    question: 'Comparar la precisión y el volumen con los pases que progresan el balón y crean ocasiones.',
+    review: 'Comparar filtrados, pase adelante, decisiones, pase corto, largo y primer toque frente a goles y puntos. Simular cambios de peso antes de recomendarlos.',
+  },
+  {
+    id: 'humans',
+    title: 'Jugadores en cancha',
+    question: 'Revisar cuánto influye el número de humanos propios y rivales en el rendimiento y en el resultado.',
+  },
+  {
+    id: 'position',
+    title: 'Ubicación: salir de posición',
+    question: 'Medir si respetar la posición mejora los resultados y si la señal se mantiene por posición y por jugador.',
+    review: 'Medir goles a favor, goles recibidos y puntos. Comparar dentro de la posición y cada jugador consigo mismo.',
+  },
+  {
+    id: 'cards',
+    title: 'Tarjetas y faltas',
+    question: 'Revisar si las sanciones perjudican al equipo y si se justifica ajustar Juego limpio.',
+    review: 'Revisar qué sanciones concentran los jugadores y si se relacionan con goles recibidos o puntos. Si se sostiene, simular una resta directa por tarjeta.',
+  },
+  {
+    id: 'level',
+    title: 'Media del Pro (factor de nivel)',
+    question: 'Comprobar si la media del Pro se relaciona con el rendimiento al tener en cuenta el paso de las semanas.',
+  },
+  {
+    id: 'prediction',
+    title: 'Validez predictiva',
+    question: 'Comprobar si el puntaje de un tramo anticipa la calificación y los puntos del equipo en el siguiente, frente a lo esperado por el nivel rival.',
+    review: 'Calibrar lo esperado por dificultad solo en el primer tramo y usarlo para evaluar el siguiente.',
+  },
+  {
+    id: 'rivals',
+    title: 'Nivel y experiencia del rival',
+    question: 'Revisar la corrección por nivel para cada criterio. Comparar el rendimiento y los goles de la IA rival según cuántos partidos ha jugado el rival.',
+    review:
+      'Separar rivales con <10, 10–29, 30–99 y 100+ partidos. Excluir abandonos. Para los goles de su IA, descontar los de los humanos rivales y revisar cuántos partidos permiten hacer la comparación.',
+  },
+  {
+    id: 'context',
+    title: 'Ajuste conjunto de la dificultad',
+    question: 'Simular un ajuste único que tenga en cuenta el nivel del rival y la cantidad de humanos.',
+  },
+  {
+    id: 'rotation',
+    title: 'Rotación y referencias por posición',
+    question: 'Revisar la compensación al rotar de posición y arquetipo, los perfiles de la alineación y la comparación cuando hay pocos compañeros de referencia.',
+    review:
+      'Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción.',
+  },
+  {
+    id: 'mvp',
+    title: 'MVP y jugadores en cancha',
+    question: 'Comprobar si el MVP debe valer más cuantos más jugadores humanos disputan el partido.',
+  },
+  {
+    id: 'impact',
+    title: 'Impacto en el equipo',
+    question: 'Comparar pesos y comprobar que los partidos con y sin cada jugador sean comparables por dificultad, número de humanos y alineación.',
+    review:
+      'Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
+  },
+  {
+    id: 'overlap',
+    title: 'Goles y asistencias en varios criterios',
+    question: 'Medir cuánto se repiten los goles y las asistencias en el puntaje y qué añaden al comparar con la calificación, los tiros y la conversión.',
+    review: 'Ejecutar el bloque de solapamiento de `medir.mjs` y comprobar ambos clubes en dos tramos antes de proponer otras ponderaciones.',
+  },
+  {
+    id: 'ballcare',
+    title: 'Cuida el balón: pérdidas y pases fallidos',
+    question: 'Revisar cómo cambia la tasa de pérdidas al cambiar el denominador y buscar evidencia que permita interpretar el aviso «Amarra y la pierde».',
+    review:
+      'Comparar por actuación los pases fallidos y las pérdidas y simular otros denominadores. Consultar el [repertorio comunitario](https://github.com/Interactive-63/eafc-pro-clubs-api-research#decoded-stat-formulas) para el código 212. Distinguir el aviso «Use the ball» de la interpretación de pérdida por retener. Registrar la fuente y la fecha de cualquier validación reproducible. Conservar el indicador, el denominador y el peso vigentes hasta una decisión aprobada.',
+  },
+  {
+    id: 'creation',
+    title: 'Creación sin asistencia',
+    question: 'Buscar un contador validado o eventos que permitan saber qué pase dio origen a un tiro.',
+    review: 'Buscar documentación de EA o de la comunidad reproducible. Incorporar el indicador solo si se puede enlazar un pase concreto con el tiro.',
+  },
+  {
+    id: 'crosses',
+    title: 'Precisión de pase sin centros',
+    question: 'Comprobar cuánto cambia la precisión al calcularla con los pases cortos, medios y largos*.',
+  },
+  {
+    id: 'availability',
+    title: 'Disponibilidad con pocos jugadores',
+    question: 'Medir si jugar cuando hay pocos humanos aporta información que el puntaje debería tener en cuenta.',
+  },
+  {
+    id: 'weights',
+    title: 'Pesos y resultados',
+    question: 'Revisar qué añade cada dato para explicar los resultados en distintos tramos y clubes antes de proponer cambios.',
+    review: 'Validar con partidos que no se usaron para ajustar los pesos y contrastar los dos clubes. Proponer ajustes moderados.',
+  },
+];
