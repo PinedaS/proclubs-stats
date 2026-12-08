@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { olsFE } from '../../dashboard/calc.js';
 import { printReview } from './revision.mjs';
+import { feOls, fmt } from './ols.mjs';
 const S = process.argv[2];
 const capture = JSON.parse(fs.readFileSync(S + '/r50.json', 'utf8'));
 const { clubs, matches, pms, opp } = capture;
@@ -14,60 +15,7 @@ const pts = (o) => (o === 'win' ? 3 : o === 'draw' ? 1 : 0);
 const mById = new Map(matches.map((m) => [m.match_id + '|' + m.club_id, m]));
 const clubName = new Map(clubs.map((c) => [c.club_id, c.name]));
 
-// --- OLS con efecto fijo (demeaning por grupo) ---
-function inv(A) {
-  const n = A.length;
-  const M = A.map((r, i) => [...r, ...A.map((_, j) => (i === j ? 1 : 0))]);
-  for (let i = 0; i < n; i++) {
-    let p = i;
-    for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k;
-    [M[i], M[p]] = [M[p], M[i]];
-    const d = M[i][i];
-    for (let j = 0; j < 2 * n; j++) M[i][j] /= d;
-    for (let k = 0; k < n; k++)
-      if (k !== i) {
-        const f = M[k][i];
-        for (let j = 0; j < 2 * n; j++) M[k][j] -= f * M[i][j];
-      }
-  }
-  return M.map((r) => r.slice(n));
-}
-function feOls(rows, yK, xKs, gK) {
-  const g = new Map();
-  for (const r of rows) {
-    const k = gK(r);
-    if (!g.has(k)) g.set(k, []);
-    g.get(k).push(r);
-  }
-  const Y = [],
-    X = [];
-  for (const rs of g.values()) {
-    if (rs.length < 2) continue;
-    const my = rs.reduce((a, r) => a + r[yK], 0) / rs.length;
-    const mx = xKs.map((k) => rs.reduce((a, r) => a + r[k], 0) / rs.length);
-    for (const r of rs) {
-      Y.push(r[yK] - my);
-      X.push(xKs.map((k, i) => r[k] - mx[i]));
-    }
-  }
-  const p = xKs.length,
-    n = Y.length,
-    G = g.size;
-  const XtX = xKs.map((_, i) => xKs.map((_, j) => X.reduce((a, x) => a + x[i] * x[j], 0)));
-  const XtY = xKs.map((_, i) => X.reduce((a, x, t) => a + x[i] * Y[t], 0));
-  const Ai = inv(XtX);
-  const b = Ai.map((r) => r.reduce((a, v, j) => a + v * XtY[j], 0));
-  const res = Y.map((y, t) => y - X[t].reduce((a, v, j) => a + v * b[j], 0));
-  const sse = res.reduce((a, e) => a + e * e, 0),
-    sst = Y.reduce((a, y) => a + y * y, 0);
-  const s2 = sse / (n - p - G);
-  return { n, groups: G, r2: 1 - sse / sst, coef: Object.fromEntries(xKs.map((k, i) => [k, [b[i], Math.sqrt(s2 * Ai[i][i])]])) };
-}
-const fmt = (o) =>
-  `n=${o.n} grupos=${o.groups} R2within=${o.r2.toFixed(3)}  ` +
-  Object.entries(o.coef)
-    .map(([k, [b, se]]) => `${k} ${b >= 0 ? '+' : ''}${b.toFixed(3)} ±${se.toFixed(3)} (t ${(b / se).toFixed(1)})`)
-    .join(' | ');
+// --- OLS con efecto fijo y error agrupado por partido (#151): ver ols.mjs ---
 const corr = (a, b) => {
   const n = a.length,
     ma = a.reduce((x, y) => x + y, 0) / n,
@@ -745,13 +693,24 @@ for (const c of clubs) {
         const peers = vals.filter((x) => x.r.club_id === r.club_id && x.r.position === r.position && x.r.person_id !== r.person_id);
         const m = peers.length ? peers.reduce((a, x) => a + x.v, 0) / peers.length : null;
         return m
-          ? { rel: v / m, off: r.position !== mainOf.get(r.person_id + '|' + r.club_id) ? 1 : 0, sk: N(r.opponent_skill_rating) / 100, own: N(r.team_size), grp: r.person_id + '|' + r.club_id }
+          ? {
+              rel: v / m,
+              off: r.position !== mainOf.get(r.person_id + '|' + r.club_id) ? 1 : 0,
+              sk: N(r.opponent_skill_rating) / 100,
+              own: N(r.team_size),
+              grp: r.person_id + '|' + r.club_id,
+              // #151: el partido, para agrupar el error típico.
+              club_id: r.club_id,
+              match_id: r.match_id,
+            }
           : null;
       })
       .filter(Boolean);
     const o = feOls(rows, 'rel', ['off', 'sk', 'own'], (r) => r.grp);
     const [b, se] = o.coef.off;
-    console.log(`  [${groups[name]}] ${name.padEnd(30)} fuera de su posición: ${b >= 0 ? '+' : ''}${(100 * b).toFixed(1)} % ± ${(100 * se).toFixed(1)} (t ${(b / se).toFixed(1)})`);
+    console.log(
+      `  [${groups[name]}] ${name.padEnd(30)} fuera de su posición: ${b >= 0 ? '+' : ''}${(100 * b).toFixed(1)} % ± ${(100 * se).toFixed(1)} (t ${(b / se).toFixed(1)}; ${o.clustered ? `${o.clusters} partidos` : 'error sin agrupar'})`,
+    );
   }
 }
 
@@ -872,6 +831,7 @@ for (const c of clubs) {
         continue;
       }
       for (const y of ['ga', 'sh', 'thr', 'pp']) {
+        // Una fila por partido: no hay compañeros que agrupar, el error clásico es el correcto.
         const o = feOls(rs, y, ['mid', 'sk', 'own', 'oppH', 'po'], () => 'all');
         const [b, se] = o.coef.mid;
         console.log(`   ${n} (${k} de medio / ${rs.length - k} no) ${y}: ${b >= 0 ? '+' : ''}${b.toFixed(2)} ±${se.toFixed(2)} (t ${(b / se).toFixed(1)})`);

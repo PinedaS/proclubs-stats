@@ -13,7 +13,7 @@ node tools/evaluar-formula/datos.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.
 node tools/evaluar-formula/medir.mjs /tmp/ev     # todas las mediciones
 ```
 
-En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fijo por persona). ± es el error típico y |t| ≥ 2 indica una señal aproximada. Límite: las actuaciones de compañeros en el mismo partido se cuentan como observaciones independientes, así que los errores típicos son algo optimistas (falta agruparlos por partido).
+En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fijo por persona). ± es el error típico y |t| ≥ 2 indica una señal aproximada. Desde el 2026-12-08 (#151) el error se **agrupa por partido** (`ols.mjs`, CR1, la misma corrección que `olsFE` del dashboard): los compañeros de un partido comparten marcador, rival y estado del partido, y contarlos como independientes daba márgenes demasiado chicos. La salida dice `partidos=N`; si las filas no traen el partido (las del MVP), dice `error sin agrupar`.
 
 - Humanos propios y rivales, nivel del rival y media del Pro (sin y con el paso de las semanas como control, en total y por club: la media sube con el tiempo igual que la calificación, así que sin ese control puede parecer que importa).
 - Ubicación por posición; defensa en cantidad frente a eficacia.
@@ -99,8 +99,8 @@ Decisión del dueño (2026-12-08, #149). La fórmula se **evalúa** en cada revi
 
 | Señal | 1. Se repite | 2. Dos clubes | 3. Mecanismo | 4. Al revés | Resultado |
 |---|---|---|---|---|---|
-| Quitar "Conducciones por 90*" (más conducciones, menos puntos) | Dudosa: hoy −0,057 ± 0,022 (t −2,6); el 2-dic −0,05 ± 0,025 (t ≈ −2,0, en el límite y sin el estadístico exacto anotado) | No: clara en un club; en el otro casi 0 y con signo cambiado en una mitad | A medias (retener de más) | No se explica al revés: en las derrotas se conduce menos, no más | **No cambia.** Pista |
-| Más peso a la cantidad en Defensa (más acciones, menos goles en contra) | No (el 2-dic, nada) | Sí: negativa en los dos clubes y en las cuatro mitades | Sí | Sin comprobar | **No cambia.** Si se repite, candidata |
+| Quitar "Conducciones por 90*" (más conducciones, menos puntos) | Dudosa: hoy −0,057 ± 0,024 (t −2,4, error agrupado); el 2-dic −0,05 ± 0,025 (t ≈ −2,0, en el límite y sin el estadístico exacto anotado) | No: clara en un club; en el otro casi 0 y con signo cambiado en una mitad | A medias (retener de más) | No se explica al revés: en las derrotas se conduce menos, no más | **No cambia.** Pista |
+| Más peso a la cantidad en Defensa (más acciones, menos goles en contra) | No (el 2-dic, nada; hoy t −1,9 con el error agrupado) | Sí: negativa en los dos clubes y en las cuatro mitades | Sí | Sin comprobar | **No cambia.** Si se repite, candidata |
 | Castigo de "Amarra y la pierde*" (más avisos, más goles en contra) | Sí | Sí: positiva en los dos clubes y en las cuatro mitades | Sí | — | **Se mantiene** (ya está en la fórmula) |
 | Factor de nivel (media del Pro) | Sin señal con las semanas como control | — | — | — | **Sigue apagado** |
 | Peso de Ubicación* | Sin señal | — | — | — | **Sigue en 5** |
