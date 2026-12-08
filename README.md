@@ -23,7 +23,8 @@ flowchart LR
 | Desarrollo: arquitectura, modelo de datos, seguridad y diagramas | [docs/arquitectura.md](docs/arquitectura.md) |
 | Qué datos da EA y cuáles se usan | [docs/datos-ea.md](docs/datos-ea.md) |
 | Cambiar de club o de juego (FC 28) | [docs/cambio-de-temporada.md](docs/cambio-de-temporada.md) |
-| Decisiones tomadas y pendientes | [CLAUDE.md](CLAUDE.md) |
+| Reglas y decisiones vigentes, y pendientes | [CLAUDE.md](CLAUDE.md) |
+| Historial de decisiones y mediciones | [docs/historial-decisiones.md](docs/historial-decisiones.md) |
 
 ## Estructura
 

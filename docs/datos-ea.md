@@ -48,7 +48,7 @@ Trae nombre del jugador, partidos, % de victorias, goles, asistencias, vallas in
 - **`proOverall`:** la media del Pro (p. ej. 74). Sirve para ver cómo mejora cada jugador a lo largo de la temporada, guardando una foto diaria.
 - **`proName`:** el nombre del personaje.
 - **Otros:** posición, altura, nacionalidad, `favoritePosition` y `prevGoals1..10` (❓ al parecer, goles en los últimos 10 partidos).
-- **Uso principal:** conciliar contra la suma de nuestros partidos y detectar partidos perdidos, que es el pendiente 5 de CLAUDE.md.
+- **Uso principal:** conciliar contra la suma de nuestros partidos y detectar partidos perdidos, que es el pendiente 5 de [historial-decisiones.md](historial-decisiones.md).
 
 ### `members/career/stats` ✅
 
