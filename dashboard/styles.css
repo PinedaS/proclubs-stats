@@ -1051,6 +1051,7 @@ th.has-tip { cursor: help; text-decoration: underline dotted; text-underline-off
 .hbar.static { cursor: default; }
 .hbar.static:hover { background: none; }
 .step-line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+.season-line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
 circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circle.dot-loss { fill: var(--loss); } circle.dot-none { fill: var(--ink-3); }
 
 /* v2.29: puntos fuertes y para mejorar (jugador y equipo) */
