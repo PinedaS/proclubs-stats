@@ -305,8 +305,8 @@ describe('Ayudas', () => {
 });
 
 test('la cabecera muestra el seguimiento de la temporada abierta y respeta el filtro', () => {
-  assert.equal(C.seasonHeaderText(null, 2, true, 'posible_transicion', false), 'Temporada 2 terminó · esperando datos de la siguiente');
-  assert.equal(C.seasonHeaderText(2, 2, true, 'posible_transicion', false), 'Temporada 2 terminó · esperando datos de la siguiente');
+  assert.equal(C.seasonHeaderText(null, 2, true, 'posible_transicion', false), 'Temporada 2 · posible cambio de temporada');
+  assert.equal(C.seasonHeaderText(2, 2, true, 'posible_transicion', false), 'Temporada 2 · posible cambio de temporada');
   assert.equal(C.seasonHeaderText(null, 3, true, 'reinicio_confirmado', true), 'Temporada 3 · sin partidos todavía');
   assert.equal(C.seasonHeaderText(null, 3, true, 'activa', false), 'Temporada 3');
   assert.equal(C.seasonHeaderText(1, 2, true, 'posible_transicion', true), 'Temporada 1');

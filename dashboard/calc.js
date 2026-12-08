@@ -2096,7 +2096,7 @@ export function seasonHeaderText(selected, season, open, status, empty) {
   const base = shown == null ? null : `Temporada ${shown}`;
   if (status === 'ea_no_disponible') return [base, 'EA no responde'].filter(Boolean).join(' · ');
   if (base == null || status == null || !open || shown !== season) return base;
-  if (status === 'posible_transicion') return `${base} terminó · esperando datos de la siguiente`;
+  if (status === 'posible_transicion') return `${base} · posible cambio de temporada`;
   if (empty) return `${base} · sin partidos todavía`;
   return base;
 }
