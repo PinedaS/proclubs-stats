@@ -51,7 +51,7 @@ Recordatorios:
 
    Borra sus partidos, fotos y las cuentas que quedaron sin partidos. Conserva el registro de ejecuciones.
    Es **irreversible**, salvo con un respaldo (rama `backups`).
-6. Actualizar `CLAUDE.md`, sección 5: el club real ya está en uso y el club de prueba fue borrado.
+6. Actualizar `CLAUDE.md`, sección "Clubes seguidos", y anotar el cambio en `docs/historial-decisiones.md`.
 
 ---
 
@@ -62,7 +62,7 @@ Recordatorios:
 1. **Decidir el mejor jugador de FC 27**, que es el objetivo del proyecto, con los datos del dashboard.
    - La fórmula sigue pendiente.
 2. **Hacer un respaldo a mano:** *Actions → Respaldo → Run workflow*. Así no depende del domingo siguiente.
-3. **Revisar la fecha de vencimiento del token** de GitHub, si vence pronto. Ver `CLAUDE.md`, pendiente 8.
+3. **Revisar la fecha de vencimiento del token** de GitHub, si vence pronto. Ver `CLAUDE.md`, sección "Arquitectura" (disparo del colector).
 
 ### Cuando salga FC 28 (todo esto es supuesto hasta comprobarlo)
 
@@ -83,4 +83,4 @@ Recordatorios:
    - **El título** dice "EA SPORTS FC 28", porque sale de la temporada.
    - **Las personas son globales:** las uniones de cuentas del paso A.4 se conservan, y cada temporada se ve por separado con el selector.
 8. **No borrar FC 27.** Es el historial; solo se borró el club de prueba en el paso A.5.
-9. Actualizar `CLAUDE.md` con lo que se haya verificado de FC 28: plataforma, SDK, campos nuevos o eliminados.
+9. Anotar en `docs/historial-decisiones.md` lo que se haya verificado de FC 28 (plataforma, SDK, campos nuevos o eliminados) y actualizar `CLAUDE.md` si cambia algo vigente.

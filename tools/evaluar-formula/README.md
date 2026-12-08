@@ -72,8 +72,8 @@ const a = S.SUB.attack, copia = a.slice(); a.splice(a.findIndex((x) => /Regates/
 S.SUB.attack.push({ label: 'prueba', w: 5, kind: 'p90', num: S.n('passes_made') }); ver(); S.SUB.attack.pop();
 ```
 
-Ataque y defensa toman su peso del arquetipo (no de `weight`). `medir.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `CLAUDE.md`.
+Ataque y defensa toman su peso del arquetipo (no de `weight`). `medir.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
 
 ## 3. Proponer
 
-Al dueño, en simple: qué se midió, qué cambiaría en los puntajes de cada uno y la recomendación. Si un cambio favorece o perjudica al dueño, decirlo. Después del OK: tarea, rama, PR, versión (ver `CONTRIBUTING.md`), y anotar la revisión en `CLAUDE.md`.
+Al dueño, en simple: qué se midió, qué cambiaría en los puntajes de cada uno y la recomendación. Si un cambio favorece o perjudica al dueño, decirlo. Después del OK: tarea, rama, PR, versión (ver `CONTRIBUTING.md`), y anotar la revisión en `docs/historial-decisiones.md` (y en `CLAUDE.md` si cambia una regla vigente).

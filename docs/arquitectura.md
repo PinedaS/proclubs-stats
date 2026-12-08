@@ -5,7 +5,7 @@ Sistema 100 % automático y gratuito: captura las estadísticas de un club de Cl
 - **Para el equipo:** [manual-de-usuario.md](manual-de-usuario.md).
 - **Datos que da EA:** [datos-ea.md](datos-ea.md).
 - **Cambio de club o de juego:** [cambio-de-temporada.md](cambio-de-temporada.md).
-- **Decisiones y contexto:** [CLAUDE.md](../CLAUDE.md).
+- **Decisiones vigentes:** [CLAUDE.md](../CLAUDE.md). **Historial de decisiones y mediciones:** [historial-decisiones.md](historial-decisiones.md).
 
 ## 1. Vista general
 
