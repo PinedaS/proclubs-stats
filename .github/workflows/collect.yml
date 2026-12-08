@@ -28,6 +28,8 @@ jobs:
     # (2026-12-01): un workflow subido en otra rama no puede leerlos.
     environment: produccion
     timeout-minutes: 10
+    outputs:
+      schema-check: ${{ steps.check-schema.outcome }}
     defaults:
       run:
         working-directory: collector
@@ -42,6 +44,15 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      - name: Comprobar esquema para mantener activo el cron
+        id: check-schema
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npm run check-schema
 
       - name: Ejecutar colector
         env:
@@ -78,7 +89,8 @@ jobs:
   # no verificado en la documentación oficial).
   # Va en un job aparte para que el colector conserve un token de solo lectura.
   keepalive:
-    if: github.event_name == 'schedule'
+    needs: collect
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.collect.outputs.schema-check == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -87,4 +99,9 @@ jobs:
       - name: Mantener activo el cron
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/collect.yml/enable"
+        run: |
+          workflow="repos/${{ github.repository }}/actions/workflows/collect.yml"
+          state=$(gh api "$workflow" --jq '.state')
+          if [[ "$state" == active ]]; then
+            gh api --method PUT "$workflow/enable"
+          fi

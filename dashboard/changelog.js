@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.17',
+    date: '2026-12-08',
+    title: 'Comprobación del esquema del colector',
+    internal: true,
+    changes: ['El colector habilita el seguimiento de temporadas solo cuando están completas sus migraciones.'],
+  },
+  {
     version: '0.78.16',
     date: '2026-12-08',
     title: 'Mejor jugador más fácil de leer',

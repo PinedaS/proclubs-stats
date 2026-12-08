@@ -674,6 +674,7 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
 
 ## Anotaciones desde el 2026-12-08
 
+- **2026-12-08 (tarea #104):** el dueño aprueba comprobar las funciones opcionales del colector mediante `schema_features()` una vez por corrida. La lógica nueva de temporadas espera a que estén completas la 035 y la 036. El 3-dic se activó con la 035 aplicada y la 036 pendiente.
 - **2026-12-08 (tarea #144):** `CLAUDE.md` se redujo a las reglas vigentes; este archivo guarda el historial. Las decisiones nuevas se anotan aquí; `CLAUDE.md` solo cambia si cambia una regla vigente.
 - **2026-12-08 (revisión #117, 99 + 70 partidos; corte: último partido del 2026-12-04 05:01 UTC; regla #149):** el dueño decide **evaluar seguido y cambiar solo con evidencia**: la regla de las cuatro condiciones de `tools/evaluar-formula/README.md`. Aplicada a esta revisión, **ningún cambio de la fórmula**. Mediciones (cada jugador contra sí mismo, campo, 45+ min; error agrupado por partido desde #151, con el que se recalcularon estas cifras):
   - Media del Pro: sin control del tiempo parecía importar (calificación t 2,7; en un club, puntos t 4,8); con las semanas como control desaparece (t 0,6 y 0,7). El factor de nivel sigue apagado.

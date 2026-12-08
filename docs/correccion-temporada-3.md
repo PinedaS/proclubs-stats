@@ -25,11 +25,12 @@ gh run list --repo PinedaS/proclubs-stats --workflow collect.yml --status in_pro
 gh run list --repo PinedaS/proclubs-stats --workflow collect.yml --status queued
 ```
 
-Seguir solo cuando **G** confirme que el workflow está deshabilitado manualmente y que no quedan ejecuciones activas ni pendientes. Mientras dure la pausa, pg_cron no puede disparar el workflow y la cabecera del dashboard muestra que el disparo falló: es lo esperado. Reanudar:
+Seguir solo cuando **G** confirme que el workflow está deshabilitado manualmente y que no quedan ejecuciones activas ni pendientes. Mientras dure la pausa, pg_cron no puede disparar el workflow y la cabecera del dashboard muestra que el disparo falló: es lo esperado. Para reanudar desde la raíz del repo, usa las variables de entorno indicadas en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos):
 
 ```bash
-gh workflow enable "Colector" --repo PinedaS/proclubs-stats
-gh workflow run collect.yml --repo PinedaS/proclubs-stats
+npm --prefix collector run check-schema &&
+  gh workflow enable "Colector" --repo PinedaS/proclubs-stats &&
+  gh workflow run collect.yml --repo PinedaS/proclubs-stats
 ```
 
 **La pausa no garantiza que EA conserve todos los partidos.** EA entrega como máximo los últimos 10 de cada tipo, y un club puede jugar más rápido de lo habitual. Pausar lo menos posible: el objetivo es menos de 30 minutos y, si una fase se alarga, abortarla, reanudar el colector y reprogramar. Al reanudar, revisar en la primera ejecución si EA ya no ofrece algún partido jugado durante la pausa.
@@ -60,11 +61,11 @@ Si algo falla: revertir el código (R3). No hay datos que revertir.
 | B6 Reanudar | reanudar el colector y una ejecución manual | ejecución correcta; `club_season_watch` con filas; **sigue abierta la 3, sin avanzar**; la cabecera dice "Temporada 3 · sin partidos todavía" | R1 (y R2 si hace falta) |
 | B7 Observación | 24 h y el primer partido de la temporada 3 | partidos de temporada coherentes; división bien mostrada | evaluar R1 |
 
-Anotar la hora y el resultado de la última revalidación de cada migración. Si hay una interrupción entre la comprobación y la ejecución, repetirla. Un resultado incompleto de EA o un partido desde las 06:52 UTC obliga a detenerse. Si la 035 ya quedó aplicada y validada, dejar constancia del estado parcial y reanudar el colector al terminar la intervención. Resolver ese estado antes de reintentar la Fase B.
+Anotar la hora y el resultado de la última revalidación de cada migración. Si hay una interrupción entre la comprobación y la ejecución, repetirla. Un resultado incompleto de EA o un partido desde las 06:52 UTC obliga a detenerse. Si la 035 ya quedó aplicada y validada, dejar constancia del estado parcial. Resolver ese estado antes de reanudar el colector y reintentar la Fase B.
 
 ## Reversión por capas (independientes)
 
-**Antes de R1 o R2, siempre: pausa del colector y comprobación G.** Después, reanudar.
+**Antes de R1 o R2, siempre: pausa del colector y comprobación G.** Después, reanudar solo con `check-schema` en verde.
 
 | Capa | Cómo | Nota |
 |---|---|---|

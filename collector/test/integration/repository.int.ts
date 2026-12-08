@@ -80,7 +80,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
   const firstCapture = () => new Date('2026-11-10T12:00:00Z');
 
   test('primera ejecución: guarda los 10 partidos', async () => {
-    const r = await collect({ config, source, repo, log, now: firstCapture });
+    const r = await collect({ config, source, repo, log, now: firstCapture, schemaFeatures: await repo.getSchemaFeatures() });
     assert.equal(r.status, 'success', r.errorMessage ?? '');
     assert.equal(r.matchesNew, 10);
     assert.equal(await count('matches'), 10);
@@ -92,7 +92,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
 
   test('segunda ejecución: idempotente, sin personas huérfanas ni fechas pisadas', async () => {
     const before = await service.from('accounts').select('player_id, first_seen_at, person_id').order('player_id');
-    const r = await collect({ config, source, repo, log, now: firstCapture });
+    const r = await collect({ config, source, repo, log, now: firstCapture, schemaFeatures: await repo.getSchemaFeatures() });
     const after = await service.from('accounts').select('player_id, first_seen_at, person_id').order('player_id');
 
     assert.equal(r.status, 'success', r.errorMessage ?? '');
@@ -223,7 +223,9 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
       getClubOverview: async () => ({ overall: { gamesPlayed: '104' }, season: null }),
     };
     const runAt = async (time: string) => {
-      const result = await collect({ config, source: simulated, repo, log, now: () => new Date(`2026-11-10T${time}:00Z`) });
+      const schemaFeatures = await repo.getSchemaFeatures();
+      assert.deepEqual(schemaFeatures, { seasonWatch: true });
+      const result = await collect({ config, source: simulated, repo, log, schemaFeatures, now: () => new Date(`2026-11-10T${time}:00Z`) });
       assert.equal(result.status, 'success', result.errorMessage ?? '');
       return result;
     };

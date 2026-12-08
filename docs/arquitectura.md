@@ -43,6 +43,8 @@ flowchart LR
 
 ## 2. Una ejecución del colector
 
+Antes de recorrer los clubes, el colector consulta `schema_features()` una vez y habilita el seguimiento de temporadas solo si están disponibles todas sus piezas.
+
 ```mermaid
 sequenceDiagram
   autonumber
@@ -53,7 +55,7 @@ sequenceDiagram
   participant D as Postgres
 
   S->>G: POST workflow_dispatch (cada 15 min)
-  G->>C: npm start (una vez por club en EA_CLUB_NAMES)
+  G->>C: npm run collect (recorre EA_CLUB_NAMES)
   C->>D: collector_runs: running
   C->>E: buscar club por nombre exacto
   loop liga, play-off, amistoso

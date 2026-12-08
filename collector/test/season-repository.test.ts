@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createServiceClient, RepositoryError, SeasonSchemaUnavailable, SupabaseStatsRepository } from '../src/repository.ts';
+import { createServiceClient, RepositoryError, SupabaseStatsRepository } from '../src/repository.ts';
 import { initialWatch, nextWatch, type SeasonCapture } from '../src/seasons.ts';
 
 const clubId = 1;
@@ -9,6 +9,7 @@ const at = '2026-12-03T07:30:00.000Z';
 
 type MockResponse = { status?: number; data: unknown };
 function mockRest(...responses: MockResponse[]) {
+  const warnings: string[] = [];
   const requests: { url: URL; method: string; body: unknown; headers: Headers }[] = [];
   const fetchMock: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -22,7 +23,11 @@ function mockRest(...responses: MockResponse[]) {
     assert.ok(response, `Petición inesperada a ${url.pathname}`);
     return Response.json(response.data, { status: response.status ?? 200 });
   };
-  return { repo: new SupabaseStatsRepository(createServiceClient('https://test.invalid', 'test', fetchMock)), requests };
+  return {
+    repo: new SupabaseStatsRepository(createServiceClient('https://test.invalid', 'test', fetchMock), (msg) => warnings.push(msg)),
+    requests,
+    warnings,
+  };
 }
 
 const prior = { captured_at: since, season_games: 32, season_points: 33, games_played: 104 };
@@ -53,18 +58,47 @@ test('guarda el seguimiento y envía un avance idempotente con la evidencia comp
   });
 });
 
-test('distingue el esquema anterior de un fallo del repositorio', async () => {
+test('propaga los errores de seguimiento como errores del repositorio', async () => {
   const { repo } = mockRest(
     { status: 404, data: { message: 'no existe la tabla' } },
     { status: 400, data: { code: '42P01', message: 'no existe la relación' } },
     { status: 400, data: { code: 'PGRST202', message: 'no existe la función' } },
     { status: 403, data: { code: '42501', message: 'permiso denegado' } },
   );
-  await assert.rejects(repo.getSeasonWatch(clubId), SeasonSchemaUnavailable);
-  await assert.rejects(repo.saveSeasonWatch(clubId, watch, null), SeasonSchemaUnavailable);
-  await assert.rejects(repo.advanceSeason(clubId, 2, advance), SeasonSchemaUnavailable);
-  await assert.rejects(repo.getSeasonWatch(clubId), (err: unknown) =>
-    err instanceof RepositoryError && !(err instanceof SeasonSchemaUnavailable) && err.message.includes('42501'));
+  await assert.rejects(repo.getSeasonWatch(clubId), RepositoryError);
+  await assert.rejects(repo.saveSeasonWatch(clubId, watch, null), RepositoryError);
+  await assert.rejects(repo.advanceSeason(clubId, 2, advance), RepositoryError);
+  await assert.rejects(repo.getSeasonWatch(clubId), /42501/);
+});
+
+test('lee schema_features y apaga el seguimiento si la respuesta falta o es inválida', async () => {
+  const { repo, requests, warnings } = mockRest(
+    { data: { season_watch: true, otra_funcion: false } },
+    { status: 400, data: { code: '42883', message: 'función indefinida' } },
+    { status: 404, data: { message: 'no encontrado' } },
+    { data: null },
+    { data: ['season_watch'] },
+    { data: {} },
+    { data: { season_watch: 'true' } },
+    { data: { season_watch: true, otra_funcion: null } },
+  );
+  assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: true });
+  // assert.deepEqual(warnings, []) estrecharía el tipo a never[] para TypeScript.
+  assert.equal(warnings.length, 0);
+  for (let i = 0; i < 7; i++) assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: false });
+  assert.equal(requests.length, 8);
+  assert.ok(requests.every(({ url }) => url.pathname === '/rest/v1/rpc/schema_features'));
+  assert.match(warnings[0]!, /función no disponible.*42883/);
+  assert.match(warnings[1]!, /función no disponible.*404/);
+  assert.equal(warnings.filter((msg) => msg.includes('respuesta inválida')).length, 5);
+});
+
+test('apaga el seguimiento si se cumple el tiempo de espera de schema_features', async (t) => {
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
+  const { repo, warnings } = mockRest({ data: { season_watch: true } });
+  assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: false });
+  assert.equal(timeout.mock.callCount(), 1);
+  assert.match(warnings[0]!, /tiempo de espera agotado/);
 });
 
 test('lee solo partidos de liga del intervalo y limita los rivales a diez distintos', async () => {

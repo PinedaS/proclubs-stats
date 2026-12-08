@@ -114,6 +114,8 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 - **Permisos explícitos:** cada tabla o vista nueva necesita RLS y su `grant` para `anon` si el dashboard la lee. `match_raw` nunca se expone.
 - **Funciones usadas por fila en vistas grandes**: SQL simple, sin `SET` ni subconsultas, para que Postgres las pueda expandir (ver migración 028).
 - **Las migraciones las aplica el dueño** después del merge (en el SQL Editor de Supabase o con el plugin de Supabase de Claude). Indícalo en el PR.
+- **Funciones nuevas del colector.** Agrupa los cambios de base de cada función en un solo archivo y una sola transacción siempre que sea posible. Si requiere varios archivos, el código queda apagado hasta que `schema_features()` confirme que están todas sus piezas. Agrega su clave en la última migración de la función.
+- **Despliegue.** Pausa el colector con `gh workflow disable "Colector"`, espera a que terminen las ejecuciones en curso y aplica las migraciones. Desde `collector/`, con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en el entorno, ejecuta `npm run check-schema`. Solo con código de salida 0, reactiva con `gh workflow enable "Colector"`. La comprobación también es obligatoria al reactivar el colector después de una recuperación o reversión.
 - **Plugin (conector) de Supabase de Claude** (decidido por el dueño el 2026-12-02): tiene acceso total a la base real; se trata como la clave de administrador.
   - **Sí:** consultas de solo lectura para análisis, revisiones de seguridad y rendimiento (*advisors*), registros (*logs*) y buscar en la documentación.
   - **Escritura solo con migraciones ya aprobadas:** el archivo está en `main` (tarea y PR) antes de aplicarlo; nunca SQL que escriba fuera de una migración.

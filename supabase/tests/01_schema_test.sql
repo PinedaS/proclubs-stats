@@ -1124,3 +1124,35 @@ select pg_temp.assert_eq('038: anon sigue sin poder leer raw',
   has_column_privilege('public.club_snapshots', 'raw', 'SELECT'), false);
 
 rollback;
+
+-- =============================================================================
+-- 039. Disponibilidad de funciones opcionales del colector.
+-- =============================================================================
+begin;
+
+set local role service_role;
+select pg_temp.assert_eq('039: seguimiento disponible con todas las migraciones',
+  public.schema_features()->>'season_watch', 'true'::text);
+reset role;
+
+drop function public.fix_season_reset(text, integer, timestamptz, timestamptz, jsonb);
+
+set local role service_role;
+select pg_temp.assert_eq('039: seguimiento apagado si falta una función de la 036',
+  public.schema_features()->>'season_watch', 'false'::text);
+reset role;
+
+select pg_temp.assert_eq('039: authenticated sin EXECUTE',
+  has_function_privilege('authenticated', 'public.schema_features()', 'EXECUTE'), false);
+
+set local role anon;
+do $$
+begin
+  perform public.schema_features();
+  raise exception 'FAIL 039: anon ejecutó schema_features';
+exception when insufficient_privilege then
+  raise notice 'PASS 039: anon no puede ejecutar schema_features';
+end;
+$$;
+
+rollback;
