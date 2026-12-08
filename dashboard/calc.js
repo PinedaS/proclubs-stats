@@ -60,7 +60,7 @@ export function archetypeName(id) {
 export const ROTATION_FORMULA_TEXT = {
   attack: 'El ajuste de ataque se calcula con los partidos seleccionados.',
   none: 'No se ajusta en la fórmula.',
-  ballcare: 'No se compensa: perderla depende de cada jugador, no de dónde juegue.',
+  ballcare: 'La fórmula mantiene las tasas de este criterio al rotar.',
 };
 
 /**
@@ -111,8 +111,8 @@ export function rotationPeople(timeline, kind = 'position') {
 export const rotationTrust = (people) => Math.max(1, people) / (Math.max(1, people) + 1);
 export const rotationTrustText = (people) =>
   people <= 1
-    ? `a la mitad, porque ${people === 1 ? 'solo una persona rota' : 'nadie rota'} 3+ partidos (personas ÷ (personas + 1))`
-    : `al ${fmtNum(100 * rotationTrust(people), 0)} %, porque rotan ${people} personas con 3+ partidos (personas ÷ (personas + 1))`;
+    ? `Se aplica el 50 % del ajuste. ${people === 1 ? 'Una persona rotó en al menos tres partidos.' : 'Nadie rotó en al menos tres partidos.'}`
+    : `Se aplica el ${fmtNum(100 * rotationTrust(people), 0)} % del ajuste. ${people} jugadores rotaron en al menos tres partidos.`;
 export function rotationRatingCost(timeline, kind = 'position') {
   const res = rotationEffectsLive(null, timeline, true, kind);
   const r = /** @type {any} */ (res.rows?.[0]);
@@ -192,20 +192,20 @@ export const rratio = (a, b) => (t) => {
 export const rn = (k) => (t) => (t[k] == null ? NaN : Number(t[k]));
 export const ROTATION_METRICS = [
   { part: 'Calificación', item: 'Calificación de EA', f: rn('rating'), rating: true },
-  { part: 'Ataque', item: 'Goles + asistencias por 90', f: (t) => ((Number(t.goals ?? 0) + Number(t.assists ?? 0)) * 5400) / Number(t.seconds_played), formula: ROTATION_FORMULA_TEXT.attack },
-  { part: 'Ataque', item: 'Tiros por 90', f: rp90('shots') },
-  { part: 'Ataque', item: 'Regates por 90*', f: rp90('dribbles_exp') },
-  { part: 'Ataque', item: 'Conducciones por 90*', f: rp90('carries_exp') },
-  { part: 'Ataque', item: 'Rival superado por 90*', f: rp90('beats_exp') },
-  { part: 'Ataque', item: 'Faltas recibidas por 90*', f: rp90('fouls_won_exp') },
-  { part: 'Defensa', item: 'Entradas por 90', f: rp90('tackles_made'), formula: ROTATION_FORMULA_TEXT.none },
+  { part: 'Ataque', item: 'Goles + asistencias por 90 min', f: (t) => ((Number(t.goals ?? 0) + Number(t.assists ?? 0)) * 5400) / Number(t.seconds_played), formula: ROTATION_FORMULA_TEXT.attack },
+  { part: 'Ataque', item: 'Tiros por 90 min', f: rp90('shots') },
+  { part: 'Ataque', item: 'Regates por 90 min*', f: rp90('dribbles_exp') },
+  { part: 'Ataque', item: 'Conducciones por 90 min*', f: rp90('carries_exp') },
+  { part: 'Ataque', item: 'Rivales superados por 90 min*', f: rp90('beats_exp') },
+  { part: 'Ataque', item: 'Faltas recibidas por 90 min*', f: rp90('fouls_won_exp') },
+  { part: 'Defensa', item: 'Entradas ganadas por 90 min', f: rp90('tackles_made'), formula: ROTATION_FORMULA_TEXT.none },
   { part: 'Defensa', item: '% de entradas ganadas', f: rratio(rn('tackles_made'), rn('tackle_attempts')) },
-  { part: 'Defensa', item: 'Intercepciones por 90*', f: rp90('interceptions_exp') },
-  { part: 'Defensa', item: 'Recuperaciones por 90*', f: rp90('possession_won_exp') },
-  { part: 'Defensa', item: 'Duelos aéreos por 90*', f: rp90('aerial_duels_won_exp') },
+  { part: 'Defensa', item: 'Intercepciones por 90 min*', f: rp90('interceptions_exp') },
+  { part: 'Defensa', item: 'Recuperaciones por 90 min*', f: rp90('possession_won_exp') },
+  { part: 'Defensa', item: 'Duelos aéreos ganados por 90 min*', f: rp90('aerial_duels_won_exp') },
   { part: 'Pase', item: 'Precisión de pase', f: rratio(rn('passes_made'), rn('pass_attempts')), formula: ROTATION_FORMULA_TEXT.none },
-  { part: 'Pase', item: 'Pases por 90', f: rp90('passes_made') },
-  { part: 'Pase', item: 'Filtrados por 90*', f: rp90('through_passes_exp') },
+  { part: 'Pase', item: 'Pases por 90 min', f: rp90('passes_made') },
+  { part: 'Pase', item: 'Filtrados por 90 min*', f: rp90('through_passes_exp') },
   {
     part: 'Cuida el balón*',
     item: 'Pérdidas por toque*',
@@ -370,9 +370,9 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
       formula =
         personId == null
           ? f < 1
-            ? `Se descuenta: en sus minutos ${K.off} la calificación se divide por ${fmtNum(f, 3)}. Es la baja del equipo contada ${rotationTrustText(people)}. Nunca suma.`
-            : `Con estos partidos no baja: no hay nada que descontar (si un día baja, se descuenta solo; nunca suma).`
-          : `Se descuenta con lo que baja todo el equipo (ver "Todo el equipo"), no con lo de cada uno.`;
+            ? `Se compensa parte de la bajada observada en el equipo. En los minutos ${K.off}, la calificación se divide por ${fmtNum(f, 3)}. ${rotationTrustText(people)}`
+            : `Con estos partidos, la calificación conserva su valor al rotar.`
+          : `El ajuste de la calificación usa el cambio observado en «Todo el equipo».`;
     }
     // 0.64.0: Ataque, en vivo: qué datos se compensan al rotar de posición y con qué factor.
     if (kind === 'position' && m.formula === ROTATION_FORMULA_TEXT.attack) {
@@ -380,7 +380,7 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
       else {
         const fx = [...rotationAttackFactors(timeline).values()];
         formula = fx.length
-          ? `Se compensa en sus minutos fuera de su posición, solo en los datos con baja clara del equipo (contada ${rotationTrustText(rotationPeople(timeline))}): ${fx.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')} (como mucho, el doble). Los demás, tal cual.`
+          ? `Se compensa en sus minutos fuera de su posición, solo en los datos con baja clara del equipo y como máximo al doble. Factores: ${fx.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}. ${rotationTrustText(rotationPeople(timeline))}`
           : 'Se compensaría solo en los datos con una baja clara del equipo; con estos partidos no hay ninguno, así que no se ajusta.';
       }
     }
@@ -565,8 +565,8 @@ const sumOf =
     return values.some((value) => value == null || value < 0) ? null : values.reduce((sum, value) => sum + value, 0);
   };
 
-const TACKLE_ACCURACY = { key: 'tk_pct', label: 'Acierto en entradas', num: sumOf('tackles_made'), den: sumOf('tackle_attempts'), k: 20, unit: 'entradas' };
-const PASS_ACCURACY = { key: 'pass_pct', label: 'Pases completados', num: sumOf('passes_made'), den: sumOf('pass_attempts'), k: 50, unit: 'pases' };
+const TACKLE_ACCURACY = { key: 'tk_pct', label: '% de entradas ganadas', num: sumOf('tackles_made'), den: sumOf('tackle_attempts'), k: 20, unit: 'entradas' };
+const PASS_ACCURACY = { key: 'pass_pct', label: 'Precisión de pase', num: sumOf('passes_made'), den: sumOf('pass_attempts'), k: 50, unit: 'pases' };
 const FAILED_TACKLES = {
   key: 'tk_fail90',
   label: 'Entradas fallidas',
@@ -687,7 +687,7 @@ export const LINEUP_METRICS = {
     OUT_OF_POSITION(2),
   ],
   gk: [
-    { key: 'save_pct', label: 'Acierto en atajadas', num: sumOf('saves'), den: sumOf('saves', 'goals_conceded'), k: 20, unit: 'tiros recibidos', outcomeOverlap: true, w: 3 },
+    { key: 'save_pct', label: '% de atajadas', num: sumOf('saves'), den: sumOf('saves', 'goals_conceded'), k: 20, unit: 'tiros recibidos', outcomeOverlap: true, w: 3 },
     { key: 'goals_conceded90', label: 'Goles recibidos', goodLabel: 'Pocos goles recibidos', p90: sumOf('goals_conceded'), low: true, outcomeOverlap: true, w: 0.75 },
     { key: 'saves90', label: 'Atajadas', p90: sumOf('saves'), guard: 'save_pct', w: 0.5 },
     { ...PASS_ACCURACY, w: 1.25 },
@@ -1203,17 +1203,17 @@ export const has =
     ks.every((k) => t[k] != null);
 export const SUB = {
   attack: [
-    { label: 'G+A por 90', w: 30, kind: 'p90', num: sum('goals', 'assists') },
+    { label: 'G+A por 90 min', w: 30, kind: 'p90', num: sum('goals', 'assists') },
     { label: 'Conversión de tiros', w: 15, kind: 'ratio', num: n('goals'), den: n('shots') },
     // 0.69.0 (aprobado por el usuario: variante A): regates y rival superado no se relacionan con los
     // puntos (medido el 2026-12-02, cada uno contra sí mismo); los tiros sí. Se revisa periódicamente.
-    { label: 'Regates por 90*', w: 5, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
+    { label: 'Regates por 90 min*', w: 5, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
     { label: 'Rivales superados por 90 min*', w: 5, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
     { label: 'Segundas asistencias por 90 min*', w: 10, kind: 'p90', num: n('second_assists_exp'), ok: has('second_assists_exp') },
-    { label: 'Tiros por 90', w: 15, kind: 'p90', num: n('shots') },
+    { label: 'Tiros por 90 min', w: 15, kind: 'p90', num: n('shots') },
     { label: '% de tiros a puerta*', w: 5, kind: 'ratio', num: n('shots_on_target_exp'), den: sum('shots_on_target_exp', 'shots_off_target_exp'), ok: has('shots_on_target_exp') },
-    { label: 'Conducciones por 90*', w: 5, kind: 'p90', num: n('carries_exp'), ok: has('carries_exp') },
-    { label: 'Faltas recibidas por 90*', w: 5, kind: 'p90', num: n('fouls_won_exp'), ok: has('fouls_won_exp') },
+    { label: 'Conducciones por 90 min*', w: 5, kind: 'p90', num: n('carries_exp'), ok: has('carries_exp') },
+    { label: 'Faltas recibidas por 90 min*', w: 5, kind: 'p90', num: n('fouls_won_exp'), ok: has('fouls_won_exp') },
     // v2.33 (aprobado por el usuario): selección de tiro, qué parte de sus tiros fueron desde el
     // área. Con los datos del 2026-11-22 se relaciona con los puntos del equipo (r 0,20) y casi
     // no repite lo que ya se cuenta (0,21 con G+A/90). Tiros por zona verificados (166/176).
@@ -1233,9 +1233,9 @@ export const SUB = {
     // Se revisa en cada revisión periódica.
     { label: 'Entradas ganadas por 90 min', w: 10, kind: 'p90', num: n('tackles_made') },
     { label: '% de entradas ganadas', w: 45, kind: 'ratio', num: n('tackles_made'), den: n('tackle_attempts') },
-    { label: 'Intercepciones por 90*', w: 15, kind: 'p90', num: n('interceptions_exp'), ok: has('interceptions_exp') },
-    { label: 'Recuperaciones por 90*', w: 10, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
-    { label: 'Balones quitados por 90*', w: 5, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
+    { label: 'Intercepciones por 90 min*', w: 15, kind: 'p90', num: n('interceptions_exp'), ok: has('interceptions_exp') },
+    { label: 'Recuperaciones por 90 min*', w: 10, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
+    { label: 'Balones quitados por 90 min*', w: 5, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
     { label: 'Duelos aéreos ganados por 90 min*', w: 5, kind: 'p90', num: n('aerial_duels_won_exp'), ok: has('aerial_duels_won_exp') },
     // v2.32: quitados "% de entradas limpias*" (código 164) y "Entradas peligrosas por 90*"
     // (163). Verificado el 2026-11-22 con los datos oficiales: 164 es igual a las entradas
@@ -1266,7 +1266,7 @@ export const SUB = {
     { label: '% de acierto en pases largos*', w: 5, kind: 'ratio', num: n('long_passes_ok_exp'), den: sum('long_passes_ok_exp', 'long_passes_failed_exp'), ok: has('long_passes_ok_exp') },
     { label: 'Pases al primer toque por 90 min*', w: 5, kind: 'p90', num: n('first_time_passes_exp'), ok: has('first_time_passes_exp') },
     { label: '% de mejores decisiones de pase*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
-    { label: 'Pases a fuera de juego por 90*', w: 5, kind: 'p90', low: true, num: n('offside_passes_exp'), ok: has('offside_passes_exp') },
+    { label: 'Pases a fuera de juego por 90 min*', w: 5, kind: 'p90', low: true, num: n('offside_passes_exp'), ok: has('offside_passes_exp') },
   ],
   // v2.47 (aprobado por el usuario): criterio propio "Cuida el balón*". Pérdidas por cada vez
   // que tiene el balón (pases completados + conducciones*), no por 90 min, para no castigar a

@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.18',
+    date: '2026-12-08',
+    title: 'Ranking y Por posición más claros',
+    changes: ['Ranking y Por posición explican con textos más cortos qué muestra cada tabla y gráfica.', 'Los datos por partido se escriben igual en todo el dashboard: «por 90 min».'],
+  },
+  {
     version: '0.78.17',
     date: '2026-12-08',
     title: 'Comprobación del esquema del colector',
