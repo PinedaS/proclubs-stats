@@ -7546,6 +7546,8 @@ async function cardToPng(card, clubName) {
   if (width > Math.ceil(card.getBoundingClientRect().width)) {
     // Recalcular la distribución completa antes de fijar los estilos de una tabla más ancha.
     const source = card.cloneNode(true);
+    const selects = source.querySelectorAll('select');
+    for (const [i, select] of [...card.querySelectorAll('select')].entries()) selects[i].selectedIndex = select.selectedIndex;
     Object.assign(source.style, { position: 'fixed', inset: '0 auto auto -100000px', width: `${width}px`, maxWidth: 'none' });
     source.setAttribute('inert', '');
     source.setAttribute('aria-hidden', 'true');
