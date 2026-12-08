@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.10',
+    date: '2026-12-08',
+    title: 'Inicio de temporada en la gráfica de división',
+    changes: [
+      'Club → "División partido a partido" marca con una línea dónde empieza cada temporada. Al empezar, todos los clubes vuelven a la 5ª, así que esa bajada ya no se dibuja como un descenso.',
+      'Club → "Temporada actual": los ascensos y descensos son los de la temporada (antes sumaban los de todo el juego), y "Mejor división histórica" aclara que esa es la mejor de todo el juego.',
+    ],
+  },
+  {
     version: '0.78.9',
     date: '2026-12-08',
     title: 'División del club corregida',

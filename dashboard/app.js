@@ -4319,10 +4319,11 @@ function renderClub() {
           { class: 'season-grid' },
           tile('Partidos de temporada', fmtNum(last.season_games)),
           tile('Goles', last.season_goals != null ? `${last.season_goals} : ${last.season_goals_against}` : '—'),
-          Object.assign(tile('Mejor división', gameDivision(last.best_division) ?? '—'), { title: divisionTitle(last.best_division) ?? '' }),
+          // #7: la mejor división es la de todo el juego (la más alta que EA reporta), no la de esta temporada.
+          Object.assign(tile('Mejor división histórica', gameDivision(last.best_division) ?? '—'), { title: divisionTitle(last.best_division) ?? '' }),
           goalSplitTile(),
-          tile('Ascensos', fmtNum(last.promotions)),
-          tile('Descensos', fmtNum(last.relegations)),
+          // #7: ascensos y descensos de la temporada (038); sin la columna, se omiten en vez de mostrar los del juego.
+          ...('season_promotions' in last ? [tile('Ascensos', fmtNum(last.season_promotions)), tile('Descensos', fmtNum(last.season_relegations))] : []),
           tile('Histórico V-E-D', last.wins != null ? `${last.wins}-${last.draws}-${last.losses}` : '—'),
         )
       : el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, 'Sin fotos del club todavía.'),
@@ -4834,6 +4835,17 @@ function renderDivisionPath(box, games, timeline) {
     bottom = Math.max(...divs);
   const levels = [];
   for (let d = top; d <= bottom; d++) levels.push(d);
+  // #7: cada temporada que empieza dentro del rango se marca con una línea entre su primer
+  // partido y el anterior (si un filtro deja varias juntas, una sola marca las nombra todas).
+  // Al empezar una temporada todos los clubes vuelven a la 5ª: el escalón se corta ahí para
+  // que la vuelta no parezca un descenso.
+  const starts = new Map();
+  for (const season of [...(state.seasons ?? [])].sort((a, b) => a.season_no - b.season_no)) {
+    const i = list.findIndex((g) => g.at >= season.started_at);
+    if (i > 0) starts.set(i, [...(starts.get(i) ?? []), season]);
+  }
+  const seasonsLabel = (nos) => (nos.length === 1 ? `Temporada ${nos[0].season_no}` : `Temporadas ${nos.map((x) => x.season_no).join(' y ')}`);
+  const startsText = [...starts.values()].map((nos) => `; ${nos.length === 1 ? 'empieza la' : 'empiezan las'} ${seasonsLabel(nos).toLowerCase()} el ${fmtDate(nos.at(-1).started_at, false)}`).join('');
   const W = widthOf(box),
     H = Math.max(140, 60 + 34 * levels.length),
     L = 92,
@@ -4848,7 +4860,7 @@ function renderDivisionPath(box, games, timeline) {
     height: H,
     class: 'pchart-svg',
     role: 'img',
-    'aria-label': `División de cada uno de los ${list.length} partidos, de ${gameDivision(divs[0])} a ${gameDivision(divs.at(-1))}`,
+    'aria-label': `División de cada uno de los ${list.length} partidos, de ${gameDivision(divs[0])} a ${gameDivision(divs.at(-1))}${startsText}`,
   });
   for (const d of levels)
     s.append(
@@ -4856,8 +4868,16 @@ function renderDivisionPath(box, games, timeline) {
       svgText(L - 8, sy(d) + 4, d > 1 ? `${gameDivision(d)} división` : TOP_DIVISION_NAME, { class: 'axis', 'text-anchor': 'end' }),
     );
   const pts = list.map((g, i) => [sx(i), sy(divOf.get(g.id))]);
+  for (const [i, nos] of starts) {
+    const x = (pts[i - 1][0] + pts[i][0]) / 2;
+    const nearEnd = x > W - R - 90;
+    s.append(
+      svg('line', { x1: x, x2: x, y1: T - 4, y2: H - B, class: 'season-line' }),
+      svgText(nearEnd ? x - 4 : x + 4, T + 4, seasonsLabel(nos), { class: 'axis', 'text-anchor': nearEnd ? 'end' : 'start' }),
+    );
+  }
   // Escalón: horizontal hasta el partido siguiente y luego vertical.
-  const path = pts.map(([x, y], i) => (i ? `H${x} V${y}` : `M${x} ${y}`)).join(' ');
+  const path = pts.map(([x, y], i) => (i === 0 || starts.has(i) ? `M${x} ${y}` : `H${x} V${y}`)).join(' ');
   s.append(svg('path', { d: path, class: 'step-line' }));
   list.forEach((g, i) => {
     const c = svg('circle', { cx: pts[i][0], cy: pts[i][1], r: 4, class: `dot-${g.outcome ?? 'none'}` });
@@ -7193,7 +7213,11 @@ async function refreshData() {
   try {
     const base = readBaseFilters();
     const previousPhotos = state.photos;
+    // #7: las temporadas se vuelven a leer con los datos (lectura en caché 5 min), para que una
+    // pestaña abierta durante un reinicio no dibuje la vuelta a la 5ª como un descenso.
+    const seasonsLoaded = loadSeasons();
     const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent);
+    await seasonsLoaded;
     if (!isCurrent() || !data) return;
     const { filters, lastFrom, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
     // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.

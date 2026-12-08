@@ -1,6 +1,6 @@
 {
   "name": "proclubs-stats-collector",
-  "version": "0.78.9",
+  "version": "0.78.10",
   "private": true,
   "description": "Colector de partidos de Clubes (EA FC) hacia Supabase",
   "type": "module",
@@ -14,7 +14,7 @@
     "restore-sql": "node scripts/restore-sql.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=90 \"test/**/*.test.ts\"",
-    "test:integration":"bash test/integration/run.sh",
+    "test:integration": "bash test/integration/run.sh",
     "typecheck": "tsc --noEmit",
     "auditar": "node scripts/auditar.ts"
   },
