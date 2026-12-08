@@ -37,10 +37,10 @@ test('la revisión usa humanos rivales comparables y los mantiene fuera de los p
     };
     const report = run(opp);
     assert.match(report, /4 actuaciones propias y 1 rivales elegibles/);
-    assert.match(report, /Balones perdidos por toque\*: válidas 4\/4 vs 1\/1; 1 partidos comparables, medianas 0\.2 \/ 0\.1/);
+    assert.match(report, /Pérdidas por oportunidad\*: válidas 4\/4 vs 1\/1; 1 partidos comparables, medianas 0\.2 \/ 0\.1/);
     assert.match(report, /Fuera de posición\*: válidas 0\/4 vs 0\/1; 0 partidos comparables/);
     const lowExposure = run([{ ...opp[0], pass_attempts: 1, carries_exp: 2 }]);
-    assert.match(lowExposure, /Balones perdidos por toque\*: válidas 4\/4 vs 1\/1; 0 partidos comparables/);
+    assert.match(lowExposure, /Pérdidas por oportunidad\*: válidas 4\/4 vs 1\/1; 0 partidos comparables/);
     assert.deepEqual(report.match(/^Club .*$/gm), lowExposure.match(/^Club .*$/gm));
   } finally {
     rmSync(folder, { recursive: true, force: true });

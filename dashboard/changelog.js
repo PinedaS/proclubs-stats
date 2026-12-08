@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.20',
+    date: '2026-12-08',
+    title: 'Pérdidas en Alineación con nombre propio',
+    changes: [
+      'Alineación sugerida llama «Pérdidas por oportunidad*» a sus pérdidas, porque las calcula con los pases intentados y no con los completados, como las pérdidas por toque* de Mejor jugador y Con el balón.',
+    ],
+  },
+  {
     version: '0.78.19',
     date: '2026-12-08',
     title: 'Textos más claros en todas las pestañas',
