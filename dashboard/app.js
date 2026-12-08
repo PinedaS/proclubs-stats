@@ -6034,7 +6034,10 @@ async function renderPerson(filters, requestId) {
   if (!panels[state.personTab]) state.personTab = 'resumen';
   const drawn = new Set();
   const panelEls = Object.fromEntries(
-    Object.entries(panels).map(([k, v]) => [k, el('div', { class: 'detail-panel', role: 'tabpanel', id: `panel-${k}`, hidden: k !== state.personTab }, v.flat(Infinity).filter(Boolean))]),
+    Object.entries(panels).map(([k, v]) => [
+      k,
+      el('div', { class: 'detail-panel', role: 'tabpanel', id: `panel-${k}`, 'aria-labelledby': `detail-tab-${k}`, tabindex: 0, hidden: k !== state.personTab }, v.flat(Infinity).filter(Boolean)),
+    ]),
   );
   const tabButtons = Object.keys(panels).map((k) =>
     el(
@@ -6042,11 +6045,17 @@ async function renderPerson(filters, requestId) {
       {
         type: 'button',
         role: 'tab',
+        id: `detail-tab-${k}`,
+        tabindex: k === state.personTab ? 0 : -1,
         'aria-selected': String(k === state.personTab),
         'aria-controls': `panel-${k}`,
         onclick: () => {
           state.personTab = k;
-          for (const b of tabButtons) b.setAttribute('aria-selected', String(b === tabButtons[Object.keys(panels).indexOf(k)]));
+          for (const b of tabButtons) {
+            const active = b.id === `detail-tab-${k}`;
+            b.setAttribute('aria-selected', String(active));
+            b.tabIndex = active ? 0 : -1;
+          }
           for (const [pk, p] of Object.entries(panelEls)) p.hidden = pk !== k;
           // Los gráficos se dibujan al mostrarse: oculto no tienen ancho.
           if (k === 'rendimiento' && !drawn.has(k)) {
@@ -6059,6 +6068,32 @@ async function renderPerson(filters, requestId) {
       labels[k],
     ),
   );
+
+  const moveTabFocus = (event) => {
+    const i = tabButtons.indexOf(event.target);
+    if (i < 0) return;
+    const count = tabButtons.length;
+    let next;
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = (i - 1 + count) % count;
+        break;
+      case 'ArrowRight':
+        next = (i + 1) % count;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = count - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    tabButtons[next].focus();
+    tabButtons[next].click();
+  };
 
   box.replaceChildren(
     ...[
@@ -6088,7 +6123,7 @@ async function renderPerson(filters, requestId) {
         ),
         el('div', { class: 'detail-actions' }, el('button', { type: 'button', class: 'close', onclick: () => compareWith(state.personId) }, 'Comparar con…'), close),
       ),
-      el('div', { class: 'detail-tabs', role: 'tablist', 'aria-label': 'Secciones del jugador' }, tabButtons),
+      el('div', { class: 'detail-tabs', role: 'tablist', 'aria-label': 'Secciones del jugador', onkeydown: moveTabFocus }, tabButtons),
       ...Object.values(panelEls),
     ],
   );

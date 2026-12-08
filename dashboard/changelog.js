@@ -15,6 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.6',
+    date: '2026-12-08',
+    title: 'Etiquetas más legibles y controles más fáciles de tocar',
+    changes: [
+      'Las etiquetas pequeñas y los encabezados de tabla tienen letra más grande. Mejoró el contraste del texto secundario y de la marca Experimental en la pestaña activa.',
+      'Los controles compactos, como los desplegables y Quitar fechas, tienen más espacio para tocarlos en el celular.',
+      'Los nombres de las pestañas ya no se enciman en el celular.',
+      'En la ficha del jugador puedes recorrer las pestañas con el teclado.',
+    ],
+  },
+  {
     version: '0.78.5',
     date: '2026-12-07',
     title: 'Cabecera más compacta y menús visibles',
