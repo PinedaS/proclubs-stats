@@ -8,6 +8,8 @@ import { loadRefreshData, withMatchCutoff } from './refresh-data.js?v=__V__';
 import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
+import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from './review-topics.js?v=__V__';
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
@@ -39,6 +41,15 @@ import {
   BEST_PEER_SHARE,
   BEST_NOTE_PER_SD,
   BEST_MIN_SPREAD,
+  BEST_REFERENCE_SPREAD,
+  BEST_SCALE_A_SPREAD,
+  compareBestScales,
+  scaleReviewMatches,
+  scaleEvidence,
+  SCALE_MIN_HALF_MATCHES,
+  SCALE_MIN_SHARED_PLAYERS,
+  SCALE_MIN_DAYS,
+  RIVAL_ELASTICITY,
   BEST_IMPACT_MIN_WITHOUT,
   LEVEL_FACTOR_ON,
   BEST_CRITERIA,
@@ -4928,7 +4939,7 @@ function weekKey(iso) {
  */
 function renderResultsByWeek(box, games) {
   if (!games.length) {
-    box.replaceChildren(el('p', { class: 'muted' }, 'Sin partidos en este rango.'));
+    box.replaceChildren(el('p', { class: 'muted chart-empty' }, 'Sin partidos en este rango.'));
     return;
   }
   const weeks = new Map();
@@ -4972,7 +4983,7 @@ function renderResultsByWeek(box, games) {
  */
 function renderGoalsPerMatch(box, games) {
   if (!games.length) {
-    box.replaceChildren(el('p', { class: 'muted' }, 'Sin partidos en este rango.'));
+    box.replaceChildren(el('p', { class: 'muted chart-empty' }, 'Sin partidos en este rango.'));
     return;
   }
   const list = games.slice(-20);
@@ -7226,11 +7237,11 @@ function setView(view) {
 function positionPop(pop) {
   const panel = /** @type {HTMLElement} */ (pop.querySelector('.pop-panel'));
   const anchor = pop.getBoundingClientRect();
-  const width = document.documentElement.clientWidth;
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
   const margin = 12;
   panel.style.maxWidth = `${width - 2 * margin}px`;
   const left = Math.max(margin, Math.min(anchor.left, width - panel.offsetWidth - margin));
-  const below = window.innerHeight - anchor.bottom - margin - 6;
+  const below = height - anchor.bottom - margin - 6;
   const tabs = document.querySelector('.tabs').getBoundingClientRect();
   const above = anchor.top - Math.max(margin, tabs.bottom) - 6;
   const openUp = below < Math.min(panel.scrollHeight, 320) && above > below;
@@ -7448,135 +7459,307 @@ async function initClubs() {
 }
 
 /**
- * Compartir como imagen (pedido del usuario): cada tarjeta con título tiene un botón que
- * la convierte en PNG sin dependencias (copia con los estilos ya calculados, dentro de un
- * SVG con foreignObject, dibujada en un canvas). En el celular abre el menú de compartir;
- * en el computador la descarga. Las imágenes de otros dominios (escudos) no salen.
+ * Compartir como imagen: copia de la tarjeta, con los estilos calculados,
+ * dibujada en un canvas a partir de un SVG con foreignObject.
  */
-const SHARE_SKIP = new Set(['share-btn', 'chart-toggle', 'more-row']);
+const SHARE_SKIP = '.share-btn, .chart-toggle, .more-row, .col-remove, .data-toolbar, .sort-mobile';
+const SHARE_PADDING = 16;
 
-function inlineStyles(src, dst) {
+function inlineShareStyles(src, dst, images) {
   const cs = getComputedStyle(src);
+  // Los elementos internos de un SVG pueden tener display:none y seguir
+  // siendo necesarios como definiciones de degradados o máscaras.
+  const hidden = cs.display === 'none' && (src instanceof HTMLElement || src instanceof SVGSVGElement);
+  const closedDetail = src.parentElement?.matches('details:not([open])') && !src.matches('summary');
+  if (hidden || closedDetail || src.matches(SHARE_SKIP)) {
+    dst.remove();
+    return;
+  }
   let css = '';
-  for (let i = 0; i < cs.length; i++) {
-    const p = cs[i];
-    css += `${p}:${cs.getPropertyValue(p)};`;
+  for (const prop of cs) {
+    if (!prop.startsWith('--')) css += `${prop}:${cs.getPropertyValue(prop)};`;
   }
-  // Lo que tiene barra de desplazamiento sale completo.
-  if (src.scrollWidth > src.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) css += `width:${src.scrollWidth}px;max-width:none;overflow:visible;`;
   dst.setAttribute('style', css);
-  const a = src.children;
-  const b = dst.children;
-  for (let i = 0; i < a.length; i++) if (b[i]) inlineStyles(a[i], b[i]);
+  if (cs.position === 'sticky') dst.style.position = 'static';
+  if (src.matches('.card, .card-head, .card-head > h2, table, tbody')) dst.style.height = 'auto';
+  if (src.matches('.card-head')) dst.style.gridTemplateRows = 'none';
+
+  const overflow = src.scrollWidth - src.clientWidth;
+  if (overflow > 1 && /auto|scroll/.test(cs.overflowX)) {
+    dst.style.width = `${src.scrollWidth + src.offsetWidth - src.clientWidth}px`;
+    dst.style.maxWidth = 'none';
+    dst.style.height = 'auto';
+    dst.style.maxHeight = 'none';
+    dst.style.overflow = 'visible';
+  }
+
+  if (src instanceof HTMLSelectElement && dst instanceof HTMLSelectElement) {
+    for (const [i, option] of Array.from(dst.options).entries()) option.toggleAttribute('selected', src.options[i].selected);
+  }
+  if (src instanceof HTMLImageElement && dst instanceof HTMLImageElement) {
+    images.push({ node: dst, url: src.currentSrc || src.src });
+  }
+  const children = [...dst.children];
+  for (const [i, child] of [...src.children].entries()) inlineShareStyles(child, children[i], images);
 }
 
-// Una imagen dentro del SVG solo sale si va incrustada: se copia con CORS a un canvas;
-// si el servidor no lo permite (escudos de EA), se quita.
-async function embedImage(x) {
-  if (x.src.startsWith('data:')) return;
+async function shareImageData(url) {
+  if (url.startsWith('data:')) return url;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.referrerPolicy = 'no-referrer';
+  img.src = url;
+  let timer;
   try {
-    const im = new Image();
-    im.crossOrigin = 'anonymous';
-    im.src = x.src;
-    await im.decode();
-    const c = document.createElement('canvas');
-    c.width = im.naturalWidth;
-    c.height = im.naturalHeight;
-    c.getContext('2d').drawImage(im, 0, 0);
-    x.src = c.toDataURL('image/png');
-    x.removeAttribute('srcset');
+    await Promise.race([
+      img.decode(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('La foto tardó demasiado')), 4000);
+      }),
+    ]);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
   } catch {
-    x.remove();
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function cardToPng(card) {
-  const head = document.title.split(' · ')[0];
-  const width = Math.max(card.scrollWidth, ...[...card.querySelectorAll('.table-wrap, .wrap, table')].map((x) => x.scrollWidth + 36));
-  const clone = card.cloneNode(true);
-  inlineStyles(card, clone);
-  for (const x of clone.querySelectorAll('button, select, input')) if ([...x.classList].some((c) => SHARE_SKIP.has(c))) x.remove();
-  await Promise.all([...clone.querySelectorAll('img')].map(embedImage));
-  for (const x of clone.querySelectorAll('*')) if (x.style.position === 'sticky') x.style.position = 'static';
-  clone.style.width = `${width}px`;
-  clone.style.maxWidth = 'none';
-  clone.style.margin = '0';
+function shareCardWidth(card) {
+  let extra = 0;
+  for (const part of card.querySelectorAll('*')) {
+    const overflow = part.scrollWidth - part.clientWidth;
+    if (overflow <= extra || overflow <= 1 || part.closest(`details:not([open]), ${SHARE_SKIP}`) || !part.getClientRects().length) continue;
+    if (/auto|scroll/.test(getComputedStyle(part).overflowX)) extra = overflow;
+  }
+  return Math.ceil(card.getBoundingClientRect().width + extra);
+}
+
+async function cardToPng(card, clubName) {
+  const width = shareCardWidth(card);
+  const images = [];
+  let clone;
+  if (width > Math.ceil(card.getBoundingClientRect().width)) {
+    // Recalcular la distribución completa antes de fijar los estilos de una tabla más ancha.
+    const source = card.cloneNode(true);
+    const selects = source.querySelectorAll('select');
+    for (const [i, select] of [...card.querySelectorAll('select')].entries()) selects[i].selectedIndex = select.selectedIndex;
+    Object.assign(source.style, { position: 'fixed', inset: '0 auto auto -100000px', width: `${width}px`, maxWidth: 'none' });
+    source.setAttribute('inert', '');
+    source.setAttribute('aria-hidden', 'true');
+    card.before(source);
+    try {
+      clone = source.cloneNode(true);
+      inlineShareStyles(source, clone, images);
+    } finally {
+      source.remove();
+    }
+  } else {
+    clone = card.cloneNode(true);
+    inlineShareStyles(card, clone, images);
+  }
+  Object.assign(clone.style, { position: 'static', inset: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' });
   const bodyCs = getComputedStyle(document.body);
-  const wrap = document.createElement('div');
-  wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  wrap.style.cssText = `padding:16px;background:${bodyCs.backgroundColor};font-family:${bodyCs.fontFamily};color:${bodyCs.color};width:${width}px`;
-  const foot = document.createElement('div');
-  foot.style.cssText = `margin-top:8px;font-size:12px;color:${bodyCs.color};opacity:.7`;
-  foot.textContent = `${head} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`;
+  const wrap = el('div', { xmlns: 'http://www.w3.org/1999/xhtml' });
+  Object.assign(wrap.style, {
+    boxSizing: 'border-box',
+    width: `${width + SHARE_PADDING * 2}px`,
+    padding: `${SHARE_PADDING}px`,
+    backgroundColor: bodyCs.backgroundColor,
+    color: bodyCs.color,
+    fontFamily: bodyCs.fontFamily,
+    lineHeight: bodyCs.lineHeight,
+    colorScheme: bodyCs.colorScheme,
+  });
+  const foot = el(
+    'div',
+    { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
+    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
+  );
   wrap.append(clone, foot);
-  // Medir el alto real fuera de la pantalla.
-  const probe = /** @type {HTMLElement} */ (wrap.cloneNode(true));
-  probe.style.position = 'fixed';
-  probe.style.left = '-100000px';
-  probe.style.top = '0';
-  document.body.append(probe);
-  const w = Math.ceil(probe.scrollWidth + 32);
-  const h = Math.ceil(probe.scrollHeight);
-  probe.remove();
-  const xml = new XMLSerializer().serializeToString(wrap);
+
+  // Una foto repetida solo se convierte una vez. Si el servidor no permite
+  // incrustar un icono de división, se conserva su nombre en la captura.
+  const byUrl = new Map();
+  await Promise.all(
+    images.map(async ({ node, url }) => {
+      if (!byUrl.has(url)) byUrl.set(url, shareImageData(url));
+      const data = await byUrl.get(url);
+      if (data) {
+        node.removeAttribute('srcset');
+        node.removeAttribute('loading');
+        node.src = data;
+        return;
+      }
+      const container = node.closest('.div-value');
+      const division = container?.querySelector('.div-text');
+      if (division) {
+        container.style.width = 'auto';
+        Object.assign(division.style, { position: 'static', width: 'auto', height: 'auto', clip: 'auto', overflow: 'visible' });
+      }
+      node.remove();
+    }),
+  );
+
+  // Medir y serializar el mismo árbol, aislado de las reglas de la página.
+  const host = el('div', { style: 'position:fixed;left:-100000px;top:0', 'aria-hidden': 'true', inert: true });
+  host.attachShadow({ mode: 'open' }).append(wrap);
+  document.body.append(host);
+  let w, h, xml;
+  try {
+    w = Math.max(wrap.offsetWidth, wrap.scrollWidth);
+    h = Math.max(wrap.offsetHeight, wrap.scrollHeight);
+    xml = new XMLSerializer().serializeToString(wrap);
+  } finally {
+    host.remove();
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
-  const scale = Math.min(2, 8000 / Math.max(w, h));
+  const scale = Math.min(2, 8000 / Math.max(w, h), Math.sqrt(12_000_000 / (w * h)));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
+  canvas.width = Math.max(1, Math.floor(w * scale));
+  canvas.height = Math.max(1, Math.floor(h * scale));
   const ctx = canvas.getContext('2d');
-  ctx.scale(scale, scale);
-  ctx.drawImage(img, 0, 0);
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo crear la imagen'))), 'image/png'));
+  if (!ctx) throw new Error('No se pudo preparar la imagen');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if (!ctx.getImageData(0, 0, 1, 1).data[3]) throw new Error('El navegador no pudo dibujar la tarjeta');
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = bodyCs.backgroundColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No se pudo crear la imagen'))), 'image/png'));
 }
 
+function showShareImage(file, title, trigger) {
+  const dialog = /** @type {HTMLDialogElement} */ ($('#share-image'));
+  const preview = /** @type {HTMLImageElement} */ ($('#share-preview'));
+  const download = /** @type {HTMLAnchorElement} */ ($('#share-download'));
+  const send = /** @type {HTMLButtonElement} */ ($('#share-send'));
+  const status = $('#share-status');
+  const shareData = { files: [file], title };
+  const url = URL.createObjectURL(file);
+  preview.src = url;
+  preview.alt = title;
+  download.href = url;
+  download.download = file.name;
+  status.textContent = '';
+  send.disabled = false;
+  send.hidden = !(typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }));
+  const isCurrent = () => dialog.open && preview.src === url;
+  send.onclick = async () => {
+    status.textContent = '';
+    send.disabled = true;
+    try {
+      await navigator.share(shareData);
+      if (isCurrent()) dialog.close();
+    } catch (error) {
+      if (isCurrent() && error?.name !== 'AbortError') status.textContent = 'El navegador no pudo compartir la imagen. Puedes descargarla.';
+    } finally {
+      if (isCurrent()) send.disabled = false;
+    }
+  };
+  dialog.addEventListener(
+    'close',
+    () => {
+      preview.removeAttribute('src');
+      download.removeAttribute('href');
+      send.onclick = null;
+      // Deja tiempo al navegador para iniciar una descarga hecha justo antes de cerrar.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      trigger.focus();
+    },
+    { once: true },
+  );
+  dialog.showModal();
+}
+
+let creatingShareImage = false;
 async function shareCard(card, btn) {
-  const title = card.querySelector('h2')?.childNodes[0]?.textContent.trim() || 'Sección';
-  const name = `${title} - ${document.title.split(' · ')[0]}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
+  if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open || !cardHasShareContent(card)) return;
+  const clubName = $('#club-name').textContent.trim();
+  const title = btn.parentElement?.firstChild?.textContent.trim() || 'Sección';
+  const name = `${title} - ${clubName}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
   const label = btn.querySelector('.share-label');
-  const old = label.textContent;
+  creatingShareImage = true;
   label.textContent = 'Creando…';
   btn.disabled = true;
   try {
-    const blob = await cardToPng(card);
+    const blob = await cardToPng(card, clubName);
     const file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ files: [file], title }).catch(() => {});
+    if (matchMedia('(pointer: coarse)').matches) {
+      // El envío nativo requiere un gesto reciente. Se inicia al tocar
+      // Compartir imagen, cuando el archivo ya está listo.
+      showShareImage(file, title, btn);
     } else {
-      const a = el('a', { href: URL.createObjectURL(blob), download: name });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      const url = URL.createObjectURL(file);
+      el('a', { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
     }
-  } catch (e) {
-    console.error(e);
+  } catch (error) {
+    console.error(error);
     alert('No se pudo crear la imagen de esta sección.');
   } finally {
-    label.textContent = old;
+    label.textContent = 'Compartir';
     btn.disabled = false;
+    creatingShareImage = false;
   }
 }
 
-function setupShareButtons() {
-  for (const card of document.querySelectorAll('.card')) {
-    const h2 = card.querySelector(':scope > .card-head h2');
-    if (!h2 || card.id === 'first-load') continue;
-    // 0.72.1 (pedido del usuario: "⤴" no se entendía): ícono de imagen + "Compartir".
-    const icon = svg('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
-    icon.append(
-      svg('rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }),
-      svg('circle', { cx: 5.5, cy: 6.5, r: 1.3, fill: 'currentColor' }),
-      svg('path', { d: 'M2.5 12 6.5 8.5 9 10.5 11.5 8 14 10.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+function cardHasShareContent(card) {
+  return [...card.children].some((part) => {
+    if (part.matches('.card-head, .chart-toggle, details:not([open])') || !part.getClientRects().length) return false;
+    if (part.matches('[data-chart]') && part.querySelector(':scope > .chart-empty')) return false;
+    return (
+      part.matches('canvas, img, svg') ||
+      (part instanceof HTMLElement && part.textContent.trim() && part.innerText.trim() !== '') ||
+      [...part.querySelectorAll('canvas, img, svg')].some((graphic) => graphic.getClientRects().length)
     );
-    const btn = el('button', { type: 'button', class: 'share-btn', title: 'Descargar o compartir esta sección como imagen' }, icon, el('span', { class: 'share-label' }, 'Compartir'));
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      shareCard(card, btn);
+  });
+}
+
+function addShareButton(card, heading) {
+  const icon = svg('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
+  icon.append(
+    svg('rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }),
+    svg('circle', { cx: 5.5, cy: 6.5, r: 1.3, fill: 'currentColor' }),
+    svg('path', { d: 'M2.5 12 6.5 8.5 9 10.5 11.5 8 14 10.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+  );
+  const btn = el('button', { type: 'button', class: 'share-btn', title: 'Descargar o compartir esta sección como imagen' }, icon, el('span', { class: 'share-label' }, 'Compartir'));
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    shareCard(card, btn);
+  });
+  heading.append(btn);
+}
+
+function setupShareButtons() {
+  let pending = false;
+  const observer = new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      // La tarjeta puede aparecer al cambiar de pestaña o al volver a obtener datos.
+      const cards = [...document.querySelectorAll('main .view:not([hidden]) .card')].flatMap((card) => {
+        const heading = card.querySelector(':scope > .card-head > h2');
+        if (!heading) return [];
+        return [{ card, heading, button: heading.querySelector(':scope > .share-btn'), canShare: cardHasShareContent(card) }];
+      });
+      for (const { card, heading, button, canShare } of cards) {
+        if (canShare && !button) addShareButton(card, heading);
+        if (!canShare) button?.remove();
+      }
     });
-    h2.append(btn);
-  }
+  });
+  observer.observe(document.querySelector('main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'] });
+  // Ocultar todas las gráficas y salir del esqueleto cambia clases del body.
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
 async function init() {
@@ -8375,6 +8558,10 @@ function evalPerSd(f, y = (t) => POINTS_OF[t.outcome] ?? 0) {
   return { ...fit, b: fit.b * sd, se: fit.se * sd };
 }
 const p90of = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+const evalWeight = (key) => BEST_CRITERIA.find((criterion) => criterion.key === key)?.weight;
+const evalTotal = (parts) => parts.reduce((total, { w }) => total + w, 0);
+const evalSubWeights = (parts) => `${parts.map(({ label, w }) => `${label} ${w}`).join(' · ')} (de ${evalTotal(parts)})`;
+
 function evalItems() {
   const items = [];
   const ev = (label, fit, unit) => ({ label, fit, unit });
@@ -8394,13 +8581,14 @@ function evalItems() {
     dEffBox = evalFit(mrow(tackPct, (g) => g.box)),
     dVolPts = evalFit(mrow(defVol, (g) => g.pts)),
     dVolGa = evalFit(mrow(defVol, (g) => g.ga));
+  const defenseTotal = evalTotal(SUB.defense);
+  const tackleWeight = SUB.defense.find(({ label }) => label === '% de entradas')?.w ?? 0;
   let alert = null;
   if ((dVolPts?.clear && dVolPts.b > 0) || (dVolGa?.clear && dVolGa.b < 0)) alert = 'La cantidad de acciones defensivas ya se relaciona con los resultados: revisar si vuelve a pesar más.';
-  else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar subir la eficacia a 60.';
+  else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar si la eficacia debe pesar más.';
   items.push({
-    title: 'Defensa: eficacia o cantidad',
-    current: '% de entradas ganadas 45 · cantidad 45 (de 90)',
-    since: '0.68.0',
+    id: 'defense',
+    current: `% de entradas ganadas ${tackleWeight} · cantidad ${defenseTotal - tackleWeight} (de ${defenseTotal})`,
     alert,
     evidence: [
       ev('+10 puntos de % de entradas ganadas → puntos', dEffPts, 'pts'),
@@ -8411,21 +8599,23 @@ function evalItems() {
   });
 
   // 2. Ataque: terminar o conducir (efecto de una desviación típica en los puntos).
-  /** @type {Array<[string, (t: any) => number | null, number]>} */
+  /** @type {Array<[string, (t: any) => number | null]>} */
   const A = [
-    ['Tiros por 90', p90of('shots'), 15],
-    ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null), 15],
-    ['Regates* por 90', p90of('dribbles_exp'), 5],
-    ['Rival superado* por 90', p90of('beats_exp'), 5],
-    ['Conducciones* por 90', p90of('carries_exp'), 5],
-    ['Faltas recibidas* por 90', p90of('fouls_won_exp'), 5],
+    ['Tiros por 90', p90of('shots')],
+    ['Conversión', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null)],
+    ['Regates por 90*', p90of('dribbles_exp')],
+    ['Rival superado por 90*', p90of('beats_exp')],
+    ['Conducciones por 90*', p90of('carries_exp')],
+    ['Faltas recibidas por 90*', p90of('fouls_won_exp')],
   ];
-  const aFits = A.map(([l, f, w]) => ({ l, w, fit: evalPerSd(f) }));
+  const aFits = A.flatMap(([l, f]) => {
+    const part = SUB.attack.find(({ label }) => label === l);
+    return part ? [{ l, w: part.w, fit: evalPerSd(f) }] : [];
+  });
   const rising = aFits.filter((x) => x.w <= 5 && x.fit?.clear && x.fit.b > 0).map((x) => x.l);
   items.push({
-    title: 'Ataque: terminar o conducir',
-    current: 'tiros 15 · conversión 15 · regates 5 · rival superado 5 · conducciones 5 · faltas recibidas 5 (de 100)',
-    since: '0.69.0',
+    id: 'attack',
+    current: evalSubWeights(SUB.attack),
     alert: rising.length ? `${rising.join(', ')} se relaciona con sumar puntos en ambos tramos: evaluar su peso.` : null,
     evidence: aFits.map((x) => ev(`${x.l} (+1 desviación típica) → puntos`, x.fit, 'pts')),
   });
@@ -8437,19 +8627,18 @@ function evalItems() {
     return t[ok[0]] == null || a + b === 0 ? null : (100 * a) / (a + b);
   };
   const P = [
-    ['Filtrados* por 90', p90of('through_passes_exp'), 15],
-    ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp']), 10],
-    ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp']), 5],
-    ['Pases por 90', p90of('passes_made'), 15],
-    ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp']), 5],
-    ['Primer toque* por 90', p90of('first_time_passes_exp'), 5],
+    ['Filtrados por 90*', p90of('through_passes_exp')],
+    ['Pase adelante %*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
+    ['Decisiones %*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
+    ['Pases por 90', p90of('passes_made')],
+    ['Pase largo %*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
+    ['Primer toque por 90*', p90of('first_time_passes_exp')],
   ];
-  const pFits = P.map(([l, f, w]) => ({ l, w, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
+  const pFits = P.map(([l, f]) => ({ l, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
   const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);
   items.push({
-    title: 'Pase: avanzar o acumular',
-    current: 'precisión 25 · pases/90 15 · filtrados 15 · pase adelante 10 · decisiones 5 · pase largo 5 · primer toque 5 · a fuera de juego 5 (de 85)',
-    since: '0.71.2',
+    id: 'passing',
+    current: evalSubWeights(SUB.passing),
     alert: pRise.length ? `${pRise.join(', ')} ya se relaciona claramente con sumar puntos: evaluar subir su peso.` : null,
     evidence: pFits.flatMap((x) => [ev(`${x.l} (+1 desviación típica) → puntos`, x.pts, 'pts'), ev(`${x.l} (+1 desviación típica) → goles a favor`, x.gf, 'goles')]),
   });
@@ -8466,9 +8655,8 @@ function evalItems() {
     ['sk'],
   );
   items.push({
-    title: 'Jugadores en cancha',
+    id: 'humans',
     current: 'la calificación y los datos por 90 se ajustan por los humanos de cada partido',
-    since: '0.21',
     alert: hPts.clear ? 'El número de humanos se relaciona con el resultado en ambos tramos: revisar la corrección.' : null,
     evidence: [ev('+1 humano propio → calificación de cada jugador', hRating, 'de calificación'), ev('+1 humano propio → puntos del equipo', hPts, 'pts')],
   });
@@ -8486,9 +8674,8 @@ function evalItems() {
   const uGa = evalFit(pl(oop, (t) => Number(t.goals_against))),
     uPts = evalFit(pl(oop, (t) => POINTS_OF[t.outcome] ?? 0));
   items.push({
-    title: 'Ubicación: salir de posición',
-    current: 'peso 5, frente a los demás de la posición',
-    since: '0.66.0',
+    id: 'position',
+    current: `peso ${evalWeight('positioning')}, frente a los demás de la posición`,
     alert: (uGa?.clear && uGa.b > 0) || (uPts?.clear && uPts.b < 0) ? 'Salir de posición ya se relaciona claramente con peores resultados: evaluar subir su peso.' : null,
     evidence: [ev('+10 puntos de % fuera de posición → goles recibidos', uGa, 'goles'), ev('+10 puntos de % fuera de posición → puntos', uPts, 'pts')],
   });
@@ -8498,9 +8685,8 @@ function evalItems() {
   const cPts = evalFit(mrow(cards, (g) => g.pts)),
     cGa = evalFit(mrow(cards, (g) => g.ga));
   items.push({
-    title: 'Tarjetas y faltas',
-    current: 'Juego limpio, peso 5',
-    since: '0.18',
+    id: 'cards',
+    current: `Juego limpio, peso ${evalWeight('fairplay')}`,
     alert: (cPts?.clear && cPts.b < 0) || (cGa?.clear && cGa.b > 0) ? 'Las tarjetas ya se relacionan claramente con peores resultados: evaluar que cada tarjeta reste.' : null,
     evidence: [ev('+1 tarjeta del equipo (roja = 3) → puntos', cPts, 'pts'), ev('+1 tarjeta del equipo (roja = 3) → goles recibidos', cGa, 'goles')],
   });
@@ -8521,19 +8707,112 @@ function evalItems() {
     ['sk', 'own', 'wk'],
   );
   items.push({
-    title: 'Media del Pro (factor de nivel)',
+    id: 'level',
     current: LEVEL_FACTOR_ON ? 'encendido' : 'apagado',
-    since: '0.52',
     alert: !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media más alta ya se relaciona claramente con mejor calificación: evaluar encender el factor.' : null,
     evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
   });
   return items;
 }
 
+// Se calcula al abrir la ficha para no retrasar el ranking.
+function renderScaleEvaluation(topic, timeline, open) {
+  const list = el('ul', { class: 'eval-ev small' });
+  const details = el(
+    'details',
+    { class: 'eval-item eval-followup', open: open || null },
+    el(
+      'summary',
+      { class: 'eval-head' },
+      el('strong', {}, topic.title),
+      el('div', { class: 'muted small' }, `Hoy: dispersión mínima ${BEST_MIN_SPREAD} · comparación entre ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD}`),
+    ),
+    list,
+    el(
+      'p',
+      { class: 'muted small eval-ev' },
+      'Los cambios de puesto al filtrar dan pistas. Con partidos nuevos, la revisión periódica comprueba si la escala A reduce los vaivenes del puntaje y mantiene un orden consistente.',
+    ),
+  );
+  details.addEventListener('toggle', () => {
+    if (!details.open || list.childElementCount) return;
+    const matches = scaleReviewMatches(timeline);
+    const { scale5, scaleA } = compareBestScales(matches);
+    const missing = 'Muestra insuficiente';
+    const evidence = new Map([scale5, scaleA].map((result) => [result, scaleEvidence(result)]));
+    const line = (label, metric) => el('li', {}, `${label}: `, el('strong', {}, `${BEST_REFERENCE_SPREAD}: ${metric(scale5)} · A (${BEST_SCALE_A_SPREAD}): ${metric(scaleA)}`));
+    const sameOrder = (result) => {
+      const { reliability } = result;
+      if (!evidence.get(result).halves || reliability.sameOrder == null) return missing;
+      return reliability.sameOrder ? 'sí' : 'no';
+    };
+    const agreement = (result) => {
+      const { correlation } = result.reliability;
+      const sample = `${correlation.n} jugadores`;
+      if (!evidence.get(result).halves) return `${missing} (${sample})`;
+      return correlation.r == null ? `Sin variación suficiente (${sample})` : `${fmtNum(correlation.r, 2)} (${sample})`;
+    };
+    const movement = (result) => {
+      const { movement } = result.stability;
+      return evidence.get(result).movement ? `${fmtNum(movement.mean, 2)} puntos (${movement.n} comparaciones de jugadores)` : missing;
+    };
+    const changes = (result) => {
+      const { changes, compared } = result.stability;
+      return evidence.get(result).changes ? `${changes} de ${compared}` : missing;
+    };
+    const lastRanking = ({ stability }) =>
+      stability.days
+        .at(-1)
+        ?.ranking.map(({ name, total }) => `${name} (${fmtNum(total, 1)})`)
+        .join(' · ') || missing;
+    list.replaceChildren(
+      el('li', {}, `Mismos partidos para ambas escalas (${matches.length} con los filtros actuales).`),
+      el(
+        'li',
+        {},
+        `Para comparar mitades se requieren ${SCALE_MIN_HALF_MATCHES} partidos en cada una y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Para ver cambios diarios se requieren al menos ${SCALE_MIN_DAYS} días con partidos y dos comparaciones entre días.`,
+      ),
+      line('Coincidencia de puntajes entre partidos impares y pares (de −1 a 1)', agreement),
+      line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),
+      line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
+      line('Cambios de líder entre días con un único líder', changes),
+      line('Orden y puntajes al último día', lastRanking),
+    );
+  });
+  return details;
+}
+
+function renderPendingEvaluations(topics) {
+  const current = {
+    rivals: `ajuste por nivel del rival con exponente ${fmtNum(RIVAL_ELASTICITY, 1)}`,
+    mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
+    impact: `peso base ${evalWeight('impact')}`,
+    overlap: `G+A en Ataque: ${SUB.attack.find(({ label }) => label === 'G+A por 90')?.w ?? 0} de ${evalTotal(SUB.attack)}`,
+    ballcare: evalSubWeights(SUB.ballcare),
+  };
+  return el(
+    'details',
+    { class: 'small muted eval-how eval-pending' },
+    el('summary', {}, `Solo en la revisión periódica (${topics.length})`),
+    el(
+      'ul',
+      { class: 'eval-ev' },
+      topics.map(({ id, title, question }) => el('li', {}, el('strong', {}, title), el('div', {}, question), current[id] ? el('div', {}, `Hoy: ${current[id]}`) : null)),
+    ),
+  );
+}
+
 function renderBestEval() {
   const box = $('#best-eval');
   if (!box) return;
-  const items = evalItems();
+  const scaleOpen = Boolean(box.querySelector('.eval-followup[open]'));
+  const evalById = new Map(evalItems().map((item) => [item.id, item]));
+  const items = REVIEW_TOPICS.flatMap((topic) => {
+    const item = evalById.get(topic.id);
+    return item ? [{ ...topic, ...item }] : [];
+  });
+  const scaleTopic = REVIEW_TOPICS.find(({ id }) => id === 'scale');
+  const pending = REVIEW_TOPICS.filter(({ id }) => id !== 'scale' && !evalById.has(id));
   const alerts = items.filter((i) => i.alert).length;
   const fitText = ({ fit, unit }) => {
     const sample = `${fit.matches} PJ · ${fit.players} jugadores`;
@@ -8549,11 +8828,14 @@ function renderBestEval() {
         'div',
         { class: 'card-head' },
         el('h2', {}, 'Valores en evaluación'),
-        el('p', { class: 'muted small' }, 'Lo que se revisa en cada revisión periódica, con su sustento en vivo. Si los datos ya piden un cambio, aparece una alerta. Nada cambia sin aprobación.'),
+        el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
+        el('h3', {}, 'Mediciones en vivo'),
+        el('p', { class: 'muted small' }, 'Usan los filtros del club. Una alerta indica que hay evidencia para revisar un valor.'),
       ),
       el(
         'div',
         { class: 'eval-list' },
+        scaleTopic ? renderScaleEvaluation(scaleTopic, state.timeline ?? [], scaleOpen) : null,
         items.map((i) =>
           el(
             'details',
@@ -8585,6 +8867,7 @@ function renderBestEval() {
           ),
         ),
       ),
+      pending.length ? renderPendingEvaluations(pending) : null,
       el(
         'details',
         { class: 'small muted eval-how' },
