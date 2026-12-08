@@ -1256,6 +1256,7 @@ body.first-load .foot { visibility: hidden; }
 .find-rows { display: grid; gap: 10px; }
 .find-row { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 12px; align-items: center; }
 .find-row.muted .fr-div i { opacity: .45; }
+.find-row.muted .fr-bar i { opacity: .22; }
 .fr-label { font-weight: 600; font-size: .9rem; }
 .find-clear { margin-left: 6px; background: var(--accent-soft); color: var(--accent); }
 .fr-bars { display: grid; gap: 4px; }
