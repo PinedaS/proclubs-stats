@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.1',
+    date: '2026-12-07',
+    title: 'Compartir como imagen en el celular',
+    changes: [
+      'Puedes revisar, descargar o compartir la imagen desde el celular, incluso si el navegador no abre el menú de envío.',
+      'Los PNG salen con fondo completo y sin los botones para cambiar las columnas del ranking.',
+    ],
+  },
+  {
     version: '0.78.0',
     date: '2026-12-07',
     title: 'Qué estamos revisando en Mejor jugador',

@@ -7454,114 +7454,230 @@ async function initClubs() {
 }
 
 /**
- * Compartir como imagen (pedido del usuario): cada tarjeta con título tiene un botón que
- * la convierte en PNG sin dependencias (copia con los estilos ya calculados, dentro de un
- * SVG con foreignObject, dibujada en un canvas). En el celular abre el menú de compartir;
- * en el computador la descarga. Las imágenes de otros dominios (escudos) no salen.
+ * Compartir como imagen: copia de la tarjeta, con los estilos calculados,
+ * dibujada en un canvas a partir de un SVG con foreignObject.
  */
-const SHARE_SKIP = new Set(['share-btn', 'chart-toggle', 'more-row']);
+const SHARE_SKIP = '.share-btn, .chart-toggle, .more-row, .col-remove, .data-toolbar, .sort-mobile';
+const SHARE_PADDING = 16;
 
-function inlineStyles(src, dst) {
+function inlineShareStyles(src, dst, images) {
   const cs = getComputedStyle(src);
+  // Los elementos internos de un SVG pueden tener display:none y seguir
+  // siendo necesarios como definiciones de degradados o máscaras.
+  const hidden = cs.display === 'none' && (src instanceof HTMLElement || src instanceof SVGSVGElement);
+  const closedDetail = src.parentElement?.matches('details:not([open])') && !src.matches('summary');
+  if (hidden || closedDetail || src.matches(SHARE_SKIP)) {
+    dst.remove();
+    return 0;
+  }
   let css = '';
-  for (let i = 0; i < cs.length; i++) {
-    const p = cs[i];
-    css += `${p}:${cs.getPropertyValue(p)};`;
+  for (const prop of cs) {
+    if (!prop.startsWith('--')) css += `${prop}:${cs.getPropertyValue(prop)};`;
   }
-  // Lo que tiene barra de desplazamiento sale completo.
-  if (src.scrollWidth > src.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) css += `width:${src.scrollWidth}px;max-width:none;overflow:visible;`;
   dst.setAttribute('style', css);
-  const a = src.children;
-  const b = dst.children;
-  for (let i = 0; i < a.length; i++) if (b[i]) inlineStyles(a[i], b[i]);
+  if (cs.position === 'sticky') dst.style.position = 'static';
+  if (src.matches('.card, .card-head, .card-head > h2, table, tbody')) dst.style.height = 'auto';
+  if (src.matches('.card-head')) dst.style.gridTemplateRows = 'none';
+
+  const overflow = src.scrollWidth - src.clientWidth;
+  let extraWidth = 0;
+  if (overflow > 1 && /auto|scroll/.test(cs.overflowX)) {
+    dst.style.width = `${src.scrollWidth + src.offsetWidth - src.clientWidth}px`;
+    dst.style.maxWidth = 'none';
+    dst.style.height = 'auto';
+    dst.style.maxHeight = 'none';
+    dst.style.overflow = 'visible';
+    extraWidth = overflow;
+  }
+
+  if (src instanceof HTMLSelectElement && dst instanceof HTMLSelectElement) {
+    for (const [i, option] of Array.from(dst.options).entries()) option.toggleAttribute('selected', src.options[i].selected);
+  }
+  if (src instanceof HTMLImageElement && dst instanceof HTMLImageElement) {
+    images.push({ node: dst, url: src.currentSrc || src.src });
+  }
+  const children = [...dst.children];
+  for (const [i, child] of [...src.children].entries()) extraWidth = Math.max(extraWidth, inlineShareStyles(child, children[i], images));
+  return extraWidth;
 }
 
-// Una imagen dentro del SVG solo sale si va incrustada: se copia con CORS a un canvas;
-// si el servidor no lo permite (escudos de EA), se quita.
-async function embedImage(x) {
-  if (x.src.startsWith('data:')) return;
+async function shareImageData(url) {
+  if (url.startsWith('data:')) return url;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.referrerPolicy = 'no-referrer';
+  img.src = url;
+  let timer;
   try {
-    const im = new Image();
-    im.crossOrigin = 'anonymous';
-    im.src = x.src;
-    await im.decode();
-    const c = document.createElement('canvas');
-    c.width = im.naturalWidth;
-    c.height = im.naturalHeight;
-    c.getContext('2d').drawImage(im, 0, 0);
-    x.src = c.toDataURL('image/png');
-    x.removeAttribute('srcset');
+    await Promise.race([
+      img.decode(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('La foto tardó demasiado')), 4000);
+      }),
+    ]);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
   } catch {
-    x.remove();
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function cardToPng(card) {
-  const head = document.title.split(' · ')[0];
-  const width = Math.max(card.scrollWidth, ...[...card.querySelectorAll('.table-wrap, .wrap, table')].map((x) => x.scrollWidth + 36));
+async function cardToPng(card, clubName) {
   const clone = card.cloneNode(true);
-  inlineStyles(card, clone);
-  for (const x of clone.querySelectorAll('button, select, input')) if ([...x.classList].some((c) => SHARE_SKIP.has(c))) x.remove();
-  await Promise.all([...clone.querySelectorAll('img')].map(embedImage));
-  for (const x of clone.querySelectorAll('*')) if (x.style.position === 'sticky') x.style.position = 'static';
-  clone.style.width = `${width}px`;
-  clone.style.maxWidth = 'none';
-  clone.style.margin = '0';
+  const images = [];
+  const extraWidth = inlineShareStyles(card, clone, images);
+  const width = Math.ceil(card.getBoundingClientRect().width + extraWidth);
+  Object.assign(clone.style, { width: `${width}px`, maxWidth: 'none', margin: '0' });
   const bodyCs = getComputedStyle(document.body);
-  const wrap = document.createElement('div');
-  wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  wrap.style.cssText = `padding:16px;background:${bodyCs.backgroundColor};font-family:${bodyCs.fontFamily};color:${bodyCs.color};width:${width}px`;
-  const foot = document.createElement('div');
-  foot.style.cssText = `margin-top:8px;font-size:12px;color:${bodyCs.color};opacity:.7`;
-  foot.textContent = `${head} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`;
+  const wrap = el('div', { xmlns: 'http://www.w3.org/1999/xhtml' });
+  Object.assign(wrap.style, {
+    boxSizing: 'border-box',
+    width: `${width + SHARE_PADDING * 2}px`,
+    padding: `${SHARE_PADDING}px`,
+    backgroundColor: bodyCs.backgroundColor,
+    color: bodyCs.color,
+    fontFamily: bodyCs.fontFamily,
+    lineHeight: bodyCs.lineHeight,
+    colorScheme: bodyCs.colorScheme,
+  });
+  const foot = el(
+    'div',
+    { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
+    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
+  );
   wrap.append(clone, foot);
-  // Medir el alto real fuera de la pantalla.
-  const probe = /** @type {HTMLElement} */ (wrap.cloneNode(true));
-  probe.style.position = 'fixed';
-  probe.style.left = '-100000px';
-  probe.style.top = '0';
-  document.body.append(probe);
-  const w = Math.ceil(probe.scrollWidth + 32);
-  const h = Math.ceil(probe.scrollHeight);
-  probe.remove();
-  const xml = new XMLSerializer().serializeToString(wrap);
+
+  // Una foto repetida solo se convierte una vez. Si el servidor no permite
+  // incrustar un icono de división, se conserva su nombre en la captura.
+  const byUrl = new Map();
+  await Promise.all(
+    images.map(async ({ node, url }) => {
+      if (!byUrl.has(url)) byUrl.set(url, shareImageData(url));
+      const data = await byUrl.get(url);
+      if (data) {
+        node.removeAttribute('srcset');
+        node.removeAttribute('loading');
+        node.src = data;
+        return;
+      }
+      const container = node.closest('.div-value');
+      const division = container?.querySelector('.div-text');
+      if (division) {
+        container.style.width = 'auto';
+        Object.assign(division.style, { position: 'static', width: 'auto', height: 'auto', clip: 'auto', overflow: 'visible' });
+      }
+      node.remove();
+    }),
+  );
+
+  // Medir y serializar el mismo árbol, aislado de las reglas de la página.
+  const host = el('div', { style: 'position:fixed;left:-100000px;top:0', 'aria-hidden': 'true', inert: true });
+  host.attachShadow({ mode: 'open' }).append(wrap);
+  document.body.append(host);
+  let w, h, xml;
+  try {
+    w = Math.max(wrap.offsetWidth, wrap.scrollWidth);
+    h = Math.max(wrap.offsetHeight, wrap.scrollHeight);
+    xml = new XMLSerializer().serializeToString(wrap);
+  } finally {
+    host.remove();
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
-  const scale = Math.min(2, 8000 / Math.max(w, h));
+  const scale = Math.min(2, 8000 / Math.max(w, h), Math.sqrt(12_000_000 / (w * h)));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
+  canvas.width = Math.max(1, Math.floor(w * scale));
+  canvas.height = Math.max(1, Math.floor(h * scale));
   const ctx = canvas.getContext('2d');
-  ctx.scale(scale, scale);
-  ctx.drawImage(img, 0, 0);
-  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo crear la imagen'))), 'image/png'));
+  if (!ctx) throw new Error('No se pudo preparar la imagen');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if (!ctx.getImageData(0, 0, 1, 1).data[3]) throw new Error('El navegador no pudo dibujar la tarjeta');
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = bodyCs.backgroundColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No se pudo crear la imagen'))), 'image/png'));
 }
 
+function showShareImage(file, title, trigger) {
+  const dialog = /** @type {HTMLDialogElement} */ ($('#share-image'));
+  const preview = /** @type {HTMLImageElement} */ ($('#share-preview'));
+  const download = /** @type {HTMLAnchorElement} */ ($('#share-download'));
+  const send = /** @type {HTMLButtonElement} */ ($('#share-send'));
+  const status = $('#share-status');
+  const shareData = { files: [file], title };
+  const url = URL.createObjectURL(file);
+  preview.src = url;
+  preview.alt = title;
+  download.href = url;
+  download.download = file.name;
+  status.textContent = '';
+  send.disabled = false;
+  send.hidden = !(typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }));
+  const isCurrent = () => dialog.open && preview.src === url;
+  send.onclick = async () => {
+    status.textContent = '';
+    send.disabled = true;
+    try {
+      await navigator.share(shareData);
+      if (isCurrent()) dialog.close();
+    } catch (error) {
+      if (isCurrent() && error?.name !== 'AbortError') status.textContent = 'El navegador no pudo compartir la imagen. Puedes descargarla.';
+    } finally {
+      if (isCurrent()) send.disabled = false;
+    }
+  };
+  dialog.addEventListener(
+    'close',
+    () => {
+      preview.removeAttribute('src');
+      download.removeAttribute('href');
+      send.onclick = null;
+      // Deja tiempo al navegador para iniciar una descarga hecha justo antes de cerrar.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      trigger.focus();
+    },
+    { once: true },
+  );
+  dialog.showModal();
+}
+
+let creatingShareImage = false;
 async function shareCard(card, btn) {
-  const title = card.querySelector('h2')?.childNodes[0]?.textContent.trim() || 'Sección';
-  const name = `${title} - ${document.title.split(' · ')[0]}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
+  if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open) return;
+  const clubName = $('#club-name').textContent.trim();
+  const title = card.querySelector('h2')?.firstChild?.textContent.trim() || 'Sección';
+  const name = `${title} - ${clubName}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
   const label = btn.querySelector('.share-label');
-  const old = label.textContent;
+  creatingShareImage = true;
   label.textContent = 'Creando…';
   btn.disabled = true;
   try {
-    const blob = await cardToPng(card);
+    const blob = await cardToPng(card, clubName);
     const file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ files: [file], title }).catch(() => {});
+    if (matchMedia('(pointer: coarse)').matches) {
+      // El envío nativo requiere un gesto reciente. Se inicia al tocar
+      // Compartir imagen, cuando el archivo ya está listo.
+      showShareImage(file, title, btn);
     } else {
-      const a = el('a', { href: URL.createObjectURL(blob), download: name });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      const url = URL.createObjectURL(file);
+      el('a', { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
     }
-  } catch (e) {
-    console.error(e);
+  } catch (error) {
+    console.error(error);
     alert('No se pudo crear la imagen de esta sección.');
   } finally {
-    label.textContent = old;
+    label.textContent = 'Compartir';
     btn.disabled = false;
+    creatingShareImage = false;
   }
 }
 
