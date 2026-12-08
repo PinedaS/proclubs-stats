@@ -35,7 +35,8 @@ for (const c of clubs) {
 
 1. Medir: \`node tools/evaluar-formula/datos.mjs <carpeta>\` y \`node tools/evaluar-formula/medir.mjs <carpeta>\` (solo la clave pública; la salida lleva nombres: no publicarla).
 2. Simular en una copia del dashboard (\`tools/evaluar-formula/README.md\`): quitar, agregar o cambiar el peso de cada criterio y dato; margen de error del orden.
-3. Proponer al dueño los cambios con sus efectos. **Nada se cambia sin su aprobación.**
+3. Aplicar la [regla de evidencia](https://github.com/${repo}/blob/main/tools/evaluar-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia): un dato o criterio solo cambia si la señal se repite, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés. Lo que no pasa queda como pista.
+4. Proponer al dueño los cambios con sus efectos. **Nada se cambia sin su aprobación.**
 
 ## Temas en revisión periódica
 

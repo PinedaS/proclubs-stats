@@ -74,6 +74,40 @@ S.SUB.attack.push({ label: 'prueba', w: 5, kind: 'p90', num: S.n('passes_made') 
 
 Ataque y defensa toman su peso del arquetipo (no de `weight`). `medir.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
 
-## 3. Proponer
+## 3. Decidir si algo cambia: la regla de evidencia
+
+Decisión del dueño (2026-12-08, #149). La fórmula se **evalúa** en cada revisión, pero solo se **cambia** cuando la evidencia supera un umbral.
+
+**Por qué.** "Este dato se relaciona con ganar" es una asociación del equipo, no la contribución de cada jugador: el resultado depende de 4 a 9 humanos, la IA y el rival; hay 70–100 partidos por club; cada revisión hace decenas de pruebas (con |t| ≈ 2 alguna sale "clara" por azar) y EA no da el marcador minuto a minuto, así que no se sabe en qué estado del partido pasó cada acción. Perseguir una señal de una sola revisión vuelve inestable el ranking (la defensa se invirtió entre el 2 y el 8 de diciembre). Que algo no aparezca relacionado tampoco prueba que no aporte.
+
+**Qué es "el mejor jugador".** Quien más aporta al equipo en su posición, en su contexto (rival, humanos en cancha, posición, arquetipo). Los criterios y sus pesos de partida salen de esa definición y de la lógica del fútbol; los datos sirven de control.
+
+**Las cuatro condiciones.** Agregar, quitar o cambiar el peso de un dato o criterio solo se propone si se cumplen las cuatro:
+
+1. **Se repite:** misma dirección y |t| ≥ 2 con los dos clubes juntos, en esta revisión y en la anterior, **y** la misma dirección en los partidos nuevos (elegibles: completos y de 45+ min) desde la fecha de corte de la revisión anterior. La captura es acumulada: sin esa comprobación, una señal podría "repetirse" con las mismas actuaciones. Cada revisión anota en `docs/historial-decisiones.md` su fecha de corte y el estadístico exacto (coeficiente, error típico y t) de cada señal.
+2. **Aparece en los dos clubes:** misma dirección en cada club y en cada mitad cronológica de cada club. No se exige |t| ≥ 2 en cada uno: con tan pocos partidos sería imposible.
+3. **Tiene un mecanismo creíble:** se puede explicar en una frase de fútbol por qué ese dato ayuda o perjudica.
+4. **No se explica al revés:** se revisa con lo disponible si el resultado puede causar el dato (p. ej., si el dato sube en los partidos perdidos frente a los ganados). Si la explicación al revés es al menos igual de creíble, no se cambia.
+
+**Si no se cumplen,** se anota como pista en `docs/historial-decisiones.md` y se vuelve a medir en la siguiente revisión. Los cambios que pasan la regla se aplican con moderación (como máximo 5 puntos de peso por dato en cada revisión) y siempre se simulan antes.
+
+**Fuera de la regla:** los errores de cálculo y los datos mal leídos se corrigen siempre. La regla no quita la decisión al dueño: puede aprobar un cambio por principio (p. ej., "no premiar lo que no ayuda a ganar"), pero la propuesta debe decir cuáles condiciones no se cumplen.
+
+**Además de "¿se relaciona con ganar?",** en cada revisión se miran la fiabilidad (¿da el mismo orden con la mitad de los partidos que con la otra?), la equidad (¿castiga a alguien por su posición, arquetipo, por rotar o por jugar con pocos humanos?) y la coherencia con la calificación de EA y el MVP.
+
+### Ensayo con la revisión del 2026-12-08 (#117)
+
+| Señal | 1. Se repite | 2. Dos clubes | 3. Mecanismo | 4. Al revés | Resultado |
+|---|---|---|---|---|---|
+| Quitar "Conducciones por 90*" (más conducciones, menos puntos) | Dudosa: hoy −0,057 ± 0,022 (t −2,6); el 2-dic −0,05 ± 0,025 (t ≈ −2,0, en el límite y sin el estadístico exacto anotado) | No: clara en un club; en el otro casi 0 y con signo cambiado en una mitad | A medias (retener de más) | No se explica al revés: en las derrotas se conduce menos, no más | **No cambia.** Pista |
+| Más peso a la cantidad en Defensa (más acciones, menos goles en contra) | No (el 2-dic, nada) | Sí: negativa en los dos clubes y en las cuatro mitades | Sí | Sin comprobar | **No cambia.** Si se repite, candidata |
+| Castigo de "Amarra y la pierde*" (más avisos, más goles en contra) | Sí | Sí: positiva en los dos clubes y en las cuatro mitades | Sí | — | **Se mantiene** (ya está en la fórmula) |
+| Factor de nivel (media del Pro) | Sin señal con las semanas como control | — | — | — | **Sigue apagado** |
+| Peso de Ubicación* | Sin señal | — | — | — | **Sigue en 5** |
+| Corrección por humanos propios | La fórmula corrige casi lo medido (≈0,5 frente a 0,6 por humano en un club; 0,2 frente a 0,2 en el otro) | — | — | — | **Sin cambio** |
+
+Resultado: ningún cambio de la fórmula en esta revisión; los puntajes no cambian.
+
+## 4. Proponer
 
 Al dueño, en simple: qué se midió, qué cambiaría en los puntajes de cada uno y la recomendación. Si un cambio favorece o perjudica al dueño, decirlo. Después del OK: tarea, rama, PR, versión (ver `CONTRIBUTING.md`), y anotar la revisión en `docs/historial-decisiones.md` (y en `CLAUDE.md` si cambia una regla vigente).

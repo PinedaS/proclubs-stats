@@ -675,3 +675,12 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
 ## Anotaciones desde el 2026-12-08
 
 - **2026-12-08 (tarea #144):** `CLAUDE.md` se redujo a las reglas vigentes; este archivo guarda el historial. Las decisiones nuevas se anotan aquí; `CLAUDE.md` solo cambia si cambia una regla vigente.
+- **2026-12-08 (revisión #117, 99 + 70 partidos; corte: último partido del 2026-12-04 05:01 UTC; regla #149):** el dueño decide **evaluar seguido y cambiar solo con evidencia**: la regla de las cuatro condiciones de `tools/evaluar-formula/README.md`. Aplicada a esta revisión, **ningún cambio de la fórmula**. Mediciones (cada jugador contra sí mismo, campo, 45+ min):
+  - Media del Pro: sin control del tiempo parecía importar (calificación t 2,9; en un club, puntos t 5,2); con las semanas como control desaparece (t 0,5 y 0,7). El factor de nivel sigue apagado.
+  - Conducciones/90 → puntos, con la producción como control: −0,057 ± 0,022 (t −2,6) con los dos clubes; clara en uno (−0,097, t −3,1, las dos mitades negativas) y casi 0 en el otro (−0,017, una mitad positiva). En las derrotas se conduce menos que la media propia (−0,60 ± 0,32 por 90), no más. **Pista** (falla "dos clubes"; "se repite" dudosa: el 2-dic −0,05 ± 0,025, t ≈ −2,0, sin el estadístico exacto anotado).
+  - Defensa: la cantidad (entradas + intercepciones + recuperaciones/90) va con menos goles en contra (−0,074 ± 0,037, t −2,0), negativa en los dos clubes y en las cuatro mitades; la eficacia (% de entradas) no (t −0,5). El 2-dic no había señal: **pista** (falla "se repite"). Simulado volver a los pesos anteriores a la 0.68.0: en un club el 2.º y el 3.º se cruzan; ningún 1.º cambia.
+  - "Amarra y la pierde*" → goles en contra +0,149 ± 0,049 (t 3,0), positiva en los dos clubes y en las cuatro mitades: se mantiene el castigo.
+  - Ubicación* → puntos t 0,7: sin cambio. G+A no agrega nada una vez puestas la calificación y la conversión; bajarlo de 30 a 20 mueve ±0,3: sin cambio.
+  - Corrección por humanos propios: la fórmula corrige casi lo medido (≈0,5 frente a 0,6 por humano en un club; ≈0,2 frente a 0,2 en el otro).
+  - Fiabilidad: el orden de los primeros puestos cambia entre la mitad par y la impar en los dos clubes (empates técnicos).
+  - Rivales con menos de 30 partidos jugados: se sacan 0,5–0,7 puntos por partido más de lo esperado por su nivel (pista).
