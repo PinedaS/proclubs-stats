@@ -7472,7 +7472,7 @@ function inlineShareStyles(src, dst, images) {
   const closedDetail = src.parentElement?.matches('details:not([open])') && !src.matches('summary');
   if (hidden || closedDetail || src.matches(SHARE_SKIP)) {
     dst.remove();
-    return 0;
+    return;
   }
   let css = '';
   for (const prop of cs) {
@@ -7484,14 +7484,12 @@ function inlineShareStyles(src, dst, images) {
   if (src.matches('.card-head')) dst.style.gridTemplateRows = 'none';
 
   const overflow = src.scrollWidth - src.clientWidth;
-  let extraWidth = 0;
   if (overflow > 1 && /auto|scroll/.test(cs.overflowX)) {
     dst.style.width = `${src.scrollWidth + src.offsetWidth - src.clientWidth}px`;
     dst.style.maxWidth = 'none';
     dst.style.height = 'auto';
     dst.style.maxHeight = 'none';
     dst.style.overflow = 'visible';
-    extraWidth = overflow;
   }
 
   if (src instanceof HTMLSelectElement && dst instanceof HTMLSelectElement) {
@@ -7501,8 +7499,7 @@ function inlineShareStyles(src, dst, images) {
     images.push({ node: dst, url: src.currentSrc || src.src });
   }
   const children = [...dst.children];
-  for (const [i, child] of [...src.children].entries()) extraWidth = Math.max(extraWidth, inlineShareStyles(child, children[i], images));
-  return extraWidth;
+  for (const [i, child] of [...src.children].entries()) inlineShareStyles(child, children[i], images);
 }
 
 async function shareImageData(url) {
@@ -7532,12 +7529,38 @@ async function shareImageData(url) {
   }
 }
 
+function shareCardWidth(card) {
+  let extra = 0;
+  for (const part of card.querySelectorAll('*')) {
+    const overflow = part.scrollWidth - part.clientWidth;
+    if (overflow <= extra || overflow <= 1 || part.closest(`details:not([open]), ${SHARE_SKIP}`) || !part.getClientRects().length) continue;
+    if (/auto|scroll/.test(getComputedStyle(part).overflowX)) extra = overflow;
+  }
+  return Math.ceil(card.getBoundingClientRect().width + extra);
+}
+
 async function cardToPng(card, clubName) {
-  const clone = card.cloneNode(true);
+  const width = shareCardWidth(card);
   const images = [];
-  const extraWidth = inlineShareStyles(card, clone, images);
-  const width = Math.ceil(card.getBoundingClientRect().width + extraWidth);
-  Object.assign(clone.style, { width: `${width}px`, maxWidth: 'none', margin: '0' });
+  let clone;
+  if (width > Math.ceil(card.getBoundingClientRect().width)) {
+    // Recalcular la distribución completa antes de fijar los estilos de una tabla más ancha.
+    const source = card.cloneNode(true);
+    Object.assign(source.style, { position: 'fixed', inset: '0 auto auto -100000px', width: `${width}px`, maxWidth: 'none' });
+    source.setAttribute('inert', '');
+    source.setAttribute('aria-hidden', 'true');
+    card.before(source);
+    try {
+      clone = source.cloneNode(true);
+      inlineShareStyles(source, clone, images);
+    } finally {
+      source.remove();
+    }
+  } else {
+    clone = card.cloneNode(true);
+    inlineShareStyles(card, clone, images);
+  }
+  Object.assign(clone.style, { position: 'static', inset: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' });
   const bodyCs = getComputedStyle(document.body);
   const wrap = el('div', { xmlns: 'http://www.w3.org/1999/xhtml' });
   Object.assign(wrap.style, {

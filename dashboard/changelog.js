@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.4',
+    date: '2026-12-07',
+    title: 'Imágenes sin franjas vacías',
+    changes: ['Al compartir una tarjeta con una tabla ancha abierta, el contenido usa todo el ancho de la imagen. Los desgloses cerrados no cambian su tamaño.'],
+  },
+  {
     version: '0.78.3',
     date: '2026-12-07',
     title: 'Compartir como imagen en el celular',
