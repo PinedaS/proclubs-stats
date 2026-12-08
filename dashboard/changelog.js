@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.15',
+    date: '2026-12-08',
+    title: 'Cuándo cambia la fórmula',
+    changes: ['Mejor jugador → Valores en evaluación: "¿Cómo se leen las mediciones?" aclara que una alerta pide revisar un tema, no cambiarlo, y qué hace falta para cambiar la fórmula.'],
+  },
+  {
     version: '0.78.14',
     date: '2026-12-08',
     title: 'Nombres y avisos más claros',

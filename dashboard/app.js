@@ -9087,6 +9087,13 @@ function renderBestEval() {
           {},
           `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta el nivel del rival y cuántos humanos jugaron. Una alerta pide una señal fuerte que se repita en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
         ),
+        // #153: la regla de evidencia (#149) se comprueba en la revisión periódica, no aquí. Sin
+        // nombrar otros clubes (regla del dueño): "todos los partidos que mira la revisión".
+        el(
+          'p',
+          {},
+          'Una alerta o una señal que se repite en ambos tramos pide revisar el tema, no cambiarlo. Para cambiar la fórmula, la señal además tiene que confirmarse en la revisión periódica: que se repita entre revisiones, que aparezca con todos los partidos que mira la revisión (no solo con los que se ven aquí), con un motivo de fútbol creíble y sin que el resultado la explique al revés.',
+        ),
       ),
     ),
     findFormula(),
