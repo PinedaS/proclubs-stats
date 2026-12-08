@@ -12,6 +12,72 @@ function mockFetch(t, handler) {
   return t.mock.method(globalThis, 'fetch', (url, init) => handler(new URL(url), init));
 }
 
+const divisionSnapshots = [
+  { snapshot_date: '2026-11-29', captured_at: '2026-11-29T12:00:00Z', current_division: 10, promotions: 2, relegations: 1, season_promotions: 2, season_relegations: 1 },
+  { snapshot_date: '2026-12-03', captured_at: '2026-12-03T06:54:00Z', current_division: 6, promotions: 4, relegations: 1, season_promotions: 4, season_relegations: 1 },
+  { snapshot_date: '2026-12-04', captured_at: '2026-12-04T12:00:00Z', current_division: 5, promotions: 5, relegations: 1, season_promotions: 1, season_relegations: 0 },
+  { snapshot_date: '2026-12-05', captured_at: '2026-12-05T12:00:00Z', current_division: 4, promotions: 5, relegations: 1, season_promotions: null, season_relegations: null },
+];
+const divisionMatches = [
+  { match_id: 't2-x2', played_at: '2026-11-29T11:00:00Z', club_division: 10 },
+  { match_id: 'antes', played_at: '2026-12-03T01:54:59-05:00', club_division: 6 },
+  { match_id: 'reinicio', played_at: '2026-12-03T01:55:00-05:00', club_division: 6 },
+  { match_id: 't3', played_at: '2026-12-04T11:00:00Z', club_division: 5 },
+  { match_id: 'sin-contadores', played_at: '2026-12-05T11:00:00Z', club_division: 4 },
+];
+
+function mockDivisions(t, missingCode) {
+  return mockFetch(t, (url) => {
+    if (url.pathname.endsWith('/club_snapshots')) {
+      const columns = url.searchParams.get('select').split(',');
+      if (missingCode && columns.includes('season_promotions')) return Response.json({ code: missingCode }, { status: 400 });
+      return Response.json(divisionSnapshots.map((row) => Object.fromEntries(columns.map((key) => [key, { club_id: filters.clubId, ...row }[key]]))));
+    }
+    if (url.pathname.endsWith('/v_player_match_stats')) return Response.json(divisionMatches);
+    return Response.json([]);
+  });
+}
+
+test('la cabecera y los partidos usan los ascensos y descensos de la temporada', async (t) => {
+  const fetch = mockDivisions(t);
+  await api.loadDivisionContext(filters.clubId);
+  const snapshots = await api.getClubSnapshots(filters.clubId);
+  assert.deepEqual(
+    snapshots.map((row) => row.current_division),
+    [5, 3, 5, 4],
+  );
+  assert.deepEqual(
+    snapshots.map((row) => row.current_division_ea),
+    [10, 6, 5, 4],
+  );
+  const flags = await api.getMatchFlags(filters);
+  assert.deepEqual(
+    [...flags.values()].map((row) => row.club_division),
+    [5, 3, 6, 5, 4],
+  );
+  assert.equal(flags.get('t3').club_division_ea, 5);
+  assert.equal(fetch.mock.callCount(), 4);
+});
+
+test('sin la migración 038, usa el acumulado antes del corte y la escala vieja desde el reinicio', async (t) => {
+  for (const code of ['PGRST204', '42703']) {
+    const fetch = mockDivisions(t, code);
+    await api.loadDivisionContext(filters.clubId);
+    const snapshots = await api.getClubSnapshots(filters.clubId);
+    assert.deepEqual(
+      snapshots.map((row) => row.current_division),
+      [5, 3, 5, 4],
+    );
+    const flags = await api.getMatchFlags(filters);
+    assert.deepEqual(
+      [...flags.values()].map((row) => row.club_division),
+      [5, 3, 6, 5, 4],
+    );
+    assert.equal(fetch.mock.callCount(), 6);
+    fetch.mock.restore();
+  }
+});
+
 test('las lecturas iguales comparten la petición y caducan cinco minutos después de recibirla', async (t) => {
   const { promise, resolve } = Promise.withResolvers();
   const fetch = mockFetch(t, () => promise);

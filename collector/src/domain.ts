@@ -93,6 +93,8 @@ export interface ClubSnapshotRow {
   season_losses: number | null;
   season_goals: number | null;
   season_goals_against: number | null;
+  season_promotions: number | null;
+  season_relegations: number | null;
   games_played: number | null;
   wins: number | null;
   draws: number | null;
