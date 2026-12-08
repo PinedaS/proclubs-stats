@@ -580,13 +580,13 @@ const FAILED_TACKLES = {
 };
 const LOST_PER_TOUCH = (w) => ({
   key: 'lost_touch',
-  label: 'Balones perdidos por toque*',
-  goodLabel: 'Pocas pérdidas de balón por toque*',
+  label: 'Pérdidas por oportunidad*',
+  goodLabel: 'Pocas pérdidas por oportunidad*',
   num: sumOf('possession_lost_exp'),
   // Usa las oportunidades de pase para que una menor precisión no eleve también esta tasa.
   den: sumOf('pass_attempts', 'carries_exp'),
   k: 100,
-  unit: 'toques aprox.',
+  unit: 'oportunidades',
   low: true,
   w,
 });

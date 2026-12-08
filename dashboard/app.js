@@ -2674,7 +2674,7 @@ function renderLineup(box) {
         corr.length
           ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
           : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
-        'El perfil combina acciones por 90 min, acierto y avisos de ubicación*. Las pérdidas por toque* se dividen por la suma de pases intentados y conducciones*. ',
+        'El perfil combina acciones por 90 min, acierto y avisos de ubicación*. Las pérdidas por oportunidad* se dividen por la suma de pases intentados y conducciones*. Las pérdidas por toque* de Mejor jugador y Con el balón usan los pases completados, así que el porcentaje puede variar. ',
         'Un dato puede cambiar de peso si hay suficientes partidos y su relación con el marcador mantiene el mismo sentido en las dos mitades del periodo. Los datos ligados directamente al marcador conservan su peso inicial. ',
         adjusted.length ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. ` : 'Con estos filtros se usan los pesos de partida. ',
         'EA no da formación, puesto exacto ni lado. * = experimental. Las asociaciones son observacionales.',
