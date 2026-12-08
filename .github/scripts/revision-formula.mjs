@@ -5,9 +5,7 @@
 // No publica nombres de jugadores: solo el nombre del club y el número de partidos.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { REVIEW_TOPICS } from '../../dashboard/review-topics.js';
-
-const EVERY = 15;
+import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from '../../dashboard/review-topics.js';
 const cfg = readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
 const URL_ = cfg.match(/SUPABASE_URL\s*=\s*['"]([^'"]+)/)[1];
 const KEY = cfg.match(/SUPABASE_PUBLISHABLE_KEY\s*=\s*['"]([^'"]+)/)[1];
@@ -29,8 +27,8 @@ for (const c of clubs) {
   const prefix = `Revisión de la fórmula: ${c.name} llegó a `;
   const last = Math.max(0, ...titles.filter((t) => t.startsWith(prefix)).map((t) => Number(t.slice(prefix.length).match(/^\d+/)?.[0] ?? 0)));
   console.log(`${c.name}: ${n} partidos; última revisión con ${last || 'ninguna'}`);
-  if (!last || n - last < EVERY) continue; // sin revisión previa registrada: no se abre nada (la primera se registra a mano)
-  const body = `Este club sumó ${n - last} partidos desde la última revisión (${last} → ${n}). Regla del dueño: todo el algoritmo del mejor jugador se evalúa cada ${EVERY} partidos nuevos de un club.
+  if (!last || n - last < REVIEW_EVERY_MATCHES) continue; // sin revisión previa registrada: no se abre nada (la primera se registra a mano)
+  const body = `Este club sumó ${n - last} partidos desde la última revisión (${last} → ${n}). Regla del dueño: todo el algoritmo del mejor jugador se evalúa cada ${REVIEW_EVERY_MATCHES} partidos nuevos de un club.
 
 ## Qué hacer
 

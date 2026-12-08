@@ -1933,6 +1933,19 @@ export function compareBestScales(matches) {
   return { scale5: measure(BEST_REFERENCE_SPREAD), scaleA: measure(BEST_SCALE_A_SPREAD) };
 }
 
+export const SCALE_MIN_HALF_MATCHES = 10;
+export const SCALE_MIN_SHARED_PLAYERS = 4;
+export const SCALE_MIN_DAYS = 3;
+
+/** Decide qué indicadores en vivo tienen datos suficientes para mostrarse. */
+export function scaleEvidence({ reliability, stability }) {
+  return {
+    halves: Math.min(reliability.oddMatches, reliability.evenMatches) >= SCALE_MIN_HALF_MATCHES && reliability.correlation.n >= SCALE_MIN_SHARED_PLAYERS,
+    movement: stability.days.length >= SCALE_MIN_DAYS && stability.movement.n >= SCALE_MIN_DAYS - 1,
+    changes: stability.compared >= SCALE_MIN_DAYS - 1,
+  };
+}
+
 /** Agrupa las actuaciones filtradas por partido antes de simular ambas escalas. */
 export function scaleReviewMatches(timeline) {
   const matches = new Map();

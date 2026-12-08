@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareBestScales, computeBest, scaleReviewMatches } from '../calc.js';
+import { compareBestScales, computeBest, scaleEvidence, scaleReviewMatches } from '../calc.js';
 import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -49,6 +49,16 @@ test('con dispersión baja, un mínimo de 10 reduce a la mitad la distancia de l
   assert.equal(rating(actual).idx, rating(reference).idx);
   assert.equal(rating(actual).score, 50 + (rating(reference).score - 50) / 2);
   assert.ok(actual.rows[0].total < reference.rows[0].total);
+});
+
+test('la sección en vivo exige muestras suficientes para comparar mitades, movimiento y líderes', () => {
+  const report = (oddMatches, evenMatches, players, days, observations, comparableLeaders) => ({
+    reliability: { oddMatches, evenMatches, correlation: { n: players } },
+    stability: { days: Array(days).fill({}), movement: { n: observations }, compared: comparableLeaders },
+  });
+  assert.deepEqual(scaleEvidence(report(10, 9, 4, 2, 3, 1)), { halves: false, movement: false, changes: false });
+  assert.deepEqual(scaleEvidence(report(10, 10, 3, 3, 1, 2)), { halves: false, movement: false, changes: true });
+  assert.deepEqual(scaleEvidence(report(10, 10, 4, 3, 2, 2)), { halves: true, movement: true, changes: true });
 });
 
 test('la comparación del panel usa solo los partidos filtrados y los ordena una vez', () => {
