@@ -149,6 +149,7 @@ h1 { margin: 2px 0 0; font-size: clamp(1.6rem, 3.4vw, 2.4rem); font-weight: 800;
 #open-guide { grid-area: guide; justify-content: center; }
 #open-changelog { grid-area: version; justify-content: center; }
 #collector-status { grid-area: status; }
+.hero-side:has(> .club-select[hidden]) #collector-status { grid-column: 1 / -1; }
 #recon-alert, #dispatch-alert { grid-column: 1 / -1; margin-inline-start: auto; }
 a.status { text-decoration: none; }
 a.status:hover { border-color: var(--warning); }
@@ -711,7 +712,7 @@ dialog.guide::backdrop { background: rgb(0 0 0 / .55); }
 .release-title { font-weight: 700; }
 .release ul { margin: 0; padding: 0 16px 12px 30px; }
 .release li { margin: 3px 0; }
-@media (max-width: 700px) { .version-btn .muted { display: none; } }
+@media (max-width: 900px) { .version-btn .muted { display: none; } }
 
 /* Fotos de los jugadores */
 .avatar.has-photo { background: var(--surface-3); overflow: hidden; }
