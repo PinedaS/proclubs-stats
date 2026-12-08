@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.19',
+    date: '2026-12-08',
+    title: 'Textos más claros en todas las pestañas',
+    changes: [
+      'Comparar, Cara a cara, Compañeros, Partidos, Club, Hallazgos y el detalle de cada jugador usan textos más cortos y claros.',
+      'Hallazgos aclara que muestra relaciones con los filtros elegidos, no causas.',
+    ],
+  },
+  {
     version: '0.78.18',
     date: '2026-12-08',
     title: 'Ranking y Por posición más claros',
