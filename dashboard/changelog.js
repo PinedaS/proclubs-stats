@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.7',
+    date: '2026-12-08',
+    title: 'Tablas completas al compartir Duplas',
+    changes: ['La imagen de Duplas incluye las dos tablas completas cuando aparecen una al lado de la otra.'],
+  },
+  {
     version: '0.78.6',
     date: '2026-12-08',
     title: 'Etiquetas más legibles y controles más fáciles de tocar',

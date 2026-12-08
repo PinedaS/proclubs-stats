@@ -7565,21 +7565,23 @@ async function shareImageData(url) {
   }
 }
 
-function shareCardWidth(card) {
-  let extra = 0;
-  for (const part of card.querySelectorAll('*')) {
-    const overflow = part.scrollWidth - part.clientWidth;
-    if (overflow <= extra || overflow <= 1 || part.closest(`details:not([open]), ${SHARE_SKIP}`) || !part.getClientRects().length) continue;
-    if (/auto|scroll/.test(getComputedStyle(part).overflowX)) extra = overflow;
-  }
-  return Math.ceil(card.getBoundingClientRect().width + extra);
+function shareScrollAreas(card) {
+  return [...card.querySelectorAll('*')].flatMap((part, index) => {
+    const width = part.clientWidth;
+    const overflow = part.scrollWidth - width;
+    if (width === 0 || overflow <= 1 || part.closest(`details:not([open]), ${SHARE_SKIP}`) || !part.getClientRects().length) return [];
+    return /auto|scroll/.test(getComputedStyle(part).overflowX) ? [{ index, width, overflow }] : [];
+  });
 }
 
 async function cardToPng(card, clubName) {
-  const width = shareCardWidth(card);
+  const baseWidth = Math.ceil(card.getBoundingClientRect().width);
+  const areas = shareScrollAreas(card);
+  const extra = Math.max(0, ...areas.map((area) => area.overflow));
+  let width = baseWidth + extra;
   const images = [];
   let clone;
-  if (width > Math.ceil(card.getBoundingClientRect().width)) {
+  if (extra > 0) {
     // Recalcular la distribución completa antes de fijar los estilos de una tabla más ancha.
     const source = card.cloneNode(true);
     const selects = source.querySelectorAll('select');
@@ -7589,6 +7591,19 @@ async function cardToPng(card, clubName) {
     source.setAttribute('aria-hidden', 'true');
     card.before(source);
     try {
+      // Al compartir dos tablas lado a lado, cada una recibe solo parte del ancho adicional.
+      // Medir cuánto ganó cada una permite calcular el ancho que todavía necesita.
+      const parts = source.querySelectorAll('*');
+      const remaining = areas.map((area) => {
+        const part = parts[area.index];
+        const overflow = part.scrollWidth - part.clientWidth;
+        const gained = part.clientWidth - area.width;
+        if (overflow <= 1 || gained <= 1) return 0;
+        const share = Math.max(gained / extra, area.width / baseWidth);
+        return Math.ceil(overflow / share);
+      });
+      width += Math.max(0, ...remaining);
+      source.style.width = `${width}px`;
       clone = source.cloneNode(true);
       inlineShareStyles(source, clone, images);
     } finally {
