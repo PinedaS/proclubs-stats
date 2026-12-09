@@ -77,7 +77,8 @@ Estás ejecutando código del repo en tu PC. Si quieres estar seguro de qué hac
 
 Todo el proyecto es público: https://github.com/PinedaS/proclubs-stats
 
-- **Cómo se calcula el mejor jugador:** `computeBest` y `bestIndices` en [`dashboard/app.js`](../dashboard/app.js). La pestaña "Mejor jugador" muestra además el desglose de cada criterio.
+- **Métricas del dashboard.** Los nombres visibles, orígenes, fórmulas y contrastes se reúnen en el [catálogo de métricas](metricas.md).
+- **Cómo se calcula el mejor jugador:** `computeBest` y `bestIndices` en [`dashboard/calc.js`](../dashboard/calc.js). La pestaña "Mejor jugador" muestra además el desglose de cada criterio.
 - **Qué se guarda de cada partido:** [`collector/src/transform.ts`](../collector/src/transform.ts).
 - **El chequeo contra el JSON de EA:** [`supabase/migrations/20261201000030_integrity_check.sql`](../supabase/migrations/20261201000030_integrity_check.sql).
 - **Historial:** cada cambio queda en git con su autor y fecha, y cada versión tiene su [Release](https://github.com/PinedaS/proclubs-stats/releases) con sus notas.

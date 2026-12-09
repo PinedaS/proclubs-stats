@@ -2,6 +2,8 @@
 
 Investigado el 2026-11-11 con `proclubs-sdk` 0.3.4 contra el club de prueba (`common-gen5`).
 
+Para consultar los nombres, cálculos y usos de estas métricas en el dashboard, abre el [catálogo de métricas](metricas.md).
+
 **Leyenda:**
 - ✅ = verificado con datos reales.
 - 🧪 = experimental: interpretación de la comunidad, contrastada con nuestros datos.
