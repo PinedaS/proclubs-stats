@@ -345,18 +345,28 @@ test('evaluación de la fórmula recupera el efecto por humano sembrado en los d
   }
 });
 
-test('la evaluación conserva la evidencia defensiva sin tiros rivales emparejados', () => {
-  const games = new Map(fixture.timeline.map((row) => [row.match_id, row]));
-  const oppPlayers = [...games.values()].flatMap((row) => [
-    { ...row, box_shots_on_exp: 400, box_shots_off_exp: null },
-    { ...row, box_shots_on_exp: row.goals_against, box_shots_off_exp: 0 },
-    { ...row, box_shots_on_exp: 0, box_shots_off_exp: row.goals_for },
+test('la evaluación cruza los tiros rivales desde el área con cada partido (#171)', () => {
+  const games = [...new Map(fixture.timeline.map((row) => [row.match_id, row])).values()];
+  const [partialGame, ...complete] = games;
+  // Dos humanos rivales por partido con desglose: 2 + 1 y 3 + 0 → 6 tiros desde el área.
+  const oppPlayers = complete.flatMap((row) => [
+    { played_at: row.played_at, match_type: row.match_type, box_shots_on_exp: 2, box_shots_off_exp: 1 },
+    { played_at: row.played_at, match_type: row.match_type, box_shots_on_exp: 3, box_shots_off_exp: 0 },
   ]);
+  // En un partido a un rival le falta el desglose: el total no se conoce.
+  oppPlayers.push(
+    { played_at: partialGame.played_at, match_type: partialGame.match_type, box_shots_on_exp: 3, box_shots_off_exp: 0 },
+    { played_at: partialGame.played_at, match_type: partialGame.match_type, box_shots_on_exp: null, box_shots_off_exp: null },
+  );
   C.setState({ ...fixture, oppPlayers });
-  const [points, rivalShots] = C.evalItems().find(({ id }) => id === 'defense').evidence;
-  assert.equal(points.fit.matches, games.size - 1);
-  // El cálculo original pide played_at para la unión, aunque sus partidos agrupados guardan at.
-  assert.deepEqual(rivalShots.fit, { matches: 0, players: 0, status: 'insufficient' });
+  const byId = new Map(C.evalMatches().map((g) => [g.id, g]));
+  // #171: antes la unión buscaba played_at en partidos que solo guardaban at y nunca encontraba nada.
+  assert.equal(byId.get(partialGame.match_id)?.box ?? null, null);
+  const withBox = [...byId.values()].filter((g) => g.box != null);
+  assert.ok(withBox.length > 0);
+  assert.ok(withBox.every((g) => g.box === 6));
+  const [, rivalShots] = C.evalItems().find(({ id }) => id === 'defense').evidence;
+  assert.ok(rivalShots.fit.matches > 0);
 });
 
 test('la evaluación alerta cuando las relaciones sembradas se repiten en las dos mitades', () => {
