@@ -7178,12 +7178,93 @@ function showNewMatches(kind) {
 }
 showNewMatches.timer = 0;
 
+/** @type {Map<number, { season: number, playoffSeason: number | null }>} */
+const seenClubNotices = new Map();
+/** @type {{ clubId: number, season: number, newSeason: boolean, playoff: boolean } | null} */
+let pendingClubNotice = null;
+/** @type {{ clubId: number } | null} */
+let clubNoticeRequest = null;
+
+function renderClubNotice(notice) {
+  pendingClubNotice = notice;
+  const box = $('#club-notice');
+  const message = $('#club-notice-text');
+  box.hidden = !notice;
+  const parts = [];
+  if (notice?.newSeason) parts.push(`Comenzó la temporada ${notice.season}.`);
+  if (notice?.playoff) parts.push(`Ya se registró el primer partido de play-off de ${notice.newSeason ? 'esta temporada' : `la temporada ${notice.season}`}.`);
+  const text = parts.join(' ');
+  if (message.textContent !== text) {
+    message.textContent = text;
+    $('#club-notice-announcement').textContent = text;
+  }
+}
+
+function rememberClubNotice(clubId, seen) {
+  seenClubNotices.set(clubId, seen);
+  prefs.save({ clubNotices: { ...prefs.load().clubNotices, [clubId]: seen } });
+}
+
+function rememberedClubNotice(clubId) {
+  return prefs.load().clubNotices?.[clubId] ?? seenClubNotices.get(clubId);
+}
+
+async function checkClubNotices() {
+  const clubId = state.clubId;
+  if (!clubId || document.hidden || clubNoticeRequest?.clubId === clubId) return;
+  const request = { clubId };
+  clubNoticeRequest = request;
+  const isCurrent = () => clubNoticeRequest === request && state.clubId === clubId && !document.hidden;
+  try {
+    const seasons = await api.getSeasons(clubId);
+    const current = seasons.find((season) => !season.ended_at);
+    if (!isCurrent() || !current) return;
+    const { season_no: season, started_at: startedAt } = current;
+    const hasPlayoff = await api.hasSeasonPlayoffMatch(clubId, startedAt).catch(() => null);
+    if (!isCurrent()) return;
+
+    // La primera visita toma como referencia lo ya registrado para este club.
+    const saved = rememberedClubNotice(clubId);
+    const baselinePlayoff = hasPlayoff == null ? null : hasPlayoff ? season : 0;
+    const seen = {
+      season: saved?.season ?? season,
+      playoffSeason: saved?.playoffSeason ?? baselinePlayoff,
+    };
+    if (!saved || seen.playoffSeason !== saved.playoffSeason) rememberClubNotice(clubId, seen);
+
+    const newSeason = season > seen.season;
+    const knownPlayoff = pendingClubNotice?.clubId === clubId && pendingClubNotice.season === season && pendingClubNotice.playoff;
+    const playoff = (hasPlayoff ?? knownPlayoff) && seen.playoffSeason != null && seen.playoffSeason < season;
+    renderClubNotice(newSeason || playoff ? { clubId, season, newSeason, playoff } : null);
+    if (newSeason && !state.seasons.some((item) => item.season_no === season)) loadSeasons();
+  } catch {
+    // Un error de lectura conserva el aviso y la referencia previos.
+  } finally {
+    if (clubNoticeRequest === request) clubNoticeRequest = null;
+  }
+}
+
 function startNewMatchesWatch() {
   $('#new-matches').addEventListener('click', autoRefresh);
-  setInterval(checkNewMatches, SIMULATE_NEW_MATCH ? 10_000 : NEW_MATCHES_CHECK_MS);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkNewMatches();
+  $('#dismiss-club-notice').addEventListener('click', () => {
+    const notice = pendingClubNotice;
+    if (!notice) return;
+    const seen = rememberedClubNotice(notice.clubId);
+    rememberClubNotice(notice.clubId, {
+      season: notice.newSeason ? notice.season : seen.season,
+      playoffSeason: notice.playoff ? notice.season : seen.playoffSeason,
+    });
+    renderClubNotice(null);
   });
+  const check = () => {
+    checkNewMatches();
+    checkClubNotices();
+  };
+  setInterval(check, SIMULATE_NEW_MATCH ? 10_000 : NEW_MATCHES_CHECK_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check();
+  });
+  checkClubNotices();
 }
 
 function setView(view) {
@@ -7548,6 +7629,8 @@ async function initClubs() {
     ++state.requestId;
     api.invalidateReadCache();
     state.clubId = Number(select.value);
+    renderClubNotice(null);
+    checkClubNotices();
     // Lo que depende del club se vuelve a pedir.
     state.members = null;
     state.personId = null;

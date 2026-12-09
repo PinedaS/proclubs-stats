@@ -721,3 +721,5 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
 - **2026-12-09 (0.85.0).** Un delantero que todavía queda fuera puede tomar el puesto de un compañero con encaje parecido en otra plaza libre del mediocampo. Así se pueden aprovechar las bandas sin enviar ahí al delantero cuando su historial de centros y desborde indica poco encaje. Se conservan las reservas manuales y los cupos.
 
 - **2026-12-09 (tarea #198).** Novedades recuerda la última versión visible consultada en cada navegador. El despliegue publica un JSON de la última versión con notas para el equipo, a partir del mismo historial. La pestaña visible lo consulta al abrirse, cada cinco minutos y al volver al primer plano. La tarjeta aparece en la esquina inferior con acceso a los cambios y a la recarga. Se puede cerrar por versión durante la visita y recuperar desde Novedades.
+
+- **2026-12-09 (tarea #201).** Los avisos del club usan la temporada abierta confirmada y el primer partido de play-off de esa temporada con estadísticas de jugadores guardadas. La primera visita toma los datos existentes como referencia. El navegador conserva por club los avisos cerrados.
