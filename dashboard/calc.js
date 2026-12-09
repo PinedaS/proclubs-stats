@@ -1177,7 +1177,34 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
       return false;
     });
     const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
-    picks.unshift(...assignLineup(automatic, available, fitOf));
+    const assignments = assignLineup(automatic, available, fitOf);
+    const free = new Map(available.map(({ id, cap }) => [id, cap]));
+    for (const { slot } of assignments) {
+      if (slot) free.set(slot.id, free.get(slot.id) - 1);
+    }
+
+    // Recupera el encaje inicial solo si todos los que prefieren ese puesto caben
+    // en lugares ya libres. Si hay competencia, prevalece el reparto de equipo.
+    const moves = new Map();
+    for (const pick of assignments) {
+      if (!pick.slot) continue;
+      const acc = per.get(pick.id).lines.get(line.id);
+      const other = lineupSlotAlternative(acc, pick.slot, profiles);
+      if (!other || !free.get(other.id)) continue;
+      const gap = (acc.fit?.[other.id] ?? 0) - (acc.fit?.[pick.slot.id] ?? 0);
+      if (gap <= 0 || gap >= LINEUP_SLOT_MARGIN) continue;
+      const requests = moves.get(other) ?? [];
+      requests.push(pick);
+      moves.set(other, requests);
+    }
+    for (const [slot, requests] of moves) {
+      if (requests.length > free.get(slot.id)) continue;
+      for (const pick of requests) {
+        pick.slot = slot;
+        pick.score = fitOf(pick.id, slot);
+      }
+    }
+    picks.unshift(...assignments);
   }
   return picks;
 }
