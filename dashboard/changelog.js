@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.83.2',
+    date: '2026-12-09',
+    title: 'Gráficas más claras en el celular',
+    changes: [
+      'En «Con el balón», los nombres se acomodan alrededor de los puntos para evitar cruces con otros nombres y textos.',
+      'En «Rivales repetidos», la tabla de cada rival se desplaza dentro de su tarjeta y la página ya no se mueve hacia los lados.',
+      'En «Rendimiento por posición», las etiquetas largas de cada fila ya no tocan el borde.',
+    ],
+  },
+  {
     version: '0.83.1',
     date: '2026-12-09',
     title: 'Filtros en las imágenes de Compartir',
