@@ -15,6 +15,21 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.85.0',
+    date: '2026-12-09',
+    title: 'Arquetipos y carrileros en la alineación sugerida',
+    changes: [
+      'Puedes elegir el arquetipo que llevará cada jugador. Se propone el más usado en los partidos del filtro. Sus posiciones sugeridas ayudan a desempatar puestos de encaje parecido.',
+      'La alineación sugerida distingue al carrilero del volante de banda. En las formaciones de tres centrales, para el carrilero cuentan la cobertura defensiva, los centros y el desborde.',
+      'Los volantes de banda se distinguen por centros y desborde. Si un jugador queda claramente por debajo de la referencia en ambos, el reparto busca un puesto por dentro.',
+      'Si se llena el ataque, un delantero seleccionado puede ocupar un puesto del mediocampo con confianza baja. Si la plaza libre encaja mejor con un compañero, el reparto puede moverlo y darle al delantero su puesto.',
+      'Un jugador que lleve Mago puede pasar de pivote a un puesto libre de creación si el encaje es parecido.',
+      'Los menús marcan el historial con símbolos en color. Los arquetipos de portería solo se ofrecen en la ficha del arquero.',
+      'La ayuda de la alineación resume lo esencial y permite abrir el detalle técnico.',
+      'La explicación de encajes parecidos muestra el nombre del otro puesto.',
+    ],
+  },
+  {
     version: '0.84.0',
     date: '2026-12-09',
     title: 'Creación por toque y Defensa sin balón',

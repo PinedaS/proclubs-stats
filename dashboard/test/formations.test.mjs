@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_FORMATION, FORMATIONS, LINEUP_SLOTS, lineupSlotAlternative, lineupSlotFit, suggestLineup } from '../calc.js';
+import { DEFAULT_FORMATION, FORMATIONS, LINEUP_SLOTS, lineupData, lineupSlotAlternative, lineupSlotFit, suggestLineup } from '../calc.js';
 
 test('el catálogo tiene 29 formaciones válidas con 11 lugares y cupos derivados', () => {
   assert.equal(FORMATIONS.length, 29);
@@ -24,7 +24,21 @@ test('el catálogo tiene 29 formaciones válidas con 11 lugares y cupos derivado
       slots.every(({ profile }) => LINEUP_SLOTS.some((slot) => slot.id === profile)),
       id,
     );
-    assert.equal(lines.find((line) => line.id === 'defender').cap, defenders, id);
+    const wingbacks = slots.filter((slot) => slot.profile === 'wb');
+    assert.equal(wingbacks.length, defenders === 3 ? 2 : 0, id);
+    assert.equal(lines.find((line) => line.id === 'defender').cap, defenders + wingbacks.length, id);
+    if (wingbacks.length) {
+      assert.ok(wingbacks[0].x < 20 && wingbacks[1].x > 80, id);
+      assert.ok(
+        wingbacks.every((slot) => slot.y < slots.find((spot) => spot.profile === 'cb').y),
+        id,
+      );
+      assert.equal(
+        profiles.some(({ id }) => id === 'wm'),
+        false,
+        id,
+      );
+    }
     assert.ok([3, 4, 5].includes(defenders), id);
     assert.equal(
       lines.reduce((sum, line) => sum + line.cap, 0),
@@ -53,6 +67,22 @@ function assignMids(formationId, fits) {
   const per = new Map(fits.map((fit, id) => [id, { lines: new Map([['midfielder', { fit, n: 10, lineScore: 100, peersTrust: 1 }]]) }]));
   return suggestLineup([...per.keys()], per, formation).map((pick) => pick.slot?.id);
 }
+
+test('3-1-4-2 distingue al pivote, al central y al carrilero por sus actuaciones', () => {
+  const formation = FORMATIONS.find((item) => item.id === '3-1-4-2');
+  const rows = [
+    { person_id: 0, position: 'midfielder', tackles_made: 5, tackle_attempts: 6, interceptions_exp: 6, passes_made: 15, pass_attempts: 20, forward_passes_ok_exp: 3, forward_passes_failed_exp: 4 },
+    { person_id: 1, position: 'midfielder', tackles_made: 1, tackle_attempts: 4, interceptions_exp: 0, passes_made: 35, pass_attempts: 40, forward_passes_ok_exp: 18, forward_passes_failed_exp: 3 },
+    { person_id: 2, position: 'defender', tackles_made: 5, tackle_attempts: 6, aerial_won_def_exp: 5, interceptions_exp: 6, crosses_ok_exp: 0, crosses_failed_exp: 0 },
+    { person_id: 3, position: 'defender', tackles_made: 3, tackle_attempts: 5, aerial_won_def_exp: 0, interceptions_exp: 2, crosses_ok_exp: 4, crosses_failed_exp: 2, beats_exp: 3 },
+  ];
+  const timeline = Array.from({ length: 10 }, (_, match_id) =>
+    rows.map((row) => ({ match_id, seconds_played: 5400, rating: 8, crosses_ok_exp: 0, crosses_failed_exp: 0, beats_exp: 0, ...row })),
+  ).flat();
+  const { per } = lineupData(timeline);
+  const picks = suggestLineup([...per.keys()], per, formation);
+  assert.deepEqual(Object.fromEntries(picks.map(({ id, slot }) => [id, slot?.id])), { 0: 'cdm', 1: 'cm', 2: 'cb', 3: 'wb' });
+});
 
 test('4-2-3-1 Narrow admite tres mediapuntas y dos pivotes', () => {
   const narrow = '4-2-3-1-narrow';
@@ -160,4 +190,128 @@ test('Automático conserva el mejor encaje parecido si el puesto está libre', (
     { 0: 'cdm', 1: 'cm', 2: 'cm' },
   );
   assert.deepEqual(slots([0, 1], defend), { 0: 'cdm', 1: 'cdm' });
+});
+
+test('el arquetipo desempata puestos cercanos y cede ante una elección explícita o un encaje claro', () => {
+  const formation = FORMATIONS.find((item) => item.id === '4-3-3-holding');
+  const acc = { n: 5, lineScore: 100, peersTrust: 1, fit: { cm: 0.5, cdm: 0.495 } };
+  const per = new Map([[1, { lines: new Map([['midfielder', acc]]) }]]);
+  const planned = new Map([[1, '4']]);
+  const slotFor = (choices, archetypes) => suggestLineup([1], per, formation, choices, archetypes)[0].slot.id;
+
+  assert.equal(slotFor(), 'cm');
+  assert.equal(slotFor(undefined, planned), 'cdm');
+  assert.equal(slotFor(undefined, new Map([[1, '5']])), 'cm');
+  assert.equal(slotFor(new Map([[1, 'cm']]), planned), 'cm');
+  acc.fit.cdm = 0.1;
+  assert.equal(slotFor(undefined, planned), 'cm');
+});
+
+test('el volante de banda requiere un encaje por fuera cuando hay datos de centros y desborde', () => {
+  const formation = FORMATIONS.find((item) => item.id === '4-1-3-2');
+  const midfielder = (fit, detail = {}) => ({ n: 10, lineScore: 100, peersTrust: 1, fit, detail });
+  const defensive = midfielder(
+    { cm: 0.2, cdm: 0.4, wm: 0.6 },
+    {
+      wm: [
+        { mt: { key: 'cross_ok90' }, v: 0, z: -1 },
+        { mt: { key: 'beats90' }, v: 1, z: -0.5 },
+        { mt: { key: 'int90' }, v: 4, z: 2 },
+      ],
+    },
+  );
+  const per = new Map([
+    [1, { lines: new Map([['midfielder', defensive]]) }],
+    [2, { lines: new Map([['midfielder', { ...defensive, fit: { cm: 0.8, cdm: 0.1, wm: 0.4 } }]]) }],
+    [3, { lines: new Map([['midfielder', midfielder({ cm: 0.8, cdm: 0.5, wm: 0.2 })]]) }],
+  ]);
+  const assignments = (choices) => Object.fromEntries(suggestLineup([...per.keys()], per, formation, choices).map(({ id, slot }) => [id, slot?.id]));
+  assert.deepEqual(assignments(), { 1: 'cdm', 2: 'cm', 3: 'wm' });
+  assert.deepEqual(assignments(new Map([[3, 'cm']])), { 1: 'cdm', 2: 'cm', 3: 'wm' });
+
+  // Si se llenan los puestos interiores y tiene historial arriba, todavía puede entrar como delantero.
+  per.get(1).lines.set('forward', { n: 10, lineScore: 95, peersTrust: 1, fit: { st: 0.5 } });
+  per.set(4, { lines: new Map([['midfielder', { ...defensive, lineScore: 110 }]]) });
+  assert.deepEqual(assignments(), { 1: 'st', 2: 'cm', 3: 'wm', 4: 'cdm' });
+});
+
+test('un delantero sin cupo ocupa un puesto ofensivo libre y conserva la asignación respaldada', () => {
+  const forward = (lineScore) => ({ n: 10, lineScore, peersTrust: 1, fit: { st: 0.2 } });
+  const per = new Map([
+    [1, { lines: new Map([['forward', forward(105)]]) }],
+    [2, { lines: new Map([['forward', forward(95)]]) }],
+  ]);
+  const result = (formationId) =>
+    suggestLineup(
+      [1, 2],
+      per,
+      FORMATIONS.find(({ id }) => id === formationId),
+    );
+  for (const [formationId, role] of [
+    ['4-1-4-1', 'wm'],
+    ['4-2-3-1-narrow', 'cam'],
+  ]) {
+    const picks = result(formationId);
+    assert.equal(picks.find(({ id }) => id === 1).slot.id, 'st');
+    const alternative = picks.find(({ id }) => id === 2);
+    assert.equal(alternative.slot.id, role);
+    assert.equal(alternative.fromAttack, true);
+  }
+  const attackers = result('4-1-3-2');
+  assert.ok(attackers.every(({ slot, fromAttack }) => slot.id === 'st' && !fromAttack));
+});
+
+test('un Mago pasa a un puesto de creación libre si el encaje es parecido', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '4-1-3-2');
+  const acc = { n: 38, lineScore: 100, peersTrust: 1, fit: { cm: 0.025, cdm: 0.108, wm: -0.03 } };
+  const per = new Map([[1, { lines: new Map([['midfielder', acc]]) }]]);
+  const slotFor = (archetypes, choices) => suggestLineup([1], per, formation, choices, archetypes)[0].slot.id;
+  const mago = new Map([[1, '11']]);
+  assert.equal(slotFor(), 'cdm');
+  assert.equal(slotFor(mago), 'cm');
+  assert.equal(slotFor(mago, new Map([[1, 'cdm']])), 'cdm');
+  acc.fit.cdm = 0.4;
+  assert.equal(slotFor(mago), 'cdm');
+});
+
+test('un delantero reubicado toma la mediapunta si un compañero puede bajar con encaje parecido', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '3-4-2-1');
+  const player = (line, lineScore, fit) => ({ lines: new Map([[line, { n: 10, lineScore, peersTrust: 1, fit }]]) });
+  const per = new Map([
+    [1, player('forward', 110, { st: 0.3 })],
+    [2, player('forward', 90, { st: 0.1 })],
+    [3, player('midfielder', 100, { cam: 0.5, cm: 0.1 })],
+    [4, player('midfielder', 100, { cam: 0.4, cm: 0.38 })],
+    [5, player('midfielder', 100, { cam: 0.1, cm: 0.5 })],
+  ]);
+  const pick = (choices) => suggestLineup([1, 2, 3, 4, 5], per, formation, choices);
+  assert.deepEqual(Object.fromEntries(pick().map(({ id, slot }) => [id, slot.id])), { 1: 'st', 2: 'cam', 3: 'cam', 4: 'cm', 5: 'cm' });
+  assert.equal(pick().find(({ id }) => id === 2).swappedWith, 4);
+  const reserved = pick(new Map([[4, 'cam']]));
+  assert.equal(reserved.find(({ id }) => id === 2).slot.id, 'cm');
+  assert.equal(reserved.find(({ id }) => id === 4).slot.id, 'cam');
+});
+
+test('un delantero sin banda compatible entra por dentro si un compañero puede ocupar la banda libre', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '4-4-1-1-midfield');
+  const player = (line, lineScore, fit, detail = {}) => ({ lines: new Map([[line, { n: 10, lineScore, peersTrust: 1, fit, detail }]]) });
+  const poorWidth = [
+    { mt: { key: 'cross_ok90' }, v: 0, z: -1 },
+    { mt: { key: 'beats90' }, v: 1, z: -0.5 },
+  ];
+  const per = new Map([
+    [1, player('forward', 110, { st: 0.3 })],
+    [2, player('forward', 90, { st: 0.1 }, { wing: poorWidth })],
+    [3, player('midfielder', 100, { cam: 0.5, cm: 0.1, wm: 0.35 })],
+    [4, player('midfielder', 100, { cam: 0.1, cm: 0.45, wm: 0.3 }, { wm: poorWidth })],
+    [5, player('midfielder', 100, { cam: 0.1, cm: 0.5, wm: 0.05 })],
+  ]);
+  const pick = (choices) => suggestLineup([1, 2, 3, 4, 5], per, formation, choices);
+  assert.deepEqual(Object.fromEntries(pick().map(({ id, slot }) => [id, slot.id])), { 1: 'st', 2: 'cam', 3: 'wm', 4: 'cm', 5: 'cm' });
+  const alternative = pick().find(({ id }) => id === 2);
+  assert.equal(alternative.fromAttack, true);
+  assert.equal(alternative.swappedWith, 3);
+  const reserved = pick(new Map([[3, 'cam']]));
+  assert.equal(reserved.find(({ id }) => id === 2).slot, null);
+  assert.equal(reserved.find(({ id }) => id === 3).slot.id, 'cam');
 });

@@ -201,9 +201,17 @@
           <p class="muted small">Ustedes eligen la formación y quién juega. Los datos ayudan a ubicar a los humanos y la IA cubre los puestos libres.</p>
           <details class="small muted fold">
             <summary>¿Cómo se calcula?</summary>
-            <p>EA no da la formación usada. El catálogo viene de la guía de Clubes de Pro Clubs HQ y está pendiente de confirmar con el juego. La línea viene de EA y el puesto se infiere por perfil, con el lado indistinto. Los perfiles con * son experimentales.</p>
-            <p>Dentro de cada línea, el puesto lo decide solo el encaje de cada uno. Los puestos que nadie ocupa los cubre la IA.</p>
-            <div id="lineup-method"></div>
+            <ul>
+              <li>Los partidos del filtro orientan el puesto de cada jugador.</li>
+              <li>Las posiciones sugeridas del arquetipo ayudan a desempatar cuando las estadísticas dan un encaje parecido.</li>
+              <li>Si se llena el ataque, un delantero puede pasar al mediocampo con confianza baja.</li>
+            </ul>
+            <details class="fold">
+              <summary>Detalles técnicos</summary>
+              <p>EA registra la línea general. El dashboard infiere el puesto y dibuja los lados de forma indistinta. El catálogo de formaciones viene de Pro Clubs HQ y está pendiente de confirmar con el juego. El asterisco identifica perfiles experimentales.</p>
+              <p>Para volante cuentan los centros y el desborde. El carrilero se evalúa con partidos en defensa. Las pérdidas por oportunidad* usan pases intentados y conducciones* en el denominador.</p>
+              <div id="lineup-method"></div>
+            </details>
           </details>
         </div>
         <div id="lineup"></div>
