@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.78.21',
+    date: '2026-12-08',
+    internal: true,
+    title: 'Pruebas de los cálculos del dashboard',
+    changes: ['Traslada los cálculos de las tablas, el historial y los hallazgos al módulo sin DOM y agrega pruebas con datos inventados.'],
+  },
+  {
     version: '0.78.20',
     date: '2026-12-08',
     title: 'Pérdidas en Alineación con nombre propio',

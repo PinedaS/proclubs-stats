@@ -2100,3 +2100,1240 @@ export function seasonHeaderText(selected, season, open, status, empty) {
   if (empty) return `${base} · sin partidos todavía`;
   return base;
 }
+
+// Cálculos de las tablas, el historial y los hallazgos del dashboard.
+
+export const POS_LABEL = { forward: 'Delantero', midfielder: 'Mediocampista', defender: 'Defensa', goalkeeper: 'Arquero' };
+
+const PLATFORM_LABEL = { ps5: 'PS5', pc: 'PC', 'xbox-series': 'Xbox Series', ps4: 'PS4', 'xbox-one': 'Xbox One', switch: 'Switch' };
+
+export const fmtPct = (v, d = 1) => (v == null ? '—' : `${fmtNum(v, d)} %`);
+
+export const fmtSigned = (v) => (v == null ? '—' : v > 0 ? `+${fmtNum(v)}` : fmtNum(v));
+
+export function fmtDate(iso, withTime = true) {
+  /** @type {Intl.DateTimeFormatOptions} */
+  const opts = withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' };
+  return new Date(iso).toLocaleString('es-CO', opts);
+}
+
+export function fmtAgo(minutes) {
+  if (minutes < 1) return 'hace menos de 1 min';
+  if (minutes < 60) return `hace ${Math.round(minutes)} min`;
+  const hours = minutes / 60;
+  if (hours < 48) return `hace ${Math.round(hours)} h`;
+  return `hace ${Math.round(hours / 24)} días`;
+}
+
+export function initials(name) {
+  const clean = String(name ?? '?')
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  const text = parts.length > 1 ? parts[0][0] + parts[1][0] : clean.slice(0, 2);
+  return (text || '?').toUpperCase();
+}
+
+export const platformLabel = (p) => PLATFORM_LABEL[p] ?? p;
+
+/**
+ * División como la muestra el JUEGO. Verificado con el usuario (2026-11-16): el juego
+ * muestra siempre una menos que la API de EA (API 6 = 5ª del juego, API 5 = 4ª). La API
+ * tiene 6 niveles: el 1 es la División Élite, por encima de la 1ª (identificada por su
+ * ícono; EA describe la pirámide "de la División 5 a la División Élite"). En la base se
+ * guarda el número de EA, tal cual; solo se traduce al mostrar, y el tooltip dice cómo
+ * lo envía EA.
+ */
+export const TOP_DIVISION_NAME = 'División Élite';
+
+export function gameDivision(apiDiv) {
+  if (apiDiv == null) return null;
+  const n = Number(apiDiv) - 1;
+  return n >= 1 ? `${n}ª` : TOP_DIVISION_NAME;
+}
+
+/**
+ * Ícono oficial de la división (imágenes públicas de EA, documentadas por la
+ * comunidad). Verificado el 2026-11-16: el número de la imagen es el de la API
+ * (divisioncrest1 = escudo morado con león = División Élite; divisioncrest5
+ * muestra un "4"). Si no carga, se quita y queda el texto.
+ */
+export const DIVISION_ICON = (n) => `https://media.contentapi.ea.com/content/dam/eacom/fc/pro-clubs/divisioncrest${n}.png`;
+
+/**
+ * Escudo del club: el propio (crestAssetId) o el real (teamId), desde la dirección
+ * pública de EA que documenta la comunidad. Si ninguno carga, queda el escudo
+ * dibujado con las iniciales.
+ */
+export const CREST_URL = (id) => `https://eafc24.content.easports.com/fifa/fltOnlineAssets/24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256/l${id}.png`;
+
+export const divisionTitle = (apiDiv) => (apiDiv == null ? null : 'División que muestra el juego.');
+
+/** "Temporada 2 · 3 dic – hoy". */
+export function seasonLabel(s) {
+  const d = (iso) => new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  return `Temporada ${s.season_no} · ${d(s.started_at)} – ${s.ended_at ? d(s.ended_at) : 'hoy'}`;
+}
+
+/**
+ * Racha actual según los partidos capturados (del más reciente hacia atrás):
+ * "3 victorias seguidas", "2 derrotas seguidas" o "4 sin perder".
+ */
+export function streakText(recent) {
+  if (!recent.length) return null;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (recent[0].outcome === 'loss') {
+    const n = recent.findIndex((m) => m.outcome !== 'loss');
+    return plural(n < 0 ? recent.length : n, 'derrota', 'derrotas seguidas').replace(/^1 derrota$/, 'Viene de 1 derrota');
+  }
+  const unbeaten = recent.findIndex((m) => m.outcome === 'loss');
+  const runUnbeaten = unbeaten < 0 ? recent.length : unbeaten;
+  const wins = recent.findIndex((m) => m.outcome !== 'win');
+  const runWins = wins < 0 ? recent.length : wins;
+  if (runWins === runUnbeaten && runWins > 1) return `${runWins} victorias seguidas`;
+  return plural(runUnbeaten, 'partido sin perder', 'sin perder');
+}
+
+/**
+ * Media del Pro por arquetipo (022): la última media observada después de un
+ * partido con cada arquetipo. Map person_id -> [{ arch, ovr, at }] (de más reciente a más vieja).
+ */
+export function archLevelsByPerson(rows) {
+  const by = new Map();
+  // v2.57 (pedido del usuario): TODOS los arquetipos jugados, aunque sea un partido y aunque
+  // no haya media registrada para él (ovr null: se muestra solo el nombre).
+  for (const t of rows) {
+    if (t.archetype_id == null) continue;
+    if (!by.has(t.person_id)) by.set(t.person_id, new Map());
+    const m = by.get(t.person_id);
+    const e = m.get(t.archetype_id) ?? { arch: t.archetype_id, ovr: null, ovrAt: '', at: '', n: 0 };
+    e.n++;
+    if (t.played_at > e.at) e.at = t.played_at;
+    if (t.pro_overall != null && t.played_at > e.ovrAt) {
+      e.ovr = Number(t.pro_overall);
+      e.ovrAt = t.played_at;
+    }
+    m.set(t.archetype_id, e);
+  }
+  // 0.61.1 (pedido del usuario): el más usado primero (más partidos con él); a igualdad, el más reciente.
+  return new Map([...by].map(([id, m]) => [id, [...m.values()].sort((a, b) => b.n - a.n || b.at.localeCompare(a.at))]));
+}
+
+export const archLevelText = (a) => `${archetypeName(a.arch)}${a.ovr != null ? ` ${a.ovr}` : ''}`;
+
+export const archLevelTitle = (a) =>
+  `${archetypeTitle(a.arch)} ${a.n} partidos con este arquetipo en el rango${a.ovr != null ? ` · Última media del Pro registrada junto a uno de esos partidos: ${a.ovr}` : ' · Sin media del Pro registrada'}.`;
+
+/** Totales que se pasan a "por 90 min" en el navegador (clave + "_p90"). */
+const PER90_KEYS = [
+  'shots',
+  'passes_made',
+  'second_assists_exp',
+  'dribbles_exp',
+  'through_passes_exp',
+  'possession_lost_exp',
+  'tackles_made',
+  'interceptions_exp',
+  'possession_won_exp',
+  'aerial_duels_won_exp',
+  'fouls_exp',
+  'beats_exp',
+  'dispossessed_exp',
+];
+
+/**
+ * Suma por persona los contadores de la línea de tiempo (mismos filtros que el
+ * ranking) y arma los datos derivados: tiros por zona y % de pases por distancia.
+ * Si una persona no tiene ningún valor de un contador, queda en null (no en 0).
+ */
+export function addExtraCounters(rows, timeline, extraCounters) {
+  const sums = new Map();
+  for (const t of timeline) {
+    if (!sums.has(t.person_id)) sums.set(t.person_id, {});
+    const s = sums.get(t.person_id);
+    for (const k of extraCounters) if (t[k] != null) s[k] = (s[k] ?? 0) + Number(t[k]);
+    // Pases hacia adelante completados (viene en la línea de tiempo por la fórmula, no en EXTRA_COUNTERS).
+    if (t.forward_passes_ok_exp != null) s.fwd_ok = (s.fwd_ok ?? 0) + Number(t.forward_passes_ok_exp);
+    // Goles solo de los partidos con contadores, para que "goles en el área" no mezcle partidos sin dato.
+    if (t.outside_goals_exp != null) s.goals_with_counters = (s.goals_with_counters ?? 0) + Number(t.goals ?? 0);
+    // Segundos solo de los partidos con conducciones (para el por 90 sin mezclar partidos sin dato).
+    if (t.carries_exp != null) s.carries_sec = (s.carries_sec ?? 0) + Number(t.seconds_played ?? 0);
+    // v2.59: "% de pases con aviso «debió pasar a otro»*" (código 182) y los pases intentados de esos mismos partidos.
+    if (t.should_have_passed_exp != null) {
+      s.should_have_passed_exp = (s.should_have_passed_exp ?? 0) + Number(t.should_have_passed_exp);
+      s.shp_attempts = (s.shp_attempts ?? 0) + Number(t.pass_attempts ?? 0);
+    }
+    // 0.65.0: ubicación (en / fuera de posición) y fuera de posición de nivel 3, con sus segundos.
+    if (t.in_position_exp != null) {
+      s.pos_in = (s.pos_in ?? 0) + Number(t.in_position_exp);
+      s.pos_out = (s.pos_out ?? 0) + Number(t.out_of_position_exp ?? 0);
+    }
+    if (t.out_of_position_sev3_exp != null) s.sev3_sec = (s.sev3_sec ?? 0) + Number(t.seconds_played ?? 0);
+    // 0.58.0: código 212 (sin confirmar), con los segundos y los toques (pases completados +
+    // conducciones) de esos mismos partidos.
+    if (t.fb_use_the_ball_exp != null && t.carries_exp != null) {
+      s.ub_sec = (s.ub_sec ?? 0) + Number(t.seconds_played ?? 0);
+      s.ub_touches = (s.ub_touches ?? 0) + Number(t.passes_made ?? 0) + Number(t.carries_exp);
+      s.ub_n = (s.ub_n ?? 0) + Number(t.fb_use_the_ball_exp);
+    }
+  }
+  const add = (a, b) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
+  const pct = (ok, ko) => (ok == null || ok + (ko ?? 0) === 0 ? null : Math.round((1000 * ok) / (ok + (ko ?? 0))) / 10);
+  return rows.map((r) => {
+    const s = sums.get(r.person_id) ?? {};
+    return {
+      ...r,
+      ...s,
+      box_shots_exp: add(s.box_shots_on_exp, s.box_shots_off_exp),
+      outside_shots_exp: add(s.outside_shots_on_exp, s.outside_shots_off_exp),
+      short_pass_pct_exp: pct(s.short_passes_ok_exp, s.short_passes_failed_exp),
+      medium_pass_pct_exp: pct(s.medium_passes_ok_exp, s.medium_passes_failed_exp),
+      long_pass_pct_exp: pct(s.long_passes_ok_exp, s.long_passes_failed_exp),
+      // 024: goles dentro del área = goles − goles de afuera (en los partidos con contadores).
+      inside_goals_exp: s.outside_goals_exp == null ? null : (s.goals_with_counters ?? 0) - s.outside_goals_exp,
+      // 024: de los pases completados, qué parte fue hacia adelante (adelante + atrás + lados = completados, verificado).
+      forward_share_pct_exp: pct(s.fwd_ok, add(s.backward_passes_ok_exp, s.sideways_passes_ok_exp)),
+      // 025
+      backward_pass_pct_exp: pct(s.backward_passes_ok_exp, s.backward_passes_failed_exp),
+      sideways_pass_pct_exp: pct(s.sideways_passes_ok_exp, s.sideways_passes_failed_exp),
+      carries_exp_p90: s.carries_exp == null || !s.carries_sec ? null : (5400 * s.carries_exp) / s.carries_sec,
+      should_have_passed_pct_exp: s.should_have_passed_exp == null || !s.shp_attempts ? null : (100 * s.should_have_passed_exp) / s.shp_attempts,
+      use_the_ball_p90_exp: s.ub_n == null || !s.ub_sec ? null : (5400 * s.ub_n) / s.ub_sec,
+      use_the_ball_touch_exp: s.ub_n == null || !s.ub_touches ? null : (100 * s.ub_n) / s.ub_touches,
+      out_of_position_pct_exp: s.pos_in == null || s.pos_in + s.pos_out === 0 ? null : (100 * s.pos_out) / (s.pos_in + s.pos_out),
+      oop_sev3_p90_exp: s.out_of_position_sev3_exp == null || !s.sev3_sec ? null : (5400 * s.out_of_position_sev3_exp) / s.sev3_sec,
+    };
+  });
+}
+
+/** Agrega a cada fila de person_stats los datos derivados (por 90 min, % de victorias). */
+export function deriveRow(r) {
+  const out = { ...r, win_pct: r.matches ? Math.round((1000 * r.wins) / r.matches) / 10 : null };
+  // 0.71.1: MVP sobre los partidos del club = MVP en sus partidos × presencia.
+  out.mom_club_pct = r.mom_pct != null && r.attendance_pct != null ? (Number(r.mom_pct) * Number(r.attendance_pct)) / 100 : null;
+  for (const k of PER90_KEYS) out[`${k}_p90`] = r[k] == null || !Number(r.minutes_played) ? null : (Number(r[k]) * 90) / Number(r.minutes_played);
+  return out;
+}
+
+export const isAdded = (c) => state.addedCols.includes(c.key);
+
+export const metricLabel = (c, text) => (c.exp && !text.includes('*') ? `${text}*` : text);
+
+export const metricOptionLabel = (c) => metricLabel(c, c.pick ?? (c.title?.length <= 58 ? c.title : c.label));
+
+/** ¿El dato pasa los filtros de "Datos" (totales/proporciones, oficiales/experimentales)? */
+export const passesKinds = (c) => {
+  const k = state.colKinds;
+  return (c.kind === 'abs' ? k.abs : k.rate) && (c.exp ? state.showExp : k.official);
+};
+
+export const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', c.unconfirmed ? 'unconfirmed' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
+
+/**
+ * Posiciones de cada persona según sus minutos en los partidos filtrados.
+ * Nadie queda definido por una sola posición: se muestran todas las que suman al
+ * menos el 10 % de sus minutos (las demás, en el texto de ayuda).
+ */
+export function positionsByPerson(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    if (!r.position) continue;
+    if (!by.has(r.person_id)) by.set(r.person_id, new Map());
+    const m = by.get(r.person_id);
+    m.set(r.position, (m.get(r.position) ?? 0) + Number(r.seconds_played ?? 0));
+  }
+  const out = new Map();
+  for (const [id, m] of by) {
+    const total = [...m.values()].reduce((a, b) => a + b, 0) || 1;
+    out.set(
+      id,
+      [...m].map(([pos, sec]) => ({ pos, sec, pct: (100 * sec) / total })).sort((a, b) => b.sec - a.sec),
+    );
+  }
+  return out;
+}
+
+/** 'high' (más es mejor, por defecto), 'low' (menos es mejor) o null (no es mérito: sin podio). */
+export const betterOf = (col) => (col.text ? null : col.better === undefined ? 'high' : col.better);
+
+/** Mínimo de partidos para subir al podio: con 1 o 2 PJ cualquiera queda arriba por casualidad. */
+export const PODIUM_MIN_MATCHES = 3;
+
+/** Filas de mejor a peor según la columna, sin importar cómo esté ordenada la tabla. */
+export function bestFirst(rows, col) {
+  const better = betterOf(col);
+  if (!better) return null;
+  const sign = better === 'high' ? -1 : 1;
+  return rows.filter((r) => r[col.key] != null).sort((a, b) => (Number(a[col.key]) - Number(b[col.key])) * sign);
+}
+
+/** Puestos con empates: quienes tienen el mismo valor comparten puesto (1, 1, 3…). */
+export function placesOf(ordered, col) {
+  const places = new Map();
+  ordered.forEach((r, i) => {
+    const prev = ordered[i - 1];
+    const same = prev && Number(prev[col.key]) === Number(r[col.key]);
+    places.set(r.person_id, same ? places.get(prev.person_id) : i + 1);
+  });
+  return places;
+}
+
+/**
+ * Entradas desde la banca y salidas antes de tiempo, DEDUCIDAS de los tiempos que da
+ * EA (no lo dice directamente; verificado en 2 casos reales el 2026-11-16):
+ *   - gameTime: reloj del partido cuando terminó su participación;
+ *   - secondsPlayed: cuánto jugó.
+ * Entró tarde si gameTime − secondsPlayed > 1 min (entró en ese minuto); salió antes si
+ * su gameTime es más de 1 min menor que el final del partido (el mayor gameTime).
+ * Si todos terminan a la vez antes del 90 %, es el partido el que se cortó: no se marca a nadie.
+ * Devuelve Map "match_id|player_id" -> { in: minuto|null, out: minuto|null }.
+ */
+export function playerTimeFlags(times) {
+  const byMatch = new Map();
+  for (const t of times) {
+    if (!byMatch.has(t.match_id)) byMatch.set(t.match_id, []);
+    byMatch.get(t.match_id).push(t);
+  }
+  const flags = new Map();
+  for (const [matchId, list] of byMatch) {
+    const end = Math.max(...list.map((t) => t.game_time ?? 0));
+    for (const t of list) {
+      if (t.game_time == null || t.seconds_played == null) continue;
+      const late = t.game_time - t.seconds_played > 60 ? Math.round((t.game_time - t.seconds_played) / 60) : null;
+      const early = end - t.game_time > 60 ? Math.round(t.game_time / 60) : null;
+      if (late != null || early != null) flags.set(`${matchId}|${t.player_id}`, { in: late, out: early });
+    }
+  }
+  return flags;
+}
+
+/** person_id -> calificación de cada partido (si jugó con 2 cuentas, el promedio). */
+export function trendByPerson(rows) {
+  const per = new Map();
+  for (const r of rows) {
+    if (r.rating == null) continue;
+    const key = `${r.person_id}|${r.match_id}`;
+    if (!per.has(key)) per.set(key, { person: r.person_id, at: r.played_at, sum: 0, n: 0 });
+    const e = per.get(key);
+    e.sum += Number(r.rating);
+    e.n++;
+  }
+  const out = new Map();
+  for (const e of [...per.values()].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (!out.has(e.person)) out.set(e.person, []);
+    out.get(e.person).push(e.sum / e.n);
+  }
+  return out;
+}
+
+/**
+ * Calificación media por semana (lunes a domingo, hora local), del equipo o de
+ * una persona. Devuelve [{ week: 'YYYY-MM-DD' (lunes), avg, n }] en orden.
+ */
+export function weeklyAverages(rows, personId = null) {
+  const weeks = new Map();
+  for (const r of rows) {
+    if (r.rating == null || (personId != null && r.person_id !== personId)) continue;
+    const d = new Date(r.played_at);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lunes
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (!weeks.has(key)) weeks.set(key, { week: key, sum: 0, n: 0, matches: new Set() });
+    const w = weeks.get(key);
+    w.sum += Number(r.rating);
+    w.n++;
+    w.matches.add(r.match_id);
+  }
+  return [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week)).map((w) => ({ week: w.week, avg: w.sum / w.n, n: w.matches.size }));
+}
+
+const ARCHETYPE_SOURCE = 'Nombre oficial de EA. La comunidad identificó a qué arquetipo corresponde el registro';
+
+const ARCHETYPE_HOW = {
+  game: 'confirmado con el juego',
+  player: 'confirmado por jugadores',
+  elimination: 'confirmado por descarte (es el único arquetipo que queda para esa posición)',
+  stats: 'sin confirmar: deducido por estadísticas',
+};
+
+export const archetypeTitle = (id) => {
+  const a = ARCHETYPES[id];
+  return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE} (${ARCHETYPE_HOW[a.how] ?? 'sin confirmar'}).` : 'Arquetipo sin identificar';
+};
+
+export const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : (POS_LABEL[key] ?? 'Posición sin identificar'));
+
+export const roleReference = (group) => (group === 'archetype' ? 'del arquetipo' : 'de la posición');
+
+/** Índice (100 = típico) en palabras: "casi igual" (±5), "1,7 veces" o "un 31 %" menos. */
+export function ballRel(v, same, more, less) {
+  if (Math.abs(v - 100) < 5) return same;
+  return v > 100 ? more(`${fmtNum(v / 100, 1)} veces`) : less(`un ${Math.round(100 - v)} %`);
+}
+
+export const fmtSigned2 = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtNum(v, 2)}`);
+
+export const per90 = (r, key) => (r[key] == null || !Number(r.minutes_played) ? null : (Number(r[key]) * 90) / Number(r.minutes_played));
+
+export const perMatch = (r, key) => (r[key] == null || !r.matches ? null : Number(r[key]) / r.matches);
+
+/**
+ * 'a', 'b', 'tie' o null (sin dato o no se juzga). Empate solo si los dos valores
+ * son iguales tal como se muestran (redondeados a `digits` decimales): 6,90 vs 6,70
+ * tiene ganador (decisión del usuario, 2026-11-15; antes había un margen del 3 %).
+ */
+export function h2hWinner(va, vb, better, digits = 0) {
+  if (!better || va == null || vb == null || Number.isNaN(va) || Number.isNaN(vb)) return null;
+  const f = 10 ** digits;
+  const ra = Math.round(va * f),
+    rb = Math.round(vb * f);
+  if (ra === rb) return 'tie';
+  return ra > rb === (better === 'high') ? 'a' : 'b';
+}
+
+/** Valor del selector para comparar contra el promedio del equipo. */
+export const TEAM = 'team';
+
+/**
+ * "Promedio del equipo": un jugador ficticio que junta a todos los que cumplen el
+ * mínimo de partidos. Los totales se suman y las tasas se recalculan con esas sumas
+ * (pases %, por 90 min, % MVP…), así pesa cada partido y no cada jugador por igual.
+ * Lo que no se puede recalcular (calificación media, forma, experimentales en %) es
+ * el promedio de los jugadores ponderado por sus partidos.
+ */
+export function teamAverageRow(people) {
+  const sum = (k) => people.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  const wmean = (k) => {
+    const list = people.filter((r) => r[k] != null);
+    const w = list.reduce((a, r) => a + r.matches, 0);
+    return w ? list.reduce((a, r) => a + Number(r[k]) * r.matches, 0) / w : null;
+  };
+  const pct = (n, d) => (d ? (100 * n) / d : null);
+  const row = {};
+  for (const k of Object.keys(people[0] ?? {})) {
+    if (people.some((r) => r[k] != null && typeof r[k] !== 'boolean' && !Number.isNaN(Number(r[k])))) row[k] = wmean(k);
+  }
+  Object.assign(row, { person_id: TEAM, person_name: 'Promedio del equipo', _team: true, _count: people.length, platforms: null });
+  for (const k of [
+    'matches',
+    'wins',
+    'draws',
+    'losses',
+    'goals',
+    'assists',
+    'shots',
+    'passes_made',
+    'pass_attempts',
+    'tackles_made',
+    'tackle_attempts',
+    'mom_count',
+    'red_cards',
+    'seconds_played',
+    'minutes_played',
+    'goal_diff',
+    'team_goals',
+    ...PER90_KEYS,
+  ])
+    row[k] = sum(k);
+  const min = row.minutes_played || null;
+  Object.assign(row, {
+    pass_accuracy_pct: pct(row.passes_made, row.pass_attempts),
+    tackle_success_pct: pct(row.tackles_made, row.tackle_attempts),
+    mom_pct: pct(row.mom_count, row.matches),
+    shot_conversion_pct: pct(row.goals, row.shots),
+    goal_participation_pct: pct(row.goals + row.assists, row.team_goals),
+    goals_per90: min && (row.goals * 90) / min,
+    assists_per90: min && (row.assists * 90) / min,
+    ga_per90: min && ((row.goals + row.assists) * 90) / min,
+    main_position: null,
+  });
+  return deriveRow(row);
+}
+
+/** Índices relativos a la posición del "equipo": promedio ponderado por partidos (≈100). */
+export function teamRelative(people) {
+  const out = {};
+  for (const k of ['rating_idx', 'ga90_idx', 'pass_idx', 'tackles90_idx', 'save_idx', 'interceptions90_idx_exp']) {
+    const list = people.map((p) => [state.relative.get(p.person_id)?.[k], p.matches]).filter(([v]) => v != null);
+    const w = list.reduce((a, [, m]) => a + m, 0);
+    out[k] = w ? list.reduce((a, [v, m]) => a + Number(v) * m, 0) / w : null;
+  }
+  return out;
+}
+
+export const pickerValue = (v) => (v === TEAM ? TEAM : Number(v));
+
+const n0 = (k) => (t) => Number(t[k] ?? 0);
+
+export const METRIC = {
+  avg_rating: { label: 'Calificación', digits: 2, theme: 'General' },
+  ga_per90: { label: 'Goles + asistencias por 90 min', digits: 2, theme: 'General' },
+  win_pct: { label: '% Victorias', digits: 1, theme: 'General' },
+  mom_pct: { label: '% MVP en sus partidos', digits: 1, theme: 'General' },
+  goals_p90: { label: 'Goles por 90 min', digits: 2, theme: 'Ataque', p90: n0('goals') },
+  assists_p90: { label: 'Asistencias por 90 min', digits: 2, theme: 'Ataque', p90: n0('assists') },
+  shots_p90: { label: 'Tiros por 90 min', digits: 2, theme: 'Ataque', p90: n0('shots') },
+  conversion_pct: { label: 'Conversión de tiros', digits: 1, theme: 'Ataque', num: n0('goals'), den: n0('shots') },
+  dribbles_p90: { label: 'Regates por 90 min*', digits: 2, theme: 'Ataque', p90: n0('dribbles_exp'), exp: 'dribbles_exp' },
+  pass_pct: { label: 'Precisión de pase', digits: 1, theme: 'Pase', num: n0('passes_made'), den: n0('pass_attempts') },
+  passes_p90: { label: 'Pases completados por 90 min', digits: 1, theme: 'Pase', p90: n0('passes_made') },
+  through_p90: { label: 'Pases filtrados por 90 min*', digits: 2, theme: 'Pase', p90: n0('through_passes_exp'), exp: 'through_passes_exp' },
+  lost_p90: { label: 'Balones perdidos por 90 min* (menos es mejor)', digits: 2, theme: 'Pase', p90: n0('possession_lost_exp'), exp: 'possession_lost_exp', low: true },
+  tackles_p90: { label: 'Entradas ganadas por 90 min', digits: 2, theme: 'Defensa', p90: n0('tackles_made') },
+  tackle_pct: { label: '% de entradas ganadas', digits: 1, theme: 'Defensa', num: n0('tackles_made'), den: n0('tackle_attempts') },
+  interceptions_p90: { label: 'Intercepciones por 90 min*', digits: 2, theme: 'Defensa', p90: n0('interceptions_exp'), exp: 'interceptions_exp' },
+  recoveries_p90: { label: 'Recuperaciones por 90 min*', digits: 2, theme: 'Defensa', p90: n0('possession_won_exp'), exp: 'possession_won_exp' },
+  oop_pct: {
+    label: '% de avisos fuera de posición* (menos es mejor)',
+    digits: 1,
+    theme: 'Ubicación',
+    num: n0('out_of_position_exp'),
+    den: (t) => Number(t.in_position_exp ?? 0) + Number(t.out_of_position_exp ?? 0),
+    exp: 'in_position_exp',
+    low: true,
+  },
+  oop_sev3_p90: { label: 'Avisos del nivel más grave por 90 min* (menos es mejor)', digits: 2, theme: 'Ubicación', p90: n0('out_of_position_sev3_exp'), exp: 'out_of_position_sev3_exp', low: true },
+};
+
+/** Grupo de un partido, igual que person_split_stats en la base (misma etiqueta). */
+function splitBucket(t, split, median) {
+  if (split === 'rival') return t.opponent_skill_rating == null ? 'Sin dato' : Number(t.opponent_skill_rating) >= median ? 'Rival fuerte' : 'Rival débil';
+  if (split === 'type') return t.match_type === 'leagueMatch' ? 'Liga' : t.match_type === 'playoffMatch' ? 'Play-off' : 'Amistoso';
+  if (split === 'team_size') return t.team_size == null ? null : `${t.team_size} jugadores`;
+  if (split === 'division') return t.club_division == null ? 'Sin dato' : `División ${t.club_division}`;
+  if (split === 'opp_humans') return t.opponent_humans == null ? 'Sin dato' : `${t.opponent_humans} ${Number(t.opponent_humans) === 1 ? 'jugador humano' : 'jugadores humanos'} del rival`;
+  return null;
+}
+
+/**
+ * v2.28: grupos que la base no calcula (humanos del rival). Arma las mismas filas que
+ * person_split_stats (PJ, V-E-D, calificación, G+A/90, % victorias, % MVP) desde la
+ * línea de tiempo, con los mismos criterios que el SQL de la 011.
+ */
+export function clientSplitRows(split) {
+  const acc = new Map();
+  for (const t of state.timeline) {
+    const b = splitBucket(t, split, 0);
+    if (b == null) continue;
+    const k = `${t.person_id}|${b}`;
+    const order = split === 'division' ? Number(t.club_division) : Number(t.opponent_humans);
+    const a = acc.get(k) ?? { person_id: t.person_id, person_name: t.person_name, bucket: b, bucket_order: b === 'Sin dato' ? 99 : order, ids: new Map(), ratings: [], ga: 0, sec: 0, mom: 0 };
+    a.ids.set(t.match_id, t.outcome);
+    if (t.rating != null) a.ratings.push(Number(t.rating));
+    a.ga += Number(t.goals ?? 0) + Number(t.assists ?? 0);
+    a.sec += Number(t.seconds_played ?? 0);
+    if (t.is_mom) a.mom++;
+    acc.set(k, a);
+  }
+  return [...acc.values()].map((a) => {
+    const n = a.ids.size,
+      out = [...a.ids.values()];
+    const c = (o) => out.filter((x) => x === o).length;
+    return {
+      person_id: a.person_id,
+      person_name: a.person_name,
+      bucket: a.bucket,
+      bucket_order: a.bucket_order,
+      matches: n,
+      wins: c('win'),
+      draws: c('draw'),
+      losses: c('loss'),
+      win_pct: n ? Math.round((1000 * c('win')) / n) / 10 : null,
+      ga_per90: a.sec ? Math.round((a.ga * 540000) / a.sec) / 100 : null,
+      avg_rating: a.ratings.length ? Math.round((100 * a.ratings.reduce((x, y) => x + y, 0)) / a.ratings.length) / 100 : null,
+      mom_pct: n ? Math.round((1000 * a.mom) / n) / 10 : null,
+    };
+  });
+}
+
+/** Calcula en el navegador un dato de Comparar por persona y grupo: Map("persona|grupo" → valor). */
+export function splitExtra(metric, split) {
+  const m = METRIC[metric];
+  const opps = [...new Map(state.timeline.filter((t) => t.opponent_skill_rating != null).map((t) => [t.match_id, Number(t.opponent_skill_rating)])).values()].sort((a, b) => a - b);
+  const median = opps.length ? (opps.length % 2 ? opps[(opps.length - 1) / 2] : (opps[opps.length / 2 - 1] + opps[opps.length / 2]) / 2) : 0;
+  const acc = new Map();
+  for (const t of state.timeline) {
+    if (m.exp && t[m.exp] == null) continue; // dato experimental que falta en ese partido
+    const b = splitBucket(t, split, median);
+    if (b == null) continue;
+    const k = `${t.person_id}|${b}`;
+    const a = acc.get(k) ?? { num: 0, den: 0 };
+    if (m.p90) {
+      a.num += m.p90(t);
+      a.den += Number(t.seconds_played ?? 0);
+    } else {
+      a.num += m.num(t);
+      a.den += m.den(t);
+    }
+    acc.set(k, a);
+  }
+  return new Map([...acc].map(([k, a]) => [k, a.den ? (m.p90 ? (a.num * 5400) / a.den : (100 * a.num) / a.den) : null]));
+}
+
+/** Resultados del equipo en una lista de partidos. rateOf(m): calificación a promediar (opcional). */
+export function teamResults(list, rateOf = null) {
+  const n = list.length;
+  const c = (o) => list.filter((m) => m.outcome === o).length;
+  const ratings = rateOf ? list.map(rateOf).filter((v) => v != null) : [];
+  return {
+    n,
+    w: c('win'),
+    d: c('draw'),
+    l: c('loss'),
+    winPct: n ? (100 * c('win')) / n : null,
+    gf: n ? list.reduce((a, m) => a + m.gf, 0) / n : null,
+    ga: n ? list.reduce((a, m) => a + m.ga, 0) / n : null,
+    rating: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
+  };
+}
+
+export const vedText = (s) => `${s.w}-${s.d}-${s.l}`;
+
+/** Con menos de 3 partidos (o del mínimo elegido) la diferencia puede ser casualidad: fila atenuada. */
+export const fewMatches = (n) => n < Math.max(state.minMatches, PODIUM_MIN_MATCHES);
+
+export const lowNote = (n) => (fewMatches(n) ? ' low-sample' : '');
+
+/**
+ * Cobertura de un dato que no se capturó desde el principio: en cuántas filas existe.
+ * show = false si falta en más de la mitad (se guarda, pero no se muestra: la
+ * comparación sería engañosa). partial = existe, pero no en todas.
+ */
+const COVERAGE_MIN = 0.5;
+
+export function coverage(rows, get) {
+  const total = rows.length;
+  const have = rows.filter((r) => get(r) != null).length;
+  return { total, have, partial: have > 0 && have < total, show: total === 0 || have / total >= COVERAGE_MIN };
+}
+
+/**
+ * v2.34: foto de EA del rival (`v_opponent_snapshots`): la del día del partido o la
+ * anterior más cercana; sin `before`, la más reciente. Lista ordenada de vieja a nueva.
+ */
+export function opponentSnapshot(oppId, before) {
+  if (oppId == null) return null;
+  const day = before ? before.slice(0, 10) : null;
+  let best = null;
+  for (const s of state.oppSnaps ?? []) {
+    if (String(s.opponent_club_id) !== String(oppId)) continue;
+    if (day && s.snapshot_date > day) continue;
+    best = s;
+  }
+  return best;
+}
+
+/**
+ * Partidos válidos para comparar con los rivales (sin abandonados), con nuestros humanos
+ * y los humanos rivales de cada uno. Los rivales se unen por fecha y hora del partido.
+ */
+export function rivalGames() {
+  const games = new Map();
+  for (const t of state.timeline) {
+    if (t.incomplete || Number(t.seconds_played) <= 0) continue;
+    const g = games.get(t.played_at) ?? { at: t.played_at, outcome: t.outcome, ga: Number(t.goals_against ?? 0), us: [], them: [] };
+    g.us.push(t);
+    games.set(t.played_at, g);
+  }
+  for (const t of state.oppPlayers ?? []) {
+    const g = games.get(t.played_at);
+    if (g && Number(t.seconds_played) > 0) g.them.push(t);
+  }
+  return [...games.values()].filter((g) => g.them.length);
+}
+
+/**
+ * v2.48 (pedido del usuario, 2026-11-29): "La clave del partido". En cada partido, ¿quién
+ * tuvo más de cada dato, nosotros o el rival (por humano y por 90 min, o en proporción)?
+ * Puntos por partido cuando se lo ganamos frente a cuando nos lo ganan. Medido el
+ * 2026-11-29 con 104 partidos: tiros desde el área* 2,08 frente a 0,61 (r 0,47), tiros
+ * r 0,42; % de pase, entradas y aéreos ≈ 0. Son relaciones, no causas.
+ */
+const KEY_METRICS = [
+  { label: 'Tiros desde el área por 90 min*', kind: 'p90', num: (t) => Number(t.box_shots_on_exp ?? 0) + Number(t.box_shots_off_exp ?? 0), ok: (t) => t.box_shots_on_exp != null },
+  { label: 'Tiros', kind: 'p90', num: (t) => Number(t.shots ?? 0) },
+  {
+    label: '% de tiros a puerta*',
+    kind: 'ratio',
+    num: (t) => Number(t.box_shots_on_exp ?? 0) + Number(t.outside_shots_on_exp ?? 0),
+    den: (t) => ['box_shots_on_exp', 'box_shots_off_exp', 'outside_shots_on_exp', 'outside_shots_off_exp'].reduce((a, k) => a + Number(t[k] ?? 0), 0),
+    ok: (t) => t.box_shots_on_exp != null,
+  },
+  {
+    label: '% de acierto en pases hacia adelante*',
+    kind: 'ratio',
+    num: (t) => Number(t.forward_passes_ok_exp ?? 0),
+    den: (t) => Number(t.forward_passes_ok_exp ?? 0) + Number(t.forward_passes_failed_exp ?? 0),
+    ok: (t) => t.forward_passes_ok_exp != null,
+  },
+  { label: 'Pases filtrados*', kind: 'p90', num: (t) => Number(t.through_passes_exp ?? 0), ok: (t) => t.through_passes_exp != null },
+  { label: 'Pérdidas por toque*', kind: 'ratio', low: true, num: (t) => Number(t.possession_lost_exp ?? 0), den: ballTouches, ok: (t) => t.possession_lost_exp != null && t.carries_exp != null },
+  { label: 'Rivales superados*', kind: 'p90', num: (t) => Number(t.beats_exp ?? 0), ok: (t) => t.beats_exp != null },
+  { label: 'Precisión de pase', kind: 'ratio', num: (t) => Number(t.passes_made ?? 0), den: (t) => Number(t.pass_attempts ?? 0) },
+  { label: 'Pases completados', kind: 'p90', num: (t) => Number(t.passes_made ?? 0) },
+  { label: 'Intercepciones*', kind: 'p90', num: (t) => Number(t.interceptions_exp ?? 0), ok: (t) => t.interceptions_exp != null },
+  { label: 'Recuperaciones*', kind: 'p90', num: (t) => Number(t.possession_won_exp ?? 0), ok: (t) => t.possession_won_exp != null },
+  { label: 'Entradas ganadas', kind: 'p90', num: (t) => Number(t.tackles_made ?? 0) },
+  { label: '% de entradas ganadas', kind: 'ratio', num: (t) => Number(t.tackles_made ?? 0), den: (t) => Number(t.tackle_attempts ?? 0) },
+  { label: 'Duelos aéreos ganados*', kind: 'p90', num: (t) => Number(t.aerial_duels_won_exp ?? 0), ok: (t) => t.aerial_duels_won_exp != null },
+  { label: 'Faltas*', kind: 'p90', low: true, num: (t) => Number(t.fouls_exp ?? 0), ok: (t) => t.fouls_exp != null },
+];
+
+/** Lunes (hora local) de la semana de una fecha, como 'YYYY-MM-DD'. */
+export function weekKey(iso) {
+  const d = new Date(iso);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const IMPROVE_MIN = 5;
+
+/** Valor de un dato en un grupo de filas: por 90 min, proporción o promedio. Null si hay pocas filas. */
+export function improveValue(rows, s) {
+  const ok = rows.filter((t) => (s.ok ? s.ok(t) : true) && Number(t.seconds_played) > 0);
+  if (ok.length < IMPROVE_MIN) return null;
+  if (s.kind === 'mean') return ok.reduce((a, t) => a + s.num(t), 0) / ok.length;
+  const num = ok.reduce((a, t) => a + s.num(t), 0);
+  const den = s.kind === 'p90' ? ok.reduce((a, t) => a + Number(t.seconds_played), 0) / 5400 : ok.reduce((a, t) => a + s.den(t), 0);
+  return den > 0 ? num / den : null;
+}
+
+/** Una partida por persona y partido (si jugó con 2 cuentas en el mismo partido, se promedia). */
+export function perMatchRows(matches) {
+  const by = new Map();
+  for (const m of matches) {
+    if (!by.has(m.match_id)) by.set(m.match_id, { ...m, ratings: [], seconds: 0 });
+    const e = by.get(m.match_id);
+    if (m.rating != null) e.ratings.push(Number(m.rating));
+    e.seconds += Number(m.seconds_played ?? 0);
+  }
+  return [...by.values()].map((e) => ({ ...e, rating: e.ratings.length ? e.ratings.reduce((a, b) => a + b, 0) / e.ratings.length : null }));
+}
+
+/** Los avatares se dibujan por nombre. */
+export function photoNames(ranking, photos) {
+  return new Map(ranking.filter((r) => photos.has(r.person_id)).map((r) => [r.person_name, photos.get(r.person_id)]));
+}
+
+// v2.38: los colores se asignan POR CLUB y en un orden que no depende de los filtros
+// (más partidos según EA primero, luego por id). Antes se asignaban en orden de aparición
+// en toda la sesión, y un club podía quedar con dos verdes.
+const SERIES_SLOTS = 5; // ver --s1..--s5 en styles.css: más de 5 colores no se distinguen bien
+
+const colorSlots = new Map(); // person_id -> 1..n, del club actual
+
+let colorClub = null,
+  colorMembers = null;
+
+export function personColor(id) {
+  // Se rehace al cambiar de club o cuando llegan los miembros (una vez por club).
+  if (colorClub !== state.clubId || colorMembers !== state.members) {
+    colorSlots.clear();
+    colorClub = state.clubId;
+    colorMembers = state.members;
+    const games = new Map();
+    for (const m of state.members ?? []) if (m.person_id != null) games.set(m.person_id, (games.get(m.person_id) ?? 0) + Number(m.games_played ?? 0));
+    [...games].sort((a, b) => b[1] - a[1] || a[0] - b[0]).forEach(([pid]) => colorSlots.set(pid, colorSlots.size + 1));
+  }
+  if (!colorSlots.has(id)) colorSlots.set(id, colorSlots.size + 1);
+  const n = colorSlots.get(id);
+  return n <= SERIES_SLOTS ? `var(--s${n})` : 'var(--ink-3)';
+}
+
+export const median = (vals) => {
+  const v = [...vals].sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+};
+
+export function niceRange(vals, pad = 0.1) {
+  let lo = Math.min(...vals),
+    hi = Math.max(...vals);
+  if (lo === hi) {
+    lo -= 1;
+    hi += 1;
+  }
+  const p = (hi - lo) * pad;
+  // 0.64.1: un dato que no puede ser negativo no muestra un eje negativo.
+  const min = Math.min(...vals);
+  return [min >= 0 ? Math.max(0, lo - p) : lo - p, hi + p];
+}
+
+/**
+ * v2.58 (pedido del usuario): cómo cambió el puntaje de una persona. Para cada día con
+ * partidos del rango, la misma fórmula con los partidos jugados HASTA ese día (acumulado):
+ * el último punto es el puntaje de hoy. PJ y partidos del club salen de la línea de tiempo.
+ * Devuelve [{ date, score, place, n, matches }] solo de los días en que tenía el mínimo.
+ */
+export function bestHistory(personId) {
+  // Día en hora de Colombia (como el resto del dashboard), no el UTC.
+  const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+  const tl = (state.timeline ?? []).map((t) => ({ t, day: dayOf(t.played_at) }));
+  const days = [...new Set(tl.map((x) => x.day))].sort();
+  const names = new Map(state.ranking.map((r) => [r.person_id, r.person_name]));
+  const out = [];
+  for (const day of days) {
+    const sub = tl.filter((x) => x.day <= day).map((x) => x.t);
+    const club = new Set(sub.map((t) => t.match_id)).size;
+    const per = new Map();
+    for (const t of sub) {
+      if (!per.has(t.person_id)) per.set(t.person_id, new Set());
+      per.get(t.person_id).add(t.match_id);
+    }
+    const ranking = [...per].map(([id, s]) => ({ person_id: id, person_name: names.get(id) ?? '', matches: s.size, club_matches: club }));
+    const { rows } = computeBest(ranking, sub);
+    const i = rows.findIndex((r) => r.p.person_id === personId);
+    if (i >= 0 && rows[i].total != null) out.push({ date: day, score: rows[i].total, place: i + 1, n: rows.length, matches: rows[i].p.matches, clubMatches: club });
+  }
+  return out;
+}
+
+export const FIND_MIN_PJ = 10; // partidos de un jugador para el bloque 2
+
+export const FIND_FDR = 0.1; // filtro de casualidades (Benjamini-Hochberg)
+
+export const FIND_COMBO_MIN = 3; // partidos de una combinación de humanos
+
+const colDay = (iso) => new Date(new Date(iso).getTime() - 5 * 3600e3).toISOString().slice(0, 10);
+
+const pOf = (b, se) => {
+  const z = Math.abs(b / se);
+  const t = 1 / (1 + 0.2316419 * z);
+  const p = 0.3989423 * Math.exp((-z * z) / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return 2 * p;
+};
+
+export function findDecideData() {
+  const games = rivalGames();
+  const rows = KEY_METRICS.map((m) => {
+    const win = [],
+      lose = [];
+    for (const g of games) {
+      const side = (list) => {
+        const L = list.filter((t) => t.position !== 'goalkeeper' && (!m.ok || m.ok(t)));
+        if (!L.length) return null;
+        const num = L.reduce((a, t) => a + m.num(t), 0);
+        const den = m.kind === 'p90' ? L.reduce((a, t) => a + Number(t.seconds_played), 0) / 5400 : L.reduce((a, t) => a + m.den(t), 0);
+        return den > 0 ? num / den : null;
+      };
+      const a = side(g.us),
+        b = side(g.them);
+      if (a == null || b == null || a === b) continue;
+      ((m.low ? a < b : a > b) ? win : lose).push(POINTS_OF[g.outcome] ?? 0);
+    }
+    const mean = (x) => x.reduce((s, v) => s + v, 0) / (x.length || 1),
+      sd = (x) => Math.sqrt(x.reduce((s, v) => s + (v - mean(x)) ** 2, 0) / Math.max(1, x.length - 1));
+    const diff = mean(win) - mean(lose),
+      se = Math.sqrt(sd(win) ** 2 / (win.length || 1) + sd(lose) ** 2 / (lose.length || 1));
+    return { m, win: mean(win), lose: mean(lose), nw: win.length, nl: lose.length, diff, clear: win.length >= 5 && lose.length >= 5 && Math.abs(diff) >= 2 * se };
+  })
+    .filter((r) => r.nw + r.nl >= 10)
+    .sort((a, b) => b.diff - a.diff);
+  const max = Math.max(...rows.map((r) => Math.max(r.win, r.lose)), 1);
+  return { games, rows, max };
+}
+
+/** 2. Cuando él hace más X, el equipo… (cada uno contra sí mismo, con filtro de casualidades). */
+const FIND_X = [
+  {
+    label: 'sale de posición*',
+    unit: '+10 puntos de %',
+    step: 10,
+    f: (t) => {
+      const a = Number(t.in_position_exp ?? NaN),
+        b = Number(t.out_of_position_exp ?? 0);
+      return a + b > 0 ? (100 * b) / (a + b) : null;
+    },
+  },
+  { label: 'va a cortar (entradas intentadas)', unit: '+1 por 90 min', step: 1, f: (t) => (Number(t.tackle_attempts) * 5400) / Number(t.seconds_played) },
+  { label: 'pierde balones*', unit: '+1 por 90 min', step: 1, f: (t) => (t.possession_lost_exp == null ? null : (Number(t.possession_lost_exp) * 5400) / Number(t.seconds_played)) },
+  { label: 'conduce el balón*', unit: '+5 por 90 min', step: 5, f: (t) => (t.carries_exp == null ? null : (Number(t.carries_exp) * 5400) / Number(t.seconds_played)) },
+  { label: 'pasa el balón', unit: '+10 pases por 90 min', step: 10, f: (t) => (Number(t.passes_made) * 5400) / Number(t.seconds_played) },
+  { label: 'comete faltas*', unit: '+1 por 90 min', step: 1, f: (t) => (t.fouls_exp == null ? null : (Number(t.fouls_exp) * 5400) / Number(t.seconds_played)) },
+];
+
+const FIND_Y = [
+  { label: 'puntos del equipo', good: 'high', f: (t) => POINTS_OF[t.outcome] ?? 0 },
+  { label: 'goles recibidos', good: 'low', f: (t) => Number(t.goals_against) },
+];
+
+export function findWhenMoreData() {
+  const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const by = new Map();
+  for (const t of base) {
+    if (!by.has(t.person_id)) by.set(t.person_id, []);
+    by.get(t.person_id).push(t);
+  }
+  const tests = [];
+  for (const [, list] of by) {
+    if (list.length < FIND_MIN_PJ) continue;
+    for (const X of FIND_X)
+      for (const Y of FIND_Y) {
+        const data = list.map((t) => ({ x: X.f(t), y: Y.f(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: 0 })).filter((r) => r.x != null && Number.isFinite(r.x));
+        if (data.length < FIND_MIN_PJ) continue;
+        const fit = olsFE(data, 'y', ['x', 'sk', 'own'], (r) => r.g);
+        if (!fit || !(fit.se > 0)) continue;
+        tests.push({ who: list[0].person_name, id: list[0].person_id, X, Y, b: fit.b * X.step, se: fit.se * X.step, n: data.length, p: pOf(fit.b, fit.se) });
+      }
+  }
+  // Benjamini-Hochberg: se queda con los que sobreviven al filtro de casualidades.
+  const sorted = [...tests].sort((a, b) => a.p - b.p);
+  let k = 0;
+  sorted.forEach((t, i) => {
+    if (t.p <= ((i + 1) / sorted.length) * FIND_FDR) k = i + 1;
+  });
+  const keep = sorted.slice(0, k);
+  // 0.68.1 (pedido del usuario): si nada pasa el filtro estricto, el bloque no se muestra.
+  if (!keep.length) return null;
+  const nearly = sorted.slice(k).filter((t) => Math.abs(t.b) >= 2 * t.se);
+  return { keep, nearly, tests };
+}
+
+export function findCombosData() {
+  const games = findGames();
+  const meanSk = games.reduce((a, g) => a + (Number.isFinite(g.sk) ? g.sk : 0), 0) / (games.filter((g) => Number.isFinite(g.sk)).length || 1);
+  const by = new Map();
+  for (const g of games) {
+    const who = g.rows
+      .filter((t) => Number(t.seconds_played) >= 3600)
+      .map((t) => t.person_name)
+      .sort();
+    if (!who.length) continue;
+    const k = who.join(' + ');
+    const e = by.get(k) ?? { who, n: 0, p: 0, gf: 0, ga: 0, sk: 0 };
+    e.n++;
+    e.p += POINTS_OF[g.outcome] ?? 0;
+    e.gf += g.gf;
+    e.ga += g.ga;
+    e.sk += Number.isFinite(g.sk) ? g.sk : meanSk;
+    by.set(k, e);
+  }
+  const rows = [...by.values()].filter((e) => e.n >= FIND_COMBO_MIN).sort((a, b) => b.p / b.n - a.p / a.n);
+  return { rows, meanSk };
+}
+
+export function findTrendsData() {
+  const games = findGames();
+  const wk = (iso) => {
+    const d = new Date(colDay(iso) + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  };
+  const by = new Map();
+  for (const g of games) {
+    const k = wk(g.at);
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(g);
+  }
+  const weeks = [...by].sort((a, b) => a[0].localeCompare(b[0]));
+  const lbl = (k) => {
+    const d = new Date(k + 'T00:00:00Z'),
+      e = new Date(d);
+    e.setUTCDate(e.getUTCDate() + 6);
+    const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return d.getUTCMonth() === e.getUTCMonth() ? `${d.getUTCDate()}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}` : `${d.getUTCDate()} ${MES[d.getUTCMonth()]}–${e.getUTCDate()} ${MES[e.getUTCMonth()]}`;
+  };
+  return weeks.map(([k, gs]) => [lbl(k), gs]);
+}
+
+export function findFormulaData() {
+  const p90 = p90of;
+  /** @type {Array<[string, (t: any) => number | null]>} */
+  const D = [
+    ['Calificación', (t) => (t.rating == null ? null : Number(t.rating))],
+    ['G+A por 90 min', (t) => ((Number(t.goals) + Number(t.assists)) * 5400) / Number(t.seconds_played)],
+    ['Tiros por 90 min', p90('shots')],
+    [
+      '% de tiros desde el área*',
+      (t) => {
+        const b = Number(t.box_shots_on_exp ?? NaN) + Number(t.box_shots_off_exp ?? 0),
+          o = Number(t.outside_shots_on_exp ?? 0) + Number(t.outside_shots_off_exp ?? 0);
+        return b + o > 0 ? (100 * b) / (b + o) : null;
+      },
+    ],
+    ['Precisión de pase', (t) => (Number(t.pass_attempts) > 0 ? (100 * Number(t.passes_made)) / Number(t.pass_attempts) : null)],
+    ['Pases completados por 90 min', p90('passes_made')],
+    ['% de entradas ganadas', (t) => (Number(t.tackle_attempts) > 0 ? (100 * Number(t.tackles_made)) / Number(t.tackle_attempts) : null)],
+    ['Entradas intentadas por 90 min', p90('tackle_attempts')],
+    ['Intercepciones por 90 min*', p90('interceptions_exp')],
+    ['Pérdidas por 90 min*', p90('possession_lost_exp')],
+    ['Fuera de posición %*', FIND_X[0].f],
+  ];
+  const rows = D.map(([label, f]) => ({ label, ...evalPerSd(f) }))
+    .filter((r) => r.b != null)
+    .sort((a, b) => b.b - a.b);
+  if (!rows.length) return null;
+  const max = Math.max(...rows.map((r) => Math.abs(r.b) + r.se), 0.1);
+  return { rows, max };
+}
+
+export const EVAL_MIN_MATCHES = 10;
+
+const EVAL_FULL_THRESHOLD = 3.2; // margen conservador para los contrastes simultáneos
+
+const EVAL_HALF_THRESHOLD = 2;
+
+export const evalSign = (v, d = 2) => `${v >= 0 ? '+' : '−'}${fmtNum(Math.abs(v), d)}`;
+
+/**
+ * @returns {{ matches: number, players: number, status: string, b?: number, se?: number, n?: number, clear?: boolean }}
+ */
+function evalFit(data, controls = ['sk', 'own']) {
+  const valid = data.filter((r) => r.x != null && [r.x, r.y, ...controls.map((k) => r[k])].every(Number.isFinite));
+  const comparable = (sample) => {
+    const counts = new Map();
+    for (const row of sample) counts.set(row.g, (counts.get(row.g) ?? 0) + 1);
+    return sample.filter((row) => counts.get(row.g) >= 2);
+  };
+  const rows = comparable(valid);
+  const matches = [...new Map(rows.map((r) => [r.id, r.at]))].sort(([a, t], [b, u]) => t.localeCompare(u) || String(a).localeCompare(String(b)));
+  const summary = { matches: matches.length, players: new Set(rows.flatMap((r) => r.players)).size };
+  const fit = (sample, min) => {
+    const used = comparable(sample);
+    if (new Set(used.map((r) => r.id)).size < min) return null;
+    if (used.some((r) => r.g != null) && new Set(used.map((r) => r.g)).size < 2) return null;
+    const result = olsFE(
+      used,
+      'y',
+      ['x', ...controls],
+      (r) => r.g,
+      (r) => r.id,
+    );
+    return result && Number.isFinite(result.se) && result.se > 0 ? result : null;
+  };
+  const full = fit(rows, EVAL_MIN_MATCHES * 2);
+  if (!full) return { ...summary, status: 'insufficient' };
+  const first = new Set(matches.slice(0, Math.floor(matches.length / 2)).map(([id]) => id));
+  const early = fit(
+    rows.filter((r) => first.has(r.id)),
+    EVAL_MIN_MATCHES,
+  );
+  const late = fit(
+    rows.filter((r) => !first.has(r.id)),
+    EVAL_MIN_MATCHES,
+  );
+  if (!early || !late) return { ...summary, ...full, status: 'insufficient' };
+  const clear = Math.abs(full.b) >= EVAL_FULL_THRESHOLD * full.se && [early, late].every((part) => Math.sign(part.b) === Math.sign(full.b) && Math.abs(part.b) >= EVAL_HALF_THRESHOLD * part.se);
+  return { ...summary, ...full, clear, status: clear ? 'replicated' : 'unconfirmed' };
+}
+
+const evalPlayerMeta = (t) => ({ id: t.match_id, at: t.played_at, players: [t.person_id], g: t.person_id });
+
+const evalMatchMeta = (g) => ({ id: g.id, at: g.at, players: g.field.map((t) => t.person_id), g: null });
+
+/** Registros jugador-partido de campo, 30+ min, sin abandonos, con nivel del rival. */
+const evalPlayerRows = () => (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+
+/** Un registro por partido: nuestros humanos de campo y los tiros rivales desde el área. */
+function evalMatches() {
+  const oppBox = new Map();
+  const matchKey = (t) => `${t.played_at}|${t.match_type}`;
+  for (const o of state.oppPlayers ?? []) {
+    if (o.box_shots_on_exp == null || o.box_shots_off_exp == null) continue;
+    const key = matchKey(o);
+    oppBox.set(key, (oppBox.get(key) ?? 0) + Number(o.box_shots_on_exp) + Number(o.box_shots_off_exp));
+  }
+  const by = new Map();
+  for (const t of state.timeline ?? []) {
+    if (t.incomplete || !(Number(t.seconds_played) > 0)) continue;
+    const g = by.get(t.match_id) ?? {
+      id: t.match_id,
+      at: t.played_at,
+      match_type: t.match_type,
+      outcome: t.outcome,
+      ga: Number(t.goals_against),
+      sk: Number(t.opponent_skill_rating ?? NaN),
+      rows: [],
+    };
+    g.rows.push(t);
+    by.set(t.match_id, g);
+  }
+  const counts = new Map();
+  for (const g of by.values()) counts.set(matchKey(g), (counts.get(matchKey(g)) ?? 0) + 1);
+  return [...by.values()]
+    .filter((g) => Number.isFinite(g.sk))
+    .map((g) => ({ ...g, pts: POINTS_OF[g.outcome] ?? 0, box: counts.get(matchKey(g)) === 1 ? (oppBox.get(matchKey(g)) ?? null) : null, field: g.rows.filter((t) => t.position !== 'goalkeeper') }));
+}
+
+/** Efecto de +1 desviación típica de un dato en los puntos, cada jugador contra sí mismo. */
+function evalPerSd(f, y = (t) => POINTS_OF[t.outcome] ?? 0) {
+  const rows = evalPlayerRows()
+    .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0 }))
+    .filter((r) => r.x != null && Number.isFinite(r.x));
+  const fit = evalFit(rows);
+  if (fit.b == null) return fit;
+  const m = rows.reduce((a, r) => a + r.x, 0) / rows.length,
+    sd = Math.sqrt(rows.reduce((a, r) => a + (r.x - m) ** 2, 0) / (rows.length - 1));
+  return { ...fit, b: fit.b * sd, se: fit.se * sd };
+}
+
+const p90of = (k) => (t) => (t[k] == null ? null : (Number(t[k]) * 5400) / Number(t.seconds_played));
+
+export const evalWeight = (key) => BEST_CRITERIA.find((criterion) => criterion.key === key)?.weight;
+
+export const evalTotal = (parts) => parts.reduce((total, { w }) => total + w, 0);
+
+export const evalSubWeights = (parts) => `${parts.map(({ label, w }) => `${label} ${w}`).join(' · ')} (de ${evalTotal(parts)})`;
+
+export function evalItems() {
+  const items = [];
+  const ev = (label, fit, unit) => ({ label, fit, unit });
+  const matches = evalMatches();
+  const mrow = (x, y) => matches.map((g) => ({ ...evalMatchMeta(g), x: x(g), y: y(g), sk: g.sk / 100, own: g.rows.length })).filter((r) => r.x != null && Number.isFinite(r.x) && r.y != null);
+  const tackPct = (g) => {
+    const a = g.field.reduce((s, t) => s + Number(t.tackle_attempts ?? 0), 0);
+    return a >= 3 ? (100 * g.field.reduce((s, t) => s + Number(t.tackles_made ?? 0), 0)) / a / 10 : null;
+  };
+  const defVol = (g) => {
+    const sec = g.field.reduce((s, t) => s + Number(t.seconds_played), 0);
+    return sec ? (g.field.reduce((s, t) => s + Number(t.tackle_attempts ?? 0) + Number(t.interceptions_exp ?? 0), 0) * 5400) / sec : null;
+  };
+
+  // 1. Defensa: eficacia o cantidad.
+  const dEffPts = evalFit(mrow(tackPct, (g) => g.pts)),
+    dEffBox = evalFit(mrow(tackPct, (g) => g.box)),
+    dVolPts = evalFit(mrow(defVol, (g) => g.pts)),
+    dVolGa = evalFit(mrow(defVol, (g) => g.ga));
+  const defenseTotal = evalTotal(SUB.defense);
+  const tackleWeight = SUB.defense.find(({ label }) => label === '% de entradas ganadas')?.w ?? 0;
+  let alert = null;
+  if ((dVolPts?.clear && dVolPts.b > 0) || (dVolGa?.clear && dVolGa.b < 0)) alert = 'La cantidad de acciones defensivas ya se relaciona con los resultados: revisar si vuelve a pesar más.';
+  else if (dEffPts?.clear && dEffPts.b > 0) alert = 'Ganar las entradas ya se relaciona claramente con sumar puntos: evaluar si la eficacia debe pesar más.';
+  items.push({
+    id: 'defense',
+    current: `Pesos de Defensa (de ${defenseTotal}): acierto en entradas ${tackleWeight} · cantidad ${defenseTotal - tackleWeight}`,
+    alert,
+    evidence: [
+      ev('Diez puntos porcentuales más de entradas ganadas · cambio en puntos por partido', dEffPts, 'pts'),
+      ev('Diez puntos porcentuales más de entradas ganadas · cambio en tiros del rival desde el área*', dEffBox, 'tiros'),
+      ev('Una acción defensiva más por jugador y por 90 min* · cambio en puntos', dVolPts, 'pts'),
+      ev('Una acción defensiva más por jugador y por 90 min* · cambio en goles recibidos', dVolGa, 'goles'),
+    ],
+  });
+
+  // 2. Ataque: terminar o conducir (efecto de una desviación típica en los puntos).
+  /** @type {Array<[string, (t: any) => number | null]>} */
+  const A = [
+    ['Tiros por 90 min', p90of('shots')],
+    ['Conversión de tiros', (t) => (Number(t.shots) > 0 ? (100 * Number(t.goals)) / Number(t.shots) : null)],
+    ['Regates por 90 min*', p90of('dribbles_exp')],
+    ['Rivales superados por 90 min*', p90of('beats_exp')],
+    ['Conducciones por 90 min*', p90of('carries_exp')],
+    ['Faltas recibidas por 90 min*', p90of('fouls_won_exp')],
+  ];
+  const aFits = A.flatMap(([l, f]) => {
+    const part = SUB.attack.find(({ label }) => label === l);
+    return part ? [{ l, w: part.w, fit: evalPerSd(f) }] : [];
+  });
+  const rising = aFits.filter((x) => x.w <= 5 && x.fit?.clear && x.fit.b > 0).map((x) => x.l);
+  items.push({
+    id: 'attack',
+    current: evalSubWeights(SUB.attack),
+    alert: rising.length ? `${rising.join(', ')} se relaciona con sumar puntos en ambos tramos: evaluar su peso.` : null,
+    evidence: aFits.map((x) => ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.fit, 'pts')),
+  });
+
+  // 2b. Pase: avanzar o acumular (0.71.2). Efecto de una desviación típica en los puntos y en los goles a favor.
+  const pct2 = (ok, ko) => (t) => {
+    const a = ok.reduce((s, k) => s + Number(t[k] ?? 0), 0),
+      b = ko.reduce((s, k) => s + Number(t[k] ?? 0), 0);
+    return t[ok[0]] == null || a + b === 0 ? null : (100 * a) / (a + b);
+  };
+  const P = [
+    ['Pases filtrados por 90 min*', p90of('through_passes_exp')],
+    ['% de acierto en pases hacia adelante*', pct2(['forward_passes_ok_exp'], ['forward_passes_failed_exp'])],
+    ['% de mejores decisiones de pase*', pct2(['best_option_exp'], ['should_have_passed_exp'])],
+    ['Pases completados por 90 min', p90of('passes_made')],
+    ['% de acierto en pases largos*', pct2(['long_passes_ok_exp'], ['long_passes_failed_exp'])],
+    ['Pases al primer toque por 90 min*', p90of('first_time_passes_exp')],
+  ];
+  const pFits = P.map(([l, f]) => ({ l, pts: evalPerSd(f), gf: evalPerSd(f, (t) => Number(t.goals_for)) }));
+  const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);
+  items.push({
+    id: 'passing',
+    current: evalSubWeights(SUB.passing),
+    alert: pRise.length ? `${pRise.join(', ')} ya se relaciona claramente con sumar puntos: evaluar subir su peso.` : null,
+    evidence: pFits.flatMap((x) => [
+      ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.pts, 'pts'),
+      ev(`${x.l} por encima de su valor habitual · cambio en goles a favor por partido`, x.gf, 'goles'),
+    ]),
+  });
+
+  // 3. Humanos en cancha.
+  const hRating = evalFit(
+    evalPlayerRows()
+      .filter((t) => t.rating != null)
+      .map((t) => ({ ...evalPlayerMeta(t), x: Number(t.team_size) || 0, y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100 })),
+    ['sk'],
+  );
+  const hPts = evalFit(
+    matches.map((g) => ({ ...evalMatchMeta(g), x: g.rows.length, y: g.pts, sk: g.sk / 100 })),
+    ['sk'],
+  );
+  items.push({
+    id: 'humans',
+    current: 'La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha.',
+    alert: hPts.clear ? 'El número de humanos se relaciona con el resultado en ambos tramos: revisar la corrección.' : null,
+    evidence: [ev('+1 humano propio → calificación de cada jugador', hRating, 'de calificación'), ev('+1 humano propio → puntos del equipo', hPts, 'pts')],
+  });
+
+  // 4. Ubicación.
+  const oop = (t) => {
+    const a = Number(t.in_position_exp ?? NaN),
+      b = Number(t.out_of_position_exp ?? 0);
+    return a + b > 0 ? (100 * b) / (a + b) / 10 : null;
+  };
+  const pl = (f, y) =>
+    evalPlayerRows()
+      .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0 }))
+      .filter((r) => r.x != null && Number.isFinite(r.x));
+  const uGa = evalFit(pl(oop, (t) => Number(t.goals_against))),
+    uPts = evalFit(pl(oop, (t) => POINTS_OF[t.outcome] ?? 0));
+  items.push({
+    id: 'position',
+    current: `peso ${evalWeight('positioning')}, frente a los demás de la posición`,
+    alert: (uGa?.clear && uGa.b > 0) || (uPts?.clear && uPts.b < 0) ? 'Salir de posición ya se relaciona claramente con peores resultados: evaluar subir su peso.' : null,
+    evidence: [
+      ev('Diez puntos porcentuales más de avisos fuera de posición* · cambio en goles recibidos', uGa, 'goles'),
+      ev('Diez puntos porcentuales más de avisos fuera de posición* · cambio en puntos', uPts, 'pts'),
+    ],
+  });
+
+  // 5. Tarjetas.
+  const cards = (g) => g.field.reduce((s, t) => s + Number(t.yellow_cards_exp ?? 0) + 3 * Number(t.red_cards ?? 0), 0);
+  const cPts = evalFit(mrow(cards, (g) => g.pts)),
+    cGa = evalFit(mrow(cards, (g) => g.ga));
+  items.push({
+    id: 'cards',
+    current: `Juego limpio, peso ${evalWeight('fairplay')}`,
+    alert: (cPts?.clear && cPts.b < 0) || (cGa?.clear && cGa.b > 0) ? 'Las tarjetas ya se relacionan claramente con peores resultados: evaluar que cada tarjeta reste.' : null,
+    evidence: [
+      ev('Un punto más de tarjetas del equipo* (una roja pesa tres) · cambio en puntos', cPts, 'pts'),
+      ev('Un punto más de tarjetas del equipo* (una roja pesa tres) · cambio en goles recibidos', cGa, 'goles'),
+    ],
+  });
+
+  // 6. Media del Pro (factor de nivel, apagado), con el paso de las semanas como control.
+  const t0 = (state.timeline ?? []).reduce((oldest, t) => Math.min(oldest, Date.parse(t.played_at)), Infinity);
+  const lvl = evalFit(
+    evalPlayerRows()
+      .filter((t) => t.pro_overall != null && t.rating != null)
+      .map((t) => ({
+        ...evalPlayerMeta(t),
+        x: Number(t.pro_overall),
+        y: Number(t.rating),
+        sk: Number(t.opponent_skill_rating) / 100,
+        own: Number(t.team_size) || 0,
+        wk: (Date.parse(t.played_at) - t0) / 6048e5,
+      })),
+    ['sk', 'own', 'wk'],
+  );
+  items.push({
+    id: 'level',
+    current: LEVEL_FACTOR_ON ? 'Ajuste por media del Pro activo' : 'La media del Pro queda fuera del puntaje',
+    alert:
+      !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media del Pro más alta se relaciona con una mejor calificación en ambos tramos. Conviene revisar el ajuste, que sigue desactivado.' : null,
+    evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
+  });
+  return items;
+}
