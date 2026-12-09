@@ -597,13 +597,15 @@ describe('filtros en la imagen de Compartir', () => {
     assert.match(C.datesFilterLabel({ lastN: null, seasonNo: null, from: '', to: '2026-11-03' }), /^… – 3 /);
   });
   test('sin filtros dice que se usan todos los datos', () => {
-    assert.equal(C.shareFiltersText({ types: ALL, dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Todos los tipos de partido · Todas las fechas');
+    assert.deepEqual(C.shareFilterChips({ types: ALL, dates: null, minMatches: 1, excludeIncomplete: false }), ['Todos los tipos de partido', 'Todas las fechas']);
   });
-  test('nombra los tipos en orden fijo y suma las opciones que cambian los datos', () => {
-    assert.equal(
-      C.shareFiltersText({ types: ['friendlyMatch', 'leagueMatch'], dates: 'Temporada 3', minMatches: 5, excludeIncomplete: true }),
-      'Filtros: Liga, Amistoso · Temporada 3 · tablas con mín. 5 partidos · sin partidos abandonados',
-    );
-    assert.equal(C.shareFiltersText({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Ningún tipo de partido · Todas las fechas');
+  test('nombra los tipos en orden fijo y suma una pastilla por cada opción que cambia los datos', () => {
+    assert.deepEqual(C.shareFilterChips({ types: ['friendlyMatch', 'leagueMatch'], dates: 'Temporada 3', minMatches: 5, excludeIncomplete: true }), [
+      'Liga, Amistoso',
+      'Temporada 3',
+      'Tablas con mín. 5 partidos',
+      'Sin partidos abandonados',
+    ]);
+    assert.deepEqual(C.shareFilterChips({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), ['Ningún tipo de partido', 'Todas las fechas']);
   });
 });

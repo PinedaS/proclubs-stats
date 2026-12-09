@@ -16,7 +16,7 @@ import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from './review-topics.js?v=__V__'
 import {
   setState,
   datesFilterLabel,
-  shareFiltersText,
+  shareFilterChips,
   fmtNum,
   POS_SHORT,
   archetypeName,
@@ -7100,7 +7100,37 @@ const currentDatesLabel = () => datesFilterLabel({ lastN: state.lastN, seasonNo:
  * llega una recarga), para que la imagen de Compartir diga con qué datos se hizo.
  */
 function currentShareFilters() {
-  return state.shareFilters ? shareFiltersText(state.shareFilters) : '';
+  return state.shareFilters ? shareFilterChips(state.shareFilters) : [];
+}
+
+/**
+ * Franja de pastillas con los filtros, arriba de la imagen. Copia el aspecto de los
+ * tipos de partido marcados; los colores se resuelven aquí porque las variables CSS
+ * de la página no llegan a la imagen.
+ */
+function shareFiltersRow() {
+  const chips = currentShareFilters();
+  if (!chips.length) return null;
+  const root = getComputedStyle(document.documentElement);
+  const v = (name) => root.getPropertyValue(name).trim();
+  const fontSize = getComputedStyle($('.chip span')).fontSize;
+  const row = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px' });
+  for (const text of chips) {
+    const chip = el('span', {}, text);
+    Object.assign(chip.style, {
+      display: 'inline-block',
+      padding: '6px 12px',
+      borderRadius: '999px',
+      border: `1px solid ${v('--accent')}`,
+      backgroundColor: v('--accent-soft'),
+      color: v('--ink'),
+      fontSize,
+      fontWeight: '600',
+      lineHeight: '1.3',
+    });
+    row.append(chip);
+  }
+  return row;
 }
 
 /** Lo elegido en los menús "Fechas" y "Vista", a la vista sin abrirlos. */
@@ -7312,9 +7342,10 @@ async function cardToPng(card, clubName) {
   const foot = el(
     'div',
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
-    el('div', {}, currentShareFilters()),
-    el('div', {}, `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`),
+    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
   );
+  const filters = shareFiltersRow();
+  if (filters) wrap.append(filters);
   wrap.append(clone, foot);
 
   // Una foto repetida solo se convierte una vez. Si el servidor no permite
