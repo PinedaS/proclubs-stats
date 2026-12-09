@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.83.1',
+    date: '2026-12-09',
+    title: 'Filtros en las imágenes de Compartir',
+    changes: ['Las imágenes de Compartir indican al pie los filtros usados: tipos de partido, fechas, mínimo de partidos de las tablas y si se excluyen los abandonados.'],
+  },
+  {
     version: '0.83.0',
     date: '2026-12-09',
     title: 'Menos partidos para entrar a Mejor jugador',

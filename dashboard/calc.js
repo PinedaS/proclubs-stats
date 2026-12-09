@@ -3566,3 +3566,26 @@ export function evalItems() {
   });
   return items;
 }
+
+/** Lo elegido en el menú "Fechas" ("Últimos 10 · Temporada 2"); null si no hay filtro de fechas. */
+export function datesFilterLabel({ lastN, seasonNo, from, to }) {
+  const short = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  const period = seasonNo != null ? `Temporada ${seasonNo}` : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
+  return [lastN ? `Últimos ${lastN}` : null, period].filter(Boolean).join(' · ') || null;
+}
+
+export const MATCH_TYPE_NAMES = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
+
+/**
+ * Filtros que cambian los datos, en una línea para las imágenes de Compartir.
+ * Las opciones solo visuales (gráficas, experimentales) no se incluyen.
+ */
+export function shareFiltersText({ types, dates, minMatches, excludeIncomplete }) {
+  const all = Object.keys(MATCH_TYPE_NAMES);
+  const chosen = all.filter((t) => types.includes(t));
+  const parts = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
+  // El mínimo solo filtra jugadores en las tablas, no los partidos.
+  if (minMatches > 1) parts.push(`tablas con mín. ${minMatches} partidos`);
+  if (excludeIncomplete) parts.push('sin partidos abandonados');
+  return `Filtros: ${parts.join(' · ')}`;
+}

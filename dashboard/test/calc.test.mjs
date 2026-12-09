@@ -586,3 +586,24 @@ describe('Evaluación por puesto', () => {
     assert.equal(e.factor, 1);
   });
 });
+
+describe('filtros en la imagen de Compartir', () => {
+  const ALL = ['leagueMatch', 'playoffMatch', 'friendlyMatch'];
+  test('fechas: sin filtro, temporada, rango y últimos N', () => {
+    assert.equal(C.datesFilterLabel({ lastN: null, seasonNo: null, from: '', to: '' }), null);
+    assert.equal(C.datesFilterLabel({ lastN: 10, seasonNo: 2, from: '', to: '' }), 'Últimos 10 · Temporada 2');
+    const range = C.datesFilterLabel({ lastN: null, seasonNo: null, from: '2026-11-03', to: '' });
+    assert.match(range, /^3 .+ – hoy$/);
+    assert.match(C.datesFilterLabel({ lastN: null, seasonNo: null, from: '', to: '2026-11-03' }), /^… – 3 /);
+  });
+  test('sin filtros dice que se usan todos los datos', () => {
+    assert.equal(C.shareFiltersText({ types: ALL, dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Todos los tipos de partido · Todas las fechas');
+  });
+  test('nombra los tipos en orden fijo y suma las opciones que cambian los datos', () => {
+    assert.equal(
+      C.shareFiltersText({ types: ['friendlyMatch', 'leagueMatch'], dates: 'Temporada 3', minMatches: 5, excludeIncomplete: true }),
+      'Filtros: Liga, Amistoso · Temporada 3 · tablas con mín. 5 partidos · sin partidos abandonados',
+    );
+    assert.equal(C.shareFiltersText({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Ningún tipo de partido · Todas las fechas');
+  });
+});
