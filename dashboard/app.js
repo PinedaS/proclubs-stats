@@ -2301,7 +2301,7 @@ function renderLineup(box) {
       other && !subSure
         ? peersIn(slot.line) < 2
           ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.'
-          : `Encaje parecido al de ${other.label.toLowerCase()}. Las tareas principales ayudan a decidir.`
+          : `Encaje parecido al de \${other.label.toLowerCase()}. Si el puesto de mejor encaje está libre y hay cupo para quienes lo prefieren, tiene prioridad.`
         : null;
     return { lvl, note };
   };

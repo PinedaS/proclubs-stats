@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.82.1',
+    date: '2026-12-08',
+    title: 'Mejor encaje en los puestos libres',
+    changes: ['Si dos puestos tienen un encaje parecido y hay lugar para quienes prefieren el de mejor encaje, Alineación sugerida les da ese puesto.'],
+  },
+  {
     version: '0.82.0',
     date: '2026-12-08',
     title: 'Elige entre puestos con encaje parecido',
