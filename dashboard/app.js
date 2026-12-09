@@ -15,6 +15,8 @@ import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from './review-topics.js?v=__V__'
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
+  datesFilterLabel,
+  shareFiltersText,
   fmtNum,
   POS_SHORT,
   archetypeName,
@@ -179,6 +181,7 @@ const state = {
   lastN: null, // v2.53: últimos N partidos (null = todos)
   lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
   baseFilters: null, // filtros de los datos que ya se dibujaron
+  shareFilters: null, // los mismos filtros, para el pie de las imágenes de Compartir
   ranking: [],
   records: new Map(),
   members: null,
@@ -6721,6 +6724,9 @@ async function refreshData() {
   showError(null);
   try {
     const base = readBaseFilters();
+    // Fechas pedidas en esta recarga, para el pie de las imágenes de Compartir.
+    const dates = { lastN: state.lastN, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value };
+    const minMatches = state.minMatches;
     const previousPhotos = state.photos;
     // #7: las temporadas se vuelven a leer con los datos (lectura en caché 5 min), para que una
     // pestaña abierta durante un reinicio no dibuje la vuelta a la 5ª como un descenso.
@@ -6734,7 +6740,7 @@ async function refreshData() {
     const latest = await latestLoaded;
     await seasonsLoaded;
     if (!isCurrent() || !data) return false;
-    const { filters, lastFrom, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
+    const { filters, lastFrom, lastFailed, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
     // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.
     const photos = state.photos === previousPhotos ? data.photos : state.photos;
     // Media del Pro (EA) por persona: la más alta entre sus cuentas.
@@ -6750,6 +6756,8 @@ async function refreshData() {
     Object.assign(state, {
       dataRequestId: requestId,
       baseFilters: base,
+      // Lo que de verdad se aplicó: si el corte de "Últimos N" falló, no se menciona.
+      shareFilters: { types: base.types, dates: datesFilterLabel(lastFailed ? { ...dates, lastN: null } : dates), minMatches, excludeIncomplete: base.excludeIncomplete },
       lastFrom,
       photos,
       oppPlayers,
@@ -7040,14 +7048,19 @@ function registerServiceWorker() {
   });
 }
 
+const currentDatesLabel = () => datesFilterLabel({ lastN: state.lastN, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value });
+
+/**
+ * Los filtros con los que se cargaron los datos que se ven (no los marcados mientras
+ * llega una recarga), para que la imagen de Compartir diga con qué datos se hizo.
+ */
+function currentShareFilters() {
+  return state.shareFilters ? shareFiltersText(state.shareFilters) : '';
+}
+
 /** Lo elegido en los menús "Fechas" y "Vista", a la vista sin abrirlos. */
 function updateFiltersSummary() {
-  const from = $('#from').value,
-    to = $('#to').value;
-  const short = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
-  const period = state.seasonNo != null ? `Temporada ${state.seasonNo}` : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
-  // v2.53: "Últimos N" se suma al período ("Últimos 10 · Temporada 2").
-  $('#dates-value').textContent = [state.lastN ? `Últimos ${state.lastN}` : null, period].filter(Boolean).join(' · ') || 'Todas';
+  $('#dates-value').textContent = currentDatesLabel() || 'Todas';
   const opts = [];
   if (state.minMatches > 1) opts.push(`mín. ${state.minMatches} PJ`);
   // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
@@ -7254,7 +7267,8 @@ async function cardToPng(card, clubName) {
   const foot = el(
     'div',
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
-    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
+    el('div', {}, currentShareFilters()),
+    el('div', {}, `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`),
   );
   wrap.append(clone, foot);
 

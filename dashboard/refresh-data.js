@@ -20,7 +20,15 @@ export async function loadRefreshData(api, { base, lastN, photos: previousPhotos
   await api.loadDivisionContext(base.clubId);
   if (!isCurrent()) return;
 
-  const lastFrom = lastN && base.types.length ? await api.getNthLatestMatchDate(base, lastN).catch(() => null) : null;
+  // Si la consulta del corte falla, se sigue sin él; lastFailed lo avisa (null también es "hay menos de N").
+  let lastFailed = false;
+  const lastFrom =
+    lastN && base.types.length
+      ? await api.getNthLatestMatchDate(base, lastN).catch(() => {
+          lastFailed = true;
+          return null;
+        })
+      : null;
   if (!isCurrent()) return;
   const filters = withMatchCutoff(base, lastFrom);
 
@@ -41,5 +49,5 @@ export async function loadRefreshData(api, { base, lastN, photos: previousPhotos
       : [[], [], [], { rows: [], failed: false }, previousPhotos, []],
   ]);
   if (!isCurrent()) return;
-  return { filters, lastFrom, ranking, records, relative, timeline: timeline.rows, timelineFailed: timeline.failed, photos, oppPlayers, members };
+  return { filters, lastFrom, lastFailed, ranking, records, relative, timeline: timeline.rows, timelineFailed: timeline.failed, photos, oppPlayers, members };
 }
