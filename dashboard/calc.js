@@ -534,22 +534,88 @@ export function ballOutcome(timeline, key) {
 }
 
 // ---------------------------------------------------------------------------
-// v2.35 (pedido del usuario): alineación sugerida para el 4-3-3 (2).
-// Verificado el 2026-11-22: el JSON de EA no trae la formación, el puesto exacto ni
-// el lado de la cancha; solo 4 posiciones generales. Por eso:
-//  - la línea combina calificación ajustada, contexto del equipo y métricas del perfil
-//    medidos frente a compañeros de la línea, con corrección por pocos partidos;
-//  - extremo/9 y pivote/interior se infieren por perfil. EA no distingue el lado.
+// Alineación sugerida. EA solo aporta cuatro posiciones generales. El puesto
+// dentro de una línea se infiere por perfil, con el lado indistinto.
 // ---------------------------------------------------------------------------
 
 export const LINEUP_SLOTS = [
-  { id: 'wing', label: 'Extremo', short: 'EXT', line: 'forward', cap: 2, sub: 1 },
-  { id: 'st', label: 'Delantero centro', short: 'DC', line: 'forward', cap: 1, sub: -1 },
-  { id: 'cm', label: 'Interior', short: 'MC', line: 'midfielder', cap: 2, sub: -1 },
-  { id: 'cdm', label: 'Pivote', short: 'MCD', line: 'midfielder', cap: 1, sub: 1 },
-  { id: 'def', label: 'Defensa', short: 'DEF', line: 'defender', cap: 4, sub: 0 },
-  { id: 'gk', label: 'Arquero', short: 'ARQ', line: 'goalkeeper', cap: 1, sub: 0 },
+  { id: 'wing', label: 'Extremo', short: 'EXT', line: 'forward' },
+  { id: 'st', label: 'Delantero centro', short: 'DC', line: 'forward' },
+  { id: 'cm', label: 'Interior', short: 'MC', line: 'midfielder' },
+  { id: 'cdm', label: 'Pivote', short: 'MCD', line: 'midfielder' },
+  { id: 'cam', label: 'Mediapunta*', short: 'MCO*', line: 'midfielder' },
+  { id: 'wm', label: 'Volante*', short: 'VOL*', line: 'midfielder' },
+  { id: 'cb', label: 'Central*', short: 'DFC*', line: 'defender' },
+  { id: 'fb', label: 'Lateral*', short: 'LAT*', line: 'defender' },
+  { id: 'gk', label: 'Arquero', short: 'ARQ', line: 'goalkeeper' },
 ];
+
+const PITCH_COLUMNS = { 1: [50], 2: [29, 71], 3: [17, 50, 83], 4: [12, 37, 63, 88], 5: [10, 30, 50, 70, 90] };
+
+/** @param {[number, ...string[]][]} rows Altura y perfiles de cada fila, de izquierda a derecha. */
+function formation(id, name, rows, alt = '') {
+  const slots = rows.flatMap(([y, ...profiles]) => {
+    const widePair = profiles.length === 2 && profiles.every((profile) => profile === 'wm');
+    const narrowTrio = profiles.length === 3 && profiles.every((profile) => profile === 'cam');
+    const columns = widePair ? [15, 85] : narrowTrio ? [26, 50, 74] : PITCH_COLUMNS[profiles.length];
+    return profiles.map((profile, i) => ({
+      profile,
+      x: columns[i],
+      y: y + (profile === 'cb' && profiles.includes('fb') ? 4 : 0) - (profile === 'st' && profiles.length === 3 ? 7 : 0),
+    }));
+  });
+  slots.push({ profile: 'gk', x: 50, y: 91 });
+  const profiles = LINEUP_SLOTS.map((slot) => ({ ...slot, cap: slots.filter((s) => s.profile === slot.id).length })).filter((slot) => slot.cap);
+  const lines = [...new Set(profiles.map((slot) => slot.line))].map((id) => ({
+    id,
+    cap: profiles.filter((slot) => slot.line === id).reduce((sum, slot) => sum + slot.cap, 0),
+  }));
+  const defenders = lines.find((line) => line.id === 'defender').cap;
+  return { id, name, alt, defenders, slots, profiles, lines };
+}
+
+const BACK_THREE = /** @type {[number, ...string[]]} */ ([75, 'cb', 'cb', 'cb']);
+const BACK_FOUR = /** @type {[number, ...string[]]} */ ([72, 'fb', 'cb', 'cb', 'fb']);
+const BACK_FIVE = /** @type {[number, ...string[]]} */ ([72, 'fb', 'cb', 'cb', 'cb', 'fb']);
+const FRONT_THREE = /** @type {[number, ...string[]]} */ ([20, 'wing', 'st', 'wing']);
+const TWO_STRIKERS = /** @type {[number, ...string[]]} */ ([15, 'st', 'st']);
+const ONE_STRIKER = /** @type {[number, ...string[]]} */ ([13, 'st']);
+
+// Guía de formaciones de Clubes FC 27 de proclubshq.com (2026-12-03).
+// Catálogo pendiente de corroborar con el juego. Solo alt indica un nombre confirmado.
+export const FORMATIONS = [
+  formation('3-1-4-2', '3-1-4-2', [TWO_STRIKERS, [40, 'wm', 'cm', 'cm', 'wm'], [57, 'cdm'], BACK_THREE]),
+  formation('3-4-1-2', '3-4-1-2', [TWO_STRIKERS, [32, 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
+  formation('3-4-2-1', '3-4-2-1', [ONE_STRIKER, [32, 'cam', 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
+  formation('3-4-3-flat', '3-4-3 Flat', [FRONT_THREE, [46, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
+  formation('3-5-2', '3-5-2', [TWO_STRIKERS, [35, 'wm', 'cam', 'wm'], [54, 'cdm', 'cdm'], BACK_THREE]),
+  formation('4-1-2-1-2-narrow', '4-1-2-1-2 Narrow', [TWO_STRIKERS, [30, 'cam'], [44, 'cm', 'cm'], [58, 'cdm'], BACK_FOUR]),
+  formation('4-1-2-1-2-wide', '4-1-2-1-2 Wide', [TWO_STRIKERS, [30, 'cam'], [44, 'wm', 'wm'], [58, 'cdm'], BACK_FOUR]),
+  formation('4-1-3-2', '4-1-3-2', [TWO_STRIKERS, [39, 'wm', 'cm', 'wm'], [56, 'cdm'], BACK_FOUR]),
+  formation('4-1-4-1', '4-1-4-1', [ONE_STRIKER, [39, 'wm', 'cm', 'cm', 'wm'], [56, 'cdm'], BACK_FOUR]),
+  formation('4-2-1-3', '4-2-1-3', [FRONT_THREE, [38, 'cam'], [55, 'cdm', 'cdm'], BACK_FOUR]),
+  formation('4-2-2-2', '4-2-2-2', [TWO_STRIKERS, [35, 'cam', 'cam'], [54, 'cdm', 'cdm'], BACK_FOUR]),
+  formation('4-2-3-1-narrow', '4-2-3-1 Narrow', [ONE_STRIKER, [34, 'cam', 'cam', 'cam'], [54, 'cdm', 'cdm'], BACK_FOUR]),
+  formation('4-2-3-1-wide', '4-2-3-1 Wide', [ONE_STRIKER, [34, 'wm', 'cam', 'wm'], [54, 'cdm', 'cdm'], BACK_FOUR]),
+  formation('4-2-4', '4-2-4', [[18, 'wing', 'st', 'st', 'wing'], [47, 'cm', 'cm'], BACK_FOUR]),
+  formation('4-3-1-2', '4-3-1-2', [TWO_STRIKERS, [34, 'cam'], [52, 'cm', 'cm', 'cm'], BACK_FOUR]),
+  formation('4-3-2-1', '4-3-2-1', [ONE_STRIKER, [32, 'cam', 'cam'], [52, 'cm', 'cm', 'cm'], BACK_FOUR]),
+  formation('4-3-3-attack', '4-3-3 Attack', [FRONT_THREE, [37, 'cam'], [54, 'cm', 'cm'], BACK_FOUR]),
+  formation('4-3-3-defend', '4-3-3 Defend', [FRONT_THREE, [39, 'cm'], [55, 'cdm', 'cdm'], BACK_FOUR]),
+  formation('4-3-3-flat', '4-3-3 Flat', [FRONT_THREE, [46, 'cm', 'cm', 'cm'], BACK_FOUR]),
+  formation('4-3-3-holding', '4-3-3 Holding', [FRONT_THREE, [39, 'cm', 'cm'], [55, 'cdm'], BACK_FOUR], '4-3-3 (2)'),
+  formation('4-4-1-1-midfield', '4-4-1-1 Midfield', [ONE_STRIKER, [32, 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_FOUR]),
+  formation('4-4-2-flat', '4-4-2 Flat', [TWO_STRIKERS, [45, 'wm', 'cm', 'cm', 'wm'], BACK_FOUR]),
+  formation('4-4-2-holding', '4-4-2 Holding', [TWO_STRIKERS, [38, 'wm', 'wm'], [53, 'cdm', 'cdm'], BACK_FOUR]),
+  formation('4-5-1-attack', '4-5-1 Attack', [ONE_STRIKER, [33, 'cam', 'cam'], [52, 'wm', 'cm', 'wm'], BACK_FOUR]),
+  formation('4-5-1-flat', '4-5-1 Flat', [ONE_STRIKER, [45, 'wm', 'cm', 'cm', 'cm', 'wm'], BACK_FOUR]),
+  formation('5-2-1-2', '5-2-1-2', [TWO_STRIKERS, [34, 'cam'], [52, 'cm', 'cm'], BACK_FIVE]),
+  formation('5-2-3', '5-2-3', [FRONT_THREE, [47, 'cm', 'cm'], BACK_FIVE]),
+  formation('5-3-2-holding', '5-3-2 Holding', [TWO_STRIKERS, [39, 'cm', 'cm'], [55, 'cdm'], BACK_FIVE]),
+  formation('5-4-1-flat', '5-4-1 Flat', [ONE_STRIKER, [45, 'wm', 'cm', 'cm', 'wm'], BACK_FIVE]),
+];
+export const DEFAULT_FORMATION = FORMATIONS.find((f) => f.id === '4-3-3-holding');
+
 export const LINEUP_MIN = 3; // partidos observados en una línea para sugerirla
 export const LINEUP_CTX_WEIGHT = 8; // puntos de índice por cada punto por partido de diferencia del equipo con él en esa línea
 export const LINEUP_MIN_SD = 0.6;
@@ -601,19 +667,48 @@ const OUT_OF_POSITION = (w) => ({
   low: true,
   w,
 });
+const CROSS_OK90 = { key: 'cross_ok90', label: 'Centros completados*', p90: sumOf('crosses_ok_exp'), guard: 'cross_pct' };
+const CROSS_PCT = { key: 'cross_pct', label: 'Centros acertados*', num: sumOf('crosses_ok_exp'), den: sumOf('crosses_ok_exp', 'crosses_failed_exp'), k: 20, unit: 'centros' };
+const BEATS90 = { key: 'beats90', label: 'Rivales superados*', p90: sumOf('beats_exp') };
+const AST90 = { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), outcomeOverlap: true };
+const THR90 = { key: 'thr90', label: 'Pases filtrados*', p90: sumOf('through_passes_exp') };
+const GOALS90 = { key: 'goals90', label: 'Goles', p90: sumOf('goals'), outcomeOverlap: true };
+const ONTARGET = {
+  key: 'ontarget',
+  label: 'Tiros a puerta*',
+  num: sumOf('box_shots_on_exp', 'outside_shots_on_exp'),
+  den: sumOf('box_shots_on_exp', 'box_shots_off_exp', 'outside_shots_on_exp', 'outside_shots_off_exp'),
+  k: 15,
+  unit: 'tiros',
+};
+const INT90 = { key: 'int90', label: 'Intercepciones*', p90: sumOf('interceptions_exp') };
+const TK90 = { key: 'tk90', label: 'Entradas ganadas', p90: sumOf('tackles_made'), guard: 'tk_pct' };
+const WON90 = { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp') };
+const AER_DEF90 = { key: 'aerDef90', label: 'Aéreos ganados en defensa*', p90: sumOf('aerial_won_def_exp') };
+const LONG_PCT = { key: 'long_pct', label: 'Pases largos completados*', num: sumOf('long_passes_ok_exp'), den: sumOf('long_passes_ok_exp', 'long_passes_failed_exp'), k: 20, unit: 'pases largos' };
+const FOULS90 = { key: 'fouls90', label: 'Faltas cometidas*', goodLabel: 'Pocas faltas cometidas*', p90: sumOf('fouls_exp'), low: true };
+const FWD_PCT = {
+  key: 'fwd_pct',
+  label: 'Pases hacia adelante acertados*',
+  num: sumOf('forward_passes_ok_exp'),
+  den: sumOf('forward_passes_ok_exp', 'forward_passes_failed_exp'),
+  k: 40,
+  unit: 'pases adelante',
+};
+const AST2_90 = { key: 'ast2_90', label: '2ª asistencias*', p90: sumOf('second_assists_exp'), outcomeOverlap: true };
 export const LINEUP_METRICS = {
   wing: [
-    { key: 'cross_ok90', label: 'Centros completados*', p90: sumOf('crosses_ok_exp'), guard: 'cross_pct', w: 1.5 },
-    { key: 'cross_pct', label: 'Centros acertados*', num: sumOf('crosses_ok_exp'), den: sumOf('crosses_ok_exp', 'crosses_failed_exp'), k: 20, unit: 'centros', w: 1.5 },
-    { key: 'beats90', label: 'Rivales superados*', p90: sumOf('beats_exp'), w: 1.5 },
-    { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), outcomeOverlap: true, w: 1.5 },
-    { key: 'thr90', label: 'Pases filtrados*', p90: sumOf('through_passes_exp'), w: 1.5 },
+    { ...CROSS_OK90, w: 1.5 },
+    { ...CROSS_PCT, w: 1.5 },
+    { ...BEATS90, w: 1.5 },
+    { ...AST90, w: 1.5 },
+    { ...THR90, w: 1.5 },
     { key: 'fwon90', label: 'Faltas recibidas*', p90: sumOf('fouls_won_exp'), w: 0.5 },
     LOST_PER_TOUCH(1.5),
     OUT_OF_POSITION(0.75),
   ],
   st: [
-    { key: 'goals90', label: 'Goles', p90: sumOf('goals'), outcomeOverlap: true, w: 2 },
+    { ...GOALS90, w: 2 },
     { key: 'conv', label: 'Conversión', num: sumOf('goals'), den: sumOf('shots'), k: 15, unit: 'tiros', outcomeOverlap: true, w: 2 },
     {
       key: 'ontarget',
@@ -640,16 +735,16 @@ export const LINEUP_METRICS = {
     OUT_OF_POSITION(0.5),
   ],
   cdm: [
-    { key: 'int90', label: 'Intercepciones*', p90: sumOf('interceptions_exp'), w: 1.5 },
-    { key: 'tk90', label: 'Entradas ganadas', p90: sumOf('tackles_made'), guard: 'tk_pct', w: 0.5 },
+    { ...INT90, w: 1.5 },
+    { ...TK90, w: 0.5 },
     { ...TACKLE_ACCURACY, w: 2 },
     { ...FAILED_TACKLES, w: 1 },
-    { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 1 },
-    { key: 'aerDef90', label: 'Aéreos ganados en defensa*', p90: sumOf('aerial_won_def_exp'), w: 0.5 },
+    { ...WON90, w: 1 },
+    { ...AER_DEF90, w: 0.5 },
     { ...PASS_ACCURACY, w: 1 },
-    { key: 'long_pct', label: 'Pases largos completados*', num: sumOf('long_passes_ok_exp'), den: sumOf('long_passes_ok_exp', 'long_passes_failed_exp'), k: 20, unit: 'pases largos', w: 0.5 },
+    { ...LONG_PCT, w: 0.5 },
     LOST_PER_TOUCH(1),
-    { key: 'fouls90', label: 'Faltas cometidas*', goodLabel: 'Pocas faltas cometidas*', p90: sumOf('fouls_exp'), low: true, w: 0.5 },
+    { ...FOULS90, w: 0.5 },
     OUT_OF_POSITION(1.5),
   ],
   cm: [
@@ -664,34 +759,70 @@ export const LINEUP_METRICS = {
       w: 1.5,
     },
     { ...PASS_ACCURACY, w: 1 },
-    { key: 'ast90', label: 'Asistencias', p90: sumOf('assists'), outcomeOverlap: true, w: 1 },
-    { key: 'ast2_90', label: '2ª asistencias*', p90: sumOf('second_assists_exp'), outcomeOverlap: true, w: 1 },
-    { key: 'thr90', label: 'Pases filtrados*', p90: sumOf('through_passes_exp'), w: 1 },
-    { key: 'goals90', label: 'Goles', p90: sumOf('goals'), outcomeOverlap: true, w: 1 },
+    { ...AST90, w: 1 },
+    { ...AST2_90, w: 1 },
+    { ...THR90, w: 1 },
+    { ...GOALS90, w: 1 },
     { key: 'pass90', label: 'Pases completados', p90: sumOf('passes_made'), guard: 'pass_pct', w: 0.5 },
-    { key: 'beats90', label: 'Rivales superados*', p90: sumOf('beats_exp'), w: 0.5 },
-    { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 0.5 },
+    { ...BEATS90, w: 0.5 },
+    { ...WON90, w: 0.5 },
     LOST_PER_TOUCH(1.5),
     OUT_OF_POSITION(1),
   ],
-  def: [
+  cam: [
+    { ...GOALS90, w: 1.5 },
+    { ...AST90, w: 1.5 },
+    { ...AST2_90, w: 1 },
+    { ...THR90, w: 1.5 },
+    { ...FWD_PCT, w: 1 },
+    { ...BEATS90, w: 1 },
+    { ...ONTARGET, w: 0.5 },
+    LOST_PER_TOUCH(1.5),
+    OUT_OF_POSITION(0.75),
+  ],
+  wm: [
+    { ...CROSS_OK90, w: 1 },
+    { ...CROSS_PCT, w: 1 },
+    { ...BEATS90, w: 1 },
+    { ...AST90, w: 1 },
+    { ...WON90, w: 1 },
+    { ...TACKLE_ACCURACY, w: 1 },
+    { ...INT90, w: 0.75 },
+    { ...PASS_ACCURACY, w: 0.75 },
+    LOST_PER_TOUCH(1.5),
+    OUT_OF_POSITION(1),
+  ],
+  cb: [
     { ...TACKLE_ACCURACY, w: 2 },
-    { key: 'tk90', label: 'Entradas ganadas', p90: sumOf('tackles_made'), guard: 'tk_pct', w: 0.5 },
+    { ...TK90, w: 0.5 },
     { ...FAILED_TACKLES, w: 1 },
-    { key: 'int90', label: 'Intercepciones*', p90: sumOf('interceptions_exp'), w: 1.5 },
-    { key: 'won90', label: 'Balones recuperados*', p90: sumOf('possession_won_exp'), w: 0.75 },
-    { key: 'aerDef90', label: 'Aéreos ganados en defensa*', p90: sumOf('aerial_won_def_exp'), w: 1 },
+    { ...INT90, w: 1.5 },
+    { ...AER_DEF90, w: 1.5 },
+    { ...WON90, w: 0.75 },
     { ...PASS_ACCURACY, w: 1 },
-    { key: 'fouls90', label: 'Faltas cometidas*', goodLabel: 'Pocas faltas cometidas*', p90: sumOf('fouls_exp'), low: true, w: 0.5 },
-    LOST_PER_TOUCH(1.25),
+    { ...LONG_PCT, w: 0.5 },
+    { ...FOULS90, w: 0.5 },
+    LOST_PER_TOUCH(1),
     OUT_OF_POSITION(2),
+  ],
+  fb: [
+    { ...TACKLE_ACCURACY, w: 1.5 },
+    { ...FAILED_TACKLES, w: 1 },
+    { ...INT90, w: 1 },
+    { ...WON90, w: 1 },
+    { ...CROSS_OK90, w: 1 },
+    { ...CROSS_PCT, w: 0.75 },
+    { ...BEATS90, w: 0.5 },
+    { ...PASS_ACCURACY, w: 1 },
+    LOST_PER_TOUCH(1.25),
+    OUT_OF_POSITION(1.5),
   ],
   gk: [
     { key: 'save_pct', label: '% de atajadas', num: sumOf('saves'), den: sumOf('saves', 'goals_conceded'), k: 20, unit: 'tiros recibidos', outcomeOverlap: true, w: 3 },
     { key: 'goals_conceded90', label: 'Goles recibidos', goodLabel: 'Pocos goles recibidos', p90: sumOf('goals_conceded'), low: true, outcomeOverlap: true, w: 0.75 },
     { key: 'saves90', label: 'Atajadas', p90: sumOf('saves'), guard: 'save_pct', w: 0.5 },
     { ...PASS_ACCURACY, w: 1.25 },
-    { key: 'long_pct', label: 'Pases largos completados*', num: sumOf('long_passes_ok_exp'), den: sumOf('long_passes_ok_exp', 'long_passes_failed_exp'), k: 20, unit: 'pases largos', w: 1 },
+    { ...LONG_PCT, w: 1 },
     LOST_PER_TOUCH(1),
     OUT_OF_POSITION(1),
   ],
@@ -717,6 +848,11 @@ const LINEUP_EVIDENCE_MIN_DEN = 5;
 const LINEUP_EVIDENCE_MAX_CHANGE = 0.2;
 const LINEUP_EVIDENCE_CONTROLS = ['x', 'sk', 'ts', 'oh'];
 
+// Umbral conservador para todas las pruebas que se hacen (todas las métricas de todas
+// las líneas, incluidas las de los perfiles nuevos), con pruebas bilaterales.
+const LINEUP_EVIDENCE_TESTS = [...lineupMetricsByLine.values()].reduce((n, metrics) => n + [...metrics.values()].filter((m) => !m.outcomeOverlap).length, 0);
+const LINEUP_EVIDENCE_THRESHOLD = 0.5 + Math.sqrt(2 * Math.log((2 * LINEUP_EVIDENCE_TESTS) / 0.05));
+
 export function lineupEvidence(timeline) {
   const out = new Map();
   const base = timeline.filter(
@@ -727,9 +863,6 @@ export function lineupEvidence(timeline) {
       row.match_id != null &&
       row.person_id != null,
   );
-  // Umbral conservador para el conjunto de métricas, incluidas las pruebas bilaterales.
-  const tests = [...lineupMetricsByLine.values()].reduce((n, metrics) => n + [...metrics.values()].filter((m) => !m.outcomeOverlap).length, 0);
-  const threshold = 0.5 + Math.sqrt(2 * Math.log((2 * tests) / 0.05));
   for (const [line, metrics] of lineupMetricsByLine) {
     for (const mt of metrics.values()) {
       const result = { b: null, se: null, factor: 1, contra: false, matches: 0, mt, line, status: 'insuficiente' };
@@ -785,12 +918,12 @@ export function lineupEvidence(timeline) {
       result.se = full.se;
       result.status = 'sin_respaldo';
       const t = (full.b / full.se) * (mt.low ? -1 : 1);
-      if (Math.abs(t) <= threshold) continue;
+      if (Math.abs(t) <= LINEUP_EVIDENCE_THRESHOLD) continue;
       const first = new Set(matches.slice(0, Math.floor(matches.length / 2)));
       const before = fit(distinct.filter((row) => first.has(row.match)));
       const after = fit(distinct.filter((row) => !first.has(row.match)));
       if (!before || !after || before.b * full.b <= 0 || after.b * full.b <= 0) continue;
-      const excess = Math.abs(t) - threshold;
+      const excess = Math.abs(t) - LINEUP_EVIDENCE_THRESHOLD;
       const trust = matches.length / (matches.length + LINEUP_EVIDENCE_MATCHES);
       result.factor = 1 + Math.sign(t) * LINEUP_EVIDENCE_MAX_CHANGE * trust * (excess / (1 + excess));
       result.contra = t < 0;
@@ -936,11 +1069,11 @@ export function lineupData(timeline) {
       refs.set(mt.key, { middle, sd, value });
     }
     const slots = LINEUP_SLOTS.filter((slot) => slot.line === line);
+    const defaultSlots = DEFAULT_FORMATION.profiles.filter((slot) => slot.line === line);
     const totalTrust = players.reduce((sum, a) => sum + trust(a.n), 0);
     for (const a of players) {
       a.fit = {};
       a.detail = {};
-      let bestFit = -Infinity;
       for (const slot of slots) {
         const detail = LINEUP_METRICS[slot.id].map((base) => {
           const w = base.w * (evidence.get(`${line}|${base.key}`)?.factor ?? 1);
@@ -962,12 +1095,10 @@ export function lineupData(timeline) {
         const fit = detail.reduce((sum, d) => sum + d.mt.w * d.z, 0) / wsum;
         a.fit[slot.id] = fit;
         a.detail[slot.id] = detail;
-        bestFit = Math.max(bestFit, fit);
       }
-      // Los datos del puesto también cuentan al decidir la línea. Con pocos
-      // compañeros o partidos, su influencia se acerca a cero.
-      const peersTrust = totalTrust - trust(a.n);
-      a.profile = 12 * bestFit * (a.n / (a.n + 12)) * (peersTrust / (1 + peersTrust));
+      a.peersTrust = totalTrust - trust(a.n);
+      a.lineScore = a.score;
+      a.profile = lineupProfile(a, defaultSlots);
       a.score += a.profile;
     }
   }
@@ -975,27 +1106,67 @@ export function lineupData(timeline) {
   return { per, peersIn, clubPpm, ctx, evidence };
 }
 
+export function lineupProfile(acc, slots) {
+  // El mejor puesto disponible cuenta al decidir la línea. Con pocos
+  // compañeros o partidos, su influencia se acerca a cero.
+  const bestFit = Math.max(...slots.map((slot) => acc.fit[slot.id]));
+  return 12 * bestFit * (acc.n / (acc.n + 12)) * (acc.peersTrust / (1 + acc.peersTrust));
+}
+
 const LINEUP_CORE = {
   wing: ['cross_pct', 'cross_ok90', 'beats90'],
   st: ['goals90', 'conv', 'ontarget'],
   cm: ['fwd_pct', 'thr90', 'ast90'],
   cdm: ['tk_pct', 'int90', 'oop_pct'],
+  cam: ['thr90', 'ast90', 'goals90'],
+  wm: ['cross_pct', 'won90', 'beats90'],
+  cb: ['tk_pct', 'aerDef90', 'int90'],
+  fb: ['tk_pct', 'cross_ok90', 'won90'],
 };
 export const LINEUP_SLOT_MARGIN = 0.25;
 
+function lineupCoreFit(acc, id) {
+  const metrics = LINEUP_CORE[id];
+  const sum = (acc.detail?.[id] ?? []).filter((d) => metrics.includes(d.mt.key)).reduce((total, d) => total + d.z, 0);
+  return sum / metrics.length;
+}
+
+export function lineupSlotAlternative(acc, slot, profiles) {
+  return profiles
+    .filter((candidate) => candidate.line === slot.line && candidate.id !== slot.id)
+    .sort((a, b) => (acc.fit?.[b.id] ?? 0) - (acc.fit?.[a.id] ?? 0) || lineupCoreFit(acc, b.id) - lineupCoreFit(acc, a.id))[0];
+}
+
 // Con perfiles casi empatados, pesan las responsabilidades principales del puesto.
-export function lineupSlotFit(acc, slot) {
-  const other = LINEUP_SLOTS.find((candidate) => candidate.line === slot.line && candidate.id !== slot.id);
+export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles) {
+  const other = lineupSlotAlternative(acc, slot, profiles);
   const fit = acc.fit?.[slot.id] ?? 0;
   if (!other) return fit;
   const gap = fit - (acc.fit?.[other.id] ?? 0);
-  const core = (id) => {
-    const metrics = LINEUP_CORE[id];
-    const sum = (acc.detail?.[id] ?? []).filter((d) => metrics.includes(d.mt.key)).reduce((total, d) => total + d.z, 0);
-    return sum / metrics.length;
-  };
   const close = Math.max(0, 1 - Math.abs(gap) / (2 * LINEUP_SLOT_MARGIN));
-  return gap * (1 - close) + 0.2 * close * (core(slot.id) - core(other.id));
+  return gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+}
+
+export function suggestLineup(players, per, formation) {
+  const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
+  const linePicks = assignLineup(players, formation.lines, (id, line) => {
+    const acc = per.get(id).lines.get(line.id);
+    return acc && acc.n >= LINEUP_MIN ? acc.lineScore + lineupProfile(acc, profilesByLine.get(line.id)) : null;
+  });
+  const picks = linePicks.filter((pick) => !pick.slot);
+  for (const line of formation.lines) {
+    const ids = linePicks.filter((pick) => pick.slot?.id === line.id).map((pick) => pick.id);
+    const profiles = profilesByLine.get(line.id);
+    if (profiles.length === 1) {
+      picks.unshift(...ids.map((id) => ({ id, slot: profiles[0] })));
+      continue;
+    }
+    // Solo el encaje decide el puesto. Sin prioridad para los puestos de cupo único
+    // (decisión del dueño, 2026-12-08): no se puede medir si conviene un humano ahí.
+    const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
+    picks.unshift(...assignLineup(ids, profiles, fitOf));
+  }
+  return picks;
 }
 
 /**

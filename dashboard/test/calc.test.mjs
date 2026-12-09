@@ -354,7 +354,7 @@ describe('Evaluación por puesto', () => {
     ).flat();
   const detail = (p, slot, key) => p.detail[slot].find((d) => d.mt.key === key);
 
-  test('eficacia, pérdidas y ubicación pesan en los seis puestos; el volumen aislado no domina', () => {
+  test('eficacia, pérdidas y ubicación pesan en todos los puestos; el volumen aislado no domina', () => {
     for (const slot of C.LINEUP_SLOTS) {
       const { per } = C.lineupData(synthetic(slot.line));
       const high = per.get(1).lines.get(slot.line);
@@ -413,7 +413,7 @@ describe('Evaluación por puesto', () => {
 
   test('la asignación con puntajes distintos sigue el historial al cambiar nombres, identificadores y orden de las filas', () => {
     const rows = [...synthetic('midfielder'), ...synthetic('forward').map((r) => ({ ...r, person_id: r.person_id + 2, goals: r.goals + 1 }))];
-    const slots = C.LINEUP_SLOTS.filter((s) => s.line === 'forward' || s.line === 'midfielder');
+    const slots = C.DEFAULT_FORMATION.profiles.filter((s) => s.line === 'forward' || s.line === 'midfielder');
     const assign = (sample) => {
       const { per } = C.lineupData(sample);
       return C.assignLineup([...per.keys()], slots, (id, slot) => {
@@ -444,7 +444,7 @@ describe('Evaluación por puesto', () => {
     assert.ok(Math.abs(subtle.score - full.score) < 0.15);
     const extreme = scores(rows.map((r, i) => (i === 0 ? { ...r, interceptions_exp: 1e9 } : { ...r, interceptions_exp: 0 })));
     assert.ok(Number.isFinite(extreme.score));
-    assert.ok(extreme.detail.def.every((d) => Math.abs(d.z) <= 2));
+    assert.ok(extreme.detail.cb.every((d) => Math.abs(d.z) <= 2));
     const withNew = [...rows, ...synthetic('goalkeeper', 3).map((r) => ({ ...r, person_id: r.person_id + 2, match_id: r.match_id + 30 }))];
     assert.ok(C.lineupData(withNew).per.get(3).lines.get('goalkeeper').detail.gk.length > 0);
     assert.ok(!C.lineupData(rows).per.has(3));
@@ -495,6 +495,42 @@ describe('Evaluación por puesto', () => {
       }));
     }).flat();
   };
+
+  test('4-3-3 (2) conserva los puestos y puntajes de delanteros y medios con pesos ajustados', () => {
+    const mids = evidenceRows().map((row) => ({ ...row, rating: 7 + row.person_id / 10 }));
+    const forwards = mids.map((row) => ({
+      ...row,
+      position: 'forward',
+      person_id: row.person_id + 3,
+      goals: row.person_id,
+      shots: row.person_id + 4,
+      crosses_ok_exp: 5 - row.person_id,
+      crosses_failed_exp: row.person_id,
+    }));
+    const { per, evidence } = C.lineupData([...mids, ...forwards]);
+    const picks = C.suggestLineup([...per.keys()], per, C.DEFAULT_FORMATION);
+    // Resultados de la versión 0.79.1 con estas mismas filas inventadas. Los puestos son
+    // idénticos; los puntajes y pesos ajustados cambian apenas porque el umbral de evidencia
+    // cuenta ahora también las pruebas de los perfiles nuevos (más pruebas, umbral más alto).
+    const expected = [
+      [1, 'cm', 98.15014434461041],
+      [2, 'cm', 99.20544784229541],
+      [3, 'cdm', 101.19811140359707],
+      [4, 'wing', 100.6376875314893],
+      [5, 'wing', 99.37583424517892],
+      [6, 'st', 103.5295347010029],
+    ];
+    for (const [id, profile, score] of expected) {
+      const pick = picks.find((p) => p.id === id);
+      assert.equal(pick.slot.id, profile);
+      near(per.get(id).lines.get(pick.slot.line).score, score, 1e-3, profile);
+    }
+    near(evidence.get('midfielder|int90').factor, 1.1407721217634352, 1e-3, 'ajuste histórico');
+    near(evidence.get('midfielder|oop_pct').factor, 0.8592278782365648, 1e-3, 'ajuste histórico inverso');
+    assert.ok(evidence.get('midfielder|int90').factor < 1.1407721217634352, 'umbral más exigente con más pruebas');
+    assert.ok(evidence.has('midfielder|ontarget'));
+    assert.ok(evidence.has('defender|cross_pct'));
+  });
 
   test('el ajuste es gradual, acotado y preserva el sentido aun con evidencia contraria', () => {
     const rows = evidenceRows();

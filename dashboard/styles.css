@@ -986,8 +986,12 @@ circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circ
 .rec-w { color: var(--win); font-weight: 700; } .rec-d { color: var(--ink-2); font-weight: 700; } .rec-l { color: var(--loss); font-weight: 700; }
 .rival-body { padding: 4px 12px 12px; }
 
-/* v2.35: alineación sugerida (4-3-3 (2)). */
-.lineup-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 18px 12px; }
+/* Alineación sugerida. */
+.lineup-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 0 18px 12px; }
+.lineup-controls label { display: flex; gap: 8px; align-items: center; max-width: 100%; }
+.lineup-controls select { min-width: 0; }
+.lineup-chips { flex: 1 1 220px; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lineup-empty { padding: 0 18px 18px; }
 .lineup-chip {
   font: inherit; font-size: var(--fs-sm); font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-3);
@@ -1010,7 +1014,7 @@ circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circ
 .pitch-lines .pl-box.bottom { bottom: -2px; border-bottom: 0; }
 .pitch-spot {
   position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px;
-  width: 92px; max-width: 26%; font: inherit; color: var(--contrast-light); text-align: center; background: none; border: 0; padding: 0;
+  width: 92px; max-width: 20%; font: inherit; color: var(--contrast-light); text-align: center; background: none; border: 0; padding: 0;
 }
 button.pitch-spot { cursor: pointer; }
 button.pitch-spot:focus-visible { outline: 2px solid var(--contrast-light); outline-offset: 3px; border-radius: 10px; }
@@ -1043,8 +1047,6 @@ button.pitch-spot:focus-visible { outline: 2px solid var(--contrast-light); outl
 .why-more summary { cursor: pointer; color: var(--ink-3); }
 .why-more > div { margin: 6px 0; display: grid; gap: 3px; }
 .exp-note { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--exp-tint); border: 1px solid color-mix(in srgb, var(--experimental-accent) 35%, transparent); color: var(--ink-2); }
-.lineup-how { padding: 0 18px 16px; }
-.lineup-how summary { cursor: pointer; color: var(--ink-3); font-size: var(--fs-sm); }
 .badge.conf-alta { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
 .badge.conf-media { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
 .badge.conf-baja { background: color-mix(in srgb, var(--critical) 16%, transparent); color: var(--critical); }
@@ -1310,9 +1312,8 @@ body.first-load .foot { visibility: hidden; }
 }
 
 @media (max-width: 760px) {
-  .lineup-grid { grid-template-columns: 1fr; padding: 0 12px 12px; }
-  .lineup-chips { padding: 0 12px 12px; }
-  .lineup-how { padding: 0 12px 14px; }
+  .lineup-grid { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
+  .lineup-controls { padding: 0 12px 12px; }
   /* Este avatar conserva su tamaño de cancha frente a .avatar.lg. */
   .pitch-avatar .avatar { width: 40px; height: 40px; font-size: var(--fs-sm); }
   .pitch-name { padding: 2px 4px; }
