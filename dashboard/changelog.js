@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.87.0',
+    date: '2026-12-09',
+    title: 'Avisos de temporada y play-off',
+    changes: ['El tablero te avisa cuando se confirma una nueva temporada y cuando queda registrado su primer partido de play-off. Puedes cerrar el aviso y seguir consultando el tablero.'],
+  },
+  {
     version: '0.86.0',
     date: '2026-12-09',
     title: 'Entérate de las novedades desde el tablero',

@@ -218,6 +218,14 @@ h1 { margin: 2px 0 0; font-size: var(--fs-xl); font-weight: 800; line-height: 1.
 .new-matches { cursor: pointer; font: inherit; font-size: var(--fs-sm); border-color: var(--good); }
 .new-matches:hover { background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
 .new-matches.done { cursor: default; }
+.hero-side > .club-notice {
+  grid-column: 1 / -1; justify-self: end; max-inline-size: 100%;
+  border-radius: 12px; border-color: var(--accent); color: var(--ink);
+}
+.club-notice .link-btn { flex: none; min-block-size: 32px; padding-inline: 4px; }
+@media (pointer: coarse) {
+  .club-notice .link-btn { min-block-size: 44px; }
+}
 a.status { text-decoration: none; }
 a.status:hover { border-color: var(--warning); }
 /* display: inline-flex anula el atributo hidden: se restablece para todos los avisos. */
