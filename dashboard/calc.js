@@ -399,10 +399,29 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
 // más peligro generan por toque; nadie quedaba en "amarra sin generar".
 // ---------------------------------------------------------------------------
 
-export const BALL_MIN = 5; // partidos de 45+ min en esa posición para aparecer (y de los demás para comparar)
+export const PROFILE_MIN = 5; // Actuaciones propias y de referencia para un índice por posición.
 export const ballTouches = (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? 0);
 export const ballDanger = (t) =>
   Number(t.shots ?? 0) + 2 * Number(t.goals ?? 0) + 2 * Number(t.assists ?? 0) + Number(t.through_passes_exp ?? 0) + Number(t.beats_exp ?? 0) + Number(t.second_assists_exp ?? 0);
+
+const ballCreation = (t) => (t.through_passes_exp == null || t.beats_exp == null ? null : Number(t.through_passes_exp) + Number(t.beats_exp));
+
+const rateExposure = () => ({ num: 0, den: 0, n: 0 });
+function addRateExposure(exposure, num, den) {
+  if (num == null || !(den > 0)) return;
+  exposure.num += Number(num);
+  exposure.den += den;
+  exposure.n++;
+}
+
+function compareRates(own, group, minDen = 0) {
+  const refN = group.n - own.n;
+  const refDen = group.den - own.den;
+  const actual = own.den > 0 ? own.num / own.den : null;
+  const reference = refDen > 0 ? (group.num - own.num) / refDen : null;
+  const index = own.n >= PROFILE_MIN && refN >= PROFILE_MIN && own.den >= minDen && refDen >= minDen && actual != null && reference > 0 ? (100 * actual) / reference : null;
+  return { actual, reference, n: own.n, refN, index };
+}
 
 /**
  * ref: 'all' (v2.45, por defecto) = el promedio de la posición incluye a los humanos rivales
@@ -415,17 +434,27 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
   const gk = by === 'archetype' ? (t) => (t.archetype_id == null ? null : `a${t.archetype_id}`) : (t) => t.position;
   const valid = (t) => Number(t.seconds_played) >= 2700 && t.carries_exp != null && ['forward', 'midfielder'].includes(t.position) && gk(t) != null;
   const rows = timeline.filter((t) => !t.incomplete && valid(t));
-  const acc = () => ({ n: 0, pm: 0, pa: 0, car: 0, lost: 0, worse: 0, dng: 0, tch: 0, m90: 0, list: [] });
-  // worse: avisos del juego "debió pasar a otro"* (código 182): pasó, pero había un compañero mejor.
+  const acc = () => ({
+    horizontal: rateExposure(),
+    danger: rateExposure(),
+    creation: rateExposure(),
+    loss: rateExposure(),
+    worse: rateExposure(),
+    tch: 0,
+    m90: 0,
+    list: [],
+  });
   const add = (a, t) => {
-    a.n++;
-    a.pm += Number(t.passes_made ?? 0);
-    a.pa += Number(t.pass_attempts ?? 0);
-    a.car += Number(t.carries_exp ?? 0);
-    a.lost += Number(t.possession_lost_exp ?? 0);
-    a.worse += Number(t.should_have_passed_exp ?? 0);
-    a.dng += ballDanger(t);
-    a.tch += ballTouches(t);
+    const touches = ballTouches(t);
+    // La tasa horizontal divide los totales. También cuenta las conducciones en partidos sin pases completados.
+    a.horizontal.num += Number(t.carries_exp);
+    a.horizontal.den += Number(t.passes_made ?? 0);
+    a.horizontal.n++;
+    addRateExposure(a.danger, ballDanger(t), touches);
+    addRateExposure(a.creation, ballCreation(t), touches);
+    addRateExposure(a.loss, t.possession_lost_exp, touches);
+    addRateExposure(a.worse, t.should_have_passed_exp, Number(t.pass_attempts));
+    a.tch += touches;
     a.m90 += Number(t.seconds_played) / 5400;
     a.list.push(t);
   };
@@ -458,14 +487,14 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
   const out = [];
   for (const a of per.values()) {
     const g = pos.get(a.group);
-    const o = { n: g.n - a.n, pm: g.pm - a.pm, pa: g.pa - a.pa, car: g.car - a.car, lost: g.lost - a.lost, worse: g.worse - a.worse, dng: g.dng - a.dng, tch: g.tch - a.tch };
-    if (a.n < BALL_MIN || o.n < BALL_MIN || !a.pm || !o.pm || !a.tch || !o.tch || !o.dng) continue;
-    const retention = (100 * (a.car / a.pm)) / (o.car / o.pm);
-    const danger = (100 * (a.dng / a.tch)) / (o.dng / o.tch);
-    const lossIdx = o.lost ? (100 * (a.lost / a.tch)) / (o.lost / o.tch) : null;
-    // v2.43: "Elige un pase peor*": avisos de "debió pasar a otro" por cada pase intentado.
-    const worsePct = a.pa ? (100 * a.worse) / a.pa : null;
-    const worseIdx = a.pa && o.pa && o.worse ? (100 * (a.worse / a.pa)) / (o.worse / o.pa) : null;
+    const horizontal = compareRates(a.horizontal, g.horizontal);
+    if (horizontal.index == null) continue;
+    const rates = {
+      danger: compareRates(a.danger, g.danger),
+      creation: compareRates(a.creation, g.creation),
+      lossIdx: compareRates(a.loss, g.loss),
+      worseIdx: compareRates(a.worse, g.worse),
+    };
     // Efecto en el equipo: puntos cuando retiene más que su propia mediana frente a menos.
     const ratio = (t) => (Number(t.passes_made) ? Number(t.carries_exp ?? 0) / Number(t.passes_made) : 0);
     const sorted = a.list.map(ratio).sort((x, y) => x - y),
@@ -474,18 +503,20 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
       lo = a.list.filter((t) => ratio(t) <= med);
     const ppm = (l) => (l.length ? l.reduce((s, t) => s + pts(t.outcome), 0) / l.length : null);
     out.push({
-      ...a,
-      retention,
-      danger,
-      lossIdx,
-      worsePct,
-      worseIdx,
+      id: a.id,
+      name: a.name,
+      position: a.position,
+      group: a.group,
+      arch: a.arch,
+      n: horizontal.n,
+      retention: horizontal.index,
+      horizontal,
+      rates,
       touches90: a.tch / a.m90,
       hiPts: ppm(hi),
       loPts: ppm(lo),
       hiN: hi.length,
       loN: lo.length,
-      refN: o.n,
       rivalRefN: rivalN[a.group] ?? 0,
       label: multiPos.has(a.id) ? `${a.name} (${by === 'archetype' ? archetypeName(a.arch) : POS_SHORT[a.position]})` : a.name,
     });
@@ -501,7 +532,11 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
  */
 export const BALL_METRIC = {
   danger: (t) => ballDanger(t) / ballTouches(t),
-  worse: (t) => (Number(t.pass_attempts) ? Number(t.should_have_passed_exp ?? 0) / Number(t.pass_attempts) : null),
+  creation: (t) => {
+    const creation = ballCreation(t);
+    return creation == null ? null : creation / ballTouches(t);
+  },
+  worse: (t) => (t.should_have_passed_exp != null && Number(t.pass_attempts) > 0 ? Number(t.should_have_passed_exp) / Number(t.pass_attempts) : null),
   loss: (t) => (t.possession_lost_exp == null ? null : Number(t.possession_lost_exp) / ballTouches(t)),
   retention: (t) => (Number(t.passes_made) ? Number(t.carries_exp ?? 0) / Number(t.passes_made) : null),
 };
@@ -531,6 +566,62 @@ export function ballOutcome(timeline, key) {
   if (lo.length < 15 || hi.length < 15) return null;
   const avg = (b) => b.reduce((a, c) => a + c, 0) / b.length;
   return { lo: avg(lo), hi: avg(hi), nLo: lo.length, nHi: hi.length };
+}
+
+export const DEFENSE_MIN_TACKLES = 10;
+
+export function defenseProfileData(timeline, rivals = [], ref = 'all') {
+  const valid = (t) => Number(t.seconds_played) >= 2700 && ['forward', 'midfielder', 'defender'].includes(t.position);
+  const acc = () => ({ attempts: rateExposure(), interceptions: rateExposure(), success: rateExposure() });
+  const add = (a, t) => {
+    const attempts = t.tackle_attempts == null ? null : Number(t.tackle_attempts);
+    const won = t.tackles_made == null ? null : Number(t.tackles_made);
+    const minutes90 = Number(t.seconds_played) / 5400;
+    addRateExposure(a.attempts, attempts, minutes90);
+    addRateExposure(a.interceptions, t.interceptions_exp, minutes90);
+    // Los partidos con cero intentos también aportan al recuento de actuaciones observadas.
+    if (won != null && won >= 0 && attempts != null && attempts >= won) {
+      a.success.num += won;
+      a.success.den += attempts;
+      a.success.n++;
+    }
+  };
+  const players = new Map();
+  const groups = new Map();
+  const group = (position) => {
+    if (!groups.has(position)) groups.set(position, acc());
+    return groups.get(position);
+  };
+  for (const t of timeline) {
+    if (t.incomplete || !valid(t)) continue;
+    const key = `${t.person_id}|${t.position}`;
+    if (!players.has(key)) players.set(key, { ...acc(), id: t.person_id, name: t.person_name, position: t.position });
+    add(players.get(key), t);
+    add(group(t.position), t);
+  }
+  if (ref === 'all') {
+    for (const t of rivals) {
+      if (!t.incomplete && valid(t)) add(group(t.position), t);
+    }
+  }
+  const points = [];
+  for (const a of players.values()) {
+    const g = groups.get(a.position);
+    const horizontal = compareRates(a.attempts, g.attempts);
+    if (horizontal.index == null) continue;
+    points.push({
+      id: a.id,
+      label: `${a.name} (${POS_SHORT[a.position]})`,
+      horizontal,
+      rates: {
+        interceptions: compareRates(a.interceptions, g.interceptions),
+        success: compareRates(a.success, g.success, DEFENSE_MIN_TACKLES),
+      },
+      attempts: a.success.den,
+      refAttempts: g.success.den - a.success.den,
+    });
+  }
+  return points;
 }
 
 // ---------------------------------------------------------------------------

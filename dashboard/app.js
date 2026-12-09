@@ -24,11 +24,12 @@ import {
   mainPositionAndArchetype,
   isArchRotated,
   rotationEffectsLive,
-  BALL_MIN,
+  PROFILE_MIN,
+  DEFENSE_MIN_TACKLES,
+  defenseProfileData,
   ballTouches,
   ballDanger,
   ballUseData,
-  BALL_METRIC,
   ballOutcome,
   FORMATIONS,
   DEFAULT_FORMATION,
@@ -1768,6 +1769,8 @@ const BALL_Y = {
     label: 'Peligro por toque*',
     axis: '↑ más peligro por toque*',
     key: 'danger',
+    unit: 'por 100 toques',
+    outcome: 'genera más peligro por toque',
     invert: false,
     quads: ['Más de ambos*', 'Más peligro*', 'Más conducciones*', 'Menos de ambos*'],
     what: 'Tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón (pase completado o conducción*).',
@@ -1780,10 +1783,30 @@ const BALL_Y = {
         (p) => `crea ${p} menos de peligro por toque que ${t}`,
       ),
   },
+  creation: {
+    label: 'Creación por toque*',
+    axis: '↑ más creación por toque*',
+    key: 'creation',
+    unit: 'por 100 toques',
+    outcome: 'crea más jugadas por toque',
+    invert: false,
+    quads: ['Más de ambos*', 'Más creación*', 'Más conducciones*', 'Menos de ambos*'],
+    what: 'Suma pases filtrados completados* y rivales superados* por toque aproximado. Una jugada puede incluir ambas acciones.',
+    up: 'Arriba = genera más acciones de creación por toque que un jugador típico de su posición.',
+    example: (v, t = 'un jugador típico de su posición') =>
+      ballRel(
+        v,
+        `genera casi las mismas acciones de creación por toque que ${t}`,
+        (x) => `genera ${x} las acciones de creación por toque de ${t}`,
+        (p) => `genera ${p} menos acciones de creación por toque que ${t}`,
+      ),
+  },
   worse: {
     label: '% de pases con aviso «debió pasar a otro»*',
     axis: '↑ menos avisos de pase*',
     key: 'worseIdx',
+    unit: 'por 100 pases intentados',
+    outcome: 'recibe más avisos «debió pasar a otro» por pase',
     invert: true,
     quads: ['↑ Cond. · ↓ Avisos*', '↓ Cond. · ↓ Avisos*', '↑ Cond. · ↑ Avisos*', '↓ Cond. · ↑ Avisos*'],
     what: 'Cuántas veces el juego avisa "debió pasar a otro" (pasó, pero había un compañero mejor ubicado), por cada pase intentado. Mide la elección del pase, no si se quedó con el balón.',
@@ -1800,6 +1823,8 @@ const BALL_Y = {
     label: 'Pérdidas por toque*',
     axis: '↑ menos pérdidas por toque*',
     key: 'lossIdx',
+    unit: 'por 100 toques',
+    outcome: 'pierde más balones por toque',
     invert: true,
     quads: ['↑ Cond. · ↓ Pérdidas*', '↓ Cond. · ↓ Pérdidas*', '↑ Cond. · ↑ Pérdidas*', '↓ Cond. · ↑ Pérdidas*'],
     what: 'Balones perdidos por cada vez que toca el balón (pase completado o conducción*).',
@@ -1813,7 +1838,142 @@ const BALL_Y = {
       ),
   },
 };
-const BALL_POS = { forward: 'delantero', midfielder: 'medio' };
+
+const BALL_X = { label: 'Conducciones por pase completado*', unit: 'por 100 pases completados' };
+
+const formatProfileRate = (value, axis) => (value == null ? '—' : `${fmtNum((axis.scale ?? 100) * value, 2)} ${axis.unit}`);
+
+/** @param {{size?: (d: any) => number, extra?: (d: any) => string}} options */
+function renderProfileScatter(box, data, X, Y, options = {}) {
+  const { size, extra } = options;
+  const yOf = (d) => d.rates[Y.key].index;
+  const W = Math.max(280, widthOf(box, 300) - 36),
+    mobile = W < 520; // − el relleno de .chart
+  // v0.83.2: en el celular, más alto para que los nombres tengan dónde apartarse.
+  const H = Math.round(Math.min(420, Math.max(mobile ? 340 : 300, W * 0.62))),
+    L = 40,
+    R = mobile ? 12 : 24,
+    T = 26,
+    B = 40;
+  // Escala logarítmica centrada en 100: el doble y la mitad quedan a la misma distancia.
+  const lg = (v) => Math.log2(Math.min(3, Math.max(1 / 3, v / 100)));
+  const span = Math.max(1, ...data.flatMap((d) => [Math.abs(lg(d.horizontal.index)), Math.abs(lg(yOf(d)))])) * 1.08;
+  const sx = (v) => L + ((lg(v) + span) / (2 * span)) * (W - L - R);
+  const sy = (v) => {
+    const f = (lg(v) + span) / (2 * span);
+    return T + (Y.invert ? f : 1 - f) * (H - T - B);
+  };
+  const s = svg('svg', {
+    viewBox: `0 0 ${W} ${H}`,
+    width: W,
+    height: H,
+    class: 'pchart-svg ball-svg',
+    role: 'group',
+    'aria-label': `Eje horizontal, ${X.label}. Eje vertical, ${Y.label}. Ambas escalas tienen 100 como referencia.`,
+  });
+  // Cuadrantes y su nombre.
+  s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
+  // v0.83.2: cajas aproximadas de los textos ya puestos, para que los nombres no se monten encima en el celular.
+  const placed = [];
+  const reserve = (x, y, text, anchor, cw) => {
+    const w = text.length * cw;
+    const x0 = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
+    placed.push({ x0, x1: x0 + w, y0: y - 12, y1: y + 4 });
+  };
+  const hits = (b) => placed.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const q = (x, y, text, anchor) => {
+    reserve(x, y, text, anchor, 6);
+    s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
+  };
+  if (!mobile) {
+    if (Y.quads) {
+      q(W - R - 4, T + 12, Y.quads[0], 'end');
+      q(L + 4, T + 12, Y.quads[1], 'start');
+      q(W - R - 4, H - B - 6, Y.quads[2], 'end');
+      q(L + 4, H - B - 6, Y.quads[3], 'start');
+    }
+    q(W - R - 4, sy(100) - 5, 'jugador típico (100)', 'end');
+  }
+  // Ejes.
+  const ticks = [50, 100, 200].filter((v) => Math.abs(lg(v)) <= span);
+  for (const v of ticks) {
+    s.append(svgText(sx(v), H - B + 16, String(v), { class: 'axis', 'text-anchor': 'middle' }));
+    s.append(svgText(L - 6, sy(v) + 4, String(v), { class: 'axis', 'text-anchor': 'end' }));
+  }
+  s.append(svgText((L + W - R) / 2, H - 6, `${X.label} →`, { class: 'axis', 'text-anchor': 'middle' }));
+  s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
+  // Puntos con color por jugador. Cuando hay un tercer dato, los puntos grandes se dibujan primero.
+  const ordered = size ? [...data].sort((a, b) => size(b) - size(a)) : data;
+  const maxSize = size ? size(ordered[0]) : 0;
+  const dots = ordered.map((d) => ({ d, x: sx(d.horizontal.index), y: sy(yOf(d)), r: maxSize > 0 ? 5 + 8 * Math.sqrt(size(d) / maxSize) : 8 }));
+  // Los círculos también ocupan lugar: ningún nombre se dibuja encima de otro punto.
+  for (const o of dots) placed.push({ x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r });
+  // v0.83.2: el nombre prueba su lado, el otro, encima y debajo del punto, y luego se aparta
+  // hacia arriba o abajo, sin salir de la gráfica. Si nada queda libre, toma el lugar con menos choques.
+  const measure = textWidth('600 12px ' + getComputedStyle(document.body).fontFamily);
+  const labelPos = (x, y, r, text) => {
+    const w = measure(text);
+    const pref = x < W - R - 90;
+    const make = (x0, ly) => {
+      // Dentro del área de la gráfica: a la izquierda están los números y el nombre del eje.
+      x0 = Math.max(L + 2, Math.min(W - 2 - w, x0));
+      return { x0, ly, x1: x0 + w, y0: ly - 12, y1: ly + 4 };
+    };
+    const side = (right, dy) => make(right ? x + r + 4 : x - r - 4 - w, y + 4 + dy);
+    const tries = [side(pref, 0), side(!pref, 0), make(x - w / 2, y - r - 6), make(x - w / 2, y + r + 14)];
+    for (const dy of [-16, 16, -32, 32, -48, 48]) tries.push(side(pref, dy), side(!pref, dy));
+    const inside = tries.filter((b) => b.y0 >= 2 && b.y1 <= H - B);
+    const free = inside.find((b) => !hits(b));
+    if (free) return free;
+    const clash = (b) => placed.filter((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0).length;
+    return (inside.length ? inside : tries).reduce((a, b) => (clash(b) < clash(a) ? b : a));
+  };
+  const detailId = `${box.id}-point-detail`;
+  const detail = el('section', { id: detailId, class: 'ball-point small', 'aria-label': 'Detalle del punto', tabindex: '-1', hidden: '' });
+  const pointRate = (axis, rate) =>
+    el(
+      'li',
+      {},
+      el('strong', {}, `${axis.label}. `),
+      `Jugador: ${formatProfileRate(rate.actual, axis)} (${fmtNum(rate.n)} PJ). Referencia: ${formatProfileRate(rate.reference, axis)} (${fmtNum(rate.refN)} actuaciones).`,
+    );
+  let selectedDot;
+  for (const { d, x, y, r } of dots) {
+    const rate = d.rates[Y.key];
+    const tip = `${d.label}. ${X.label}: ${fmtNum(d.horizontal.index)}. ${Y.label}: ${fmtNum(rate.index)}.`;
+    const g = svg('g', { class: 'sc-dot', tabindex: '0', role: 'button', 'aria-label': tip, 'aria-controls': detailId, 'aria-expanded': 'false' });
+    g.append(svgTitle(svg('circle', { cx: x, cy: y, r, style: `fill: ${personColor(d.id)}` }), tip));
+    const lb = labelPos(x, y, r, d.label);
+    placed.push(lb);
+    g.append(svgText(lb.x0, lb.ly, d.label, { class: 'sc-label' }));
+    const showPoint = () => {
+      selectedDot?.setAttribute('aria-expanded', 'false');
+      if (selectedDot === g) {
+        selectedDot = null;
+        detail.hidden = true;
+        return;
+      }
+      g.setAttribute('aria-expanded', 'true');
+      selectedDot = g;
+      detail.replaceChildren(
+        el('strong', {}, d.label),
+        el('ul', {}, pointRate(X, d.horizontal), pointRate(Y, rate), extra ? el('li', {}, extra(d)) : null),
+        el('button', { type: 'button', class: 'link-btn', onclick: () => openPerson(d.id) }, 'Ver perfil del jugador →'),
+      );
+      detail.hidden = false;
+      detail.focus();
+    };
+    g.addEventListener('click', showPoint);
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showPoint();
+      }
+    });
+    s.append(g);
+  }
+  return { graph: s, detail };
+}
 
 function renderBallUse(box) {
   if (!box) return;
@@ -1821,14 +1981,9 @@ function renderBallUse(box) {
   const by = state.ballBy === 'archetype' ? 'archetype' : 'position';
   const all = ballUseData(state.timeline, state.oppPlayers ?? [], ref, by);
   const grp = by === 'archetype' ? 'su arquetipo' : 'su posición';
-  if (!all.length) {
-    box.replaceChildren(
-      el('p', { class: 'muted small chart-empty' }, `Se requieren al menos ${BALL_MIN} actuaciones propias y ${BALL_MIN} de referencia, todas de 45 min o más, en la posición o arquetipo elegido.`),
-    );
-    return;
-  }
-  const Y = BALL_Y[state.ballY] ?? BALL_Y.danger;
-  const yOf = (d) => d[Y.key];
+  const yKey = state.ballY ?? 'danger';
+  const Y = BALL_Y[yKey];
+  const yOf = (d) => d.rates[Y.key].index;
   const data = all.filter((d) => yOf(d) != null);
   const missing = all.filter((d) => yOf(d) == null).map((d) => d.label);
   // Selector del eje vertical (redibuja solo esta gráfica).
@@ -1927,137 +2082,46 @@ function renderBallUse(box) {
     el('strong', {}, Y.up.replace('su posición', grp)),
     top ? ` Por ejemplo, ${top.label} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top), `un jugador típico de ${grp}`)}.` : '',
   );
-  // v2.45: lo que dicen nuestros resultados del dato elegido y de la retención.
-  const outY = ballOutcome(state.timeline, state.ballY in BALL_METRIC ? (state.ballY ?? 'danger') : 'danger');
+  const outY = ballOutcome(state.timeline, yKey);
   const outR = ballOutcome(state.timeline, 'retention');
-  const f2 = (v) => fmtNum(v, 2);
-  const yName =
-    { danger: 'genera más peligro por toque', worse: 'recibe más avisos «debió pasar a otro»', loss: 'pierde más balones por toque' }[state.ballY ?? 'danger'] ?? 'genera más peligro por toque';
+  const ppm = (points, n) => `${fmtNum(points, 2)} puntos por partido (${fmtNum(n)} actuaciones)`;
   const evidence = el(
-    'p',
+    'div',
     { class: 'ball-evidence small' },
-    el('strong', {}, 'Lo que dicen nuestros resultados: '),
-    outY
-      ? `en los partidos en que un jugador ${yName} que de costumbre, el equipo suma ${f2(outY.hi)} puntos por partido; cuando lo hace menos, ${f2(outY.lo)}. `
-      : 'todavía hay pocos partidos para medirlo. ',
-    outR ? `Más conducciones por pase* de lo habitual. ${f2(outR.hi)} frente a ${f2(outR.lo)} puntos por partido${Math.abs(outR.hi - outR.lo) < 0.3 ? ' (casi sin diferencia)' : ''}. ` : '',
-    'Cada uno comparado consigo mismo; son relaciones, no causas, y con pocos partidos pueden ser casualidad.',
+    el('strong', {}, 'Resultados de esos partidos'),
+    el(
+      'p',
+      {},
+      outY
+        ? `Cuando un jugador ${Y.outcome} que de costumbre, su equipo promedia ${ppm(outY.hi, outY.nHi)}. Cuando la tasa es baja, promedia ${ppm(outY.lo, outY.nLo)}.`
+        : 'Hay pocas actuaciones para comparar los puntos del equipo en los grupos alto y bajo.',
+    ),
+    outR ? el('p', {}, `Conducciones por pase completado*. Grupo alto: ${ppm(outR.hi, outR.nHi)}. Grupo bajo: ${ppm(outR.lo, outR.nLo)}.`) : null,
+    el(
+      'p',
+      { class: 'muted' },
+      'Se comparan los tercios alto y bajo de cada jugador en la misma posición. Un partido puede aportar varias actuaciones. Los datos describen los resultados de esos partidos.',
+      yKey === 'danger' ? ' El peligro ya incluye goles y asistencias.' : '',
+    ),
   );
-  const W = Math.max(280, widthOf(box, 300) - 36),
-    mobile = W < 520; // − el relleno de .chart
-  // v0.83.2: en el celular, más alto para que los nombres tengan dónde apartarse.
-  const H = Math.round(Math.min(420, Math.max(mobile ? 340 : 300, W * 0.62))),
-    L = 40,
-    R = mobile ? 12 : 24,
-    T = 26,
-    B = 40;
-  // Escala logarítmica centrada en 100: el doble y la mitad quedan a la misma distancia.
-  const lg = (v) => Math.log2(Math.min(3, Math.max(1 / 3, v / 100)));
-  const span = Math.max(1, ...data.flatMap((d) => [Math.abs(lg(d.retention)), Math.abs(lg(yOf(d)))])) * 1.08;
-  const sx = (v) => L + ((lg(v) + span) / (2 * span)) * (W - L - R);
-  const sy = (v) => {
-    const f = (lg(v) + span) / (2 * span);
-    return T + (Y.invert ? f : 1 - f) * (H - T - B);
-  };
-  const s = svg('svg', {
-    viewBox: `0 0 ${W} ${H}`,
-    width: W,
-    height: H,
-    class: 'pchart-svg ball-svg',
-    role: 'img',
-    'aria-label': `Eje horizontal, conducciones por pase*. Eje vertical, ${Y.label}. Más arriba indica mejor resultado en el dato elegido.`,
+  if (!data.length) {
+    box.replaceChildren(
+      picker,
+      explain,
+      el('p', { class: 'muted small chart-empty' }, `Se requieren al menos ${PROFILE_MIN} actuaciones propias y ${PROFILE_MIN} de referencia con datos, y una referencia mayor que cero.`),
+    );
+    return;
+  }
+  const { graph, detail } = renderProfileScatter(box, data, BALL_X, Y, {
+    size: (d) => d.touches90,
+    extra: (d) => `${fmtNum(d.touches90)} toques aproximados por 90 min*.`,
   });
-  // Cuadrantes y su nombre.
-  s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
-  // v0.83.2: cajas aproximadas de los textos ya puestos, para que los nombres no se monten encima en el celular.
-  const placed = [];
-  const reserve = (x, y, text, anchor, cw) => {
-    const w = text.length * cw;
-    const x0 = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
-    placed.push({ x0, x1: x0 + w, y0: y - 12, y1: y + 4 });
-  };
-  const hits = (b) => placed.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
-  const q = (x, y, text, anchor) => {
-    reserve(x, y, text, anchor, 6);
-    s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
-  };
-  q(W - R - 4, T + 12, Y.quads[0], 'end');
-  q(L + 4, T + 12, Y.quads[1], 'start');
-  q(W - R - 4, H - B - 6, Y.quads[2], 'end');
-  q(L + 4, H - B - 6, Y.quads[3], 'start');
-  // Ejes.
-  const ticks = [50, 100, 200].filter((v) => Math.abs(lg(v)) <= span);
-  for (const v of ticks) {
-    s.append(svgText(sx(v), H - B + 16, String(v), { class: 'axis', 'text-anchor': 'middle' }));
-    s.append(svgText(L - 6, sy(v) + 4, String(v), { class: 'axis', 'text-anchor': 'end' }));
-  }
-  s.append(svgText((L + W - R) / 2, H - 6, 'Conducciones por pase* →', { class: 'axis', 'text-anchor': 'middle' }));
-  s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
-  // v0.56.1: la línea del 100 dice qué es.
-  q(W - R - 4, sy(100) - 5, 'jugador típico (100)', 'end');
-  // Puntos: tamaño según toques por 90; color propio de cada jugador; nombre al lado.
-  const tMax = Math.max(...data.map((d) => d.touches90));
-  const dots = [...data].sort((a, b) => b.touches90 - a.touches90).map((d) => ({ d, x: sx(d.retention), y: sy(yOf(d)), r: 5 + 8 * Math.sqrt(d.touches90 / tMax) }));
-  // Los círculos también ocupan lugar: ningún nombre se dibuja encima de otro punto.
-  for (const o of dots) placed.push({ x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r });
-  // v0.83.2: el nombre prueba su lado, el otro, encima y debajo del punto, y luego se aparta
-  // hacia arriba o abajo, sin salir de la gráfica. Si nada queda libre, toma el lugar con menos choques.
-  const measure = textWidth('600 12px ' + getComputedStyle(document.body).fontFamily);
-  const labelPos = (x, y, r, text) => {
-    const w = measure(text);
-    const pref = x < W - R - 90;
-    const make = (x0, ly) => {
-      // Dentro del área de la gráfica: a la izquierda están los números y el nombre del eje.
-      x0 = Math.max(L + 2, Math.min(W - 2 - w, x0));
-      return { x0, ly, x1: x0 + w, y0: ly - 12, y1: ly + 4 };
-    };
-    const side = (right, dy) => make(right ? x + r + 4 : x - r - 4 - w, y + 4 + dy);
-    const tries = [side(pref, 0), side(!pref, 0), make(x - w / 2, y - r - 6), make(x - w / 2, y + r + 14)];
-    for (const dy of [-16, 16, -32, 32, -48, 48]) tries.push(side(pref, dy), side(!pref, dy));
-    const inside = tries.filter((b) => b.y0 >= 2 && b.y1 <= H - B);
-    const free = inside.find((b) => !hits(b));
-    if (free) return free;
-    const clash = (b) => placed.filter((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0).length;
-    return (inside.length ? inside : tries).reduce((a, b) => (clash(b) < clash(a) ? b : a));
-  };
-  for (const { d, x, y, r } of dots) {
-    const fmtP = (v) => (v == null ? '—' : fmtNum(v, 2));
-    // v0.56.1: los números en palabras ("1,8 veces…"), frente a un jugador típico de su posición.
-    const pos = by === 'archetype' ? archetypeName(d.arch) : (BALL_POS[d.position] ?? 'jugador');
-    const typ = `un ${pos} típico`;
-    const parts = [
-      BALL_Y.danger.example(d.danger, typ),
-      ballRel(
-        d.retention,
-        `hace casi tantas conducciones por pase* como ${typ}`,
-        (x) => `hace ${x} las conducciones por pase* de ${typ}`,
-        (p) => `hace ${p} menos conducciones por pase* que ${typ}`,
-      ),
-      d.lossIdx != null ? BALL_Y.loss.example(d.lossIdx, typ) : null,
-      d.worseIdx != null ? BALL_Y.worse.example(d.worseIdx, typ) : null,
-    ].filter(Boolean);
-    const tip =
-      `${d.name} (de ${pos}): ${parts.join('; ')}. ` +
-      `Toca el balón ${fmtNum(d.touches90, 0)} veces por 90 min, en ${d.n} PJ. Equipo: ${fmtP(d.hiPts)} pts por partido cuando retiene más que de costumbre (${d.hiN} PJ) y ${fmtP(d.loPts)} cuando retiene menos (${d.loN} PJ); con pocos partidos puede ser casualidad.`;
-    const g = svg('g', { class: 'sc-dot', tabindex: '0', role: 'button', 'aria-label': tip });
-    g.append(svgTitle(svg('circle', { cx: x, cy: y, r, style: `fill: ${personColor(d.id)}` }), tip));
-    const lb = labelPos(x, y, r, d.label);
-    placed.push(lb);
-    g.append(svgText(lb.x0, lb.ly, d.label, { class: 'sc-label' }));
-    g.addEventListener('click', () => openPerson(d.id));
-    g.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openPerson(d.id);
-      }
-    });
-    s.append(g);
-  }
   // Tabla compacta debajo (accesible y con lo que no cabe en la gráfica).
   const table = el(
     'details',
     { class: 'ball-table' },
     el('summary', {}, 'Ver los números'),
+    evidence,
     el(
       'div',
       { class: 'table-wrap' },
@@ -2074,8 +2138,9 @@ function renderBallUse(box) {
               ['Jugador'],
               ['PJ'],
               ['Toques aproximados por 90 min*'],
-              ['Conducciones por pase*'],
+              ['Conducciones por pase completado*'],
               ['Peligro por toque*'],
+              ['Creación por toque*'],
               ['Pérdidas por toque*'],
               [
                 '% de pases con aviso «debió pasar a otro»*',
@@ -2089,7 +2154,7 @@ function renderBallUse(box) {
           'tbody',
           {},
           [...all]
-            .sort((a, b) => b.danger - a.danger)
+            .sort((a, b) => (b.rates.danger.index ?? -1) - (a.rates.danger.index ?? -1))
             .map((d) =>
               el(
                 'tr',
@@ -2098,9 +2163,10 @@ function renderBallUse(box) {
                 el('td', {}, fmtNum(d.n)),
                 el('td', {}, fmtNum(d.touches90, 0)),
                 el('td', {}, fmtNum(d.retention, 0)),
-                el('td', {}, fmtNum(d.danger, 0)),
-                el('td', {}, d.lossIdx == null ? '—' : fmtNum(d.lossIdx, 0)),
-                el('td', {}, d.worsePct == null ? '—' : `${fmtPct(d.worsePct, 0)}${d.worseIdx == null ? '' : ` (${fmtNum(d.worseIdx, 0)})`}`),
+                el('td', {}, fmtNum(d.rates.danger.index)),
+                el('td', {}, fmtNum(d.rates.creation.index)),
+                el('td', {}, fmtNum(d.rates.lossIdx.index)),
+                el('td', {}, d.rates.worseIdx.actual == null ? '—' : `${fmtPct(100 * d.rates.worseIdx.actual, 0)}${d.rates.worseIdx.index == null ? '' : ` (${fmtNum(d.rates.worseIdx.index)})`}`),
                 el(
                   'td',
                   { title: 'Puntos por partido del equipo con más conducciones por pase* que la mediana del jugador y con tantas como la mediana o menos.' },
@@ -2112,24 +2178,144 @@ function renderBallUse(box) {
       ),
     ),
   );
-  const refNote =
-    ref === 'all'
-      ? `100 es la referencia de los demás jugadores de esa posición o arquetipo, incluidos los rivales.${data[0] ? ` Hay ${fmtNum(Math.max(...data.map((d) => d.rivalRefN)))} registros de rivales en el grupo con más datos de rivales.` : ''}`
-      : '100 es la referencia de los demás compañeros en esa posición o arquetipo.';
+  const reference = ref === 'all' ? 'compañeros y rivales' : 'los demás compañeros';
   box.replaceChildren(
     picker,
     explain,
-    s,
-    evidence,
+    graph,
     el(
       'p',
-      { class: 'muted small' },
-      `${refNote} Son datos experimentales. Pasa el cursor por un punto para ver sus números; tócalo para ver al jugador.`,
-      missing.length ? ` Sin este dato: ${missing.join(', ')}.` : '',
+      { class: 'ball-legend muted small' },
+      `100 = referencia de ${reference} en ${grp}. Punto más grande = más toques aproximados por 90 min*. Toca un punto para ver sus tasas.`,
+      missing.length ? ` Sin índice para este dato: ${missing.join(', ')}.` : '',
     ),
+    detail,
     table,
   );
 }
+const DEFENSE_X = { label: 'Entradas intentadas por 90 min', unit: 'por 90 min', scale: 1 };
+const DEFENSE_Y = {
+  interceptions: { key: 'interceptions', label: 'Intercepciones por 90 min*', axis: '↑ más intercepciones por 90 min*', unit: 'por 90 min', scale: 1 },
+  success: { key: 'success', label: '% de entradas ganadas', axis: '↑ mayor % de entradas ganadas', unit: '%' },
+};
+
+function renderDefenseProfile(box) {
+  if (!box) return;
+  const hasRivals = Boolean(state.oppPlayers?.length);
+  const ref = state.defenseProfileRef === 'team' || !hasRivals ? 'team' : 'all';
+  const Y = DEFENSE_Y[state.defenseProfileY ?? 'interceptions'];
+  const all = defenseProfileData(state.timeline, state.oppPlayers ?? [], ref);
+  const data = all.filter((d) => d.rates[Y.key].index != null);
+  const picker = (group, options) =>
+    el(
+      'div',
+      { class: 'ball-ctl' },
+      el('span', { class: 'muted small' }, group),
+      el(
+        'div',
+        { class: 'segmented', role: 'group', 'aria-label': group },
+        options.map(({ label, active, disabled, select }) => el('button', { type: 'button', 'aria-pressed': String(active), disabled: disabled ? '' : null, onclick: select }, label)),
+      ),
+    );
+  const controls = el(
+    'div',
+    { class: 'ball-controls' },
+    picker(
+      'Eje vertical',
+      Object.values(DEFENSE_Y).map((axis) => ({
+        label: axis.label,
+        active: Y === axis,
+        select: () => {
+          state.defenseProfileY = axis.key;
+          renderDefenseProfile(box);
+        },
+      })),
+    ),
+    picker(
+      'Comparar con',
+      [
+        { key: 'all', label: 'Todos los humanos', disabled: !hasRivals },
+        { key: 'team', label: 'Compañeros' },
+      ].map(({ key, label, disabled }) => ({
+        label,
+        active: ref === key,
+        disabled,
+        select: () => {
+          state.defenseProfileRef = key;
+          renderDefenseProfile(box);
+        },
+      })),
+    ),
+  );
+  if (!data.length) {
+    box.replaceChildren(
+      controls,
+      el(
+        'p',
+        { class: 'muted small chart-empty' },
+        `Se requieren ${PROFILE_MIN} actuaciones propias y ${PROFILE_MIN} de referencia con datos y una referencia mayor que cero.`,
+        Y.key === 'success' ? ` El porcentaje requiere también ${DEFENSE_MIN_TACKLES} intentos en cada grupo.` : '',
+      ),
+    );
+    return;
+  }
+  const { graph, detail } = renderProfileScatter(box, data, DEFENSE_X, Y, {
+    extra: Y.key === 'success' ? (d) => `Entradas intentadas: ${fmtNum(d.attempts)} del jugador y ${fmtNum(d.refAttempts)} de la referencia.` : null,
+  });
+  const headers = ['Jugador', 'PJ', DEFENSE_X.label, 'Referencia', Y.label, 'Referencia'];
+  const table = el(
+    'details',
+    { class: 'ball-table' },
+    el('summary', {}, 'Ver los números'),
+    el(
+      'div',
+      { class: 'table-wrap' },
+      el(
+        'table',
+        { class: 'data' },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            headers.map((label) => el('th', { scope: 'col' }, label)),
+          ),
+        ),
+        el(
+          'tbody',
+          {},
+          data.map((d) =>
+            el(
+              'tr',
+              {},
+              el('th', { scope: 'row', class: 'left' }, d.label),
+              el('td', {}, fmtNum(d.rates[Y.key].n)),
+              el('td', {}, formatProfileRate(d.horizontal.actual, DEFENSE_X)),
+              el('td', {}, formatProfileRate(d.horizontal.reference, DEFENSE_X)),
+              el('td', {}, formatProfileRate(d.rates[Y.key].actual, Y)),
+              el('td', {}, formatProfileRate(d.rates[Y.key].reference, Y)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  const reference = ref === 'all' ? 'compañeros y rivales' : 'los demás compañeros';
+  box.replaceChildren(
+    controls,
+    graph,
+    el(
+      'p',
+      { class: 'ball-legend muted small' },
+      `100 = referencia de ${reference} en la misma posición. Toca un punto para ver las tasas y su muestra.`,
+      data.length < all.length ? ` Con este eje aparecen ${fmtNum(data.length)} de ${fmtNum(all.length)} perfiles.` : '',
+    ),
+    detail,
+    table,
+  );
+}
+
 const LINEUP_MIN_HUMANS = 2;
 const lineupCache = new WeakMap();
 const lineupFormationByClub = new Map();
@@ -6806,6 +6992,7 @@ async function refreshData() {
     if (state.view === 'roles') {
       renderLineup($('#lineup'));
       renderBallUse($('#ball-use'));
+      renderDefenseProfile($('#defense-profile'));
       renderRotation($('#rotation-table'));
       const real = state.roleMode === 'real';
       tasks.push(real ? renderPositions(filters, requestId) : renderRoles(filters, requestId));
