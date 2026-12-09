@@ -3127,20 +3127,29 @@ const evalMatchMeta = (g) => ({ id: g.id, at: g.at, players: g.field.map((t) => 
 const evalPlayerRows = () => (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
 
 /** Un registro por partido: nuestros humanos de campo y los tiros rivales desde el área. */
-function evalMatches() {
+export function evalMatches() {
   const oppBox = new Map();
+  // #171: si a algún humano rival le falta el desglose por zonas, el total del partido no se
+  // conoce: el partido queda sin dato en vez de sumar solo una parte de los tiros.
+  const partial = new Set();
   const matchKey = (t) => `${t.played_at}|${t.match_type}`;
   for (const o of state.oppPlayers ?? []) {
-    if (o.box_shots_on_exp == null || o.box_shots_off_exp == null) continue;
     const key = matchKey(o);
+    if (o.box_shots_on_exp == null || o.box_shots_off_exp == null) {
+      partial.add(key);
+      continue;
+    }
     oppBox.set(key, (oppBox.get(key) ?? 0) + Number(o.box_shots_on_exp) + Number(o.box_shots_off_exp));
   }
+  for (const key of partial) oppBox.delete(key);
   const by = new Map();
   for (const t of state.timeline ?? []) {
     if (t.incomplete || !(Number(t.seconds_played) > 0)) continue;
     const g = by.get(t.match_id) ?? {
       id: t.match_id,
       at: t.played_at,
+      // #171: matchKey() usa played_at; sin este campo el cruce con los tiros rivales no encontraba nada.
+      played_at: t.played_at,
       match_type: t.match_type,
       outcome: t.outcome,
       ga: Number(t.goals_against),

@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.79.1',
+    date: '2026-12-08',
+    title: 'Tiros del rival en Valores en evaluación',
+    changes: ['Mejor jugador → Valores en evaluación: la medición de entradas ganadas frente a los tiros del rival desde el área* ya tiene datos (antes no encontraba los partidos).'],
+  },
+  {
     version: '0.79.0',
     date: '2026-12-08',
     title: 'Puntos fuertes según el arquetipo',
