@@ -1,29 +1,202 @@
 [
-  {"date": "2026-10-25", "place": 1, "n": 4, "matches": 1, "clubMatches": 1, "score": 51.249416},
-  {"date": "2026-10-26", "place": 1, "n": 5, "matches": 4, "clubMatches": 4, "score": 51.764311},
-  {"date": "2026-10-27", "place": 1, "n": 5, "matches": 5, "clubMatches": 7, "score": 58.737521},
-  {"date": "2026-10-28", "place": 1, "n": 5, "matches": 7, "clubMatches": 9, "score": 61.9388},
-  {"date": "2026-10-29", "place": 1, "n": 5, "matches": 9, "clubMatches": 12, "score": 61.333544},
-  {"date": "2026-10-30", "place": 1, "n": 5, "matches": 12, "clubMatches": 15, "score": 62.330334},
-  {"date": "2026-10-31", "place": 1, "n": 5, "matches": 14, "clubMatches": 17, "score": 62.547895},
-  {"date": "2026-11-01", "place": 1, "n": 5, "matches": 17, "clubMatches": 20, "score": 64.800062},
-  {"date": "2026-11-02", "place": 1, "n": 5, "matches": 20, "clubMatches": 23, "score": 65.603115},
-  {"date": "2026-11-03", "place": 1, "n": 5, "matches": 22, "clubMatches": 25, "score": 66.287366},
-  {"date": "2026-11-04", "place": 1, "n": 5, "matches": 25, "clubMatches": 28, "score": 67.312273},
-  {"date": "2026-11-05", "place": 1, "n": 5, "matches": 28, "clubMatches": 31, "score": 68.142346},
-  {"date": "2026-11-06", "place": 1, "n": 5, "matches": 30, "clubMatches": 33, "score": 68.491088},
-  {"date": "2026-11-07", "place": 1, "n": 5, "matches": 33, "clubMatches": 36, "score": 67.587776},
-  {"date": "2026-11-08", "place": 1, "n": 5, "matches": 36, "clubMatches": 39, "score": 67.943582},
-  {"date": "2026-11-09", "place": 1, "n": 5, "matches": 38, "clubMatches": 41, "score": 68.234772},
-  {"date": "2026-11-10", "place": 1, "n": 5, "matches": 41, "clubMatches": 44, "score": 67.730173},
-  {"date": "2026-11-11", "place": 1, "n": 5, "matches": 44, "clubMatches": 47, "score": 67.619306},
-  {"date": "2026-11-12", "place": 1, "n": 5, "matches": 46, "clubMatches": 49, "score": 67.511957},
-  {"date": "2026-11-13", "place": 1, "n": 5, "matches": 49, "clubMatches": 52, "score": 67.727796},
-  {"date": "2026-11-14", "place": 1, "n": 5, "matches": 52, "clubMatches": 55, "score": 67.68209},
-  {"date": "2026-11-15", "place": 1, "n": 5, "matches": 54, "clubMatches": 57, "score": 67.611651},
-  {"date": "2026-11-16", "place": 1, "n": 5, "matches": 56, "clubMatches": 60, "score": 67.125719},
-  {"date": "2026-11-17", "place": 1, "n": 5, "matches": 59, "clubMatches": 63, "score": 67.329451},
-  {"date": "2026-11-18", "place": 1, "n": 5, "matches": 61, "clubMatches": 65, "score": 67.599178},
-  {"date": "2026-11-19", "place": 1, "n": 5, "matches": 64, "clubMatches": 68, "score": 67.684644},
-  {"date": "2026-11-20", "place": 1, "n": 5, "matches": 66, "clubMatches": 70, "score": 67.573517}
+  {
+    "date": "2026-10-27",
+    "place": 1,
+    "n": 4,
+    "matches": 5,
+    "clubMatches": 7,
+    "score": 58.358599
+  },
+  {
+    "date": "2026-10-28",
+    "place": 1,
+    "n": 4,
+    "matches": 7,
+    "clubMatches": 9,
+    "score": 61.715057
+  },
+  {
+    "date": "2026-10-29",
+    "place": 1,
+    "n": 5,
+    "matches": 9,
+    "clubMatches": 12,
+    "score": 61.333544
+  },
+  {
+    "date": "2026-10-30",
+    "place": 1,
+    "n": 5,
+    "matches": 12,
+    "clubMatches": 15,
+    "score": 62.330334
+  },
+  {
+    "date": "2026-10-31",
+    "place": 1,
+    "n": 5,
+    "matches": 14,
+    "clubMatches": 17,
+    "score": 62.547895
+  },
+  {
+    "date": "2026-11-01",
+    "place": 1,
+    "n": 5,
+    "matches": 17,
+    "clubMatches": 20,
+    "score": 64.800062
+  },
+  {
+    "date": "2026-11-02",
+    "place": 1,
+    "n": 5,
+    "matches": 20,
+    "clubMatches": 23,
+    "score": 65.603115
+  },
+  {
+    "date": "2026-11-03",
+    "place": 1,
+    "n": 5,
+    "matches": 22,
+    "clubMatches": 25,
+    "score": 66.287366
+  },
+  {
+    "date": "2026-11-04",
+    "place": 1,
+    "n": 5,
+    "matches": 25,
+    "clubMatches": 28,
+    "score": 67.312273
+  },
+  {
+    "date": "2026-11-05",
+    "place": 1,
+    "n": 5,
+    "matches": 28,
+    "clubMatches": 31,
+    "score": 68.142346
+  },
+  {
+    "date": "2026-11-06",
+    "place": 1,
+    "n": 5,
+    "matches": 30,
+    "clubMatches": 33,
+    "score": 68.491088
+  },
+  {
+    "date": "2026-11-07",
+    "place": 1,
+    "n": 5,
+    "matches": 33,
+    "clubMatches": 36,
+    "score": 67.587776
+  },
+  {
+    "date": "2026-11-08",
+    "place": 1,
+    "n": 5,
+    "matches": 36,
+    "clubMatches": 39,
+    "score": 67.943582
+  },
+  {
+    "date": "2026-11-09",
+    "place": 1,
+    "n": 5,
+    "matches": 38,
+    "clubMatches": 41,
+    "score": 68.234772
+  },
+  {
+    "date": "2026-11-10",
+    "place": 1,
+    "n": 5,
+    "matches": 41,
+    "clubMatches": 44,
+    "score": 67.730173
+  },
+  {
+    "date": "2026-11-11",
+    "place": 1,
+    "n": 5,
+    "matches": 44,
+    "clubMatches": 47,
+    "score": 67.619306
+  },
+  {
+    "date": "2026-11-12",
+    "place": 1,
+    "n": 5,
+    "matches": 46,
+    "clubMatches": 49,
+    "score": 67.511957
+  },
+  {
+    "date": "2026-11-13",
+    "place": 1,
+    "n": 5,
+    "matches": 49,
+    "clubMatches": 52,
+    "score": 67.727796
+  },
+  {
+    "date": "2026-11-14",
+    "place": 1,
+    "n": 5,
+    "matches": 52,
+    "clubMatches": 55,
+    "score": 67.68209
+  },
+  {
+    "date": "2026-11-15",
+    "place": 1,
+    "n": 5,
+    "matches": 54,
+    "clubMatches": 57,
+    "score": 67.611651
+  },
+  {
+    "date": "2026-11-16",
+    "place": 1,
+    "n": 5,
+    "matches": 56,
+    "clubMatches": 60,
+    "score": 67.125719
+  },
+  {
+    "date": "2026-11-17",
+    "place": 1,
+    "n": 5,
+    "matches": 59,
+    "clubMatches": 63,
+    "score": 67.329451
+  },
+  {
+    "date": "2026-11-18",
+    "place": 1,
+    "n": 5,
+    "matches": 61,
+    "clubMatches": 65,
+    "score": 67.599178
+  },
+  {
+    "date": "2026-11-19",
+    "place": 1,
+    "n": 5,
+    "matches": 64,
+    "clubMatches": 68,
+    "score": 67.684644
+  },
+  {
+    "date": "2026-11-20",
+    "place": 1,
+    "n": 5,
+    "matches": 66,
+    "clubMatches": 70,
+    "score": 67.573517
+  }
 ]
