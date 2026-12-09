@@ -215,7 +215,7 @@ export const ROTATION_METRICS = [
   },
   {
     part: 'Cuida el balón*',
-    item: '⚠ Amarra y la pierde por toque* (sin confirmar)',
+    item: 'Amarra y la pierde por toque*',
     f: rratio(rn('fb_use_the_ball_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)),
     low: true,
   },
@@ -1379,7 +1379,7 @@ export const BEST_CRITERIA = [
     key: 'ballcare',
     label: 'Cuida el balón*',
     weight: 15,
-    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por nivel del rival. Menos pérdidas y avisos mejoran la nota. El significado del aviso sigue sin confirmar.',
+    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por nivel del rival. Menos pérdidas y avisos mejoran la nota. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
   },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
@@ -1493,7 +1493,7 @@ export const SUB = {
     { label: 'Pérdidas por toque*', w: 67, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
     // 0.59.0: código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
     {
-      label: '«Amarra y la pierde*» por toque (sin confirmar)',
+      label: '«Amarra y la pierde» por toque*',
       w: 33,
       kind: 'ratio',
       low: true,
@@ -2547,7 +2547,7 @@ export const passesKinds = (c) => {
   return (c.kind === 'abs' ? k.abs : k.rate) && (c.exp ? state.showExp : k.official);
 };
 
-export const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', c.unconfirmed ? 'unconfirmed' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
+export const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
 
 /**
  * Posiciones de cada persona según sus minutos en los partidos filtrados.
