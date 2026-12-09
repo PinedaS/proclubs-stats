@@ -636,6 +636,7 @@ export const LINEUP_SLOTS = [
   { id: 'cdm', label: 'Pivote', short: 'MCD', line: 'midfielder' },
   { id: 'cam', label: 'Mediapunta*', short: 'MCO*', line: 'midfielder' },
   { id: 'wm', label: 'Volante*', short: 'VOL*', line: 'midfielder' },
+  { id: 'wb', label: 'Carrilero*', short: 'CAR*', line: 'defender' },
   { id: 'cb', label: 'Central*', short: 'DFC*', line: 'defender' },
   { id: 'fb', label: 'Lateral*', short: 'LAT*', line: 'defender' },
   { id: 'gk', label: 'Arquero', short: 'ARQ', line: 'goalkeeper' },
@@ -646,7 +647,7 @@ const PITCH_COLUMNS = { 1: [50], 2: [29, 71], 3: [17, 50, 83], 4: [12, 37, 63, 8
 /** @param {[number, ...string[]][]} rows Altura y perfiles de cada fila, de izquierda a derecha. */
 function formation(id, name, rows, alt = '') {
   const slots = rows.flatMap(([y, ...profiles]) => {
-    const widePair = profiles.length === 2 && profiles.every((profile) => profile === 'wm');
+    const widePair = profiles.length === 2 && profiles.every((profile) => profile === 'wm' || profile === 'wb');
     const narrowTrio = profiles.length === 3 && profiles.every((profile) => profile === 'cam');
     const columns = widePair ? [15, 85] : narrowTrio ? [26, 50, 74] : PITCH_COLUMNS[profiles.length];
     return profiles.map((profile, i) => ({
@@ -661,7 +662,8 @@ function formation(id, name, rows, alt = '') {
     id,
     cap: profiles.filter((slot) => slot.line === id).reduce((sum, slot) => sum + slot.cap, 0),
   }));
-  const defenders = lines.find((line) => line.id === 'defender').cap;
+  // El nombre de la formación cuenta la línea de atrás, no a los carrileros adelantados.
+  const defenders = slots.filter(({ profile }) => profile === 'cb' || profile === 'fb').length;
   return { id, name, alt, defenders, slots, profiles, lines };
 }
 
@@ -675,11 +677,11 @@ const ONE_STRIKER = /** @type {[number, ...string[]]} */ ([13, 'st']);
 // Guía de formaciones de Clubes FC 27 de proclubshq.com (2026-12-03).
 // Catálogo pendiente de corroborar con el juego. Solo alt indica un nombre confirmado.
 export const FORMATIONS = [
-  formation('3-1-4-2', '3-1-4-2', [TWO_STRIKERS, [40, 'wm', 'cm', 'cm', 'wm'], [57, 'cdm'], BACK_THREE]),
-  formation('3-4-1-2', '3-4-1-2', [TWO_STRIKERS, [32, 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
-  formation('3-4-2-1', '3-4-2-1', [ONE_STRIKER, [32, 'cam', 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
-  formation('3-4-3-flat', '3-4-3 Flat', [FRONT_THREE, [46, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
-  formation('3-5-2', '3-5-2', [TWO_STRIKERS, [35, 'wm', 'cam', 'wm'], [54, 'cdm', 'cdm'], BACK_THREE]),
+  formation('3-1-4-2', '3-1-4-2', [TWO_STRIKERS, [40, 'wb', 'cm', 'cm', 'wb'], [57, 'cdm'], BACK_THREE]),
+  formation('3-4-1-2', '3-4-1-2', [TWO_STRIKERS, [32, 'cam'], [52, 'wb', 'cm', 'cm', 'wb'], BACK_THREE]),
+  formation('3-4-2-1', '3-4-2-1', [ONE_STRIKER, [32, 'cam', 'cam'], [52, 'wb', 'cm', 'cm', 'wb'], BACK_THREE]),
+  formation('3-4-3-flat', '3-4-3 Flat', [FRONT_THREE, [46, 'wb', 'cm', 'cm', 'wb'], BACK_THREE]),
+  formation('3-5-2', '3-5-2', [TWO_STRIKERS, [35, 'wb', 'cam', 'wb'], [54, 'cdm', 'cdm'], BACK_THREE]),
   formation('4-1-2-1-2-narrow', '4-1-2-1-2 Narrow', [TWO_STRIKERS, [30, 'cam'], [44, 'cm', 'cm'], [58, 'cdm'], BACK_FOUR]),
   formation('4-1-2-1-2-wide', '4-1-2-1-2 Wide', [TWO_STRIKERS, [30, 'cam'], [44, 'wm', 'wm'], [58, 'cdm'], BACK_FOUR]),
   formation('4-1-3-2', '4-1-3-2', [TWO_STRIKERS, [39, 'wm', 'cm', 'wm'], [56, 'cdm'], BACK_FOUR]),
@@ -882,6 +884,17 @@ export const LINEUP_METRICS = {
     { ...PASS_ACCURACY, w: 0.75 },
     LOST_PER_TOUCH(1.5),
     OUT_OF_POSITION(1),
+  ],
+  wb: [
+    { ...CROSS_OK90, w: 1.5 },
+    { ...CROSS_PCT, w: 1.5 },
+    { ...BEATS90, w: 1 },
+    { ...WON90, w: 1 },
+    { ...TACKLE_ACCURACY, w: 1 },
+    { ...INT90, w: 1 },
+    { ...PASS_ACCURACY, w: 0.75 },
+    LOST_PER_TOUCH(1.25),
+    OUT_OF_POSITION(1.5),
   ],
   cb: [
     { ...TACKLE_ACCURACY, w: 2 },
@@ -1197,10 +1210,19 @@ export function lineupData(timeline) {
   return { per, peersIn, clubPpm, ctx, evidence };
 }
 
+function lacksLineupWidth(detail) {
+  // Solo se descarta la banda cuando ambas señales observadas quedan por debajo de la referencia.
+  return ['cross_ok90', 'beats90'].every((key) => detail?.some((d) => d.mt.key === key && d.v != null && d.z < -0.2));
+}
+
+function canPlayLineupSlot(acc, slot) {
+  return slot.id !== 'wm' || !lacksLineupWidth(acc.detail?.wm);
+}
+
 export function lineupProfile(acc, slots) {
   // El mejor puesto disponible cuenta al decidir la línea. Con pocos
   // compañeros o partidos, su influencia se acerca a cero.
-  const bestFit = Math.max(...slots.map((slot) => acc.fit[slot.id]));
+  const bestFit = Math.max(...slots.filter((slot) => canPlayLineupSlot(acc, slot)).map((slot) => acc.fit[slot.id]));
   return 12 * bestFit * (acc.n / (acc.n + 12)) * (acc.peersTrust / (1 + acc.peersTrust));
 }
 
@@ -1210,12 +1232,37 @@ const LINEUP_CORE = {
   cm: ['fwd_pct', 'thr90', 'ast90'],
   cdm: ['tk_pct', 'int90', 'oop_pct'],
   cam: ['thr90', 'ast90', 'goals90'],
-  wm: ['cross_pct', 'won90', 'beats90'],
+  wm: ['cross_pct', 'cross_ok90', 'beats90'],
+  wb: ['cross_pct', 'cross_ok90', 'won90'],
   cb: ['tk_pct', 'aerDef90', 'int90'],
   fb: ['tk_pct', 'cross_ok90', 'won90'],
 };
 export const LINEUP_SLOT_MARGIN = 0.25;
 const LINEUP_SLOT_TIE_SCORE = 0.005;
+
+// Posiciones del menú según la transcripción de Clublytics, pendiente de corroborar en el juego.
+// https://clublytics.online/guides/best-playstyles-in-pro-clubs-fc-26
+// Los lados se agrupan. El carrilero se infiere cuando aparecen tanto lateral como volante.
+const LINEUP_ARCHETYPE_ROLES = {
+  1: ['gk'],
+  2: ['gk'],
+  3: ['fb', 'cb', 'cdm'],
+  4: ['fb', 'cb', 'cdm'],
+  5: ['fb', 'wb', 'cdm', 'cm', 'wm', 'wing'],
+  6: ['fb', 'wb', 'cdm', 'wm'],
+  7: ['cb', 'cdm', 'cm', 'cam'],
+  8: ['cdm', 'cm', 'cam', 'wm'],
+  9: ['cm', 'cam', 'wm', 'wing'],
+  10: ['cam', 'wm', 'wing'],
+  11: ['st', 'cam', 'wm', 'wing'],
+  12: ['st', 'cam', 'wing'],
+  13: ['st', 'cam', 'wing'],
+};
+
+function lineupArchetypeFit(acc, slotId, archetype) {
+  if (!LINEUP_ARCHETYPE_ROLES[archetype]?.includes(slotId)) return 0;
+  return 0.04 * (12 / (12 + (acc.n ?? 0)));
+}
 
 function lineupCoreFit(acc, id) {
   const metrics = LINEUP_CORE[id];
@@ -1225,30 +1272,41 @@ function lineupCoreFit(acc, id) {
 
 export function lineupSlotAlternative(acc, slot, profiles) {
   return profiles
-    .filter((candidate) => candidate.line === slot.line && candidate.id !== slot.id)
+    .filter((candidate) => candidate.line === slot.line && candidate.id !== slot.id && canPlayLineupSlot(acc, candidate))
     .sort((a, b) => (acc.fit?.[b.id] ?? 0) - (acc.fit?.[a.id] ?? 0) || lineupCoreFit(acc, b.id) - lineupCoreFit(acc, a.id))[0];
 }
 
 // Con perfiles casi empatados, pesan las responsabilidades principales del puesto.
-export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles) {
+export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles, archetype = null) {
   const other = lineupSlotAlternative(acc, slot, profiles);
   const fit = acc.fit?.[slot.id] ?? 0;
   if (!other) return fit;
   const gap = fit - (acc.fit?.[other.id] ?? 0);
   const close = Math.max(0, 1 - Math.abs(gap) / (2 * LINEUP_SLOT_MARGIN));
-  const score = gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  const profileScore = gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  const archetypeEdge = lineupArchetypeFit(acc, slot.id, archetype) - lineupArchetypeFit(acc, other.id, archetype);
   // Si el desempate queda en cero a dos decimales, no invierte el encaje de partida.
-  if (Math.abs(score) < LINEUP_SLOT_TIE_SCORE && gap !== 0 && score * gap <= 0) {
-    return Math.sign(gap) * Math.min(Math.abs(gap), LINEUP_SLOT_TIE_SCORE);
-  }
-  return score;
+  const score = Math.abs(profileScore) < LINEUP_SLOT_TIE_SCORE && gap !== 0 && profileScore * gap <= 0 ? Math.sign(gap) * Math.min(Math.abs(gap), LINEUP_SLOT_TIE_SCORE) : profileScore;
+  const archetypeCloseness = Math.max(0, 1 - Math.abs(gap) / LINEUP_SLOT_MARGIN);
+  return score + archetypeCloseness * archetypeEdge;
 }
 
-export function suggestLineup(players, per, formation, slotChoices = new Map()) {
+export function suggestLineup(players, per, formation, slotChoices = new Map(), archetypes = new Map()) {
   const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
-  const linePicks = assignLineup(players, formation.lines, (id, line) => {
+  // Separa el cupo de banda para que el reparto entre líneas respete también su disponibilidad.
+  const wideSlot = formation.profiles.find((slot) => slot.id === 'wm');
+  const lineSlots = formation.lines.flatMap((line) =>
+    line.id === wideSlot?.line
+      ? [
+          { ...line, cap: line.cap - wideSlot.cap },
+          { ...line, cap: wideSlot.cap, wide: true },
+        ]
+      : [line],
+  );
+  const linePicks = assignLineup(players, lineSlots, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
-    return acc && acc.n >= LINEUP_MIN ? acc.lineScore + lineupProfile(acc, profilesByLine.get(line.id)) : null;
+    if (!acc || acc.n < LINEUP_MIN || (line.wide && !canPlayLineupSlot(acc, wideSlot))) return null;
+    return acc.lineScore + lineupProfile(acc, profilesByLine.get(line.id));
   });
   const picks = linePicks.filter((pick) => !pick.slot);
   for (const line of formation.lines) {
@@ -1260,14 +1318,22 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
     }
     // Reserva los puestos elegidos por el usuario. El resto se reparte solo por encaje.
     const available = profiles.map((slot) => ({ ...slot }));
+    const accOf = (id) => per.get(id).lines.get(line.id);
+    const centralOnly = new Set(wideSlot?.line === line.id ? ids.filter((id) => !canPlayLineupSlot(accOf(id), wideSlot)) : []);
+    let centralCap = available.reduce((cap, slot) => cap + (slot.id === 'wm' ? 0 : slot.cap), 0);
     const automatic = ids.filter((id) => {
       const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
-      if (!slot) return true;
+      if (!slot || !canPlayLineupSlot(accOf(id), slot)) return true;
+      if (slot.id !== 'wm') {
+        if (centralCap <= centralOnly.size && !centralOnly.has(id)) return true;
+        centralOnly.delete(id);
+        centralCap--;
+      }
       slot.cap--;
       picks.push({ id, slot });
       return false;
     });
-    const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
+    const fitOf = (id, slot) => (canPlayLineupSlot(accOf(id), slot) ? lineupSlotFit(accOf(id), slot, profiles, archetypes.get(id)) : null);
     const assignments = assignLineup(automatic, available, fitOf);
     const free = new Map(available.map(({ id, cap }) => [id, cap]));
     for (const { slot } of assignments) {
@@ -1280,10 +1346,22 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
     for (const pick of assignments) {
       if (!pick.slot) continue;
       const acc = per.get(pick.id).lines.get(line.id);
-      const other = lineupSlotAlternative(acc, pick.slot, profiles);
+      const archetype = archetypes.get(pick.id);
+      // Si el Mago queda de pivote, busca un puesto libre de creación con encaje parecido.
+      const creativeRole =
+        Number(archetype) === 11 && pick.slot.id === 'cdm'
+          ? lineupSlotAlternative(
+              acc,
+              pick.slot,
+              // El interior es una alternativa del simulador si el historial lo respalda.
+              profiles.filter((slot) => free.get(slot.id) && (slot.id === 'cam' || slot.id === 'cm')),
+            )
+          : null;
+      const other = creativeRole ?? lineupSlotAlternative(acc, pick.slot, profiles);
       if (!other || !free.get(other.id)) continue;
       const gap = (acc.fit?.[other.id] ?? 0) - (acc.fit?.[pick.slot.id] ?? 0);
-      if (gap <= 0 || gap >= LINEUP_SLOT_MARGIN) continue;
+      const adjustedGap = gap + lineupArchetypeFit(acc, other.id, archetype) - lineupArchetypeFit(acc, pick.slot.id, archetype);
+      if (Math.abs(gap) >= LINEUP_SLOT_MARGIN || (!creativeRole && adjustedGap <= 0)) continue;
       const requests = moves.get(other) ?? [];
       requests.push(pick);
       moves.set(other, requests);
@@ -1297,7 +1375,65 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
     }
     picks.unshift(...assignments);
   }
-  return picks;
+  // Si se llena el ataque, ofrece a los delanteros un puesto libre en el mediocampo ofensivo.
+  const unplaced = picks.filter(({ slot }) => !slot);
+  if (!unplaced.length) return picks;
+  const attackingMidfield = { cam: 3, wm: 2, cm: 1 };
+  const vacant = formation.profiles
+    .filter(({ id }) => attackingMidfield[id])
+    .map((slot) => ({ ...slot, cap: slot.cap - picks.filter((pick) => pick.slot?.id === slot.id).length }))
+    .filter(({ cap }) => cap > 0);
+  const assignedForwards = picks.filter((pick) => pick.slot?.line === 'forward').length;
+  const availableForwards = formation.lines.find((line) => line.id === 'forward')?.cap;
+  if (!vacant.length || assignedForwards !== availableForwards) return picks;
+  const fallbackFit = (id, slot) => {
+    const { lines } = per.get(id);
+    const attack = lines.get('forward');
+    if (!attack || attack.n < LINEUP_MIN) return null;
+    if (slot.id === 'wm' && lacksLineupWidth(lines.get('midfielder')?.detail?.wm ?? attack.detail?.wing)) return null;
+    return attackingMidfield[slot.id] + lineupArchetypeFit(attack, slot.id, archetypes.get(id));
+  };
+  const alternatives = assignLineup(
+    unplaced.map(({ id }) => id),
+    vacant,
+    fallbackFit,
+  ).map((pick) => ({ ...pick, fromAttack: Boolean(pick.slot) }));
+  const placed = picks.filter(({ slot }) => slot);
+
+  const free = new Map(vacant.map(({ id, cap }) => [id, cap]));
+  for (const { slot } of alternatives) {
+    if (slot) free.set(slot.id, free.get(slot.id) - 1);
+  }
+
+  // Primero incluye a quienes siguen fuera. Luego prueba adelantar a los que ya entraron.
+  const moved = new Set();
+  for (const alternative of alternatives.toSorted((a, b) => Number(a.fromAttack) - Number(b.fromAttack))) {
+    if (alternative.slot?.id === 'cam') continue;
+    const destinations = alternative.slot ? [alternative.slot] : vacant.filter(({ id }) => free.get(id) > 0);
+    const candidates = placed.flatMap((pick) => {
+      const current = pick.slot;
+      if (!attackingMidfield[current.id] || (alternative.slot && current.id !== 'cam') || slotChoices.get(pick.id) === current.id || moved.has(pick.id)) return [];
+      const score = fallbackFit(alternative.id, current);
+      if (score == null) return [];
+      const acc = per.get(pick.id).lines.get(current.line);
+      return destinations.flatMap((slot) => {
+        if (slot.id === current.id || !canPlayLineupSlot(acc, slot)) return [];
+        const cost = (acc.fit[current.id] ?? 0) - (acc.fit[slot.id] ?? 0);
+        return cost < LINEUP_SLOT_MARGIN ? [{ pick, acc, slot, score, cost }] : [];
+      });
+    });
+    const best = candidates.sort((a, b) => b.score - a.score || a.cost - b.cost)[0];
+    if (!best) continue;
+    if (!alternative.slot) free.set(best.slot.id, free.get(best.slot.id) - 1);
+    alternative.slot = best.pick.slot;
+    alternative.score = best.score;
+    alternative.fromAttack = true;
+    alternative.swappedWith = best.pick.id;
+    moved.add(best.pick.id);
+    best.pick.slot = best.slot;
+    best.pick.score = lineupSlotFit(best.acc, best.slot, profilesByLine.get(best.slot.line), archetypes.get(best.pick.id));
+  }
+  return [...placed, ...alternatives];
 }
 
 /**
