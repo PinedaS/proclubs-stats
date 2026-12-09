@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { extraerMetricas, faltantes } from '../check-metricas.mjs';
+import { ARCHIVOS, extraerMetricas, faltantes } from '../check-metricas.mjs';
 
 const leer = (ruta) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), 'utf8');
 const app = leer('dashboard/app.js');
 const calc = leer('dashboard/calc.js');
 const catalogo = leer('docs/metricas.md');
 
-test('el catálogo cubre las listas de métricas de los dos módulos', () => {
-  assert.deepEqual(faltantes(extraerMetricas([app, calc]), catalogo), []);
+test('el catálogo cubre las listas de métricas de los módulos del dashboard', () => {
+  assert.deepEqual(faltantes(extraerMetricas(ARCHIVOS.map(leer)), catalogo), []);
 });
 
 test('falla si se borra del catálogo una métrica construida mediante map', () => {

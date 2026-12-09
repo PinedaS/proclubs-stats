@@ -240,7 +240,7 @@ flowchart TB
 ```
 
 - **RLS** (seguridad a nivel de fila) en todas las tablas, con permisos explícitos (migración 004): las tablas nuevas no quedan expuestas solas.
-- **XSS:** el dashboard inserta todo texto de EA como texto, nunca como HTML (`el()` en `app.js`).
+- **XSS:** el dashboard inserta todo texto de EA como texto, nunca como HTML (`el()` en `ui.js`).
 - **Secretos:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE` y `DISCORD_WEBHOOK_URL` (opcional) viven en el **entorno `produccion`** de GitHub, no a nivel de repo. El entorno solo los entrega a la rama `main`, y solo los jobs que lo declaran (`collect` y `backup`) los reciben. Así, un workflow subido en otra rama o en un PR no puede leerlos (verificado el 2026-12-01 con una rama de prueba: el job que pidió el entorno fue rechazado). El token de GitHub que dispara el colector está en Supabase Vault. Nada de esto va en el repo, que es público.
 - **Rama `main` protegida** (*ruleset* "Proteger main"): PR obligatorio con 1 aprobación y revisión de `CODEOWNERS` (el dueño), la aprobación se descarta si hay pushes nuevos, y no se permite borrarla ni reescribir su historia. Solo el rol administrador puede saltarse la regla. El token de los workflows es de solo lectura por defecto y no puede aprobar PR.
 - **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. En la rama quedan los últimos 12, y cada respaldo es un commit nuevo: la rama está protegida (*ruleset* "Proteger backups": no se puede borrar ni reescribir), así que los anteriores siguen en el historial.
@@ -257,6 +257,10 @@ flowchart LR
   I["index.html"] --> A["app.js<br/>estado, pestañas y gráficas SVG/HTML"]
   A --> P["api.js<br/>fetch a PostgREST y Storage"]
   A --> CH["changelog.js<br/>versiones"]
+  A --> V["views/matches.js<br/>vista Partidos"]
+  A --> UI["ui.js<br/>utilidades de dibujo"]
+  V --> UI
+  V --> P
   P --> CF["config.js<br/>URL y clave publicable"]
 ```
 

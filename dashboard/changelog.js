@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.81.1',
+    date: '2026-12-08',
+    internal: true,
+    title: 'Partidos en un módulo del dashboard',
+    changes: ['Se traslada la vista Partidos a su propio módulo y se comparten las utilidades de dibujo.'],
+  },
+  {
     version: '0.81.0',
     date: '2026-12-08',
     title: 'Elijan la formación de la alineación sugerida',

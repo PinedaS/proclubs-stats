@@ -105,7 +105,7 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 - **Publicar:** después del merge, el dueño crea la etiqueta `vX.Y.Z` en el commit de `main` (`git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z`). `release.yml` publica sola la *Release* de GitHub con las notas de Novedades (como *pre-release* mientras empiece con 0). Las etiquetas `v*` están protegidas: solo el administrador las crea, mueve o borra.
 - Las migraciones de la base tienen su propia numeración (001, 002…): es el orden de los cambios del esquema, no una versión. Si una versión trae una migración, sus notas lo dicen.
 - Las versiones viejas (v1.0–v2.62) se renumeraron el 2026-12-01; cada entrada guarda su número anterior en `formerly`, que es el que usan los commits y `docs/historial-decisiones.md` hasta esa fecha.
-- **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` en `app.js`).
+- **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` de `dashboard/ui.js`).
 
 ### Base de datos
 

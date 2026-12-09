@@ -1,8 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import * as espree from 'espree';
 
-const ARCHIVOS = ['dashboard/app.js', 'dashboard/calc.js'];
+export const ARCHIVOS = [
+  'dashboard/app.js',
+  'dashboard/calc.js',
+  'dashboard/ui.js',
+  ...readdirSync(new URL('../../dashboard/views/', import.meta.url))
+    .filter((archivo) => archivo.endsWith('.js'))
+    .map((archivo) => `dashboard/views/${archivo}`),
+];
 const LISTAS = [
   'RANKING_COLUMNS',
   'ROLE_COLUMNS',
@@ -20,7 +27,7 @@ const LISTAS = [
 ];
 const MAPAS = ['METRIC', 'BALL_Y', 'BALL_METRIC'];
 // Listas declaradas dentro de una función (nombre de la función → variables). Si una función
-// se renombra o se mueve entre app.js y calc.js, actualizar aquí (#90 movió findFormula a
+// se renombra, actualizar aquí (#90 movió findFormula a
 // findFormulaData en calc.js).
 const LISTAS_LOCALES = {
   evalItems: ['A', 'P'],
