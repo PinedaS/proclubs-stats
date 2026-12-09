@@ -500,12 +500,28 @@
     </div>
   </dialog>
 
+  <span id="release-announcement" class="visually-hidden" role="status"></span>
+  <aside id="release-update" class="release-update" aria-labelledby="release-update-title" hidden>
+    <div class="release-update-head">
+      <h2 id="release-update-title">Nueva versión disponible</h2>
+      <button type="button" id="dismiss-release-update" class="link-btn" aria-label="Cerrar aviso de actualización">Cerrar</button>
+    </div>
+    <p>Recarga la página para aplicar la actualización.</p>
+    <div class="release-update-actions">
+      <button type="button" id="view-release-update" class="status guide-btn" aria-haspopup="dialog">Ver cambios</button>
+      <button type="button" id="reload-release-update" class="status guide-btn release-update-reload">Recargar</button>
+    </div>
+  </aside>
+
   <dialog id="changelog" class="guide" aria-labelledby="changelog-title">
     <div class="guide-head">
       <h2 id="changelog-title">Novedades</h2>
       <button type="button" class="close" id="close-changelog">Cerrar</button>
     </div>
-    <div class="guide-body" id="changelog-body"></div>
+    <div class="guide-body">
+      <div id="release-preview" hidden></div>
+      <div id="changelog-body"></div>
+    </div>
   </dialog>
 
   <dialog id="share-image" class="guide" aria-labelledby="share-title">

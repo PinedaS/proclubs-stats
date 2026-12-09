@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.86.0',
+    date: '2026-12-09',
+    title: 'Entérate de las novedades desde el tablero',
+    changes: [
+      'Un punto junto a la versión indica que hay cambios por leer. Toca el botón para ver las novedades.',
+      'Si sale una versión mientras tienes el tablero abierto, verás una tarjeta para leer los cambios, recargar o cerrar el aviso.',
+    ],
+  },
+  {
     version: '0.85.0',
     date: '2026-12-09',
     title: 'Arquetipos y carrileros en la alineación sugerida',

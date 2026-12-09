@@ -31,6 +31,8 @@ jobs:
         run: |
           V="${GITHUB_SHA::7}"
           sed -i "s/__V__/${V}/g" dashboard/index.html dashboard/app.js dashboard/api.js
+          # Permite consultar la última novedad publicada desde una pestaña que sigue abierta.
+          node --input-type=module -e 'import { CHANGELOG } from "./dashboard/changelog.js"; console.log(JSON.stringify(CHANGELOG.find((release) => !release.internal)));' > dashboard/release.json
           # Las pruebas (datos inventados) no se publican.
           rm -rf dashboard/test
           grep -c "$V" dashboard/index.html dashboard/app.js dashboard/api.js

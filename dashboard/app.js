@@ -7257,48 +7257,148 @@ function watchPlayerColumns() {
   }).observe(document.querySelector('main'), { childList: true, subtree: true });
 }
 
-/**
- * Etiqueta de versión y ventana de novedades: cada versión es un desplegable con
- * sus cambios; la actual viene abierta. El commit publicado va al pie, para soporte.
- */
-function renderChangelog() {
-  const current = CHANGELOG[0];
-  $('#version-label').textContent = `v${current.version}`;
-  // pages.yml cambia el marcador de versión por el commit en todo este archivo, así que
-  // aquí se reconoce el commit por su forma (hexadecimal), no comparando con el marcador.
+const RELEASE_CHECK_MS = 5 * 60_000;
+
+/** Compara las versiones numéricas X.Y.Z del historial. */
+function isNewerRelease(version, reference) {
+  return version.localeCompare(reference, 'en', { numeric: true }) > 0;
+}
+
+/** @param {{ version: string, date: string, title: string, changes: string[], formerly?: string }} release */
+function renderRelease(release, open) {
+  return el(
+    'details',
+    { class: 'release', open },
+    el(
+      'summary',
+      {},
+      el('span', { class: 'release-version' }, `v${release.version}`),
+      el('span', { class: 'release-title' }, release.title),
+      el('span', { class: 'muted small' }, fmtDate(`${release.date}T12:00:00`, false), release.formerly ? ` · antes v${release.formerly}` : ''),
+    ),
+    el(
+      'ul',
+      {},
+      release.changes.map((change) => el('li', {}, change)),
+    ),
+  );
+}
+
+function setupChangelog() {
+  const current = CHANGELOG[0].version;
+  const releases = CHANGELOG.filter((release) => !release.internal);
+  const latest = releases[0];
+  const button = $('#open-changelog');
+  const notice = /** @type {HTMLElement} */ ($('#release-update'));
+  const preview = /** @type {HTMLElement} */ ($('#release-preview'));
+  const dialog = /** @type {HTMLDialogElement} */ ($('#changelog'));
+  const entries = releases.map((release, index) => renderRelease(release, index === 0));
+  let seenInSession = '';
+  let publishedVersion = '';
+  let dismissedVersion = '';
+  let checking = false;
+
+  $('#version-label').textContent = `v${current}`;
   const commit = new URL(import.meta.url).searchParams.get('v');
   $('#changelog-body').replaceChildren(
-    ...[
-      el(
-        'p',
-        { class: 'beta-note' },
-        el('span', { class: 'beta-tag' }, 'Beta'),
-        ' La versión beta sigue en ajustes. Los datos de EA se conservan completos y tal como llegan. La primera versión estable será la 1.0.0.',
-      ),
-      // 0.73.0 (pedido del usuario): solo lo que nota quien usa el dashboard; las versiones
-      // técnicas (internal: true) siguen en changelog.js y en las Releases de GitHub.
-      ...CHANGELOG.filter((v) => !v.internal).map((v, i) =>
-        el(
-          'details',
-          { class: 'release', open: i === 0 },
-          el(
-            'summary',
-            {},
-            el('span', { class: 'release-version' }, `v${v.version}`),
-            el('span', { class: 'release-title' }, v.title),
-            // Versionado semántico desde el 2026-12-01: el número de antes queda a la vista.
-            el('span', { class: 'muted small' }, fmtDate(`${v.date}T12:00:00`, false), v.formerly ? ` · antes v${v.formerly}` : ''),
-          ),
-          el(
-            'ul',
-            {},
-            v.changes.map((c) => el('li', {}, c)),
-          ),
-        ),
-      ),
-      commit && /^[0-9a-f]{7,40}$/.test(commit) ? el('p', { class: 'muted small' }, `Publicación ${commit}`) : null,
-    ].filter(Boolean),
+    el(
+      'p',
+      { class: 'beta-note' },
+      el('span', { class: 'beta-tag' }, 'Beta'),
+      ' La versión beta sigue en ajustes. Los datos de EA se conservan completos y tal como llegan. La primera versión estable será la 1.0.0.',
+    ),
+    ...entries,
+    ...(commit && /^[0-9a-f]{7,40}$/.test(commit) ? [el('p', { class: 'muted small' }, `Publicación ${commit}`)] : []),
   );
+
+  const seenVersion = () => prefs.load().seenRelease || seenInSession;
+  const updateBadge = () => {
+    const unread = isNewerRelease(latest.version, seenVersion()) || Boolean(publishedVersion);
+    button.toggleAttribute('data-unread', unread);
+    button.setAttribute('aria-label', `Novedades, versión ${current}${unread ? ', hay cambios nuevos' : ''}`);
+  };
+
+  const open = () => {
+    if (dialog.open) return;
+    const seen = seenVersion();
+    entries.forEach((entry, index) => {
+      const unread = seen ? isNewerRelease(releases[index].version, seen) : index === 0;
+      if (unread) entry.setAttribute('open', '');
+    });
+    dialog.showModal();
+    if (isNewerRelease(latest.version, seen)) {
+      seenInSession = latest.version;
+      prefs.save({ seenRelease: latest.version });
+    }
+    updateBadge();
+  };
+  button.addEventListener('click', open);
+  $('#view-release-update').addEventListener('click', open);
+  $('#reload-release-update').addEventListener('click', () => location.reload());
+  $('#dismiss-release-update').addEventListener('click', () => {
+    dismissedVersion = publishedVersion;
+    notice.hidden = true;
+    if (notice.contains(document.activeElement)) button.focus({ preventScroll: true });
+  });
+  $('#close-changelog').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === PREFS_KEY || event.key === null) updateBadge();
+  });
+  updateBadge();
+
+  async function checkRelease() {
+    if (document.hidden || checking) return;
+    checking = true;
+    try {
+      const response = await fetch(new URL('./release.json', import.meta.url), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return;
+      const release = await response.json();
+      if (
+        typeof release?.version !== 'string' ||
+        !/^\d+\.\d+\.\d+$/.test(release.version) ||
+        typeof release.date !== 'string' ||
+        typeof release.title !== 'string' ||
+        !Array.isArray(release.changes) ||
+        !release.changes.every((change) => typeof change === 'string')
+      )
+        return;
+
+      const available = isNewerRelease(release.version, latest.version) ? release.version : '';
+      if (available === publishedVersion) return;
+      publishedVersion = available;
+      preview.hidden = !available;
+      notice.hidden = !available || available === dismissedVersion;
+      updateBadge();
+      $('#release-announcement').textContent = notice.hidden ? '' : 'Hay una nueva versión disponible. Puedes ver los cambios y recargar la página.';
+      if (available) {
+        preview.replaceChildren(
+          renderRelease(release, true),
+          el(
+            'div',
+            { class: 'release-reload' },
+            el('p', {}, 'Recarga la página para aplicar esta actualización.'),
+            el('button', { type: 'button', class: 'status guide-btn', onclick: () => location.reload() }, 'Recargar página'),
+          ),
+        );
+      }
+    } catch {
+      // Si falla la consulta, se vuelve a intentar sin interrumpir la vista.
+    } finally {
+      checking = false;
+    }
+  }
+
+  setInterval(checkRelease, RELEASE_CHECK_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkRelease();
+  });
+  checkRelease();
 }
 
 /**
@@ -7885,19 +7985,13 @@ async function init() {
   const resetSortIf = (flag) => {
     if (RANKING_COLUMNS.find((c) => c.key === state.sort.key)?.[flag]) state.sort = { key: 'avg_rating', dir: -1 };
   };
-  // Guía y novedades: <dialog> nativo (Esc cierra; clic fuera del contenido también).
-  for (const [dlg, open, close] of [
-    ['#guide', '#open-guide', '#close-guide'],
-    ['#changelog', '#open-changelog', '#close-changelog'],
-  ]) {
-    const d = $(dlg);
-    $(open).addEventListener('click', () => d.showModal());
-    $(close).addEventListener('click', () => d.close());
-    d.addEventListener('click', (e) => {
-      if (e.target === d) d.close();
-    });
-  }
-  renderChangelog();
+  const guide = $('#guide');
+  $('#open-guide').addEventListener('click', () => guide.showModal());
+  $('#close-guide').addEventListener('click', () => guide.close());
+  guide.addEventListener('click', (event) => {
+    if (event.target === guide) guide.close();
+  });
+  setupChangelog();
 
   const saved = prefs.load();
   if (typeof saved.showExp === 'boolean') state.showExp = saved.showExp;
