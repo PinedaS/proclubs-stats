@@ -196,9 +196,14 @@
     <section id="view-roles" class="view" hidden>
       <div class="card" id="lineup-card">
         <div class="card-head">
-          <h2>Alineación sugerida · 4-3-3 (2) <span class="tag tag-exp">Experimental*</span></h2>
-          <p class="muted small">Elige quién juega. La alineación sugiere puestos según el rendimiento y los resultados del equipo. La IA cubre los puestos libres.</p>
-          <details class="small muted fold"><summary>¿Cómo se calcula?</summary><p>EA no da la formación ni el puesto exacto: el puesto se deduce de los datos (varios experimentales*). Se usan todos los partidos con los filtros de arriba y cambia con cada partido nuevo.</p></details>
+          <h2><span>Alineación sugerida<span id="lineup-formation-title"></span></span> <span class="tag tag-exp">Experimental*</span></h2>
+          <p class="muted small">Ustedes eligen la formación y quién juega. Los datos ayudan a ubicar a los humanos y la IA cubre los puestos libres.</p>
+          <details class="small muted fold">
+            <summary>¿Cómo se calcula?</summary>
+            <p>EA no da la formación usada. El catálogo viene de la guía de Clubes de Pro Clubs HQ y está pendiente de confirmar con el juego. La línea viene de EA y el puesto se infiere por perfil, con el lado indistinto. Los perfiles con * son experimentales.</p>
+            <p>Con dos o más humanos en una línea, se cubren tantos puestos de cupo único como sea posible. El encaje decide quién ocupa cada puesto.</p>
+            <div id="lineup-method"></div>
+          </details>
         </div>
         <div id="lineup"></div>
       </div>

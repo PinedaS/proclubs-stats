@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.80.0',
+    date: '2026-12-08',
+    title: 'Elijan la formación de la alineación sugerida',
+    changes: ['En Por posición pueden elegir la formación y quién juega. Los datos ayudan a ubicar a los humanos y la formación se recuerda por club.'],
+  },
+  {
     version: '0.79.1',
     date: '2026-12-08',
     title: 'Tiros del rival en Valores en evaluación',

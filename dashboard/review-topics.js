@@ -39,6 +39,13 @@ export const REVIEW_TOPICS = [
     review: 'Medir goles a favor, goles recibidos y puntos. Comparar dentro de la posición y cada jugador consigo mismo.',
   },
   {
+    id: 'lineup-profiles',
+    title: 'Alineación sugerida · perfiles nuevos*',
+    question: 'Revisar los pesos iniciales de mediapunta, volante por banda, central y lateral.',
+    review:
+      'Comparar las métricas dentro de cada línea en ambos clubes y en dos tramos. Revisar si los pesos distinguen las tareas de cada puesto y contrastar los puestos inferidos con lo que muestre el juego cuando haya referencia.',
+  },
+  {
     id: 'cards',
     title: 'Tarjetas y faltas',
     question: 'Revisar si las sanciones perjudican al equipo y si se justifica ajustar Juego limpio.',

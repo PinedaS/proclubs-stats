@@ -26,12 +26,14 @@ import {
   ballUseData,
   BALL_METRIC,
   ballOutcome,
-  LINEUP_SLOTS,
+  FORMATIONS,
+  DEFAULT_FORMATION,
   LINEUP_MIN,
   lineupData,
-  lineupSlotFit,
+  lineupProfile,
+  lineupSlotAlternative,
   LINEUP_SLOT_MARGIN,
-  assignLineup,
+  suggestLineup,
   matchRoster,
   POINTS_OF,
   BEST_SHRINK_K,
@@ -2106,25 +2108,51 @@ function renderBallUse(box) {
     ),
     table,
   );
-} // PJ mínimos en una línea para poder sugerirla
+}
 const LINEUP_MIN_HUMANS = 2;
 const lineupCache = new WeakMap();
-const LINEUP_LINES = [
-  // cupos por línea del 4-3-3 (2)
-  { id: 'forward', cap: 3 },
-  { id: 'midfielder', cap: 3 },
-  { id: 'defender', cap: 4 },
-  { id: 'goalkeeper', cap: 1 },
-];
+const lineupFormationByClub = new Map();
+const formationLabel = ({ name, alt }) => (alt ? `${alt} · ${name.slice(name.indexOf(' ') + 1)}` : name);
 
 function renderLineup(box) {
   if (!box) return;
+  const clubId = state.clubId;
+  const prefKey = `lineupFormation:${clubId}`;
+  const selectedId = lineupFormationByClub.get(clubId) ?? prefs.load()[prefKey];
+  const formation = FORMATIONS.find((f) => f.id === selectedId) ?? DEFAULT_FORMATION;
+  $('#lineup-formation-title').textContent = ` · ${formationLabel(formation)}`;
+  const method = $('#lineup-method');
+  method.replaceChildren();
+  const groups = [3, 4, 5].map((count) =>
+    el(
+      'optgroup',
+      { label: `${count} defensas` },
+      FORMATIONS.filter((f) => f.defenders === count).map((f) => el('option', { value: f.id }, formationLabel(f))),
+    ),
+  );
+  const formationSelect = /** @type {HTMLSelectElement} */ (
+    el(
+      'select',
+      {
+        id: 'lineup-formation',
+        onchange: () => {
+          lineupFormationByClub.set(clubId, formationSelect.value);
+          prefs.save({ [prefKey]: formationSelect.value });
+          renderLineup(box);
+          $('#lineup-formation')?.focus();
+        },
+      },
+      groups,
+    )
+  );
+  formationSelect.value = formation.id;
+  const controls = el('div', { class: 'lineup-controls' }, el('label', { class: 'muted small', for: 'lineup-formation' }, 'Formación', formationSelect));
   if (!lineupCache.has(state.timeline)) lineupCache.set(state.timeline, lineupData(state.timeline));
   const { per, peersIn, ctx, evidence } = lineupCache.get(state.timeline);
   const clubMatches = new Set(state.timeline.map((t) => t.match_id)).size;
   const eligible = [...per].filter(([, p]) => [...p.lines.values()].some((a) => a.n >= LINEUP_MIN)).sort((a, b) => b[1].ids.size - a[1].ids.size);
   if (!eligible.length) {
-    box.replaceChildren(el('p', { class: 'muted small', style: 'padding: 0 18px 18px' }, `Hace falta que alguien tenga ${LINEUP_MIN}+ partidos en una posición con estos filtros.`));
+    box.replaceChildren(controls, el('p', { class: 'muted small lineup-empty' }, `Hace falta que alguien tenga ${LINEUP_MIN}+ partidos en una posición con estos filtros.`));
     return;
   }
   // Recalcula los habituales según el filtro y conserva las elecciones explícitas del club.
@@ -2136,58 +2164,16 @@ function renderLineup(box) {
   const selected = eligible.filter(([id]) => plays(id)).map(([id]) => id);
   const tooFew = selected.length < LINEUP_MIN_HUMANS;
   const chosen = tooFew ? [] : selected;
-  // Paso 1: la línea de cada uno, por perfil, calificación y contexto del equipo.
-  const lineOf = (id, line) => {
-    const a = per.get(id).lines.get(line.id);
-    return a && a.n >= LINEUP_MIN ? a.score : null;
-  };
-  const linePicks = assignLineup(chosen, LINEUP_LINES, lineOf);
-  // Paso 2: el puesto dentro de la línea, por perfil.
-  const picks = linePicks.filter((p) => !p.slot).map((p) => ({ id: p.id, slot: null }));
-  for (const line of LINEUP_LINES) {
-    const ids = linePicks.filter((p) => p.slot?.id === line.id).map((p) => p.id);
-    const slots = LINEUP_SLOTS.filter((s) => s.line === line.id);
-    if (slots.length === 1) {
-      picks.unshift(...ids.map((id) => ({ id, slot: slots[0] })));
-      continue;
-    }
-    // Dos puestos: se reparte por el ajuste a cada puesto (volumen y eficacia en sus
-    // datos). Con 2+ humanos en la línea, el puesto de cupo 1 (9 o pivote) se llena primero.
-    const fitOf = (id, s) => lineupSlotFit(per.get(id).lines.get(line.id), s) + (s.cap === 1 && ids.length >= 2 ? 100 : 0);
-    picks.unshift(...assignLineup(ids, slots, fitOf));
-  }
-  const bySlot = new Map(LINEUP_SLOTS.map((s) => [s.id, []]));
+  const picks = suggestLineup(chosen, per, formation);
+  const bySlot = new Map(formation.profiles.map((s) => [s.id, []]));
   for (const p of picks) if (p.slot) bySlot.get(p.slot.id).push(p.id);
   const shortName = (id) => per.get(id).name;
-  // Cancha vertical, arriba la delantera (como la pantalla de alineación del juego).
-  // Coordenadas en % del ancho y alto de la cancha. El lado de los extremos, interiores y
-  // defensas es indistinto: EA no dice si alguien juega por izquierda o por derecha.
-  const SPOT_XY = {
-    wing: [
-      [17, 20],
-      [83, 20],
-    ],
-    st: [[50, 13]],
-    cm: [
-      [29, 39],
-      [71, 39],
-    ],
-    cdm: [[50, 55]],
-    def: [
-      [12, 72],
-      [37, 76],
-      [63, 76],
-      [88, 72],
-    ],
-    gk: [[50, 91]],
-  };
   const lineRating = (id, slot) => per.get(id).lines.get(slot.line).rating;
-  const spot = (slotId, i) => {
-    const s = LINEUP_SLOTS.find((x) => x.id === slotId);
-    const id = bySlot.get(slotId)[i];
-    const [x, y] = SPOT_XY[slotId][i];
+  const spot = ({ profile, x, y }) => {
+    const s = formation.profiles.find((slot) => slot.id === profile);
+    const id = bySlot.get(profile).shift();
     const style = `left:${x}%;top:${y}%`;
-    if (!id) return el('div', { class: 'pitch-spot ai', style, title: `${s.label}: lo cubre la IA` }, el('span', { class: 'pitch-ai' }, s.short), el('span', { class: 'pitch-name' }, 'IA'));
+    if (id == null) return el('div', { class: 'pitch-spot ai', style, title: `${s.label}: lo cubre la IA` }, el('span', { class: 'pitch-ai' }, s.short), el('span', { class: 'pitch-name' }, 'IA'));
     const r = lineRating(id, s);
     return el(
       'button',
@@ -2234,7 +2220,7 @@ function renderLineup(box) {
       el('span', { class: 'pl-box top' }),
       el('span', { class: 'pl-box bottom' }),
     ),
-    Object.entries(SPOT_XY).flatMap(([slotId, xy]) => xy.map((_, i) => spot(slotId, i))),
+    formation.slots.map(spot),
   );
   // Elegir quiénes juegan.
   const chips = el(
@@ -2257,6 +2243,7 @@ function renderLineup(box) {
       ),
     ),
   );
+  controls.append(chips);
   // Por qué y confianza.
   const why = (id, slot) => {
     const a = per.get(id).lines.get(slot.line);
@@ -2267,7 +2254,8 @@ function renderLineup(box) {
       .map(([l, b]) => `${POS_LABEL[l]?.toLowerCase()}: ${b.alone ? 'sin con quién comparar' : `índice ${fmtNum(b.idx, 0)} ±${fmtNum(b.se, 0)}`} en ${b.n} PJ`);
     if (alt.length) parts.push(`(${alt.join('; ')})`);
     const lines = [parts.join(' · ')];
-    lines.push(`El mejor encaje en un puesto de esta línea aporta ${fmtSigned2(a.profile)} puntos a la elección entre líneas.`);
+    const profiles = formation.profiles.filter((s) => s.line === slot.line);
+    lines.push(`El mejor encaje en un puesto de esta línea aporta ${fmtSigned2(lineupProfile(a, profiles))} puntos a la elección entre líneas.`);
     const det = a.detail?.[slot.id]?.filter((d) => d.v != null);
     if (det && peersIn(slot.line) >= 2) {
       const show = (d, positive) => {
@@ -2282,23 +2270,22 @@ function renderLineup(box) {
           .slice(0, 2);
       if (good.length) lines.push(`Fuerte en: ${good.map((d) => show(d, true)).join(' · ')}`);
       if (bad.length) lines.push(`Flojo en: ${bad.map((d) => show(d, false)).join(' · ')}`);
-      const others = LINEUP_SLOTS.filter((s) => s.line === slot.line);
-      lines.push(`Encaje en cada puesto. 0 es la referencia de los compañeros de esa línea. ${others.map((s) => `${s.label.toLowerCase()} ${fmtSigned2(a.fit?.[s.id])}`).join(' · ')}`);
+      lines.push(`Encaje en cada puesto. 0 es la referencia de los compañeros de esa línea. ${profiles.map((s) => `${s.label.toLowerCase()} ${fmtSigned2(a.fit?.[s.id])}`).join(' · ')}`);
     }
     return lines.map((t) => el('div', {}, t));
   };
   const confidence = (id, slot) => {
     const a = per.get(id).lines.get(slot.line);
-    const other = LINEUP_SLOTS.find((s) => s.line === slot.line && s.id !== slot.id);
+    const other = lineupSlotAlternative(a, slot, formation.profiles);
     const subSure = !other || (peersIn(slot.line) >= 2 && Math.abs((a.fit?.[slot.id] ?? 0) - (a.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN);
     const lvl = a.n >= 10 && !a.alone && peersIn(slot.line) >= 2 ? (subSure ? 'Alta' : 'Media') : a.n >= 5 ? 'Media' : 'Baja';
     const note =
       other && !subSure
         ? peersIn(slot.line) < 2
           ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.'
-          : 'Se ajusta casi igual a los dos puestos. Las tareas principales ayudan a decidir.'
+          : `Encaje parecido al de ${other.label.toLowerCase()}. Las tareas principales ayudan a decidir.`
         : null;
-    return { lvl: note && lvl === 'Alta' ? 'Media' : lvl, note };
+    return { lvl, note };
   };
   // Explicación corta por jugador (lo esencial); el detalle completo va plegado.
   const lineName = (l) => POS_LABEL[l]?.toLowerCase() ?? l;
@@ -2306,7 +2293,7 @@ function renderLineup(box) {
     const label = (positive ? (d.mt.goodLabel ?? d.mt.label) : d.mt.label).toLowerCase();
     return d.mt.p90 ? `${label} (${fmtNum(d.v, 1)} por 90 min)` : `${label} (${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit})`;
   };
-  const order = ['st', 'wing', 'cm', 'cdm', 'def', 'gk'];
+  const order = [...new Set(formation.slots.toSorted((a, b) => a.y - b.y).map((slot) => slot.profile))];
   const cards = picks
     .filter((p) => p.slot)
     .sort((x, y) => order.indexOf(x.slot.id) - order.indexOf(y.slot.id))
@@ -2390,25 +2377,19 @@ function renderLineup(box) {
   );
   const { bTs, bSk, slope } = ctx;
   const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
-  box.replaceChildren(
-    chips,
-    el('div', { class: 'lineup-grid' }, pitch, side),
+  box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, pitch, side));
+  method.append(
     el(
-      'details',
-      { class: 'lineup-how' },
-      el('summary', {}, 'Cómo se calcula'),
-      el(
-        'p',
-        { class: 'muted small' },
-        `Línea: combina el perfil del puesto, la calificación frente a los demás (${LINEUP_MIN}+ PJ), su margen de error y los resultados con él frente a lo esperado por el nivel del rival${slope ? ` (hoy, ${fmtSigned2(slope)} pts por cada 100 de nivel)` : ''}. `,
-        corr.length
-          ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
-          : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
-        'El perfil combina acciones por 90 min, acierto y avisos de ubicación*. Las pérdidas por oportunidad* se dividen por la suma de pases intentados y conducciones*. Las pérdidas por toque* de Mejor jugador y Con el balón usan los pases completados, así que el porcentaje puede variar. ',
-        'Un dato puede cambiar de peso si hay suficientes partidos y su relación con el marcador mantiene el mismo sentido en las dos mitades del periodo. Los datos ligados directamente al marcador conservan su peso inicial. ',
-        adjusted.length ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. ` : 'Con estos filtros se usan los pesos de partida. ',
-        'EA no da formación, puesto exacto ni lado. * = experimental. Las asociaciones son observacionales.',
-      ),
+      'p',
+      {},
+      `La línea se elige con el perfil del puesto, la calificación frente a los demás (${LINEUP_MIN}+ PJ), su margen de error y los resultados con él frente a lo esperado por el nivel del rival${slope ? ` (hoy, ${fmtSigned2(slope)} pts por cada 100 de nivel)` : ''}. `,
+      corr.length
+        ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
+        : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
+      'El perfil combina acciones por 90 min, acierto y avisos de ubicación*. Las pérdidas por oportunidad* se dividen por la suma de pases intentados y conducciones*. Las pérdidas por toque* de Mejor jugador y Con el balón usan los pases completados, así que el porcentaje puede variar. ',
+      'Un dato puede cambiar de peso si hay suficientes partidos y su relación con el marcador mantiene el mismo sentido en las dos mitades del periodo. Los datos ligados directamente al marcador conservan su peso inicial. ',
+      adjusted.length ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. ` : 'Con estos filtros se usan los pesos de partida. ',
+      'Las asociaciones son observacionales.',
     ),
   );
 }
