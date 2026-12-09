@@ -271,6 +271,24 @@ export function getRecentMatches(clubId, limit = 30) {
 }
 
 /**
+ * Último partido GUARDADO del club (por first_collected_at, no por fecha de juego), sin caché:
+ * lo usa el refresco automático cada minuto (una fila). has_stats dice si ya tiene estadísticas
+ * de jugadores: el colector guarda el partido antes y todas sus estadísticas en una sola petición.
+ * @returns {Promise<{match_id: string, first_collected_at: string, has_stats: boolean} | null>}
+ */
+export async function getLatestMatch(clubId) {
+  const p = new URLSearchParams({
+    select: 'match_id,first_collected_at,player_match_stats(match_id)',
+    order: 'first_collected_at.desc,match_id.desc',
+    limit: '1',
+    'player_match_stats.limit': '1',
+  });
+  if (clubId) p.set('club_id', `eq.${Number(clubId)}`);
+  const row = (await request(`matches?${p}`, { fresh: true }))[0];
+  return row ? { match_id: row.match_id, first_collected_at: row.first_collected_at, has_stats: (row.player_match_stats?.length ?? 0) > 0 } : null;
+}
+
+/**
  * Contadores que se suman por persona en el navegador para "+ Añadir dato"
  * (columnas de v_player_match_stats, migración 020). _exp = experimental.
  */
