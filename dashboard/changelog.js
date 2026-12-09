@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.80.1',
+    date: '2026-12-08',
+    title: 'Tamaños de letra uniformes',
+    changes: ['Las pestañas del tablero usan los mismos tamaños de letra para títulos, datos y etiquetas.'],
+  },
+  {
     version: '0.80.0',
     date: '2026-12-08',
     title: 'Partidos nuevos sin recargar la página',
