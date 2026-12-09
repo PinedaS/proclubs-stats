@@ -3577,15 +3577,15 @@ export function datesFilterLabel({ lastN, seasonNo, from, to }) {
 export const MATCH_TYPE_NAMES = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
 
 /**
- * Filtros que cambian los datos, en una línea para las imágenes de Compartir.
+ * Filtros que cambian los datos, una pastilla por filtro arriba de las imágenes de Compartir.
  * Las opciones solo visuales (gráficas, experimentales) no se incluyen.
  */
-export function shareFiltersText({ types, dates, minMatches, excludeIncomplete }) {
+export function shareFilterChips({ types, dates, minMatches, excludeIncomplete }) {
   const all = Object.keys(MATCH_TYPE_NAMES);
   const chosen = all.filter((t) => types.includes(t));
-  const parts = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
+  const chips = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
   // El mínimo solo filtra jugadores en las tablas, no los partidos.
-  if (minMatches > 1) parts.push(`tablas con mín. ${minMatches} partidos`);
-  if (excludeIncomplete) parts.push('sin partidos abandonados');
-  return `Filtros: ${parts.join(' · ')}`;
+  if (minMatches > 1) chips.push(`Tablas con mín. ${minMatches} partidos`);
+  if (excludeIncomplete) chips.push('Sin partidos abandonados');
+  return chips;
 }

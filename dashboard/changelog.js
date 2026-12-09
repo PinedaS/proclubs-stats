@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.83.3',
+    date: '2026-12-09',
+    title: 'Filtros más visibles en Compartir',
+    changes: ['Los filtros usados aparecen ahora arriba de la imagen, como pastillas, en lugar de una línea pequeña al pie.'],
+  },
+  {
     version: '0.83.1',
     date: '2026-12-09',
     title: 'Filtros en las imágenes de Compartir',
