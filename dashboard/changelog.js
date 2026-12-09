@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.80.0',
+    date: '2026-12-08',
+    title: 'Partidos nuevos sin recargar la página',
+    changes: [
+      'El dashboard revisa cada minuto si llegaron partidos nuevos y, si llegaron, actualiza los datos solo, sin cambiar el club, la pestaña ni los filtros.',
+      'Si hay una ventana abierta, avisa «Hay partidos nuevos · Actualizar» en vez de recargar.',
+    ],
+  },
+  {
     version: '0.79.1',
     date: '2026-12-08',
     title: 'Tiros del rival en Valores en evaluación',

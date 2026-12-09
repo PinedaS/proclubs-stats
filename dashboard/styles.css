@@ -153,7 +153,10 @@ h1 { margin: 2px 0 0; font-size: clamp(1.6rem, 3.4vw, 2.4rem); font-weight: 800;
 #open-changelog { grid-area: version; justify-content: center; }
 #collector-status { grid-area: status; }
 .hero-side:has(> .club-select[hidden]) #collector-status { grid-column: 1 / -1; }
-#recon-alert, #dispatch-alert { grid-column: 1 / -1; margin-inline-start: auto; }
+#recon-alert, #dispatch-alert, #new-matches { grid-column: 1 / -1; margin-inline-start: auto; }
+.new-matches { cursor: pointer; font: inherit; font-size: .88rem; border-color: var(--good); }
+.new-matches:hover { background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
+.new-matches.done { cursor: default; }
 a.status { text-decoration: none; }
 a.status:hover { border-color: var(--warning); }
 /* display: inline-flex anula el atributo hidden: se restablece para todos los avisos. */

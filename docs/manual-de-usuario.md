@@ -21,6 +21,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 ## 1. De dónde salen los datos
 
 - Cada 15 minutos un proceso automático consulta la web pública de Clubes de EA y guarda los partidos nuevos.
+- Con la página abierta no hace falta recargarla: cada minuto revisa si llegaron partidos y actualiza los datos sola, sin cambiar el club, la pestaña ni los filtros. Si hay una ventana abierta (la guía, Novedades), muestra "Hay partidos nuevos · Actualizar" y espera a que lo toques. Con la pestaña en segundo plano no consulta; revisa al volver.
 - EA solo deja ver los **últimos 10 partidos** de cada tipo. Por eso se captura seguido: un partido que sale de esa ventana sin guardarse se pierde.
 - Se guardan liga, play-off y amistosos.
 - Los números se muestran **tal cual los da EA**. Los casos especiales se marcan con etiquetas, sin cambiar ningún número:

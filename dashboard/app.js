@@ -5,6 +5,8 @@ import * as api from './api.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { loadRefreshData, withMatchCutoff } from './refresh-data.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { NEW_MATCHES_CHECK_MS, decideNewMatches, nextKnown } from './new-matches.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
@@ -6695,9 +6697,15 @@ async function refreshData() {
     // #7: las temporadas se vuelven a leer con los datos (lectura en caché 5 min), para que una
     // pestaña abierta durante un reinicio no dibuje la vuelta a la 5ª como un descenso.
     const seasonsLoaded = loadSeasons();
+    // Referencia del refresco automático: se pide ANTES que los datos, así lo cargado la incluye.
+    // undefined = la consulta falló (se conserva la referencia anterior).
+    const clubId = state.clubId;
+    const fresh = latestFromFreshData;
+    const latestLoaded = api.getLatestMatch(clubId).catch(() => undefined);
     const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent);
+    const latest = await latestLoaded;
     await seasonsLoaded;
-    if (!isCurrent() || !data) return;
+    if (!isCurrent() || !data) return false;
     const { filters, lastFrom, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
     // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.
     const photos = state.photos === previousPhotos ? data.photos : state.photos;
@@ -6753,9 +6761,91 @@ async function refreshData() {
     if (state.view === 'findings') renderFindings();
     if (state.personId != null) tasks.push(renderPerson(filters, requestId));
     await Promise.all(tasks);
+    if (!isCurrent()) return false;
+    // La referencia avanza solo cuando la vista activa terminó de cargar bien: si algo falla,
+    // la próxima revisión vuelve a intentar.
+    rememberLatest(clubId, latest, fresh);
+    return true;
   } catch (err) {
     if (isCurrent()) showError(err);
+    return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Refresco automático: cada minuto se revisa el último partido GUARDADO del club. Si el colector
+// guardó uno nuevo y terminó bien esa captura, se recargan los datos sin perder filtros ni pestaña;
+// si hay un diálogo abierto o algo cargando, solo se avisa. Con la pestaña oculta no consulta:
+// revisa al volver. La decisión está en new-matches.js (probada sin DOM).
+// ?simular=1 (solo para probar): finge un partido nuevo en cada segunda revisión, cada 10 s.
+// ---------------------------------------------------------------------------
+
+const SIMULATE_NEW_MATCH = new URLSearchParams(location.search).get('simular') === '1';
+let latestKnown = /** @type {import('./new-matches.js').Known | null} */ (null);
+// true desde que un refresco automático vacía la caché hasta que una carga completa lo aprovecha.
+let latestFromFreshData = false;
+let simulatedChecks = 0;
+
+function rememberLatest(clubId, row, fresh) {
+  const otherClub = latestKnown?.clubId !== clubId;
+  latestKnown = nextKnown(latestKnown, clubId, row, fresh);
+  if (fresh) latestFromFreshData = false;
+  // Una carga desde caché (cambio de pestaña o filtro) no trae los partidos nuevos: el aviso sigue.
+  if (fresh || otherClub) $('#new-matches').hidden = true;
+}
+
+/** Último partido guardado del club, sin caché. undefined = la consulta falló. */
+async function fetchLatest(clubId) {
+  const row = await api.getLatestMatch(clubId).catch(() => undefined);
+  if (SIMULATE_NEW_MATCH && row && ++simulatedChecks % 2 === 0) return { ...row, first_collected_at: new Date().toISOString(), has_stats: true };
+  return row;
+}
+
+function isBusy() {
+  return loadingCount > 0 || document.querySelector('dialog[open]') != null;
+}
+
+async function checkNewMatches() {
+  if (document.hidden) return;
+  const checkedClubId = state.clubId;
+  const latest = await fetchLatest(checkedClubId);
+  const action = decideNewMatches({ known: latestKnown, clubId: state.clubId, checkedClubId, latest, hidden: document.hidden, busy: isBusy() });
+  if (action === 'notify') showNewMatches('notify');
+  else if (action === 'refresh') autoRefresh();
+  else if (action === 'resync') refresh();
+}
+
+async function autoRefresh() {
+  api.invalidateReadCache();
+  latestFromFreshData = true;
+  renderStatus();
+  if (await refresh()) showNewMatches('done');
+}
+
+/** Aviso junto al estado del colector: "Hay partidos nuevos · Actualizar" o "Datos actualizados". */
+function showNewMatches(kind) {
+  const box = $('#new-matches');
+  clearTimeout(showNewMatches.timer);
+  if (kind === 'notify') {
+    box.className = 'status good new-matches';
+    box.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '↻'), el('span', {}, 'Hay partidos nuevos · Actualizar'));
+    box.disabled = false;
+  } else {
+    box.className = 'status good new-matches done';
+    box.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Datos actualizados con partidos nuevos'));
+    box.disabled = true;
+    showNewMatches.timer = setTimeout(() => (box.hidden = true), 8000);
+  }
+  box.hidden = false;
+}
+showNewMatches.timer = 0;
+
+function startNewMatchesWatch() {
+  $('#new-matches').addEventListener('click', autoRefresh);
+  setInterval(checkNewMatches, SIMULATE_NEW_MATCH ? 10_000 : NEW_MATCHES_CHECK_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkNewMatches();
+  });
 }
 
 function setView(view) {
@@ -7529,6 +7619,7 @@ async function init() {
 
   renderStatus();
   setInterval(renderStatus, 60_000);
+  startNewMatchesWatch();
   if (location.hash === '#verificacion' || location.hash === '#con-y-sin') await route();
   else if (startH2h) setView('h2h');
   else await refresh();
