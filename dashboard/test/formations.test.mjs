@@ -117,3 +117,24 @@ test('un desempate que apenas invierte el encaje conserva el mejor puesto inicia
   acc.detail.wm[0].z = 0.5;
   assert.equal(suggestLineup([1], per, formation)[0].slot.id, 'wm');
 });
+
+test('respeta un puesto elegido y limita las reservas a los cupos de la formación', () => {
+  const formation = FORMATIONS.find((item) => item.id === '4-3-3-holding');
+  const fits = [
+    { cm: 0.1, cdm: 1 },
+    { cm: 0.5, cdm: 0 },
+  ];
+  const per = new Map(fits.map((fit, id) => [id, { lines: new Map([['midfielder', { fit, n: 10, lineScore: 100, peersTrust: 1 }]]) }]));
+  const slots = (choices) => Object.fromEntries(suggestLineup([0, 1], per, formation, choices).map(({ id, slot }) => [id, slot?.id]));
+  assert.deepEqual(slots(), { 0: 'cdm', 1: 'cm' });
+  assert.deepEqual(slots(new Map([[0, 'cm']])), { 0: 'cm', 1: 'cm' });
+  assert.deepEqual(
+    slots(
+      new Map([
+        [0, 'cdm'],
+        [1, 'cdm'],
+      ]),
+    ),
+    { 0: 'cdm', 1: 'cm' },
+  );
+});
