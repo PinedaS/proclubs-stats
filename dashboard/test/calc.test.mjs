@@ -297,6 +297,9 @@ describe('Ayudas', () => {
     assert.equal(typeof C.archetypeName(11), 'string');
     assert.ok(['attack', 'balanced', 'defense'].includes(C.archFamily(11)) || C.archFamily(11));
     assert.equal(C.archFamily(null), C.archFamily(999), 'desconocido = equilibrado');
+    assert.equal(C.knownArchFamily(11), C.archFamily(11), 'conocido: la misma familia');
+    assert.equal(C.knownArchFamily(999), null, 'desconocido: sin familia');
+    assert.equal(C.knownArchFamily(null), null, 'sin dato: sin familia');
   });
   test('confianza por personas: más personas, más cerca de 1', () => {
     assert.ok(C.peerTrust(20, 1) < C.peerTrust(20, 4));

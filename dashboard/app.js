@@ -64,6 +64,7 @@ import {
   SUB,
   ARCH_SPLIT,
   archFamily,
+  knownArchFamily,
   computeBest,
   findGames,
   SEASON_MIN_PJ,
@@ -5218,17 +5219,36 @@ function improveSection(personId, ref = 'team') {
   const secs = new Map();
   for (const t of mine) secs.set(t.position, (secs.get(t.position) ?? 0) + Number(t.seconds_played));
   const pos = [...secs].sort((a, b) => b[1] - a[1])[0][0];
-  const myRows = mine.filter((t) => t.position === pos);
-  // Los demás en esa posición, solo quienes la jugaron 3+ veces (sin ocasionales).
-  const count = new Map();
-  for (const t of all) if (t.position === pos && t.person_id !== personId) count.set(t.person_id, (count.get(t.person_id) ?? 0) + 1);
-  const mates = all.filter((t) => t.position === pos && t.person_id !== personId && count.get(t.person_id) >= 3);
-  // v2.46: con "Todos los humanos", la referencia suma a los humanos rivales de esa posición.
-  const rivals = ref === 'all' ? (state.oppPlayers ?? []).filter((t) => t.position === pos && Number(t.seconds_played) > 0) : [];
-  const peers = [...mates, ...rivals];
   const posName = (POS_LABEL[pos] ?? 'Posición sin identificar').toLowerCase();
-  if (myRows.length < IMPROVE_MIN) return note(`Hacen falta al menos ${IMPROVE_MIN} partidos de ${posName} para comparar (tiene ${myRows.length}).`);
-  if (peers.length < IMPROVE_MIN) return note(`No hay suficientes partidos de otros jugadores como ${posName} para comparar.`);
+  const posRows = mine.filter((t) => t.position === pos);
+  if (posRows.length < IMPROVE_MIN) return note(`Hacen falta al menos ${IMPROVE_MIN} partidos de ${posName} para comparar (tiene ${posRows.length}).`);
+  // Referencia: los demás en esa posición, solo quienes la jugaron 3+ veces (sin ocasionales);
+  // con "Todos los humanos" (v2.46) se suman los humanos rivales de esa posición.
+  const reference = (keep) => {
+    const count = new Map();
+    for (const t of all) if (t.position === pos && t.person_id !== personId && keep(t)) count.set(t.person_id, (count.get(t.person_id) ?? 0) + 1);
+    const mates = all.filter((t) => t.position === pos && t.person_id !== personId && keep(t) && count.get(t.person_id) >= 3);
+    const rivals = ref === 'all' ? (state.oppPlayers ?? []).filter((t) => t.position === pos && Number(t.seconds_played) > 0 && keep(t)) : [];
+    return { mates, rivals, peers: [...mates, ...rivals] };
+  };
+  // #169: EA solo da 4 posiciones, así que primero se compara con la misma familia de
+  // arquetipo (la de más minutos suyos en esa posición); si no alcanza, con la posición sola.
+  // Arquetipos desconocidos o sin dato no entran en ninguna familia.
+  const famSecs = new Map();
+  for (const t of posRows) {
+    const f = knownArchFamily(t.archetype_id);
+    if (f) famSecs.set(f, (famSecs.get(f) ?? 0) + Number(t.seconds_played));
+  }
+  const myFam = pos === 'goalkeeper' ? null : ([...famSecs].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null);
+  const inFam = (t) => knownArchFamily(t.archetype_id) === myFam;
+  const famRows = myFam ? posRows.filter(inFam) : [];
+  const famRef = myFam ? reference(inFam) : null;
+  const posRef = reference(() => true);
+  const byFam = famRows.length >= IMPROVE_MIN && famRef.peers.length >= IMPROVE_MIN;
+  const { mates, rivals, peers } = byFam ? famRef : posRef;
+  const myRows = byFam ? famRows : posRows;
+  const refName = byFam ? `${posName} de arquetipo ${ARCH_FAMILY_LABEL[myFam]}` : posName;
+  if (posRef.peers.length < IMPROVE_MIN) return note(`No hay suficientes partidos de otros jugadores como ${posName} para comparar.`);
   const rating = { label: 'Calificación', kind: 'mean', num: (t) => Number(t.rating), ok: (t) => t.rating != null };
   // Prioridad de ataque y defensa según la familia de su arquetipo, como en Mejor jugador
   // (ofensivo 20/10, equilibrado 15/15, defensivo 10/20 → relativo a 15).
@@ -5251,14 +5271,22 @@ function improveSection(personId, ref = 'team') {
   const items = [];
   for (const [g, specs] of groups) {
     for (const s of specs) {
-      const a = improveValue(myRows, s),
-        b = improveValue(peers, s);
+      // Si al arquetipo le faltan valores de este dato, ese dato se compara con la posición completa.
+      let a = byFam ? improveValue(myRows, s) : null,
+        b = byFam ? improveValue(peers, s) : null,
+        refOf = 'del arquetipo';
+      if (a == null || b == null) {
+        a = improveValue(posRows, s);
+        b = improveValue(posRef.peers, s);
+        refOf = 'de la posición';
+      }
       if (a == null || b == null || b === 0 || (a === 0 && b === 0)) continue;
       const r = s.low ? (a === 0 ? 2.5 : b / a) : a / b; // > 1 = mejor que los demás
       if (Math.abs(r - 1) < 0.1) continue; // menos del 10 %: no se destaca
-      items.push({ s, a, b, r, score: Math.abs(Math.log(Math.min(2.5, Math.max(0.25, r)))) * (importance[g] ?? 1) });
+      items.push({ s, a, b, r, refOf, score: Math.abs(Math.log(Math.min(2.5, Math.max(0.25, r)))) * (importance[g] ?? 1) });
     }
   }
+  const refOf = byFam ? 'del arquetipo' : 'de la posición';
   const fmt = (s, v) => (s.kind === 'ratio' && !/por partido/.test(s.label) ? `${fmtNum(100 * v, 1)} %` : fmtNum(v, 2));
   const top = (list) => list.sort((p, q) => q.score - p.score).slice(0, 3);
   const weak = top(items.filter((x) => x.r < 1)),
@@ -5274,22 +5302,30 @@ function improveSection(personId, ref = 'team') {
           value: Math.log(Math.min(2.5, Math.max(0.4, x.r))) / Math.log(2.5),
           // En los datos donde menos es mejor, el signo confunde junto a una barra azul: se dice "menos"/"más".
           text: x.s.low ? `${fmtNum(Math.abs(100 * (x.a / x.b - 1)), 0)} % ${x.a < x.b ? 'menos' : 'más'}` : `${x.a >= x.b ? '+' : '−'}${fmtNum(Math.abs(100 * (x.a / x.b - 1)), 0)} %`,
-          title: `${x.s.label}: ${fmt(x.s, x.a)} frente a ${fmt(x.s, x.b)} ${ref === 'all' ? 'de la referencia de la posición' : 'de los compañeros de la posición'}${x.s.low ? ' (menos es mejor)' : ''}${x.s.label.includes('*') ? '. Dato experimental: interpretación de la comunidad, no oficial de EA' : ''}`,
-          sub: `${fmt(x.s, x.a)} · ${ref === 'all' ? 'referencia de la posición' : 'compañeros de la posición'} ${fmt(x.s, x.b)}${x.s.low ? ' · menos es mejor' : ''}`,
+          title: `${x.s.label}: ${fmt(x.s, x.a)} frente a ${fmt(x.s, x.b)} ${ref === 'all' ? `de la referencia ${x.refOf}` : `de los compañeros ${x.refOf}`}${x.s.low ? ' (menos es mejor)' : ''}${x.s.label.includes('*') ? '. Dato experimental: interpretación de la comunidad, no oficial de EA' : ''}`,
+          sub: `${fmt(x.s, x.a)} · ${ref === 'all' ? `referencia ${x.refOf}` : `compañeros ${x.refOf}`} ${fmt(x.s, x.b)}${x.s.low ? ' · menos es mejor' : ''}`,
         })),
         ['Para mejorar', 'Puntos fuertes'],
       )
-    : note(`Ningún dato se aleja más de un 10 % de ${ref === 'all' ? 'la referencia de la posición' : 'los compañeros de la posición'} en su posición.`);
+    : note(`Ningún dato se aleja más de un 10 % de ${ref === 'all' ? `la referencia ${refOf}` : `los compañeros ${refOf}`}.`);
   const who =
     ref === 'all'
-      ? `${mates.length} actuaciones de ${nPeers === 1 ? 'un compañero habitual' : `${nPeers} compañeros habituales`} y ${rivals.length} de rivales como ${posName}`
-      : `${nPeers === 1 ? 'el otro jugador' : `los otros ${nPeers} jugadores`} que juega${nPeers === 1 ? '' : 'n'} habitualmente como ${posName}`;
+      ? nPeers === 0
+        ? `${rivals.length} actuaciones de rivales como ${refName} (ningún compañero habitual juega así)`
+        : `${mates.length} actuaciones de ${nPeers === 1 ? 'un compañero habitual' : `${nPeers} compañeros habituales`} y ${rivals.length} de rivales como ${refName}`
+      : `${nPeers === 1 ? 'el otro jugador' : `los otros ${nPeers} jugadores`} que juega${nPeers === 1 ? '' : 'n'} habitualmente como ${refName}`;
+  const fallback =
+    myFam && !byFam
+      ? ` No hay suficientes partidos de arquetipo ${ARCH_FAMILY_LABEL[myFam]} en esa posición, así que se compara con la posición completa.`
+      : byFam && rows.some((x) => x.refOf === 'de la posición')
+        ? ' Los datos que dicen «de la posición» no tienen suficientes valores del arquetipo y se comparan con la posición completa.'
+        : '';
   return el(
     'div',
     { class: 'improve' },
     chart,
     note(
-      `Comparado con ${who}. Tiene ${myRows.length} actuaciones en su posición principal con estos filtros. Se destacan las diferencias según su tamaño y la importancia de cada dato. En ataque y defensa, la importancia tiene en cuenta los arquetipos que jugó. * indica una estimación.`,
+      `Comparado con ${who}.${fallback} Tiene ${myRows.length} actuaciones así con estos filtros. Se destacan las diferencias según su tamaño y la importancia de cada dato. En ataque y defensa, la importancia tiene en cuenta los arquetipos que jugó. * indica una estimación.`,
     ),
   );
 }
