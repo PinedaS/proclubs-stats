@@ -62,7 +62,7 @@ test('4-2-3-1 Narrow admite tres mediapuntas y dos pivotes', () => {
   assert.deepEqual(assignMids(narrow, [attack, attack]), ['cam', 'cam']);
 });
 
-test('4-1-2-1-2 Wide prioriza los dos cupos únicos con dos humanos y los reparte por encaje', () => {
+test('4-1-2-1-2 Wide reparte solo por encaje, sin prioridad para los cupos únicos', () => {
   const wide = '4-1-2-1-2-wide';
   const fits = [
     { wm: 1.5, cam: 0.8, cdm: -0.4 },
@@ -72,7 +72,8 @@ test('4-1-2-1-2 Wide prioriza los dos cupos únicos con dos humanos y los repart
     { wm: -1.9, cam: -1.9, cdm: -1.9 },
   ];
   assert.deepEqual(assignMids(wide, fits.slice(0, 1)), ['wm']);
-  assert.deepEqual(assignMids(wide, fits.slice(0, 2)), ['cam', 'cdm']);
+  // Los dos encajan mejor de volante: van ahí y la IA cubre MCO y MCD.
+  assert.deepEqual(assignMids(wide, fits.slice(0, 2)), ['wm', 'wm']);
   assert.deepEqual(assignMids(wide, fits), ['cam', 'cdm', 'wm', 'wm', undefined]);
 });
 

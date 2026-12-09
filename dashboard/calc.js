@@ -1161,9 +1161,9 @@ export function suggestLineup(players, per, formation) {
       picks.unshift(...ids.map((id) => ({ id, slot: profiles[0] })));
       continue;
     }
-    // Con 2+ humanos, se cubren tantos perfiles de cupo único como sea posible.
-    // Dentro de esa prioridad, el encaje decide cuáles cubrir y con quién.
-    const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles) + (slot.cap === 1 && ids.length >= 2 ? 100 : 0);
+    // Solo el encaje decide el puesto. Sin prioridad para los puestos de cupo único
+    // (decisión del dueño, 2026-12-08): no se puede medir si conviene un humano ahí.
+    const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
     picks.unshift(...assignLineup(ids, profiles, fitOf));
   }
   return picks;

@@ -18,7 +18,10 @@ export const CHANGELOG = [
     version: '0.80.0',
     date: '2026-12-08',
     title: 'Elijan la formación de la alineación sugerida',
-    changes: ['En Por posición pueden elegir la formación y quién juega. Los datos ayudan a ubicar a los humanos y la formación se recuerda por club.'],
+    changes: [
+      'En Por posición pueden elegir la formación y quién juega. Los datos ayudan a ubicar a los humanos y la formación se recuerda por club.',
+      'El puesto dentro de cada línea lo decide solo el encaje de cada uno. Ya no se llena primero el pivote o el 9.',
+    ],
   },
   {
     version: '0.79.1',
