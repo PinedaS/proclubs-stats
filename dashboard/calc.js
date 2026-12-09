@@ -1124,6 +1124,7 @@ const LINEUP_CORE = {
   fb: ['tk_pct', 'cross_ok90', 'won90'],
 };
 export const LINEUP_SLOT_MARGIN = 0.25;
+const LINEUP_SLOT_TIE_SCORE = 0.005;
 
 function lineupCoreFit(acc, id) {
   const metrics = LINEUP_CORE[id];
@@ -1144,7 +1145,12 @@ export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles) 
   if (!other) return fit;
   const gap = fit - (acc.fit?.[other.id] ?? 0);
   const close = Math.max(0, 1 - Math.abs(gap) / (2 * LINEUP_SLOT_MARGIN));
-  return gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  const score = gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  // Si el desempate queda en cero a dos decimales, no invierte el encaje de partida.
+  if (Math.abs(score) < LINEUP_SLOT_TIE_SCORE && gap !== 0 && score * gap <= 0) {
+    return Math.sign(gap) * Math.min(Math.abs(gap), LINEUP_SLOT_TIE_SCORE);
+  }
+  return score;
 }
 
 export function suggestLineup(players, per, formation) {

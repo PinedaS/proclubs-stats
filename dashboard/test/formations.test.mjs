@@ -96,3 +96,24 @@ test('el encaje y el núcleo se comparan con la mejor alternativa disponible de 
   const gk = profiles.find((p) => p.id === 'gk');
   assert.equal(lineupSlotFit({ fit: { gk: 0.8 } }, gk, profiles), 0.8);
 });
+
+test('un desempate que apenas invierte el encaje conserva el mejor puesto inicial', () => {
+  const formation = FORMATIONS.find((f) => f.id === '4-2-3-1-wide');
+  const profiles = formation.profiles.filter((slot) => slot.line === 'midfielder');
+  const pivote = profiles.find((slot) => slot.id === 'cdm');
+  const volante = profiles.find((slot) => slot.id === 'wm');
+  const acc = {
+    fit: { cdm: -0.45, wm: -0.47, cam: -0.7 },
+    detail: { wm: [{ mt: { key: 'cross_pct' }, z: 0.014 }] },
+    n: 10,
+    lineScore: 100,
+    peersTrust: 1,
+  };
+  const per = new Map([[1, { lines: new Map([['midfielder', acc]]) }]]);
+  assert.ok(lineupSlotFit(acc, pivote, profiles) > lineupSlotFit(acc, volante, profiles));
+  assert.equal(suggestLineup([1], per, formation)[0].slot.id, 'cdm');
+
+  // Una diferencia clara en las tareas principales aún cambia la elección.
+  acc.detail.wm[0].z = 0.5;
+  assert.equal(suggestLineup([1], per, formation)[0].slot.id, 'wm');
+});

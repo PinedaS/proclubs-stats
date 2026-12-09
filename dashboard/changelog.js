@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.81.1',
+    date: '2026-12-08',
+    title: 'Desempates de puestos en Alineación sugerida',
+    changes: ['Un desempate mínimo ya no manda a un jugador a un puesto con peor encaje inicial.'],
+  },
+  {
     version: '0.81.0',
     date: '2026-12-08',
     title: 'Elijan la formación de la alineación sugerida',
