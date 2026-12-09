@@ -442,11 +442,6 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 .data tbody tr.clickable:hover td, .data tbody tr.clickable:focus-visible td { background: var(--surface-2); }
 .data tbody tr.clickable:focus-visible { outline: none; }
 .data th.exp, .data td.exp { background-image: linear-gradient(var(--exp-tint), var(--exp-tint)); }
-/* 0.58.0: datos SIN CONFIRMAR (código 212): borde y encabezado de advertencia. */
-.data th.unconfirmed { color: var(--warning); border-top: 2px dashed var(--warning); }
-.data td.unconfirmed { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--warning) 55%, transparent); }
-.picker-item.unconfirmed { border-left: 3px solid var(--warning); }
-.warn-tag { color: var(--warning); }
 /* 0.60.0: qué cambia al rotar */
 .rotation-effects-head { padding-top: 14px; }
 .rotation-effects-head h3 { margin: 0 0 4px; font-size: var(--fs-base); }
@@ -457,8 +452,6 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 .rotation-effects .rot-lean-good { color: var(--good); }
 .rotation-effects .rot-lean-bad { color: var(--loss); }
 .best-how .rotation-effects { margin-top: 8px; }
-.unconfirmed-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: var(--fs-sm); color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--warning) 55%, var(--border)); }
-.unconfirmed-note strong { color: var(--warning); }
 .data th.adv, .data td.adv { background-image: linear-gradient(var(--adv-tint), var(--adv-tint)); }
 .data .empty { text-align: center; color: var(--ink-3); padding: 28px; }
 .data .rank { color: var(--ink-3); font-weight: 700; width: 2.5em; }
@@ -725,7 +718,6 @@ dialog.guide::backdrop {
 .picker-option { position: relative; border-radius: 8px; border: 1px solid transparent; }
 .picker-option:hover, .picker-option:focus-within { border-color: var(--border); background-color: var(--surface-2); }
 .picker-option.exp { background-image: linear-gradient(var(--exp-tint), var(--exp-tint)); }
-.picker-option.unconfirmed { border-left: 3px solid var(--warning); }
 .picker-item {
   width: 100%; min-height: 44px; display: grid; grid-template-columns: 1em minmax(0, 1fr); align-items: center; gap: 7px;
   padding: 6px 46px 6px 9px; border: 0; border-radius: 7px; background: none;

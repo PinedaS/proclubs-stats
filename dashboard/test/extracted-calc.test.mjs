@@ -115,7 +115,7 @@ test('el ranking y Cara a cara respetan empates, métricas ocultas y promedios p
   assert.equal(C.metricOptionLabel({ exp: true, label: 'Tiros*' }), 'Tiros*');
   assert.equal(C.metricOptionLabel({ pick: 'Pases' }), 'Pases');
   assert.equal(C.metricLabel(col, 'Tiros'), 'Tiros');
-  assert.equal(C.cellClass({ ...col, text: true, exp: true, unconfirmed: true }, 'custom'), 'left exp unconfirmed added custom');
+  assert.equal(C.cellClass({ ...col, text: true, exp: true }, 'custom'), 'left exp added custom');
   assert.equal(C.cellClass({}), null);
   assert.equal(C.fewMatches(3), true);
   assert.equal(C.lowNote(3), ' low-sample');

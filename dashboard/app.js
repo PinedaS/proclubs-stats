@@ -878,9 +878,6 @@ const RANKING_COLUMNS = [
     exp: true,
     better: 'low',
   },
-  // 0.58.0 (pedido del usuario): código 212, SIN CONFIRMAR y así de visible. Nuestros datos encajan con
-  // "perdió el balón por quedarse con él" (nunca sin una pérdida, ~39 % de las pérdidas, nunca en
-  // arqueros), pero no se ha comparado con el juego. No entra en la fórmula.
   ...[
     ['fb_use_the_ball_exp', 'abs', '', 'en total'],
     ['use_the_ball_p90_exp', 'rate', ' por 90 min', 'por 90 min'],
@@ -891,11 +888,9 @@ const RANKING_COLUMNS = [
     kind,
     exp: true,
     better: 'low',
-    unconfirmed: true,
     digits: kind === 'rate' ? 2 : undefined,
-    pick: `Amarra y la pierde${suf}*`,
-    label: `⚠ Amarra y la pierde${suf}* (sin confirmar)`,
-    title: `⚠ SIN CONFIRMAR. Avisos de EA, ${how}. Podrían indicar pérdidas por retener el balón. Falta comprobarlo en el juego. Este dato cuenta en «Cuida el balón*».`,
+    label: `Amarra y la pierde${suf}*`,
+    title: `Avisos de EA, ${how}, que parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan. Este dato cuenta en «Cuida el balón*».`,
   })),
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
@@ -1006,7 +1001,7 @@ function renderColumnPicker() {
               const name = metricOptionLabel(c);
               return el(
                 'div',
-                { class: `picker-option${c.exp ? ' exp' : ''}${c.unconfirmed ? ' unconfirmed' : ''}` },
+                { class: `picker-option${c.exp ? ' exp' : ''}` },
                 el(
                   'button',
                   { type: 'button', class: 'picker-item', onclick: () => setAddedCols([...state.addedCols, c.key]) },
@@ -1015,13 +1010,7 @@ function renderColumnPicker() {
                     'span',
                     {},
                     el('span', { class: 'picker-name' }, name),
-                    el(
-                      'span',
-                      { class: 'picker-tags' },
-                      c.kind === 'abs' ? 'Total' : 'Tasa o promedio',
-                      c.exp ? ' · Experimental' : ' · Oficial',
-                      c.unconfirmed ? el('strong', { class: 'warn-tag' }, ' · Sin confirmar') : null,
-                    ),
+                    el('span', { class: 'picker-tags' }, c.kind === 'abs' ? 'Total' : 'Tasa o promedio', c.exp ? ' · Experimental' : ' · Oficial'),
                   ),
                 ),
                 el(
@@ -1248,22 +1237,6 @@ function renderRanking() {
     : [emptyRow(columns.length + 1)];
   // La columna "#" va primero y es la fija; el nombre queda justo después.
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
-  // 0.58.0: si hay un dato SIN CONFIRMAR en la tabla (o se ordena por él en el celular), un aviso
-  // visible arriba: el tooltip del encabezado no existe en el celular.
-  document.getElementById('unconfirmed-note')?.remove();
-  const unconf = columns.filter((c) => c.unconfirmed);
-  if (unconf.length) {
-    table
-      .closest('.table-wrap, .card')
-      ?.before(
-        el(
-          'p',
-          { id: 'unconfirmed-note', class: 'unconfirmed-note', role: 'note' },
-          el('strong', {}, '⚠ Sin confirmar: '),
-          '«Amarra y la pierde*» podría indicar pérdidas por retener el balón. Falta comprobarlo en el juego. El aviso cuenta en «Cuida el balón*».',
-        ),
-      );
-  }
 
   // Gráficas del ranking (se dibujan al ancho real; ocultas no tienen ancho).
   if (state.view === 'ranking') {
@@ -6287,7 +6260,11 @@ function bestBallcareHelp() {
       {},
       el('dt', {}, 'Los dos datos'),
       el('dd', {}, 'Pérdidas por toque* = pérdidas ÷ (pases completados + conducciones*). Esa suma aproxima cuántas veces tuvo el balón.'),
-      el('dd', {}, '«Amarra y la pierde*» por toque = avisos de EA divididos por los toques aproximados. Sigue sin confirmar que cada aviso indique una pérdida por retener el balón.'),
+      el(
+        'dd',
+        {},
+        '«Amarra y la pierde*» por toque = avisos de EA divididos por los toques aproximados. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
+      ),
       el('dd', {}, `Con los dos datos, las pérdidas valen ${losses.w} de cada ${total} partes del criterio y el aviso ${feedback.w}. Si falta uno, el otro lleva todo el peso.`),
       el('dt', {}, 'Ejemplo'),
       el('dd', {}, '8 pases completados, 4 conducciones y 3 pérdidas: 3 ÷ (8 + 4) = 25 % de pérdidas por toque.'),

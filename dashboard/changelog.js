@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.83.4',
+    date: '2026-12-09',
+    title: 'Una marca más simple para «Amarra y la pierde»',
+    changes: ['«Amarra y la pierde» lleva el mismo asterisco que los demás datos experimentales. Su ayuda explica qué falta comprobar en el juego.'],
+  },
+  {
     version: '0.83.3',
     date: '2026-12-09',
     title: 'Filtros más visibles en Compartir',
