@@ -215,17 +215,33 @@
           <details class="col-help small">
             <summary>¿Cómo se calcula?</summary>
             <ul>
-              <li><strong>Eje horizontal · Conducciones por pase*.</strong> Mide conducciones por pase completado. A la derecha del 100 hay más que la referencia y a la izquierda hay menos.</li>
+              <li><strong>Eje horizontal · Conducciones por pase completado*.</strong> Divide las conducciones por los pases completados. La tasa puede subir al conducir más o al completar menos pases.</li>
               <li><strong>Peligro por toque*.</strong> Combina tiros, goles, asistencias, pases filtrados*, rivales superados* y segundas asistencias*. Goles y asistencias cuentan doble. Los toques se aproximan sumando pases completados y conducciones*.</li>
+              <li><strong>Creación por toque*.</strong> Suma pases filtrados completados* y rivales superados* por toque aproximado. Se cuentan las actuaciones con ambos datos.</li>
               <li><strong>% de pases con aviso «debió pasar a otro»*.</strong> Divide los avisos del juego entre los pases intentados. Más arriba significa menos avisos por pase.</li>
               <li><strong>Pérdidas por toque*.</strong> Divide los balones perdidos entre los toques aproximados. Menos pérdidas por toque salen más arriba.</li>
               <li><strong>100 es la referencia.</strong> Se calcula con los demás jugadores de la misma posición o arquetipo. Con «Todos los humanos» incluye a los rivales. Con «Compañeros» solo incluye a los del club. 200 es el doble y 50 la mitad.</li>
               <li><strong>Tamaño del punto · Toques aproximados por 90 min*.</strong> Suma pases completados y conducciones*.</li>
-              <li><strong>Qué partidos entran.</strong> Para aparecer en la gráfica, cuentan las actuaciones de al menos 45 min como delantero o mediocampista, en partidos completos y con datos de conducciones*. Cada punto requiere al menos 5 actuaciones propias y 5 de referencia en el grupo. Mejor jugador usa pérdidas por toque* y varios de estos contadores en su propio cálculo.</li>
+              <li><strong>Qué partidos entran.</strong> Para aparecer en la gráfica, cuentan las actuaciones de al menos 45 min como delantero o mediocampista, en partidos completos y con datos de conducciones*. Cada punto requiere al menos 5 actuaciones propias y 5 de referencia con datos para ambos ejes. Mejor jugador usa pérdidas por toque* y varios de estos contadores en su propio cálculo.</li>
             </ul>
           </details>
         </div>
         <div id="ball-use" data-chart class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="card-head">
+          <h2>Defensa sin balón</h2>
+          <p class="muted small">Compara con su posición. A la derecha, más entradas intentadas por 90 min. Arriba, más intercepciones* o un mayor porcentaje de entradas ganadas.</p>
+          <details class="col-help small">
+            <summary>¿Cómo se calcula?</summary>
+            <ul>
+              <li>El 100 corresponde a los demás jugadores de la misma posición. «Todos los humanos» incluye a los rivales. Los puntos representan a los jugadores del club por cada posición que jugaron.</li>
+              <li>Se usan actuaciones de 45 min o más de jugadores de campo, con al menos 5 propias y 5 de referencia con datos para cada eje. Se excluyen los partidos incompletos del club. El porcentaje de entradas ganadas exige al menos 10 intentos del jugador y 10 de la referencia.</li>
+              <li>Las acciones por 90 min dependen de las oportunidades que tiene el jugador para defender. Los puntos describen su actividad en los partidos filtrados.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="defense-profile" data-chart class="chart"></div>
       </div>
       <section class="card table-card" aria-labelledby="role-stats-title">
         <div class="card-head">

@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.84.0',
+    date: '2026-12-09',
+    title: 'Creación por toque y Defensa sin balón',
+    changes: [
+      'En Con el balón puedes comparar pases filtrados y rivales superados por toque aproximado. Toca un punto para ver las tasas del jugador y de su referencia, con el número de actuaciones.',
+      'La gráfica explica el índice 100 y el tamaño de los puntos. Los resultados del equipo se consultan en «Ver los números».',
+      'Defensa sin balón compara entradas intentadas, intercepciones y acierto en las entradas frente a los demás jugadores de la misma posición.',
+    ],
+  },
+  {
     version: '0.83.4',
     date: '2026-12-09',
     title: 'Una marca más simple para «Amarra y la pierde»',
