@@ -2114,6 +2114,8 @@ function renderBallUse(box) {
 const LINEUP_MIN_HUMANS = 2;
 const lineupCache = new WeakMap();
 const lineupFormationByClub = new Map();
+/** @type {Map<string, Map<number, string>>} */
+const lineupSlotChoices = new Map();
 const formationLabel = ({ name, alt }) => (alt ? `${alt} · ${name.slice(name.indexOf(' ') + 1)}` : name);
 
 function renderLineup(box) {
@@ -2166,7 +2168,21 @@ function renderLineup(box) {
   const selected = eligible.filter(([id]) => plays(id)).map(([id]) => id);
   const tooFew = selected.length < LINEUP_MIN_HUMANS;
   const chosen = tooFew ? [] : selected;
-  const picks = suggestLineup(chosen, per, formation);
+  const automaticPicks = suggestLineup(chosen, per, formation);
+  const choiceKey = String(clubId) + ':' + formation.id;
+  const storedChoices = lineupSlotChoices.get(choiceKey) ?? new Map();
+  const slotOptions = new Map();
+  const choices = new Map();
+  for (const { id, slot } of automaticPicks) {
+    if (!slot || peersIn(slot.line) < 2) continue;
+    const acc = per.get(id).lines.get(slot.line);
+    const other = lineupSlotAlternative(acc, slot, formation.profiles);
+    if (!other || Math.abs((acc.fit?.[slot.id] ?? 0) - (acc.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN) continue;
+    slotOptions.set(id, [slot, other]);
+    const selected = storedChoices.get(id);
+    if ([slot.id, other.id].includes(selected)) choices.set(id, selected);
+  }
+  const picks = choices.size ? suggestLineup(chosen, per, formation, choices) : automaticPicks;
   const bySlot = new Map(formation.profiles.map((s) => [s.id, []]));
   for (const p of picks) if (p.slot) bySlot.get(p.slot.id).push(p.id);
   const shortName = (id) => per.get(id).name;
@@ -2322,6 +2338,33 @@ function renderLineup(box) {
               .reverse()
               .slice(0, 1)
           : [];
+      const options = slotOptions.get(p.id);
+      const choiceId = 'lineup-slot-' + p.id;
+      const slotChoice = options
+        ? /** @type {HTMLSelectElement} */ (
+            el(
+              'select',
+              {
+                id: choiceId,
+                'aria-label': 'Puesto de ' + shortName(p.id),
+                onchange: (event) => {
+                  const selected = /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+                  if (selected) storedChoices.set(p.id, selected);
+                  else storedChoices.delete(p.id);
+                  lineupSlotChoices.set(choiceKey, storedChoices);
+                  renderLineup(box);
+                  document.getElementById(choiceId)?.focus();
+                },
+              },
+              el('option', { value: '' }, 'Automático · ' + options[0].label),
+              options.map((slot) => {
+                const reserved = [...choices].filter(([id, value]) => id !== p.id && value === slot.id).length;
+                return el('option', { value: slot.id, disabled: reserved >= slot.cap ? true : null }, slot.label);
+              }),
+            )
+          )
+        : null;
+      if (slotChoice) slotChoice.value = choices.get(p.id) === p.slot.id ? p.slot.id : '';
       return el(
         'article',
         { class: 'lineup-why', 'data-person': p.id },
@@ -2345,6 +2388,7 @@ function renderLineup(box) {
           bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
           c.note ? el('li', { class: 'muted' }, c.note) : null,
         ),
+        slotChoice ? el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Puesto', slotChoice) : null,
         el(
           'details',
           { class: 'why-more' },

@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.82.0',
+    date: '2026-12-08',
+    title: 'Elige entre puestos con encaje parecido',
+    changes: ['En Alineación sugerida puedes elegir el puesto de un jugador cuando dos opciones tienen un encaje parecido.'],
+  },
+  {
     version: '0.81.1',
     date: '2026-12-08',
     title: 'Desempates de puestos en Alineación sugerida',

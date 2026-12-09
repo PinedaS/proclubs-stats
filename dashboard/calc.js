@@ -1153,7 +1153,7 @@ export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles) 
   return score;
 }
 
-export function suggestLineup(players, per, formation) {
+export function suggestLineup(players, per, formation, slotChoices = new Map()) {
   const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
   const linePicks = assignLineup(players, formation.lines, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
@@ -1167,10 +1167,17 @@ export function suggestLineup(players, per, formation) {
       picks.unshift(...ids.map((id) => ({ id, slot: profiles[0] })));
       continue;
     }
-    // Solo el encaje decide el puesto. Sin prioridad para los puestos de cupo único
-    // (decisión del dueño, 2026-12-08): no se puede medir si conviene un humano ahí.
+    // Reserva los puestos elegidos por el usuario. El resto se reparte solo por encaje.
+    const available = profiles.map((slot) => ({ ...slot }));
+    const automatic = ids.filter((id) => {
+      const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
+      if (!slot) return true;
+      slot.cap--;
+      picks.push({ id, slot });
+      return false;
+    });
     const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
-    picks.unshift(...assignLineup(ids, profiles, fitOf));
+    picks.unshift(...assignLineup(automatic, available, fitOf));
   }
   return picks;
 }
