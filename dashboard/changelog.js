@@ -15,12 +15,27 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.80.0',
+    version: '0.81.0',
     date: '2026-12-08',
     title: 'Elijan la formación de la alineación sugerida',
     changes: [
       'En Por posición pueden elegir la formación y quién juega. Los datos ayudan a ubicar a los humanos y la formación se recuerda por club.',
       'El puesto dentro de cada línea lo decide solo el encaje de cada uno. Ya no se llena primero el pivote o el 9.',
+    ],
+  },
+  {
+    version: '0.80.1',
+    date: '2026-12-08',
+    title: 'Tamaños de letra uniformes',
+    changes: ['Las pestañas del tablero usan los mismos tamaños de letra para títulos, datos y etiquetas.'],
+  },
+  {
+    version: '0.80.0',
+    date: '2026-12-08',
+    title: 'Partidos nuevos sin recargar la página',
+    changes: [
+      'El dashboard revisa cada minuto si llegaron partidos nuevos y, si llegaron, actualiza los datos solo, sin cambiar el club, la pestaña ni los filtros.',
+      'Si hay una ventana abierta, avisa «Hay partidos nuevos · Actualizar» en vez de recargar.',
     ],
   },
   {
