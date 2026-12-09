@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.79.0',
+    date: '2026-12-08',
+    title: 'Puntos fuertes según el arquetipo',
+    changes: [
+      'En el detalle de cada jugador, «Puntos fuertes y para mejorar» lo compara con quienes juegan su posición con el mismo tipo de arquetipo (ofensivo, equilibrado o defensivo). Así, un jugador de perfil goleador no sale «para mejorar» en lo que hace otro perfil. Si no hay suficientes partidos de ese tipo, se compara con la posición completa y el texto lo dice.',
+    ],
+  },
+  {
     version: '0.78.21',
     date: '2026-12-08',
     internal: true,

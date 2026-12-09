@@ -1370,6 +1370,8 @@ export const ARCH_FAMILY = {
 };
 export const ARCH_SPLIT = { offensive: { attack: 20, defense: 10 }, balanced: { attack: 15, defense: 15 }, defensive: { attack: 10, defense: 20 } };
 export const archFamily = (id) => ARCH_FAMILY[Number(id)] ?? 'balanced';
+/** Familia solo si el arquetipo es conocido (sin suponer "equilibrado"); null si falta o es desconocido. */
+export const knownArchFamily = (id) => (id == null ? null : (ARCH_FAMILY[Number(id)] ?? null));
 
 /**
  * v2.18 (aprobado por el usuario): jugadores en cancha. Con menos humanos cada uno toca
