@@ -262,6 +262,15 @@ function svg(tag, attrs = {}) {
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
   return node;
 }
+// Ancho en px de un texto con la fuente dada, medido antes de dibujarlo (el SVG aún no está en la página).
+let measureCtx;
+function textWidth(font) {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  return (text) => {
+    measureCtx.font = font;
+    return measureCtx.measureText(text).width;
+  };
+}
 
 /** Avatar: la foto del jugador si tiene (state.photoByName), si no sus iniciales. */
 const avatar = (name, big = false) => {
@@ -1963,7 +1972,8 @@ function renderBallUse(box) {
   );
   const W = Math.max(280, widthOf(box, 300) - 36),
     mobile = W < 520; // − el relleno de .chart
-  const H = Math.round(Math.min(420, Math.max(300, W * 0.62))),
+  // v0.83.2: en el celular, más alto para que los nombres tengan dónde apartarse.
+  const H = Math.round(Math.min(420, Math.max(mobile ? 340 : 300, W * 0.62))),
     L = 40,
     R = mobile ? 12 : 24,
     T = 26,
@@ -1986,7 +1996,18 @@ function renderBallUse(box) {
   });
   // Cuadrantes y su nombre.
   s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
-  const q = (x, y, text, anchor) => s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
+  // v0.83.2: cajas aproximadas de los textos ya puestos, para que los nombres no se monten encima en el celular.
+  const placed = [];
+  const reserve = (x, y, text, anchor, cw) => {
+    const w = text.length * cw;
+    const x0 = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
+    placed.push({ x0, x1: x0 + w, y0: y - 12, y1: y + 4 });
+  };
+  const hits = (b) => placed.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const q = (x, y, text, anchor) => {
+    reserve(x, y, text, anchor, 6);
+    s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
+  };
   q(W - R - 4, T + 12, Y.quads[0], 'end');
   q(L + 4, T + 12, Y.quads[1], 'start');
   q(W - R - 4, H - B - 6, Y.quads[2], 'end');
@@ -2000,13 +2021,33 @@ function renderBallUse(box) {
   s.append(svgText((L + W - R) / 2, H - 6, 'Conducciones por pase* →', { class: 'axis', 'text-anchor': 'middle' }));
   s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
   // v0.56.1: la línea del 100 dice qué es.
-  s.append(svgText(W - R - 4, sy(100) - 5, 'jugador típico (100)', { class: 'quad-label', 'text-anchor': 'end' }));
+  q(W - R - 4, sy(100) - 5, 'jugador típico (100)', 'end');
   // Puntos: tamaño según toques por 90; color propio de cada jugador; nombre al lado.
   const tMax = Math.max(...data.map((d) => d.touches90));
-  for (const d of [...data].sort((a, b) => b.touches90 - a.touches90)) {
-    const x = sx(d.retention),
-      y = sy(yOf(d)),
-      r = 5 + 8 * Math.sqrt(d.touches90 / tMax);
+  const dots = [...data].sort((a, b) => b.touches90 - a.touches90).map((d) => ({ d, x: sx(d.retention), y: sy(yOf(d)), r: 5 + 8 * Math.sqrt(d.touches90 / tMax) }));
+  // Los círculos también ocupan lugar: ningún nombre se dibuja encima de otro punto.
+  for (const o of dots) placed.push({ x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r });
+  // v0.83.2: el nombre prueba su lado, el otro, encima y debajo del punto, y luego se aparta
+  // hacia arriba o abajo, sin salir de la gráfica. Si nada queda libre, toma el lugar con menos choques.
+  const measure = textWidth('600 12px ' + getComputedStyle(document.body).fontFamily);
+  const labelPos = (x, y, r, text) => {
+    const w = measure(text);
+    const pref = x < W - R - 90;
+    const make = (x0, ly) => {
+      // Dentro del área de la gráfica: a la izquierda están los números y el nombre del eje.
+      x0 = Math.max(L + 2, Math.min(W - 2 - w, x0));
+      return { x0, ly, x1: x0 + w, y0: ly - 12, y1: ly + 4 };
+    };
+    const side = (right, dy) => make(right ? x + r + 4 : x - r - 4 - w, y + 4 + dy);
+    const tries = [side(pref, 0), side(!pref, 0), make(x - w / 2, y - r - 6), make(x - w / 2, y + r + 14)];
+    for (const dy of [-16, 16, -32, 32, -48, 48]) tries.push(side(pref, dy), side(!pref, dy));
+    const inside = tries.filter((b) => b.y0 >= 2 && b.y1 <= H - B);
+    const free = inside.find((b) => !hits(b));
+    if (free) return free;
+    const clash = (b) => placed.filter((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0).length;
+    return (inside.length ? inside : tries).reduce((a, b) => (clash(b) < clash(a) ? b : a));
+  };
+  for (const { d, x, y, r } of dots) {
     const fmtP = (v) => (v == null ? '—' : fmtNum(v, 2));
     // v0.56.1: los números en palabras ("1,8 veces…"), frente a un jugador típico de su posición.
     const pos = by === 'archetype' ? archetypeName(d.arch) : (BALL_POS[d.position] ?? 'jugador');
@@ -2027,8 +2068,9 @@ function renderBallUse(box) {
       `Toca el balón ${fmtNum(d.touches90, 0)} veces por 90 min, en ${d.n} PJ. Equipo: ${fmtP(d.hiPts)} pts por partido cuando retiene más que de costumbre (${d.hiN} PJ) y ${fmtP(d.loPts)} cuando retiene menos (${d.loN} PJ); con pocos partidos puede ser casualidad.`;
     const g = svg('g', { class: 'sc-dot', tabindex: '0', role: 'button', 'aria-label': tip });
     g.append(svgTitle(svg('circle', { cx: x, cy: y, r, style: `fill: ${personColor(d.id)}` }), tip));
-    const right = x < W - R - 90;
-    g.append(svgText(right ? x + r + 4 : x - r - 4, y + 4, d.label, { class: 'sc-label', 'text-anchor': right ? 'start' : 'end' }));
+    const lb = labelPos(x, y, r, d.label);
+    placed.push(lb);
+    g.append(svgText(lb.x0, lb.ly, d.label, { class: 'sc-label' }));
     g.addEventListener('click', () => openPerson(d.id));
     g.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -5935,8 +5977,10 @@ function renderRoleDots(rows, group) {
   // se dibuja en el borde, hueco y con su número.
   const CAP = 60;
   const span = Math.min(CAP, Math.max(30, ...vals.map((v) => Math.abs(v - 100)))) * 1.1;
+  const labels = cols.map((c) => (c.key === 'tackles90_idx' ? 'Entradas por 90 min' : c.label));
+  const measureLabel = textWidth('700 12px ' + getComputedStyle(box).fontFamily);
   const W = widthOf(box),
-    L = 120,
+    L = Math.max(120, Math.ceil(Math.max(...labels.map(measureLabel))) + 12),
     R = 44,
     rowH = 34,
     T = 10,
@@ -5956,10 +6000,7 @@ function renderRoleDots(rows, group) {
   );
   cols.forEach((c, i) => {
     const y = T + i * rowH + rowH / 2;
-    s.append(
-      svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid-line' }),
-      svgText(L - 8, y + 4, c.key === 'tackles90_idx' ? 'Entradas por 90 min' : c.label, { class: 'axis strong', 'text-anchor': 'end' }),
-    );
+    s.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid-line' }), svgText(L - 8, y + 4, labels[i], { class: 'axis strong', 'text-anchor': 'end' }));
     for (const r of people) {
       if (r[c.key] == null) continue;
       const v = Number(r[c.key]);
@@ -5969,7 +6010,11 @@ function renderRoleDots(rows, group) {
         svg('line', { x1: sx(100), x2: sx(v), y1: y, y2: y, style: `stroke:${personColor(r.person_id)}`, class: 'lolli' }),
         svg('circle', { cx: sx(v), cy: y, r: 6, style: out ? `fill:none;stroke:${personColor(r.person_id)};stroke-width:2.5` : `fill:${personColor(r.person_id)}` }),
       );
-      if (out) g.append(svgText(sx(v) + (v > 100 ? 9 : -9), y + 4, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': v > 100 ? 'start' : 'end' }));
+      // v0.83.2: si queda por debajo de la escala, el número va encima del punto: a la izquierda está el nombre de la fila.
+      if (out)
+        g.append(
+          v > 100 ? svgText(sx(v) + 9, y + 4, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'start' }) : svgText(sx(v), y - 10, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'middle' }),
+        );
       svgTitle(g, `${r.person_name} · ${c.label}: ${fmtNum(v, 0)} (${r.matches} PJ)${out ? ' · fuera de la escala' : ''}`);
       s.append(g);
     }
