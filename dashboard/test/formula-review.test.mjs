@@ -62,25 +62,31 @@ test('la sección en vivo exige muestras suficientes para comparar mitades, movi
 });
 
 test('la comparación del panel usa solo los partidos filtrados y los ordena una vez', () => {
-  const early = match(1, 1);
-  const late = match(2, 3);
-  const rows = [player(late, 1, 8), player(early, 1, 8.4), player(early, 2, 8.1)];
+  // Cinco partidos el primer día (el piso del mínimo) y uno más el tercero.
+  const early = Array.from({ length: 5 }, (_, i) => ({ ...match(i + 1, 1), played_at: `2026-12-01T1${i + 2}:00:00Z` }));
+  const late = match(6, 3);
+  const rows = [player(late, 1, 8), ...early.flatMap((m) => [player(m, 1, 8.4), player(m, 2, 8.1)])];
   const matches = scaleReviewMatches(rows);
   assert.deepEqual(
     matches.map(({ match_id, rows }) => [match_id, rows.length]),
     [
       ['1', 2],
-      ['2', 1],
+      ['2', 2],
+      ['3', 2],
+      ['4', 2],
+      ['5', 2],
+      ['6', 1],
     ],
   );
   const full = compareBestScales(matches);
-  assert.equal(full.scale5.reliability.evenMatches, 1);
+  assert.equal(full.scale5.reliability.evenMatches, 3);
   assert.equal(full.scaleA.stability.days.length, 2);
   assert.equal(full.scaleA.stability.movementDays, 1);
   assert.equal(scaleEvidence(full.scaleA).movement, false);
 
-  const filtered = compareBestScales(scaleReviewMatches(rows.filter(({ match_id }) => match_id === early.match_id)));
-  assert.equal(filtered.scale5.reliability.evenMatches, 0);
+  const earlyIds = new Set(early.map(({ match_id }) => match_id));
+  const filtered = compareBestScales(scaleReviewMatches(rows.filter(({ match_id }) => earlyIds.has(match_id))));
+  assert.equal(filtered.scale5.reliability.evenMatches, 2);
   assert.equal(filtered.scaleA.stability.days.length, 1);
   assert.equal(filtered.scaleA.stability.movement.mean, null);
 });
@@ -102,8 +108,9 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   assert.ok(scaleA.reliability.correlation.r > reliability.correlation.r);
   assert.notDeepEqual(scaleA.reliability.oddTop, reliability.oddTop);
   assert.notDeepEqual(scaleA.reliability.evenTop, reliability.evenTop);
-  assert.equal(stability.movement.n, 33);
-  assert.equal(scaleA.stability.movement.n, 33);
+  // Con el piso de 5 partidos, los primeros cuatro días no tienen puntaje.
+  assert.equal(stability.movement.n, 21);
+  assert.equal(scaleA.stability.movement.n, 21);
   assert.ok(scaleA.stability.movement.mean < stability.movement.mean);
   assert.equal(stability.changes, 1);
   assert.equal(scaleA.stability.changes, 1);
@@ -117,7 +124,7 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
   assert.match(output, /dispersión mínima vigente: 10/);
   assert.match(output, /Correlación: escala 5 r=0\.26 .* \| A \(10\) r=0\.74/);
-  assert.match(output, /Cambio absoluto medio diario del club: escala 5 0\.11 .* \| A \(10\) 0\.09/);
+  assert.match(output, /Cambio absoluto medio diario del club: escala 5 0\.15 .* \| A \(10\) 0\.13/);
   assert.match(output, /Cambios de líder entre días con líder único: escala 5 1\/\d+ \| A \(10\) 1\/\d+/);
   assert.match(output, /Puestos y puntajes al último día: escala 5 1\. Jugador 1 \(50\.69\).* \| A \(10\) 1\. Jugador 1 \(50\.93\)/);
 });
@@ -152,27 +159,26 @@ test('calcula el ranking real en impares y pares cronológicos del club y compar
 });
 
 test('calibra lo esperado solo en el primer tramo y mide la aportación posterior por jugador', () => {
-  const matches = [
-    match(1, 1, { outcome: 'win', opponent_skill_rating: 300 }),
-    match(2, 2, { outcome: 'loss', opponent_skill_rating: 500 }),
-    match(3, 3, { outcome: 'draw', opponent_skill_rating: 400 }),
-    match(4, 4, { outcome: 'win', opponent_skill_rating: 500 }),
-    match(5, 5, { outcome: 'loss', opponent_skill_rating: null }),
-    match(6, 6, { winner_by_dnf: true }),
+  // Primer tramo: tres partidos repetidos dos veces, para que los dos lleguen al piso de 5.
+  const firstHalf = [
+    [{ outcome: 'win', opponent_skill_rating: 300 }, 9, 7],
+    [{ outcome: 'loss', opponent_skill_rating: 500 }, 7, 5],
+    [{ outcome: 'draw', opponent_skill_rating: 400 }, 9, 5],
   ];
-  const pms = [
-    player(matches[0], 1, 9),
-    player(matches[0], 2, 7),
-    player(matches[1], 1, 7),
-    player(matches[1], 2, 5),
-    player(matches[2], 1, 9),
-    player(matches[2], 2, 5),
-    player(matches[3], 1, 10),
-    player(matches[4], 1, 10),
-    player(matches[5], 2, 10),
+  const early = Array.from({ length: 6 }, (_, i) => [match(i + 1, i + 1, firstHalf[i % 3][0]), firstHalf[i % 3][1], firstHalf[i % 3][2]]);
+  // Segundo tramo: los tres partidos de antes y tres sin actuaciones (no cuentan como completos).
+  const next = [
+    match(7, 7, { outcome: 'win', opponent_skill_rating: 500 }),
+    match(8, 8, { outcome: 'loss', opponent_skill_rating: null }),
+    match(9, 9, { winner_by_dnf: true }),
+    match(10, 10),
+    match(11, 11),
+    match(12, 12),
   ];
+  const matches = [...early.map(([m]) => m), ...next];
+  const pms = [...early.flatMap(([m, one, two]) => [player(m, 1, one), player(m, 2, two)]), player(next[0], 1, 10), player(next[1], 1, 10), player(next[2], 2, 10)];
   const { predictive } = analyzeReview({ clubs: [club], matches, pms }).clubs[0];
-  assert.deepEqual([predictive.firstMatches, predictive.nextMatches, predictive.completeNext], [3, 3, 2]);
+  assert.deepEqual([predictive.firstMatches, predictive.nextMatches, predictive.completeNext], [6, 6, 2]);
   assert.equal(predictive.rating.n, 1);
   assert.equal(predictive.rating.r, null);
   const one = predictive.players.find(({ id }) => id === 1);
@@ -193,14 +199,17 @@ test('mide 12 días de Colombia con puntajes acumulados y cambios entre líderes
   assert.equal(stability.days.length, 12);
   assert.equal(stability.days[0].day, '2026-12-04');
   assert.equal(stability.days.at(-1).day, '2026-12-15');
+  // El primer día del corte acumula 4 partidos: menos que el piso de 5, sin puntaje ni líder.
+  assert.deepEqual(stability.days[0].ranking, []);
+  assert.deepEqual(stability.days[0].leaders, []);
   assert.deepEqual(
-    stability.days[0].leaders.map(({ id }) => id),
-    [1, 2],
+    stability.days[1].leaders.map(({ id }) => id),
+    [1],
   );
   assert.equal(stability.days.at(-1).leaders[0].id, 2);
   assert.equal(stability.changes, 1);
   assert.equal(stability.compared, 10);
-  assert.equal(stability.players[0].change.n, 11);
+  assert.equal(stability.players[0].change.n, 10);
   assert.ok(stability.players[0].change.mean > 0);
   assert.ok(stability.players[0].change.se > 0);
 });

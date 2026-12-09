@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.83.0',
+    date: '2026-12-09',
+    title: 'Menos partidos para entrar a Mejor jugador',
+    changes: [
+      'Para entrar a Mejor jugador ahora basta con jugar el 20 % de los partidos del club (antes, el 30 %), así quien llega a mitad de temporada aparece antes.',
+      'Hacen falta al menos 5 partidos: al empezar una temporada ya no entra nadie con 1 o 2.',
+    ],
+  },
+  {
     version: '0.82.1',
     date: '2026-12-08',
     title: 'Mejor encaje en los puestos libres',

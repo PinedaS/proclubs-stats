@@ -40,6 +40,7 @@ import {
   POINTS_OF,
   BEST_SHRINK_K,
   BEST_MIN_SHARE,
+  BEST_MIN_MATCHES,
   BEST_PEER_SHARE,
   BEST_PEER_MIN,
   BEST_NOTE_PER_SD,
@@ -6351,7 +6352,9 @@ async function renderBest(requestId) {
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
   $('#best-min').textContent = clubMatches
-    ? `${min} ${min === 1 ? 'partido' : 'partidos'} (${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales)`
+    ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
+      ? `${min} partidos, el mínimo fijo (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales da menos)`
+      : `${min} partidos (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales; nunca menos de ${BEST_MIN_MATCHES})`
     : 'Sin partidos en este rango';
   if (!rows.length) {
     box.replaceChildren(

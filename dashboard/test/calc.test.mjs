@@ -55,8 +55,9 @@ describe('liderato de Mejor jugador', () => {
   });
 
   test('cuenta las repeticiones sin participación incluso con un solo candidato', async () => {
-    const timeline = fx.timeline.slice(0, 1);
-    const order = timeline.map((t) => t.person_id);
+    // 7 partidos de una sola persona: entra con 5 o más de ellos (el piso del mínimo).
+    const timeline = fx.timeline.filter((t) => t.person_id === fx.timeline[0].person_id).slice(0, 7);
+    const order = [timeline[0].person_id];
     const u = await C.bestUncertainty(order, timeline, fx.ranking, () => true);
     const firstPlaces = u.place.get(order[0])[0];
     assert.ok(u.excluded.get(order[0]) > 0);
@@ -255,6 +256,24 @@ describe('Mejor jugador (computeBest)', () => {
     for (let i = 1; i < b.rows.length; i++) assert.ok(b.rows[i - 1].total >= b.rows[i].total);
     assert.ok(b.rows.every((r) => r.p.matches >= b.min) && b.others.every((r) => r.matches < b.min));
     assert.equal(b.rows[0].p.person_name, 'Jugador A', 'el que rinde mejor queda primero');
+  });
+  test('mínimo para entrar: el 20 % de los partidos del club y nunca menos de 5', () => {
+    assert.equal(C.bestMinMatches(0), 5);
+    assert.equal(C.bestMinMatches(3), 5, 'al inicio de la temporada manda el piso');
+    assert.equal(C.bestMinMatches(25), 5);
+    assert.equal(C.bestMinMatches(26), 6);
+    assert.equal(C.bestMinMatches(93), 19);
+    const b = C.computeBest(fx.ranking, fx.timeline);
+    assert.equal(b.min, C.bestMinMatches(b.clubMatches));
+    // Con pocos partidos del club nadie llega al piso: el ranking queda vacío.
+    const few = fx.ranking.map((r) => ({ ...r, club_matches: 4, matches: Math.min(r.matches, 4) }));
+    const firstIds = new Set([...new Set(fx.timeline.map((t) => t.match_id))].slice(0, 4));
+    const early = C.computeBest(
+      few,
+      fx.timeline.filter((t) => firstIds.has(t.match_id)),
+    );
+    assert.equal(early.min, 5);
+    assert.equal(early.rows.length, 0);
   });
   test('cada criterio aporta según su peso (las partes suman el total)', () => {
     for (const r of C.computeBest(fx.ranking, fx.timeline).rows) {

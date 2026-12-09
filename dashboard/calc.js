@@ -1266,7 +1266,7 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 // ---------------------------------------------------------------------------
 // Mejor jugador (EXPERIMENTAL). Fórmula aprobada por el usuario el 2026-11-16
 // (v2.10) y ampliada el mismo día (v2.12): criterios y pesos FIJOS (todos ven el
-// mismo ranking) y mínimo del 30 % de los partidos del club. No cambia ningún
+// mismo ranking) y un mínimo de partidos para entrar (BEST_MIN_*). No cambia ningún
 // dato de EA: es un cálculo encima.
 //
 //   1. Cada criterio es un índice: 100 = promedio (de la posición, cuando aplica).
@@ -1283,7 +1283,14 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 //      criterio o un dato, su peso se reparte entre los demás (se avisa).
 // ---------------------------------------------------------------------------
 
-export const BEST_MIN_SHARE = 0.3; // 30 % de los partidos del club en el rango filtrado
+// 0.83.0 (aprobado por el usuario, 2026-12-09, #186): para entrar hace falta el 20 % de los
+// partidos del club en el rango filtrado y al menos 5 PJ (antes, solo el 30 %). El 20 % deja
+// entrar antes a quien llega a mitad de temporada; el piso evita que al inicio de una
+// temporada entre alguien con 1 o 2 partidos (el 5 es el mismo de la corrección).
+export const BEST_MIN_SHARE = 0.2;
+export const BEST_MIN_MATCHES = 5;
+/** Partidos que hacen falta para entrar a Mejor jugador con `clubMatches` partidos del club. */
+export const bestMinMatches = (clubMatches) => Math.max(BEST_MIN_MATCHES, Math.ceil(BEST_MIN_SHARE * clubMatches));
 export const BEST_SHRINK_K = 5;
 // v2.21 (decisión del usuario): para servir de comparación en los promedios por posición
 // hace falta el 15 % de los partidos del club y al menos 5 PJ (el mismo 5 de la corrección).
@@ -1945,7 +1952,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
 /** Ranking del mejor jugador con el desglose de cada criterio. */
 export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD } = {}) {
   const clubMatches = ranking[0]?.club_matches ?? 0;
-  const min = Math.max(1, Math.ceil(BEST_MIN_SHARE * clubMatches));
+  const min = bestMinMatches(clubMatches);
   const eligible = ranking.filter((r) => r.matches >= min);
   const others = ranking.filter((r) => r.matches < min);
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
