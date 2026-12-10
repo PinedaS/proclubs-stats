@@ -310,12 +310,14 @@ describe('Mejor jugador (computeBest)', () => {
     assert.ok(b.rows.every((r) => r.p.matches >= b.min) && b.others.every((r) => r.matches < b.min));
     assert.equal(b.rows[0].p.person_name, 'Jugador A', 'el que rinde mejor queda primero');
   });
-  test('mínimo para entrar: el 20 % de los partidos del club y nunca menos de 5', () => {
+  test('mínimo para entrar: el 15 % de los partidos del club y nunca menos de 5', () => {
     assert.equal(C.bestMinMatches(0), 5);
     assert.equal(C.bestMinMatches(3), 5, 'al inicio de la temporada manda el piso');
-    assert.equal(C.bestMinMatches(25), 5);
-    assert.equal(C.bestMinMatches(26), 6);
-    assert.equal(C.bestMinMatches(93), 19);
+    assert.equal(C.bestMinMatches(33), 5);
+    assert.equal(C.bestMinMatches(34), 6);
+    assert.equal(C.bestMinMatches(99), 15);
+    assert.equal(C.bestMinMatches(100), 15);
+    assert.equal(C.bestMinMatches(101), 16);
     const b = C.computeBest(fx.ranking, fx.timeline);
     assert.equal(b.min, C.bestMinMatches(b.clubMatches));
     // Con pocos partidos del club nadie llega al piso: el ranking queda vacío.
