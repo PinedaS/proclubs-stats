@@ -146,7 +146,7 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 - **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Un índice de 100 da una nota de 50. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
 - **Justo para quien rota:** todo se compara con el promedio de su posición. El portero se mide por % de atajadas en vez de por ataque.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.
-- **Para entrar:** jugar al menos el 20 % de los partidos del club y nunca menos de 5 (desde el 09/12/2026; antes, el 30 %).
+- **Para entrar:** jugar al menos el 15 % de los partidos del club con los filtros elegidos y nunca menos de cinco. El porcentaje se redondea hacia arriba.
 - **Desglose:** al tocar un jugador se ve cuánto aporta cada criterio. "¿Cómo se calcula?" explica la fórmula.
 - **No cambia ningún dato de EA:** es un cálculo encima.
 

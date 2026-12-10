@@ -1552,7 +1552,7 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 // partidos del club en el rango filtrado y al menos 5 PJ (antes, solo el 30 %). El 20 % deja
 // entrar antes a quien llega a mitad de temporada; el piso evita que al inicio de una
 // temporada entre alguien con 1 o 2 partidos (el 5 es el mismo de la corrección).
-export const BEST_MIN_SHARE = 0.2;
+export const BEST_MIN_SHARE = 0.15;
 export const BEST_MIN_MATCHES = 5;
 /** Partidos que hacen falta para entrar a Mejor jugador con `clubMatches` partidos del club. */
 export const bestMinMatches = (clubMatches) => Math.max(BEST_MIN_MATCHES, Math.ceil(BEST_MIN_SHARE * clubMatches));
