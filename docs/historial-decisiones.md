@@ -729,3 +729,5 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
 - **2026-12-10 (0.88.1).** Una muestra pequeña acerca el índice de calificación a 100 y puede favorecer una rotación con pocos partidos al maximizar el puntaje del grupo. Para repartir las líneas se resta una penalización gradual de hasta 16 puntos por la diferencia de respaldo frente a la línea más jugada de esa persona. Los partidos, el rendimiento y los cupos siguen contando. Se conserva la posibilidad de usar una línea con poco historial cuando los datos o el reparto la favorecen.
 
 - **2026-12-10 (0.88.1).** El arquetipo de campo elegido a mano restringe los puestos compatibles tanto en el reparto como en el selector. Si falta un puesto compatible, la ficha conserva la elección y muestra el motivo. En Automático, el arquetipo conserva su peso de desempate.
+
+- **2026-12-10 (tarea #209).** La tarjeta de Novedades también aparece si la versión ya está aplicada y sus notas siguen pendientes. Cerrar el aviso se recuerda por versión y por navegador; el punto sigue indicando las notas sin leer. El botón de recarga se reserva para una publicación posterior a la versión abierta.

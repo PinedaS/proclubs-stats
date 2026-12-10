@@ -42,7 +42,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 - **Temporada:** victorias, empates y derrotas, puntos y goles.
 - **Forma:** los últimos 5 resultados y la racha actual.
 - **Captura automática:** hace cuánto fue la última. Se pone amarilla o roja si se atrasa.
-- **Cómo leer esto:** la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Un punto junto a la versión señala cambios sin leer en ese navegador. Si sale una actualización con el tablero abierto, aparece una tarjeta en la esquina inferior. Puedes ver los cambios, recargar para aplicarlos o cerrar la tarjeta y consultar el aviso después desde Novedades. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
+- **Cómo leer esto:** la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Un punto junto a la versión señala cambios sin leer en ese navegador. La tarjeta de la esquina inferior aparece cuando hay novedades pendientes, incluso si abres el tablero después de la publicación. Puedes ver los cambios o cerrar la tarjeta y consultar las notas después desde Novedades. «Recargar» solo aparece si tienes abierta una versión anterior. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
 
 ## 3. Filtros (franja de arriba)
 

@@ -7505,12 +7505,18 @@ function setupChangelog() {
   const latest = releases[0];
   const button = $('#open-changelog');
   const notice = /** @type {HTMLElement} */ ($('#release-update'));
+  const viewNotice = $('#view-release-update');
+  const reload = $('#reload-release-update');
+  const noticeTitle = $('#release-update-title');
+  const noticeCopy = $('#release-update-copy');
+  const announcement = $('#release-announcement');
   const preview = /** @type {HTMLElement} */ ($('#release-preview'));
   const dialog = /** @type {HTMLDialogElement} */ ($('#changelog'));
   const entries = releases.map((release, index) => renderRelease(release, index === 0));
   let seenInSession = '';
   let publishedVersion = '';
   let dismissedVersion = '';
+  let openedFromNotice = false;
   let checking = false;
 
   $('#version-label').textContent = `v${current}`;
@@ -7526,15 +7532,31 @@ function setupChangelog() {
     ...(commit && /^[0-9a-f]{7,40}$/.test(commit) ? [el('p', { class: 'muted small' }, `Publicación ${commit}`)] : []),
   );
 
-  const seenVersion = () => prefs.load().seenRelease || seenInSession;
-  const updateBadge = () => {
-    const unread = isNewerRelease(latest.version, seenVersion()) || Boolean(publishedVersion);
-    button.toggleAttribute('data-unread', unread);
-    button.setAttribute('aria-label', `Novedades, versión ${current}${unread ? ', hay cambios nuevos' : ''}`);
+  const seenVersion = (saved = prefs.load()) => {
+    const seen = saved.seenRelease || '';
+    return isNewerRelease(seenInSession, seen) ? seenInSession : seen;
+  };
+  const updateNotice = () => {
+    const saved = prefs.load();
+    const unread = isNewerRelease(latest.version, seenVersion(saved));
+    const needsReload = Boolean(publishedVersion);
+    const version = publishedVersion || latest.version;
+    const dismissed = [saved.dismissedRelease, dismissedVersion].some((value) => value && !isNewerRelease(version, value));
+    button.toggleAttribute('data-unread', unread || needsReload);
+    button.setAttribute('aria-label', `Novedades, versión ${current}${unread || needsReload ? ', hay cambios nuevos' : ''}`);
+
+    const alreadyApplied = !needsReload && saved.reloadRequestedFor === version;
+    notice.hidden = dismissed || alreadyApplied || !(unread || needsReload);
+    reload.hidden = !needsReload;
+    noticeTitle.textContent = needsReload ? 'Nueva versión disponible' : 'Novedades del tablero';
+    noticeCopy.textContent = needsReload ? 'Recarga la página para aplicar la actualización.' : latest.title;
+    const text = notice.hidden ? '' : `${noticeTitle.textContent}. ${noticeCopy.textContent}`;
+    if (announcement.textContent !== text) announcement.textContent = text;
   };
 
-  const open = () => {
+  const open = (event) => {
     if (dialog.open) return;
+    openedFromNotice = event.currentTarget === viewNotice;
     const seen = seenVersion();
     entries.forEach((entry, index) => {
       const unread = seen ? isNewerRelease(releases[index].version, seen) : index === 0;
@@ -7545,24 +7567,34 @@ function setupChangelog() {
       seenInSession = latest.version;
       prefs.save({ seenRelease: latest.version });
     }
-    updateBadge();
+    updateNotice();
   };
   button.addEventListener('click', open);
-  $('#view-release-update').addEventListener('click', open);
-  $('#reload-release-update').addEventListener('click', () => location.reload());
+  viewNotice.addEventListener('click', open);
+  const reloadPage = () => {
+    // Si se aplica la versión solicitada, basta el punto para ver sus notas después.
+    prefs.save({ reloadRequestedFor: publishedVersion });
+    location.reload();
+  };
+  reload.addEventListener('click', reloadPage);
   $('#dismiss-release-update').addEventListener('click', () => {
-    dismissedVersion = publishedVersion;
-    notice.hidden = true;
-    if (notice.contains(document.activeElement)) button.focus({ preventScroll: true });
+    dismissedVersion = publishedVersion || latest.version;
+    prefs.save({ dismissedRelease: dismissedVersion });
+    const hadFocus = notice.contains(document.activeElement);
+    updateNotice();
+    if (hadFocus) button.focus({ preventScroll: true });
   });
   $('#close-changelog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
-  window.addEventListener('storage', (event) => {
-    if (event.key === PREFS_KEY || event.key === null) updateBadge();
+  dialog.addEventListener('close', () => {
+    if (openedFromNotice && notice.hidden && document.activeElement === document.body) button.focus({ preventScroll: true });
   });
-  updateBadge();
+  window.addEventListener('storage', (event) => {
+    if (event.key === PREFS_KEY || event.key === null) updateNotice();
+  });
+  updateNotice();
 
   async function checkRelease() {
     if (document.hidden || checking) return;
@@ -7588,9 +7620,7 @@ function setupChangelog() {
       if (available === publishedVersion) return;
       publishedVersion = available;
       preview.hidden = !available;
-      notice.hidden = !available || available === dismissedVersion;
-      updateBadge();
-      $('#release-announcement').textContent = notice.hidden ? '' : 'Hay una nueva versión disponible. Puedes ver los cambios y recargar la página.';
+      updateNotice();
       if (available) {
         preview.replaceChildren(
           renderRelease(release, true),
@@ -7598,7 +7628,7 @@ function setupChangelog() {
             'div',
             { class: 'release-reload' },
             el('p', {}, 'Recarga la página para aplicar esta actualización.'),
-            el('button', { type: 'button', class: 'status guide-btn', onclick: () => location.reload() }, 'Recargar página'),
+            el('button', { type: 'button', class: 'status guide-btn', onclick: reloadPage }, 'Recargar página'),
           ),
         );
       }
@@ -8111,6 +8141,7 @@ async function init() {
   setupChartToggles();
   setupShareButtons();
   registerServiceWorker();
+  setupChangelog();
   await initClubs();
   document.querySelector('.filters').addEventListener('change', updateFiltersSummary);
   document.querySelector('.filters').addEventListener('input', updateFiltersSummary);
@@ -8208,7 +8239,6 @@ async function init() {
   guide.addEventListener('click', (event) => {
     if (event.target === guide) guide.close();
   });
-  setupChangelog();
 
   const saved = prefs.load();
   if (typeof saved.showExp === 'boolean') state.showExp = saved.showExp;
