@@ -315,3 +315,78 @@ test('un delantero sin banda compatible entra por dentro si un compañero puede 
   assert.equal(reserved.find(({ id }) => id === 2).slot, null);
   assert.equal(reserved.find(({ id }) => id === 3).slot.id, 'cam');
 });
+
+test('el reparto de líneas prefiere muestras respaldadas a un intercambio que solo favorecen muestras pequeñas', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '4-1-4-1');
+  const data = (n, lineScore) => ({ n, lineScore, peersTrust: 1, fit: { st: 0, cm: 0, cdm: 0, wm: 0 } });
+  const per = new Map([
+    [
+      1,
+      {
+        lines: new Map([
+          ['forward', data(74, 100.5)],
+          ['midfielder', data(5, 97.9)],
+        ]),
+      },
+    ],
+    [
+      2,
+      {
+        lines: new Map([
+          ['forward', data(4, 93.6)],
+          ['midfielder', data(37, 87.2)],
+        ]),
+      },
+    ],
+    [3, { lines: new Map([['midfielder', data(63, 100.4)]]) }],
+    [4, { lines: new Map([['midfielder', data(63, 106.7)]]) }],
+  ]);
+  const attack = () => suggestLineup([...per.keys()], per, formation).find(({ slot }) => slot?.line === 'forward').id;
+  assert.equal(attack(), 1);
+  assert.equal(suggestLineup([2], per, formation)[0].slot.line, 'midfielder');
+
+  // Una línea alternativa puede imponerse con una muestra y un rendimiento suficientes.
+  per.get(2).lines.set('forward', data(30, 103));
+  assert.equal(attack(), 2);
+
+  // Con poco historial, una línea alternativa sigue disponible para incluir al grupo si hace falta.
+  const narrowAttack = FORMATIONS.find(({ id }) => id === '4-2-4');
+  per.get(2).lines.set('forward', data(4, 93.6));
+  assert.equal(suggestLineup([...per.keys()], per, narrowAttack).filter(({ slot }) => slot).length, 4);
+});
+
+test('un arquetipo manual limita todos los puestos de campo sin saltarse la evidencia de banda', () => {
+  const player = (line, score, fit, detail = {}) => ({ lines: new Map([[line, { n: 12, lineScore: score, peersTrust: 1, fit, detail }]]) });
+  const per = new Map([
+    [1, player('forward', 110, { st: 0.3 })],
+    [
+      2,
+      player(
+        'midfielder',
+        90,
+        { cdm: 0.6, cm: 0.5, cam: 0.3, wm: 0.1 },
+        {
+          wm: [
+            { mt: { key: 'cross_ok90' }, v: 0, z: -1 },
+            { mt: { key: 'beats90' }, v: 1, z: -0.5 },
+          ],
+        },
+      ),
+    ],
+    [3, player('midfielder', 100, { cdm: 0.6, cm: 0.5, cam: 0.2, wm: 0.1 })],
+  ]);
+  const playerTwo = (formationId, choices, planned) =>
+    suggestLineup(
+      [1, 2, 3],
+      per,
+      FORMATIONS.find(({ id }) => id === formationId),
+      choices,
+      undefined,
+      planned,
+    ).find(({ id }) => id === 2).slot?.id;
+  const chispa = new Map([[2, '10']]);
+  assert.equal(playerTwo('4-1-4-1', undefined, chispa), undefined);
+  assert.equal(playerTwo('4-1-4-1', new Map([[2, 'wm']]), chispa), 'wm');
+  assert.equal(playerTwo('3-4-2-1', new Map([[2, 'cm']]), chispa), 'cam');
+  assert.ok(['cm', 'cdm'].includes(playerTwo('4-1-4-1')));
+});
