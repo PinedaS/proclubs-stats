@@ -454,3 +454,28 @@ test('Hallazgos agrupa semanas colombianas, combina compañeros y recupera una s
     [[3, 9]],
   );
 });
+
+test('el radar usa máximos de club y conserva la diferencia entre cero y sin dato', () => {
+  const player = C.deriveRow({
+    matches: 4,
+    wins: 2,
+    minutes_played: 180,
+    avg_rating: '8',
+    pass_accuracy_pct: null,
+    shots: 4,
+    tackles_made: 0,
+    assists_per90: 0.75,
+    goals_per90: 1,
+  });
+  const peer = C.deriveRow({ minutes_played: 90, shots: 4, tackles_made: 0, assists_per90: 1.5, goals_per90: 4 });
+  const axes = C.playerRadarData(player, [player, peer]);
+  assert.deepEqual(
+    axes.map(({ fraction }) => fraction),
+    [0.8, null, 0.5, 0, 0.5, 0.5, 0.25],
+  );
+  assert.deepEqual(
+    axes.map(({ value }) => value),
+    [C.fmtNum(8, 2), '—', C.fmtNum(2, 2), C.fmtNum(0, 2), C.fmtPct(50), C.fmtNum(0.75, 2), C.fmtNum(1, 2)],
+  );
+  assert.equal(C.playerRadarData(player, [player]).at(-1).fraction, 1);
+});

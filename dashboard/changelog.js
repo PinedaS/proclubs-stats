@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.88.0',
+    date: '2026-12-10',
+    title: 'Radar de rendimiento por jugador',
+    changes: [
+      'Abre cualquier jugador y consulta el radar en su Resumen. Muestra calificación, precisión de pase, tiros, entradas ganadas, victorias, asistencias y goles para los partidos que seleccionaste.',
+    ],
+  },
+  {
     version: '0.87.0',
     date: '2026-12-09',
     title: 'Avisos de temporada y play-off',

@@ -521,6 +521,27 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 .tile .value { font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
 .tile.record .value { color: var(--gold-ink); }
 
+.person-overview { display: flex; gap: 16px; align-items: start; margin-top: 16px; }
+.person-strengths { flex: 1; min-width: 0; }
+.person-strengths .section-title { margin-top: 0; }
+.detail .chart.person-radar { flex: 0 1 286px; width: min(100%, 286px); min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.chart svg.radar-svg { height: auto; margin-inline: auto; }
+.chart .radar-svg .gridline { stroke: color-mix(in srgb, var(--ink-3) 55%, var(--surface-2)); stroke-width: .85; }
+.radar-ring { fill: none; }
+.radar-area { fill: var(--pa); fill-opacity: .25; }
+.radar-area, .radar-edge { stroke: var(--pa); stroke-width: 1.8; stroke-linejoin: round; }
+.radar-dot { fill: var(--pa); stroke: var(--surface-2); stroke-width: 1; }
+.radar-label { fill: var(--ink-2); font-size: 10.5px; }
+.radar-details { margin-top: 8px; font-size: var(--fs-xs); }
+.radar-details summary { cursor: pointer; color: var(--ink-2); }
+.radar-details dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin: 8px 0; }
+.radar-details dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.radar-details p { margin: 0; }
+@media (max-width: 740px) {
+  .person-overview { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .person-radar { justify-self: center; }
+}
+
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .chart { position: relative; padding: 4px 18px 16px; }
 .chart h3 { font-size: var(--fs-xs); margin: 0 0 6px; color: var(--ink-3); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
@@ -1294,7 +1315,11 @@ body.first-load .foot { visibility: hidden; }
 
   /* Detalle del jugador */
   .detail { padding: 14px; }
-  .detail h2 { font-size: var(--fs-md); }
+  .detail-head { flex-wrap: wrap; }
+  .detail-id, .detail-id > div { min-width: 0; }
+  .detail h2 { font-size: var(--fs-md); overflow-wrap: anywhere; }
+  .detail .pos-shares { flex-wrap: wrap; white-space: normal; }
+  .detail-actions { margin-inline-start: auto; }
   .avatar.lg { width: 44px; height: 44px; font-size: var(--fs-base); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tile { padding: 8px 10px; }

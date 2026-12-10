@@ -96,6 +96,7 @@ import {
   archLevelTitle,
   addExtraCounters,
   deriveRow,
+  playerRadarData,
   isAdded,
   metricLabel,
   metricOptionLabel,
@@ -5677,6 +5678,76 @@ function profileTiles(rows) {
   );
 }
 
+function playerRadar(player, ranking) {
+  if (!player) return null;
+  const axes = playerRadarData(player, ranking);
+  if (axes.every((axis) => axis.fraction == null)) return null;
+
+  const cx = 128,
+    cy = 87,
+    radius = 52;
+  const point = (i, distance) => {
+    const angle = (2 * Math.PI * i) / axes.length;
+    return [cx + distance * Math.sin(angle), cy - distance * Math.cos(angle)];
+  };
+  const image = svg('svg', {
+    class: 'radar-svg',
+    viewBox: '0 0 256 160',
+    role: 'img',
+    'aria-label': axes.map(({ detail, value }) => detail + ' ' + (value === '—' ? 'sin dato' : value)).join(', '),
+  });
+  for (const level of [0.25, 0.5, 0.75, 1]) {
+    image.append(svg('polygon', { class: 'gridline radar-ring', points: axes.map((_, i) => point(i, level * radius).join(',')).join(' ') }));
+  }
+  axes.forEach((_, i) => {
+    const [x, y] = point(i, radius);
+    image.append(svg('line', { class: 'gridline', x1: cx, y1: cy, x2: x, y2: y }));
+  });
+  const points = axes.map(({ fraction }, i) => (fraction == null ? null : point(i, fraction * radius)));
+  if (points.every((p) => p != null)) {
+    image.append(svg('polygon', { class: 'radar-area', points: points.map((p) => p.join(',')).join(' ') }));
+  } else {
+    // Dejar abierto el contorno donde falta un dato.
+    points.forEach((p, i) => {
+      const next = points[(i + 1) % points.length];
+      if (p && next) image.append(svg('line', { class: 'radar-edge', x1: p[0], y1: p[1], x2: next[0], y2: next[1] }));
+    });
+  }
+  axes.forEach(({ label, detail, value }, i) => {
+    const p = points[i];
+    if (p) image.append(svg('circle', { class: 'radar-dot', cx: p[0], cy: p[1], r: 3.6 }));
+    const [x, y] = point(i, radius + 7);
+    const anchor = i === 0 ? 'middle' : x > cx ? 'start' : 'end';
+    const text = svg('text', { class: 'radar-label', x: x + (i === 0 ? 0 : x > cx ? 3 : -3), y, 'text-anchor': anchor });
+    text.textContent = label;
+    const title = svg('title');
+    title.textContent = detail + ': ' + value;
+    text.append(title);
+    image.append(text);
+  });
+  return el(
+    'div',
+    { class: 'chart person-radar' },
+    el('h3', {}, 'Radar de rendimiento'),
+    image,
+    el(
+      'details',
+      { class: 'radar-details' },
+      el('summary', {}, 'Ver valores'),
+      el(
+        'dl',
+        {},
+        axes.map(({ detail, value }) => [el('dt', {}, detail), el('dd', {}, value)]),
+      ),
+      el(
+        'p',
+        { class: 'muted small' },
+        'El eje de Creatividad usa asistencias. El borde indica el máximo del club con estos filtros para los datos por 90 min, 10 en calificación y 100 % en los porcentajes.',
+      ),
+    ),
+  );
+}
+
 async function renderPerson(filters, requestId) {
   const box = $('#person-detail');
   if (state.personId == null) {
@@ -5858,7 +5929,7 @@ async function renderPerson(filters, requestId) {
   const panels = {
     resumen: [
       basics,
-      sec('Fortalezas y aspectos por mejorar', improveBlock(state.personId)),
+      el('div', { class: 'person-overview' }, playerRadar(summary, state.ranking), el('div', { class: 'person-strengths' }, sec('Fortalezas y aspectos por mejorar', improveBlock(state.personId)))),
       sec('En este club, según EA', careerSection),
       sec('Su Pro', profileSection),
       el('div', { class: 'grid-2' }, chartBox, overallBox),
