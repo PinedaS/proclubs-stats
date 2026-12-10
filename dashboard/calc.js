@@ -2762,6 +2762,32 @@ export function deriveRow(r) {
   return out;
 }
 
+const PLAYER_RADAR_AXES = [
+  { key: 'avg_rating', label: 'Calificación', detail: 'Calificación media', max: 10 },
+  { key: 'pass_accuracy_pct', label: 'Pases', detail: 'Precisión de pase', max: 100 },
+  { key: 'shots_p90', label: 'Tiros', detail: 'Tiros por 90 min' },
+  { key: 'tackles_made_p90', label: 'Entradas', detail: 'Entradas ganadas por 90 min' },
+  { key: 'win_pct', label: 'Victorias', detail: 'Porcentaje de victorias', max: 100 },
+  { key: 'assists_per90', label: 'Creatividad', detail: 'Asistencias por 90 min' },
+  { key: 'goals_per90', label: 'Goles', detail: 'Goles por 90 min' },
+];
+
+/** El radar conserva el valor mostrado y escala solo la distancia al centro. */
+export function playerRadarData(player, ranking) {
+  const read = (row, key) => {
+    const raw = row[key];
+    const value = Number(raw);
+    return raw != null && Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  return PLAYER_RADAR_AXES.map(({ key, label, detail, max }) => {
+    const value = read(player, key);
+    const limit = max ?? ranking.reduce((highest, row) => Math.max(highest, read(row, key) ?? 0), 0);
+    const fraction = value == null ? null : limit === 0 ? 0 : Math.min(1, value / limit);
+    const text = max === 100 ? fmtPct(value) : fmtNum(value, 2);
+    return { label, detail, value: text, fraction };
+  });
+}
+
 export const isAdded = (c) => state.addedCols.includes(c.key);
 
 export const metricLabel = (c, text) => (c.exp && !text.includes('*') ? `${text}*` : text);
