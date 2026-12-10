@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.88.2',
+    date: '2026-12-10',
+    title: 'Novedades al volver al tablero',
+    changes: [
+      'La tarjeta también aparece si abres el tablero y tienes novedades pendientes. Solo ofrece recargar si la pestaña sigue en una versión anterior.',
+      'Si cierras la tarjeta, puedes consultar las notas después desde Novedades.',
+    ],
+  },
+  {
     version: '0.88.1',
     date: '2026-12-10',
     title: 'Más respaldo para la alineación sugerida',
