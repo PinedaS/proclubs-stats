@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.88.1',
+    date: '2026-12-10',
+    title: 'Más respaldo para la alineación sugerida',
+    changes: [
+      'Al repartir las líneas, los partidos escasos pesan menos cuando el jugador tiene mucho más historial en otra línea.',
+      'La estrella distingue el arquetipo más usado y el punto verde marca los demás que el jugador ya usó. Automático usa el historial en la línea del puesto sugerido.',
+      'Si eliges un arquetipo, el menú Puesto muestra sus posiciones compatibles con la formación aunque Automático no asigne ninguna.',
+    ],
+  },
+  {
     version: '0.88.0',
     date: '2026-12-10',
     title: 'Radar de rendimiento por jugador',

@@ -712,6 +712,8 @@ export const DEFAULT_FORMATION = FORMATIONS.find((f) => f.id === '4-3-3-holding'
 export const LINEUP_MIN = 3; // partidos observados en una línea para sugerirla
 export const LINEUP_CTX_WEIGHT = 8; // puntos de índice por cada punto por partido de diferencia del equipo con él en esa línea
 export const LINEUP_MIN_SD = 0.6;
+const LINEUP_EXPERIENCE_WEIGHT = 16; // límite comparable con los 16,5 puntos de la calificación ajustada
+const lineupSampleTrust = (matches) => matches / (matches + 8);
 // Datos de cada puesto (pedido del usuario: volumen Y eficacia, todos los útiles).
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
 // k intentos de "peso"; low: menos es mejor; w: importancia. * = experimental (contador
@@ -1144,7 +1146,7 @@ export function lineupData(timeline) {
       // 0.72.0: puntos sobre lo esperado por el nivel del rival, no sobre el promedio.
       a.overPpm = played ? a.over / played : null;
       a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 15)) : 0;
-      a.score = 100 + 0.55 * (a.rn / (a.rn + 8)) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
+      a.score = 100 + 0.55 * lineupSampleTrust(a.rn) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
     }
   // El perfil se compara dentro de la línea. La dispersión mínima evita que una
   // diferencia minúscula reciba la misma nota que una grande con solo dos personas.
@@ -1215,14 +1217,14 @@ function lacksLineupWidth(detail) {
   return ['cross_ok90', 'beats90'].every((key) => detail?.some((d) => d.mt.key === key && d.v != null && d.z < -0.2));
 }
 
-function canPlayLineupSlot(acc, slot) {
+export function canPlayLineupSlot(acc, slot) {
   return slot.id !== 'wm' || !lacksLineupWidth(acc.detail?.wm);
 }
 
-export function lineupProfile(acc, slots) {
+export function lineupProfile(acc, slots, reserved = null) {
   // El mejor puesto disponible cuenta al decidir la línea. Con pocos
   // compañeros o partidos, su influencia se acerca a cero.
-  const bestFit = Math.max(...slots.filter((slot) => canPlayLineupSlot(acc, slot)).map((slot) => acc.fit[slot.id]));
+  const bestFit = Math.max(...slots.filter((slot) => slot.id === reserved || canPlayLineupSlot(acc, slot)).map((slot) => acc.fit[slot.id]));
   return 12 * bestFit * (acc.n / (acc.n + 12)) * (acc.peersTrust / (1 + acc.peersTrust));
 }
 
@@ -1259,6 +1261,11 @@ const LINEUP_ARCHETYPE_ROLES = {
   13: ['st', 'cam', 'wing'],
 };
 
+export function lineupArchetypeAllows(archetype, slotId) {
+  const roles = LINEUP_ARCHETYPE_ROLES[archetype];
+  return !roles || roles.includes(slotId);
+}
+
 function lineupArchetypeFit(acc, slotId, archetype) {
   if (!LINEUP_ARCHETYPE_ROLES[archetype]?.includes(slotId)) return 0;
   return 0.04 * (12 / (12 + (acc.n ?? 0)));
@@ -1291,22 +1298,40 @@ export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles, 
   return score + archetypeCloseness * archetypeEdge;
 }
 
-export function suggestLineup(players, per, formation, slotChoices = new Map(), archetypes = new Map()) {
+/**
+ * @param {{get: (id: number, line: string) => string | number | null | undefined}} archetypes Arquetipo previsto para la línea.
+ */
+export function suggestLineup(players, per, formation, slotChoices = new Map(), archetypes = new Map(), manualArchetypes = new Map()) {
   const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
+  const allowed = (id, slot) => slot.line === 'goalkeeper' || lineupArchetypeAllows(manualArchetypes.get(id), slot.id);
+  const explicitlyPicked = (id, slot) => manualArchetypes.has(id) && slotChoices.get(id) === slot.id;
+  const canPlay = (id, acc, slot) => allowed(id, slot) && (canPlayLineupSlot(acc, slot) || explicitlyPicked(id, slot));
   // Separa el cupo de banda para que el reparto entre líneas respete también su disponibilidad.
   const wideSlot = formation.profiles.find((slot) => slot.id === 'wm');
-  const lineSlots = formation.lines.flatMap((line) =>
-    line.id === wideSlot?.line
-      ? [
-          { ...line, cap: line.cap - wideSlot.cap },
-          { ...line, cap: wideSlot.cap, wide: true },
-        ]
-      : [line],
-  );
+  // Con requisitos por arquetipo se cuentan los puestos exactos desde el reparto entre líneas.
+  const lineSlots = manualArchetypes.size
+    ? formation.profiles.map((slot) => ({ id: slot.line, cap: slot.cap, profile: slot }))
+    : formation.lines.flatMap((line) =>
+        line.id === wideSlot?.line
+          ? [
+              { ...line, cap: line.cap - wideSlot.cap },
+              { ...line, cap: wideSlot.cap, profile: wideSlot },
+            ]
+          : [{ ...line, profile: null }],
+      );
+  const strongestSample = new Map(players.map((id) => [id, Math.max(0, ...Array.from(per.get(id).lines.values(), ({ n }) => n))]));
   const linePicks = assignLineup(players, lineSlots, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
-    if (!acc || acc.n < LINEUP_MIN || (line.wide && !canPlayLineupSlot(acc, wideSlot))) return null;
-    return acc.lineScore + lineupProfile(acc, profilesByLine.get(line.id));
+    if (!acc || acc.n < LINEUP_MIN || (line.profile && !canPlay(id, acc, line.profile))) return null;
+    // Una muestra pequeña acerca el índice a 100. Compara también su respaldo con el de su línea más jugada.
+    const experienceCost = LINEUP_EXPERIENCE_WEIGHT * (lineupSampleTrust(strongestSample.get(id)) - lineupSampleTrust(acc.n));
+    const reserved = line.profile && explicitlyPicked(id, line.profile) ? 100 : 0;
+    const profile = lineupProfile(
+      acc,
+      profilesByLine.get(line.id).filter((slot) => allowed(id, slot)),
+      reserved ? line.profile.id : null,
+    );
+    return acc.lineScore + profile - experienceCost + reserved;
   });
   const picks = linePicks.filter((pick) => !pick.slot);
   for (const line of formation.lines) {
@@ -1321,20 +1346,27 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
     const accOf = (id) => per.get(id).lines.get(line.id);
     const centralOnly = new Set(wideSlot?.line === line.id ? ids.filter((id) => !canPlayLineupSlot(accOf(id), wideSlot)) : []);
     let centralCap = available.reduce((cap, slot) => cap + (slot.id === 'wm' ? 0 : slot.cap), 0);
-    const automatic = ids.filter((id) => {
-      const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
-      if (!slot || !canPlayLineupSlot(accOf(id), slot)) return true;
-      if (slot.id !== 'wm') {
-        if (centralCap <= centralOnly.size && !centralOnly.has(id)) return true;
-        centralOnly.delete(id);
-        centralCap--;
-      }
-      slot.cap--;
-      picks.push({ id, slot });
-      return false;
+    const automatic = manualArchetypes.size
+      ? ids
+      : ids.filter((id) => {
+          const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
+          if (!slot || !canPlayLineupSlot(accOf(id), slot)) return true;
+          if (slot.id !== 'wm') {
+            if (centralCap <= centralOnly.size && !centralOnly.has(id)) return true;
+            centralOnly.delete(id);
+            centralCap--;
+          }
+          slot.cap--;
+          picks.push({ id, slot });
+          return false;
+        });
+    const profilesFor = (id) => profiles.filter((slot) => allowed(id, slot));
+    const fitOf = (id, slot) => (canPlay(id, accOf(id), slot) ? lineupSlotFit(accOf(id), slot, profilesFor(id), archetypes.get(id, line.id)) : null);
+    const assignments = assignLineup(automatic, available, (id, slot) => {
+      const fit = fitOf(id, slot);
+      // La reserva conserva prioridad entre asignaciones factibles sin dejar fuera a otro humano.
+      return fit == null ? null : fit + (manualArchetypes.size && slotChoices.get(id) === slot.id ? 10 : 0);
     });
-    const fitOf = (id, slot) => (canPlayLineupSlot(accOf(id), slot) ? lineupSlotFit(accOf(id), slot, profiles, archetypes.get(id)) : null);
-    const assignments = assignLineup(automatic, available, fitOf);
     const free = new Map(available.map(({ id, cap }) => [id, cap]));
     for (const { slot } of assignments) {
       if (slot) free.set(slot.id, free.get(slot.id) - 1);
@@ -1344,9 +1376,10 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
     // en lugares ya libres. Si hay competencia, prevalece el reparto de equipo.
     const moves = new Map();
     for (const pick of assignments) {
-      if (!pick.slot) continue;
+      if (!pick.slot || slotChoices.get(pick.id) === pick.slot.id) continue;
       const acc = per.get(pick.id).lines.get(line.id);
-      const archetype = archetypes.get(pick.id);
+      const eligibleProfiles = profilesFor(pick.id);
+      const archetype = archetypes.get(pick.id, line.id);
       // Si el Mago queda de pivote, busca un puesto libre de creación con encaje parecido.
       const creativeRole =
         Number(archetype) === 11 && pick.slot.id === 'cdm'
@@ -1354,10 +1387,10 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
               acc,
               pick.slot,
               // El interior es una alternativa del simulador si el historial lo respalda.
-              profiles.filter((slot) => free.get(slot.id) && (slot.id === 'cam' || slot.id === 'cm')),
+              eligibleProfiles.filter((slot) => free.get(slot.id) && (slot.id === 'cam' || slot.id === 'cm')),
             )
           : null;
-      const other = creativeRole ?? lineupSlotAlternative(acc, pick.slot, profiles);
+      const other = creativeRole ?? lineupSlotAlternative(acc, pick.slot, eligibleProfiles);
       if (!other || !free.get(other.id)) continue;
       const gap = (acc.fit?.[other.id] ?? 0) - (acc.fit?.[pick.slot.id] ?? 0);
       const adjustedGap = gap + lineupArchetypeFit(acc, other.id, archetype) - lineupArchetypeFit(acc, pick.slot.id, archetype);
@@ -1389,9 +1422,9 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
   const fallbackFit = (id, slot) => {
     const { lines } = per.get(id);
     const attack = lines.get('forward');
-    if (!attack || attack.n < LINEUP_MIN) return null;
+    if (!attack || attack.n < LINEUP_MIN || !allowed(id, slot)) return null;
     if (slot.id === 'wm' && lacksLineupWidth(lines.get('midfielder')?.detail?.wm ?? attack.detail?.wing)) return null;
-    return attackingMidfield[slot.id] + lineupArchetypeFit(attack, slot.id, archetypes.get(id));
+    return attackingMidfield[slot.id] + lineupArchetypeFit(attack, slot.id, archetypes.get(id, slot.line));
   };
   const alternatives = assignLineup(
     unplaced.map(({ id }) => id),
@@ -1417,7 +1450,7 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
       if (score == null) return [];
       const acc = per.get(pick.id).lines.get(current.line);
       return destinations.flatMap((slot) => {
-        if (slot.id === current.id || !canPlayLineupSlot(acc, slot)) return [];
+        if (slot.id === current.id || !canPlay(pick.id, acc, slot)) return [];
         const cost = (acc.fit[current.id] ?? 0) - (acc.fit[slot.id] ?? 0);
         return cost < LINEUP_SLOT_MARGIN ? [{ pick, acc, slot, score, cost }] : [];
       });
@@ -1431,7 +1464,12 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
     alternative.swappedWith = best.pick.id;
     moved.add(best.pick.id);
     best.pick.slot = best.slot;
-    best.pick.score = lineupSlotFit(best.acc, best.slot, profilesByLine.get(best.slot.line), archetypes.get(best.pick.id));
+    best.pick.score = lineupSlotFit(
+      best.acc,
+      best.slot,
+      profilesByLine.get(best.slot.line).filter((slot) => allowed(best.pick.id, slot)),
+      archetypes.get(best.pick.id, best.slot.line),
+    );
   }
   return [...placed, ...alternatives];
 }
