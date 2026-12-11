@@ -12,6 +12,8 @@ import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V
 import { CHANGELOG } from './changelog.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
 import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from './review-topics.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
+import { hasMatchingMatch, missingMatchIncidents } from './missing-matches.js?v=__V__';
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
@@ -4138,8 +4140,40 @@ async function renderIntegrity(requestId) {
   await run();
 }
 
+async function renderMissingMatchIncidents(requestId) {
+  const section = $('#recon-incidents');
+  section.hidden = true;
+  const clubId = state.clubId;
+  const incidents = missingMatchIncidents(clubId);
+  if (!incidents.length) return;
+
+  const results = await Promise.allSettled(incidents.map(({ type, from, to }) => api.getMatches({ clubId, types: [type], from, to, excludeIncomplete: false })));
+  if (requestId !== state.requestId) return;
+  const pending = incidents.filter((incident, i) => {
+    const result = results[i];
+    return result.status === 'rejected' || !hasMatchingMatch(incident, result.value);
+  });
+  if (!pending.length) return;
+
+  const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
+  $('#recon-incident-list').replaceChildren(
+    ...pending.map((incident) =>
+      el(
+        'li',
+        {},
+        el('div', { class: 'recon-incident-rival' }, incident.opponent),
+        el('time', { class: 'muted small', datetime: incident.from.slice(0, 10) }, dateFormat.format(new Date(incident.from))),
+        el('span', { class: 'recon-incident-score' }, `${incident.goalsFor}–${incident.goalsAgainst}`),
+      ),
+    ),
+  );
+  $('#recon-incidents-error').hidden = results.every((result) => result.status === 'fulfilled');
+  section.hidden = false;
+}
+
 async function renderMembers(requestId) {
   renderIntegrity(requestId); // en paralelo: no espera a la conciliación
+  const incidents = renderMissingMatchIncidents(requestId);
   const recon = await api.getReconciliation(state.clubId);
   if (requestId !== state.requestId) return;
   renderRecon(recon);
@@ -4205,6 +4239,7 @@ async function renderMembers(requestId) {
         : [emptyRow(cols.length, 'Aún no hay totales de jugadores según EA.')],
     ),
   );
+  await incidents;
 }
 
 // ---------------------------------------------------------------------------

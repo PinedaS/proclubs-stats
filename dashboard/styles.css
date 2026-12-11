@@ -1183,6 +1183,17 @@ body.first-load .foot { visibility: hidden; }
 .integrity-help { margin: 0 18px 14px; }
 .integrity-help p { margin: 6px 0; }
 
+.recon-incidents { margin: 2px 18px 14px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.recon-incidents h3 { margin: 0 0 4px; font-size: var(--fs-base); }
+.recon-incidents p { margin: 0; }
+.recon-incident-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.recon-incident-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+.recon-incident-list li + li { border-top: 1px solid var(--border); padding-top: 8px; }
+.recon-incident-rival { grid-column: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.recon-incident-list time { grid-column: 1; }
+.recon-incident-score { grid-column: 2; grid-row: 1 / span 2; font-weight: 800; font-variant-numeric: tabular-nums; }
+#recon-incidents-error { margin-top: 8px; }
+
 /* v0.56.1: "Con el balón" más claro. */
 .ball-explain { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
 .chart .axis-strong { font-weight: 700; fill: var(--ink-2); }
