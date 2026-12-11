@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.90.0',
+    date: '2026-12-11',
+    title: 'Encuentros sospechosos en la verificación',
+    changes: ['En Posibles partidos sin guardar puedes ver el rival probable, la fecha y el marcador deducido de los encuentros investigados.'],
+  },
+  {
     version: '0.89.0',
     date: '2026-12-10',
     title: 'Menor porcentaje para entrar en Mejor jugador',
