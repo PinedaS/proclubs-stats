@@ -358,6 +358,10 @@ describe('Mejor jugador (computeBest)', () => {
     assert.equal(C.matchWeight({ match_type: 'friendlyMatch' }), C.BEST_FRIENDLY_WEIGHT);
     assert.equal(C.matchWeight({ match_type: 'leagueMatch' }), 1);
   });
+  test('el comparador conserva la clasificación de la versión 0.90.0', () => {
+    const scores = C.computeBest(fx.ranking, fx.timeline, { legacy: true }).rows.map((r) => Number(r.total.toFixed(1)));
+    assert.deepEqual(scores, [67.6, 49.8, 48.7, 48.3, 44.1]);
+  });
   test('mismo resultado que el guardado (cambiar la fórmula exige actualizar golden-best.json)', () => {
     const got = Object.fromEntries(C.computeBest(fx.ranking, fx.timeline).rows.map((r) => [r.p.person_name, Math.round(r.total * 10) / 10]));
     if (process.env.UPDATE_GOLDEN) fs.writeFileSync(GOLDEN, JSON.stringify(got, null, 2) + '\n');

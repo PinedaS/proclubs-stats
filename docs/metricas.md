@@ -27,7 +27,7 @@ Cada fila agrupa una métrica y sus nombres visibles. Las claves separadas en un
 | Mejor calificación | `best_rating` | Mayor `rating` disponible. | O | D | — |
 | Racha de MVP | `longest_mom_streak` | Mayor número de partidos jugados consecutivos con `is_mom`, en PJ. | O | D | — |
 | Calif. media<br>Partidos como MVP | `rating_avg` `man_of_the_match` | Foto de `members/stats`. EA `ratingAve` y `manOfTheMatch`. Al juntar cuentas, la nota se pondera por `games_played` y se suman los MVP. Puede incluir partidos fuera de la captura. | O | D | — |
-| Calificación frente a su posición | `rating` | Índice de `rating` frente a sus pares habituales, con los ajustes de la fórmula por rival, humanos y rotación. | O | M, E | Criterio propio |
+| Calificación frente a su posición | `rating` | Índice de `rating` frente a sus pares habituales, con los ajustes de la fórmula por rival, humanos y cambio de arquetipo dentro de la posición principal. | O | M, E | Criterio propio |
 
 ## Ataque
 

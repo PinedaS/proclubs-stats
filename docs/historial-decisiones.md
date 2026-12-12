@@ -733,3 +733,9 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
 - **2026-12-10 (tarea #209).** La tarjeta de Novedades también aparece si la versión ya está aplicada y sus notas siguen pendientes. Cerrar el aviso se recuerda por versión y por navegador; el punto sigue indicando las notas sin leer. El botón de recarga se reserva para una publicación posterior a la versión abierta.
 
 - **2026-12-10 (0.89.0).** El dueño eligió bajar al 15 % el mínimo para entrar a Mejor jugador. Se mantienen el piso de cinco partidos y la Escala A. En la simulación del historial completo (100 y 99 partidos), el corte pasó de 20 a 15 partidos en ambos clubes y los puestos y puntajes coincidieron con los vigentes. Con un piso de cinco partidos, los mínimos del 10 %, 15 % y 20 % produjeron la misma clasificación en los 45 cortes históricos evaluados, de 20 a 60 partidos cada uno. Los cortes se solapan.
+
+### 2026-12-12 · Mejor jugador 0.91.0 (MI-100)
+
+Con actuaciones idénticas, dividirlas entre posiciones podía aumentar la nota por las referencias distintas y los cocientes inversos. Se aprobó combinar partido e historial local, moderar los índices inversos, dar valor neutral a minutos sin pares y retirar el ajuste automático por cambiar de posición. Se conservan pesos, mínimos y ajuste de arquetipo. Las referencias externas hacían depender la nota de partidos de otro club.
+
+En las simulaciones 50/50 con la captura de 219 partidos, la diferencia absoluta media entre actuaciones iguales bajó de 2,402 a 0,429 y de 1,434 a 0,256 puntos. Las mitades pares e impares aún discrepan en el club con tres clasificados. Cada 15 partidos se contrasta la fórmula anterior con la vigente, con atención al cuidado del balón, las posiciones sin pares y la predicción con partidos nuevos.

@@ -1,3 +1,4 @@
+import { REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
 import {
   BEST_MIN_SPREAD,
   BEST_REFERENCE_SPREAD,
@@ -6,6 +7,7 @@ import {
   fitReviewLine,
   matchRoster,
   POINTS_OF,
+  reviewBestFormula,
   reviewCorrelation,
   reviewLeaders,
   scoreReviewMatches,
@@ -60,13 +62,12 @@ function compare(observations) {
 const pointsAgainstLevel = (matches) => expectation(matches, 'points', 3);
 const ratingAgainstLevel = (matches) => expectation(matches, 'rating', 10);
 
-function predictiveValidity(matches) {
-  const middle = Math.floor(matches.length / 2);
+function predictiveValidity(matches, options = {}, middle = Math.floor(matches.length / 2)) {
   const first = matches.slice(0, middle);
   const next = matches.slice(middle).filter((m) => m.complete);
   const expectedPoints = pointsAgainstLevel(first);
   const expectedRating = ratingAgainstLevel(first);
-  const players = scoreReviewMatches(first).map((player) => {
+  const players = scoreReviewMatches(first, options).map((player) => {
     const appearances = next.filter((m) => m.people.has(player.id));
     return {
       ...player,
@@ -136,9 +137,19 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
         ai: aiGoals(m, matchesByPublicKey, opponentRows),
       });
     }
+    const cut = chronological.length - REVIEW_EVERY_MATCHES;
+    const recentForecast =
+      cut > 0
+        ? {
+            current: predictiveValidity(chronological, {}, cut),
+            previous: predictiveValidity(chronological, { legacy: true }, cut),
+          }
+        : null;
     return {
+      recentForecast,
       name: club.name,
       predictive: predictiveValidity(chronological),
+      previous: { ...reviewBestFormula(chronological, { legacy: true }), predictive: predictiveValidity(chronological, { legacy: true }) },
       ...compareBestScales(chronological),
     };
   });
@@ -181,8 +192,39 @@ function rankingText(groups) {
 export function printReview(capture) {
   const review = analyzeReview(capture);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, predictive, scale5, scaleA } of review.clubs) {
+  for (const { name, predictive, previous, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
+    console.log('  Comparación de fórmulas con la misma escala y los mismos partidos');
+    for (const [label, metrics, forecast] of [
+      ['0.90.0', previous, previous.predictive],
+      ['MI-100', scaleA, predictive],
+    ]) {
+      const { stability, reliability } = metrics;
+      console.log(
+        '    ' +
+          label +
+          ' · fiabilidad ' +
+          correlationText(reliability.correlation) +
+          ' · cambio diario ' +
+          estimateText(stability.movement) +
+          ' · cambios de líder ' +
+          stability.changes +
+          '/' +
+          stability.compared,
+      );
+      console.log('      Calificación futura ajustada ' + correlationText(forecast.rating) + ' · puntos futuros ajustados ' + correlationText(forecast.points));
+      console.log('      Clasificación ' + rankingText(reviewLeaders(stability.days.at(-1)?.ranking ?? [])));
+    }
+    if (recentForecast) {
+      const { firstMatches, nextMatches, completeNext } = recentForecast.current;
+      console.log('  Validación sobre los últimos ' + nextMatches + ' partidos (' + completeNext + ' completos), con puntajes de los primeros ' + firstMatches);
+      for (const [label, forecast] of [
+        ['0.90.0', recentForecast.previous],
+        ['MI-100', recentForecast.current],
+      ]) {
+        console.log('    ' + label + ' · calificación ajustada ' + correlationText(forecast.rating) + ' · puntos ajustados ' + correlationText(forecast.points));
+      }
+    }
     const compareScales = (label, reference, variant) => console.log(`    ${label}: escala ${BEST_REFERENCE_SPREAD} ${reference} | A (${BEST_SCALE_A_SPREAD}) ${variant}`);
     const { reliability: halves, stability: recent } = scale5;
     const { reliability: halvesA, stability: recentA } = scaleA;

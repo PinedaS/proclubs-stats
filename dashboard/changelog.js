@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.91.0',
+    date: '2026-12-12',
+    title: 'Mejor jugador compara cada posición con el contexto del partido',
+    changes: [
+      'El historial se recalcula con los compañeros de la misma posición en el partido y en el período elegido. Si nadie más ocupa esa posición, los minutos con datos reciben una referencia neutral.',
+      'Cambiar de posición deja de dar compensaciones en ataque y calificación. Se modera el efecto de valores extremos en datos donde menos es mejor, como las pérdidas por toque.',
+    ],
+  },
+  {
     version: '0.90.0',
     date: '2026-12-11',
     title: 'Encuentros sospechosos en la verificación',
