@@ -6882,7 +6882,7 @@ async function renderBest(requestId) {
           ? el(
               'p',
               { class: 'muted small' },
-              `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos ponderados fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos, su calificación se divide por ${fmtNum(r.rotFactor, 3)} para compensar la baja del equipo al rotar.` : 'La calificación queda igual con estos partidos.'} ${r.rotAttack?.length ? `Datos de Ataque compensados: ${r.rotAttack.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}.` : 'Los datos de Ataque quedan igual con estos partidos.'} Ve el detalle en «¿Cómo se calcula?».`,
+              `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos ponderados fuera de su posición principal. Cambiar de posición no añade puntos por rotación. Ve el detalle en «¿Cómo se calcula?».`,
             )
           : null,
         r.archRotatedShare > 0.005
@@ -6901,7 +6901,11 @@ async function renderBest(requestId) {
           : null,
         r.neutral?.length ? el('p', { class: 'muted small' }, `Se usa 100 como referencia por falta de datos comparables en ${r.neutral.join(', ')}.`) : null,
         r.uncomparedPositions.length
-          ? el('p', { class: 'muted small' }, `Posiciones sin referencia utilizable: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`)
+          ? el(
+              'p',
+              { class: 'muted small' },
+              `Posiciones sin referencia utilizable (índice neutral de 100 en los datos aplicables): ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`,
+            )
           : null,
         r.families && Object.values(r.families).some((s) => s > 0)
           ? el(

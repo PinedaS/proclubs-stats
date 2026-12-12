@@ -8,6 +8,10 @@ Todo usa solo la **clave pública** del dashboard. La salida lleva nombres de ju
 
 ## 1. Medir
 
+El informe local reserva también los últimos 15 partidos de cada club como tramo de validación. Calcula ambos puntajes solo con el historial anterior al corte. Este bloque complementa la comparación histórica por mitades.
+
+Desde 0.91.0, la salida compara primero MI-100 con 0.90.0, a igual escala, para cada club. Revisa la correlación por mitades, el movimiento diario, cambios de líder, clasificación y predicción ajustada. La comparación de escalas que sigue usa solo la fórmula vigente. En cada corte de 15 partidos contrasta también a quienes rotan con los especialistas, los minutos sin pares, el cuidado del balón y la progresión de la media. Distingue los resultados del histórico de la evidencia que aportan encuentros nuevos.
+
 ```bash
 node tools/evaluar-formula/datos.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.json
 node tools/evaluar-formula/medir.mjs /tmp/ev     # todas las mediciones

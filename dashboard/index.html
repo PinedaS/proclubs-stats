@@ -177,11 +177,11 @@
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
           <ol>
-            <li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
+            <li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
             <li><strong>Dificultad</strong> según el <strong>nivel del rival</strong>. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
             <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
-            <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos con referencia. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li>
-            <li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. Si el rendimiento del equipo baja al rotar, la fórmula puede compensar la calificación y algunos datos de <strong>Ataque</strong>. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación. Abajo se ve el ajuste con estos filtros.
+            <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos efectivos. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li>
+            <li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. El cambio de posición no da compensaciones en ataque ni en calificación. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación. Abajo se ve el ajuste con estos filtros.
               <div id="rotation-effects-best"></div></li>
             <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
             <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li>
@@ -292,12 +292,12 @@
       <div class="card table-card" id="rotation-card">
         <div class="card-head">
           <h2>Quién rota de posición o de arquetipo</h2>
-          <p class="muted small">Ve quién cambió de posición o arquetipo. Mejor jugador puede compensar parte de la caída de la calificación y, al cambiar de posición, ajustar algunos datos de ataque.</p>
+          <p class="muted small">Ve quién cambió de posición o arquetipo. En la posición principal, cambiar de arquetipo puede ajustar la calificación.</p>
         </div>
         <div class="table-wrap"><table id="rotation-table" class="data wrap-head"></table></div>
         <details class="card-head rotation-effects-head fold">
           <summary><h3>Qué cambia al rotar</h3></summary>
-          <p class="muted small">Cómo cambian los datos al rotar y cuáles ajusta Mejor jugador.</p>
+          <p class="muted small">Cómo cambia el rendimiento al alternar posiciones o arquetipos.</p>
           <div id="rotation-effects"></div>
         </details>
       </div>

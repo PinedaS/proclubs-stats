@@ -326,3 +326,9 @@ npm run test:integration
 **Para aplicar una migración nueva:** súbela al repo, ábrela en el SQL Editor de Supabase, ejecútala y verifica el resultado con consultas al catálogo. Todas las migraciones aplicadas están en `supabase/migrations` (001–032). Las aplica el dueño del repo después del merge.
 
 Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Comparación periódica de Mejor jugador
+
+El dashboard, el historial y el remuestreo usan MI-100 en computeBest. Cada posición acumula el valor esperado de cada dato ponderado por su denominador (segundos o intentos). roleIndex usa la mitad del valor histórico y la mitad del encuentro cuando ambos son utilizables, con los mismos ajustes para numeradores propios y de referencia. La calificación conserva el promedio histórico. Los datos inversos aplican 2 × referencia / (referencia + propio), con 1 para dos ceros y límites de 0,25 a 2,5 antes de moderar por confianza.
+
+La herramienta local de revisión activa la opción legacy para reconstruir la 0.90.0 sobre cada corte de la misma captura. Los resultados de esa comparación quedan fuera de la clasificación pública. No requiere cambios en la base de datos.

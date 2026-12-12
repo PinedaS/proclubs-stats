@@ -77,9 +77,9 @@ export const REVIEW_TOPICS = [
   {
     id: 'rotation',
     title: 'Rotación y referencias por posición',
-    question: '¿Cuánto conviene compensar al cambiar de posición o arquetipo? Revisamos los perfiles de la alineación y los casos con pocos compañeros de referencia.',
+    question: '¿Cómo cambian los puntajes de quienes alternan posiciones y quienes se especializan? Revisamos los minutos sin referencia y el efecto del arquetipo.',
     review:
-      'Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción.',
+      'Comparar MI-100 con 0.90.0 en medir.mjs por club. Revisar fiabilidad, estabilidad, predicción, cuidado del balón, media del Pro y posiciones sin pares. Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción.',
   },
   {
     id: 'mvp',
