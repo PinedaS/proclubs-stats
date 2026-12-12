@@ -755,3 +755,9 @@ En 219 partidos de dos clubes, los 736 puntajes acumulados reprodujeron la simul
 El dueño aprobó reducir el peso base de Impacto de 10 a 5, manteniendo la ventana de 20 y la progresión hasta 15 equivalentes. Con 219 partidos y 736 puntajes acumulados, en 176 ausencias el cambio medio absoluto aislado pasó de 0,0502 a 0,0258 puntos. El máximo pasó de 0,476 a 0,249. El orden final de ambos clubes se mantuvo. Las ausencias simultáneas dificultan la atribución individual.
 
 Compañeros empieza por defecto en la primera aparición filtrada de cada jugador. Se conserva la comparación histórica opcional. Las etiquetas de muestra y el aviso de ausencias compartidas son ayudas descriptivas, sin garantía estadística.
+
+## 2026-12-12 · Referencias progresivas por posición (0.97.0, #234)
+
+El dueño aprobó que cada compañero habitual aporte al recuento de personas según sus partidos efectivos con datos válidos en la posición, hasta 1 al llegar a 10. El promedio observado, los minutos propios desde el primer partido, la elegibilidad, Impacto y los pesos se conservan. La comparación histórica con 0.90.0 conserva el recuento entero.
+
+En 18 pruebas de reclasificación de 1 a 3 actuaciones, el cambio absoluto medio del compañero más afectado bajó de 0,664 a 0,479 puntos. El del propio jugador subió de 0,245 a 0,268. La validación acumulada de 219 partidos de dos clubes reprodujo los 736 puntajes simulados. Frente a 0.96.0 cambiaron 38 posiciones individuales y cinco líderes de cortes históricos, sin alterar los órdenes finales. La menor sensibilidad de los compañeros en estas pruebas no garantiza una mejora en todas las plantillas.
