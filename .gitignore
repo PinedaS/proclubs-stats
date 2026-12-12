@@ -5,3 +5,6 @@ node_modules/
 
 # Configuración local de la vista previa de Claude Code (rutas de esta máquina)
 .claude/launch.json
+
+/test-results/
+/playwright-report/

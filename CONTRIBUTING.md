@@ -137,3 +137,7 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 ## 5. Preguntas
 
 Abre un *issue* o pregúntale al dueño del repo antes de empezar algo grande: así no se pierde trabajo en algo que ya se decidió de otra forma.
+
+### Pruebas de navegador
+
+En la raíz, ejecuta `npm ci --ignore-scripts`, `npx playwright install --with-deps chromium --only-shell` y `npm run test:ui`. La prueba sirve el tablero en 127.0.0.1:8786 y simula dos clubes sin partidos. Comprueba la navegación a 375 y 1280 px. El tiempo hasta detectar la cabecera es orientativo y excluye la latencia de Supabase.
