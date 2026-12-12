@@ -21,7 +21,7 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
   await page.locator('#dates-pop summary').click();
   await page.locator('#last-n').selectOption('5');
   await expect(page.locator('#dates-value')).toContainText('5');
-  await page.locator('#clear-dates').press('Enter');
+  await page.locator('#clear-dates').click();
   await expect(page.locator('#last-n')).toHaveValue('');
   await page.locator('#club-select').selectOption('2');
   await expect(page.locator('#club-name')).toContainText('Sur');
@@ -36,4 +36,52 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), view).toBeLessThanOrEqual(1);
   }
   expect(errors).toEqual([]);
+});
+
+test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de club', async ({ page, baseURL }) => {
+  const games = Array.from({ length: 10 }, (_, i) => ({
+    match_id: String(100 - i),
+    played_at: new Date(Date.UTC(2026, 9, 20 - i, 2)).toISOString(),
+    match_type: 'leagueMatch',
+    opponent_name: 'Rival ' + i,
+    outcome: i < 5 ? 'win' : 'draw',
+    goals_for: 1,
+    goals_against: i < 5 ? 0 : 1,
+  }));
+  let requests = 0;
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const first = url.searchParams.get('club_id') === 'eq.1';
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs });
+    if (url.pathname.endsWith('/matches') && url.searchParams.get('limit') === '30') {
+      requests++;
+      return route.fulfill({ json: first ? games : [] });
+    }
+    if (url.pathname.endsWith('/v_reconciliation'))
+      return first ? route.fulfill({ json: ['ok', 'faltan', 'extra', 'sin_datos'].map((status) => ({ status })) }) : route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const toggle = page.locator('#recent-summary summary');
+  const rows = page.locator('#recent-games li');
+  await expect(toggle).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await toggle.click();
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toContainText('Rival 0');
+  await expect(rows.first()).toContainText('19');
+  await expect(page.locator('#recent-games')).toContainText('5 V · 0 E · 0 D');
+  await expect(page.locator('#recent-games')).toContainText('0 V · 5 E · 0 D');
+  await expect(page.locator('#summary-quality')).toContainText('Coinciden (1) · Posibles faltantes (1) · Más datos guardados (1) · Sin comparar (1)');
+  expect(requests).toBe(1);
+  await page.locator('#club-select').selectOption('2');
+  await expect(page.locator('#club-name')).toContainText('Sur');
+  await toggle.click();
+  await expect(page.locator('#recent-games')).toContainText('Todavía no hay partidos');
+  await expect(page.locator('#summary-quality')).toContainText('No se pudo consultar');
+  await expect(page.locator('#recon-alert')).toBeHidden();
+  await expect(rows).toHaveCount(0);
 });
