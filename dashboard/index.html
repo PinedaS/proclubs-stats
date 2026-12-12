@@ -170,30 +170,28 @@
       <div class="card">
         <div class="card-head">
           <h2>Mejor jugador <span class="tag tag-exp">*</span></h2>
-          <p class="muted small">Puntaje de 0 a 100. Abre un jugador para ver cómo se calculó.</p>
+          <p class="muted small">Puntaje de 0 a 100 · Abre una fila para ver el desglose. El cambio de puntaje en 5 PJ compara el acumulado actual con el de hace cinco partidos del club, si ya clasificaba.</p><p class="muted small">Mínimo para entrar · <span id="best-min">—</span>.</p>
           <div id="best-eval-alert"></div>
         </div>
         <div id="best-body"></div>
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
-          <ol>
-            <li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
-            <li><strong>Dificultad</strong> según el <strong>nivel del rival</strong>. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
-            <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
-            <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos efectivos. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li>
-            <li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. El cambio de posición no da compensaciones en ataque ni en calificación. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación. Abajo se ve el ajuste con estos filtros.
-              <div id="rotation-effects-best"></div></li>
-            <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
-            <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li>
-            <li><strong>Jugadores en cancha</strong>. La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha. Con pocos partidos de ese tamaño, el ajuste es menor. Los porcentajes quedan fuera de este ajuste.</li>
-            <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta el nivel del rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por nivel del rival. Impacto compara partidos con el mismo número de jugadores del club.</li>
-            <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para el ajuste de <strong>Impacto</strong> se usa el menor de los recuentos de partidos comparables con y sin el jugador para cada tamaño del equipo. Si faltan partidos comparables sin él, su peso se reparte entre los demás criterios.</li>
-            <li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
-            <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li>
-            <li><strong>Para entrar:</strong> <span id="best-min">—</span>.</li>
-          </ol>
+          <p>Fórmula 0.91.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
+          <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
+          <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para el ajuste de <strong>Impacto</strong> se usa el menor de los recuentos de partidos comparables con y sin el jugador para cada tamaño del equipo. Si faltan partidos comparables sin él, su peso se reparte entre los demás criterios.</li></ul></details>
+          <details><summary>Posiciones, arquetipos y portería</summary><ul><li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. El cambio de posición no da compensaciones en ataque ni en calificación. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación.</li>
+          <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
+          <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
+          <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos efectivos. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li></ul></details>
+          <details><summary>Rival, tamaño del equipo y tipo de partido</summary><ul><li><strong>Dificultad</strong> según el <strong>nivel del rival</strong>. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
+          <li><strong>Jugadores en cancha</strong>. La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha. Con pocos partidos de ese tamaño, el ajuste es menor. Los porcentajes quedan fuera de este ajuste.</li>
+          <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta el nivel del rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por nivel del rival. Impacto compara partidos con el mismo número de jugadores del club.</li>
+          <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li></ul></details>
+          <details><summary>Conversión a puntos</summary><ul><li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
+          <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li></ul></details>
+
         </details>
       </div>
       <div id="best-eval" class="find-grid"></div>

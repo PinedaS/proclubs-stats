@@ -92,9 +92,13 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 Al final de "Por posición": por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo), cuántos jugó en su posición principal **con otro arquetipo** que el habitual ahí, y su calificación en cada caso. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar la calificación.
 
-Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error y qué hace la fórmula con cada parte. "Mejora" o "Empeora" = efecto claro; "Parece que mejora / empeora" = va en esa dirección, pero faltan partidos para confirmarlo; "Sin efecto claro" = todavía no se sabe. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador. La misma tabla, para todo el equipo, está en Mejor jugador → "¿Cómo se calcula?".
+Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error. "Mejora" o "Empeora" = efecto claro; "Parece que mejora / empeora" = va en esa dirección, pero faltan partidos para confirmarlo; "Sin efecto claro" = todavía no se sabe. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador.
 
 ### Mejor jugador (experimental)
+
+Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio del acumulado desde hace cinco partidos del club si ya clasificaba y la frecuencia del puesto en las pruebas. Abre la ficha para ver qué criterios aportan más o menos que una nota de 50 con los pesos efectivos. El detalle por posición y arquetipo muestra los registros sin ajustes.
+
+**Comparar puntos por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
 
 - **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 
@@ -156,11 +160,13 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 #### Valores en evaluación
 
+El corte muestra la última tarea registrada para el club al publicar la versión y el siguiente umbral sin filtros. El estado de la tarea puede cambiar después. El gráfico de asociación con los puntos del equipo se consulta en **Hallazgos**.
+
 Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación entre la escala anterior (5) y la vigente (A, 10), defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar.
 
 La ficha de escalas se calcula al abrirla. Para comparar las dos mitades hacen falta 10 partidos en cada una y 4 jugadores que califiquen en ambas. Para comparar cómo cambia el puntaje entre días hacen falta dos pares de días con al menos un jugador en común. Si faltan datos, la ficha indica «Muestra insuficiente». Los puestos que cambian al filtrar sirven como pista. La ficha compara el orden por puntaje y el ranking comprueba por separado las condiciones para otorgar el título.
 
-La **revisión periódica** cubre los 20 temas cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se comprueba si la escala A mantiene la estabilidad de los puntajes y la consistencia del orden antes de proponer cambios.
+La **revisión periódica** cubre los 21 temas cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se comprueba si la escala A mantiene la estabilidad de los puntajes y la consistencia del orden antes de proponer cambios.
 
 ### Por posición
 
