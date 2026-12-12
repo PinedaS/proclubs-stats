@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.92.2',
+    date: '2026-12-12',
+    internal: true,
+    title: 'Partidos en un módulo del dashboard',
+    changes: ['Se traslada la vista Partidos a su propio módulo y se comparten las utilidades de dibujo.'],
+  },
+  {
     version: '0.92.1',
     date: '2026-12-12',
     title: 'Todas las vistas a un toque en el celular',

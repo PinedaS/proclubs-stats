@@ -17,6 +17,10 @@ const FILES = [
     .filter((f) => f.endsWith('.js') || f.endsWith('.html'))
     .map((f) => `dashboard/${f}`),
   ...fs
+    .readdirSync(path.join(ROOT, 'dashboard/views'))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => `dashboard/views/${f}`),
+  ...fs
     .readdirSync(path.join(ROOT, 'collector/src'))
     .filter((f) => f.endsWith('.ts'))
     .map((f) => `collector/src/${f}`),

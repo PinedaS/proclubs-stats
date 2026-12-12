@@ -121,9 +121,8 @@ jobs:
           node-version: '22.x'
       - name: Comprobar sintaxis de los módulos
         run: |
-          for f in dashboard/*.js; do
-            cp "$f" "$RUNNER_TEMP/$(basename "$f" .js).mjs"
-            node --check "$RUNNER_TEMP/$(basename "$f" .js).mjs"
+          for f in dashboard/*.js dashboard/views/*.js; do
+            node --check "$f"
           done
       # Pruebas de los cálculos (dashboard/calc.js) con datos inventados y cobertura mínima
       # (95 % de líneas y funciones, 75 % de ramas). Sin dependencias: solo Node.

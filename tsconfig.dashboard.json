@@ -11,5 +11,6 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "skipLibCheck": true
   },
-  "files": ["dashboard/app.js", "dashboard/navigation.js", "dashboard/api.js", "dashboard/cache.js", "dashboard/refresh-data.js", "dashboard/calc.js","dashboard/sw.js", "dashboard/changelog.js", "dashboard/config.js"]
+  "files": ["dashboard/app.js", "dashboard/navigation.js", "dashboard/api.js", "dashboard/cache.js", "dashboard/refresh-data.js", "dashboard/calc.js", "dashboard/sw.js", "dashboard/changelog.js", "dashboard/config.js", "dashboard/ui.js"],
+  "include": ["dashboard/views/*.js"]
 }
