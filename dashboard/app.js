@@ -106,6 +106,7 @@ import {
   archFamily,
   knownArchFamily,
   computeBest,
+  matchesInPosition,
   findGames,
   SEASON_MIN_PJ,
   seasonBreakdown,
@@ -6154,9 +6155,30 @@ function bestProfile(r) {
     ),
   };
 }
-function bestCompare(rows) {
+function bestCompare(rows, min) {
   if (rows.length < 2) return null;
-  const out = el('div');
+  const out = el('div', { class: 'compare-points' });
+  const sample = el('div', { class: 'compare-sample muted small', role: 'status' });
+  const help = el('p', { class: 'muted small' }, 'Diferencia = primero − segundo. El guion cuenta como cero. Los totales se calculan antes de redondear.');
+  const group = el('div', { class: 'chips-btn compare-positions', role: 'group', 'aria-label': 'Posición para comparar' });
+  let active = '';
+  const options = [['', 'Todas'], ...Object.entries(POS_LABEL)].map(([key, label]) => {
+    const button = el(
+      'button',
+      {
+        type: 'button',
+        onclick: () => {
+          active = key;
+          draw();
+        },
+      },
+      label,
+    );
+    group.append(button);
+    return { key, label, button, counts: key ? matchesInPosition(state.timeline, key) : null };
+  });
+  const results = new Map();
+
   const picks = [0, 1].map((i) =>
     el(
       'select',
@@ -6165,7 +6187,33 @@ function bestCompare(rows) {
     ),
   );
   function draw() {
-    const [a, b] = picks.map((p) => rows[Number(p.value)]);
+    const selected = picks.map((p) => rows[Number(p.value)]);
+    const ids = selected.map((r) => r.p.person_id);
+    const notes = [];
+    let shared = 0;
+    for (const { key, label, button, counts } of options) {
+      if (!key) continue;
+      const games = ids.map((id) => counts.get(id) ?? 0);
+      button.hidden = games.includes(0);
+      button.disabled = games.some((n) => n < min);
+      if (active === key && button.disabled) active = '';
+      if (button.hidden) continue;
+      shared++;
+      if (button.disabled) {
+        const short = games.map((n, i) => (n < min ? selected[i].p.person_name + ' lleva ' + n + ' de ' + min + ' PJ' : null)).filter(Boolean);
+        notes.push(label + ' · ' + short.join(' y ') + '.');
+      }
+    }
+    for (const { key, button } of options) button.setAttribute('aria-pressed', String(active === key));
+    if (!shared) notes.push('No han jugado en una misma posición con estos filtros.');
+    let [a, b] = selected;
+    if (active) {
+      if (!results.has(active)) results.set(active, computeBest(state.ranking, state.timeline, { position: active }));
+      const result = results.get(active);
+      [a, b] = ids.map((id) => result.rows.find((r) => r.p.person_id === id));
+      notes.unshift([a, b].map((r) => r.p.person_name + ' · ' + r.p.matches + ' PJ').join('  /  '));
+    }
+    sample.replaceChildren(...notes.map((text) => el('p', {}, text)));
     const pair = (name, x, y) => [name, x == null ? '—' : fmtNum(x, 2), y == null ? '—' : fmtNum(y, 2), bestDelta((x ?? 0) - (y ?? 0))];
     out.replaceChildren(
       bestTable(
@@ -6184,9 +6232,11 @@ function bestCompare(rows) {
   return el(
     'details',
     { class: 'best-sure' },
-    el('summary', {}, 'Comparar puntos por criterio'),
-    el('div', { class: 'best-tools' }, picks),
-    el('p', { class: 'muted small' }, 'Puntos del primero menos los del segundo. El guion indica peso repartido y cuenta como cero en la resta. Los totales usan valores sin redondear.'),
+    el('summary', {}, 'Comparar jugadores por criterio'),
+    el('div', { class: 'best-tools compare-tools' }, picks[0], el('span', { class: 'muted small', 'aria-hidden': 'true' }, 'vs.'), picks[1]),
+    el('div', { class: 'compare-filter' }, el('span', { class: 'small muted' }, 'Posición'), group),
+    sample,
+    help,
     out,
   );
 }
@@ -6643,7 +6693,7 @@ async function renderBest(requestId) {
       leaderNote,
       list,
       sure,
-      bestCompare(rows),
+      bestCompare(rows, min),
       bestTrend(rows, matches),
       el('div', { class: 'best-tools' }, jump('Qué cambia al rotar · Por posición', 'roles', '#rotation-effects')),
       others.length ? el('p', { class: 'muted small best-others' }, `Todavía sin el mínimo de ${min} partidos: ${others.map((o) => `${o.person_name} (${o.matches} PJ)`).join(', ')}.`) : null,

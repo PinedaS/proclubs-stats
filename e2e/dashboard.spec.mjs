@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { makeFixture, rankingOf } from '../dashboard/test/fixture.mjs';
 
 const clubs = [
   { club_id: 1, name: 'Norte', season: 'FC27' },
@@ -84,4 +85,39 @@ test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de
   await expect(page.locator('#summary-quality')).toContainText('No se pudo consultar');
   await expect(page.locator('#recon-alert')).toBeHidden();
   await expect(rows).toHaveCount(0);
+});
+
+test('la comparación solo habilita posiciones compartidas con suficientes partidos', async ({ page, baseURL }) => {
+  const timeline = makeFixture({ matches: 20 })
+    .timeline.filter((t) => t.person_id <= 3)
+    .map((t) => ({ ...t, position: t.person_id === 3 ? 'defender' : 'midfielder' }));
+  for (const id of [1, 2]) timeline.find((t) => t.person_id === id).position = 'forward';
+  const ranking = rankingOf(timeline);
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const data = { clubs, person_stats: ranking, v_player_match_stats: timeline };
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await page.locator('[data-view="best"]').click();
+  const box = page
+    .locator('details')
+    .filter({ has: page.locator('.compare-tools') })
+    .last();
+  await box.locator('summary').first().click();
+  const picks = box.locator('.compare-tools select');
+  await picks.nth(0).selectOption({ label: 'Jugador A' });
+  await picks.nth(1).selectOption({ label: 'Jugador B' });
+  const group = box.getByRole('group', { name: 'Posición para comparar' });
+  await expect(group.getByText('Delantero')).toBeDisabled();
+  await expect(group.getByText('Defensa')).toBeHidden();
+  await group.getByText('Mediocampista').click();
+  await expect(group.getByText('Mediocampista')).toHaveAttribute('aria-pressed', 'true');
+  await picks.nth(1).selectOption({ label: 'Jugador C' });
+  await expect(group.getByText('Todas')).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.getByRole('button')).toHaveCount(1);
+  await expect(box.locator('.compare-sample')).toContainText('No han jugado');
 });

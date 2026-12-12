@@ -101,7 +101,9 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio del acumulado desde hace cinco partidos del club si ya clasificaba y la frecuencia del puesto en las pruebas. Abre la ficha para ver qué criterios aportan más o menos que una nota de 50 con los pesos efectivos. El detalle por posición y arquetipo muestra los registros sin ajustes.
 
-**Comparar puntos por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
+**Comparar jugadores por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. **Todas** muestra los puntos de la clasificación general. Al elegir un puesto, se recalculan los aportes en esa posición para todos los jugadores que alcanzan el mínimo del período en ese puesto. Los dos elegidos pueden haber jugado partidos distintos. Solo aparecen posiciones que ambos han jugado. Si alguno no llega al mínimo, el botón queda deshabilitado y se indican sus partidos y el mínimo. Si cambias de pareja y el puesto deja de estar disponible, vuelve a **Todas**. Jugar en otro puesto no cuenta como ausencia para Impacto. El filtro solo afecta a esta tabla.
+
+**Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
 
 - **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 

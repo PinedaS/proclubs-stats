@@ -668,3 +668,52 @@ describe('filtros en la imagen de Compartir', () => {
     assert.deepEqual(C.shareFilterChips({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), ['Ningún tipo de partido', 'Todas las fechas']);
   });
 });
+
+describe('Comparar puntos por criterio en una posición', () => {
+  test('cuenta encuentros distintos, conserva el mínimo general y no altera el ranking', () => {
+    const original = C.computeBest();
+    const options = { position: 'midfielder' };
+    const filtered = C.computeBest(fx.ranking, fx.timeline, options);
+    assert.equal(filtered.min, original.min);
+    assert.ok(filtered.rows.length >= 2);
+    for (const player of [...filtered.rows.map((r) => r.p), ...filtered.others]) {
+      const ids = new Set(fx.timeline.filter((t) => t.person_id === player.person_id && t.position === options.position).map((t) => t.match_id));
+      assert.equal(player.matches, ids.size);
+      assert.equal(
+        filtered.rows.some((r) => r.p.person_id === player.person_id),
+        ids.size >= original.min,
+      );
+    }
+    for (const r of filtered.rows)
+      near(
+        r.total,
+        r.parts.reduce((n, c) => n + (c.points ?? 0), 0),
+        1e-9,
+        'total de criterios',
+      );
+    assert.deepEqual(C.computeBest(), original);
+  });
+  test('jugar en otro puesto no cuenta como ausencia para Impacto', () => {
+    const sample = fx.timeline[0];
+    const timeline = Array.from({ length: 20 }, (_, i) =>
+      [1, 2].map((id) => ({
+        ...sample,
+        person_id: id,
+        match_id: String(i),
+        position: id === 1 && i >= 10 ? 'forward' : 'midfielder',
+        team_size: 2,
+        incomplete: false,
+        match_type: 'leagueMatch',
+        outcome: i < 10 ? 'win' : 'loss',
+      })),
+    ).flat();
+    const result = C.computeBest(rankingOf(timeline), timeline, { position: 'midfielder' });
+    const first = result.rows.find((r) => r.p.person_id === 1);
+    assert.equal(first.p.matches, 10);
+    assert.equal(first.impactWithout, 0);
+    assert.equal(first.parts.find((x) => x.c.key === 'impact').points, null);
+    const empty = C.computeBest(rankingOf(timeline), timeline, { position: 'defender' });
+    assert.equal(empty.rows.length, 0);
+    assert.ok(empty.others.every((p) => p.matches === 0));
+  });
+});

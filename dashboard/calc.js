@@ -1939,7 +1939,7 @@ export function compositeIndex(rows, all, specs, peers = all, rotF = null, compa
 }
 
 /** Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos. */
-export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false) {
+export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
@@ -1998,8 +1998,10 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   }
   const mwOf = new Map(rows.map((t) => [t.match_id, t._mw]));
   const diffOf = new Map(rows.map((t) => [t.match_id, t._diff])); // división × rival del partido
+  // El contexto del encuentro conserva la plantilla real y la duración completa.
+  const appearances = position ? rows.filter((t) => t.position === position) : rows;
   const byPerson = new Map();
-  for (const t of rows) {
+  for (const t of appearances) {
     if (!byPerson.has(t.person_id)) byPerson.set(t.person_id, []);
     byPerson.get(t.person_id).push(t);
   }
@@ -2022,7 +2024,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
   // jugadores con al menos el 15 % de los partidos del club y 5 PJ (peerIds), para que
   // un jugador ocasional no baje ni suba el promedio contra el que se comparan los demás.
-  const peerRows = rows.filter((t) => peerIds.has(t.person_id));
+  const peerRows = appearances.filter((t) => peerIds.has(t.person_id));
   const posAvg = new Map();
   for (const t of peerRows) {
     if (t.rating == null || !t.position) continue;
@@ -2164,9 +2166,11 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       den = 0,
       nWithout = 0,
       nMin = 0;
+    // Jugar en otra posición no es estar ausente.
+    const playedHere = position ? new Set((byPerson.get(p.person_id) ?? []).map((t) => t.match_id)) : null;
     for (const k of sizes) {
       const same = roster.filter((m) => (sizeOf.get(m.id) ?? 0) === k);
-      const w = winPct(same.filter((m) => m.people.has(p.person_id)));
+      const w = winPct(same.filter((m) => (playedHere ? playedHere.has(m.id) : m.people.has(p.person_id))));
       const wo = winPct(same.filter((m) => !m.people.has(p.person_id)));
       if (!w.n || !wo.n) continue; // sin partidos con y sin él de ese tamaño: no hay comparación
       const weight = (w.n * wo.n) / (w.n + wo.n);
@@ -2234,8 +2238,23 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   return out;
 }
 
+export function matchesInPosition(timeline, position) {
+  const matches = new Map();
+  for (const t of timeline) {
+    if (t.position !== position) continue;
+    if (!matches.has(t.person_id)) matches.set(t.person_id, new Set());
+    matches.get(t.person_id).add(t.match_id);
+  }
+  return new Map([...matches].map(([id, ids]) => [id, ids.size]));
+}
+
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false } = {}) {
+export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false, position = null } = {}) {
+  if (position) {
+    const matches = matchesInPosition(timeline, position);
+    // Mismo mínimo sobre los partidos del club, contando solo los PJ en la posición.
+    ranking = ranking.map((p) => ({ ...p, matches: matches.get(p.person_id) ?? 0 }));
+  }
   const clubMatches = ranking[0]?.club_matches ?? 0;
   const min = bestMinMatches(clubMatches);
   const eligible = ranking.filter((r) => r.matches >= min);
@@ -2243,7 +2262,7 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
