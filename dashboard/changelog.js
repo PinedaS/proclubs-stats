@@ -18,9 +18,7 @@ export const CHANGELOG = [
     version: '0.94.0',
     date: '2026-12-12',
     title: 'Compara los puntos en una posición',
-    changes: [
-      'En Mejor jugador, abre Comparar puntos por criterio y elige una posición para ver los partidos y puntos de cada jugador en ese puesto. Todas las posiciones conserva la comparación general.',
-    ],
+    changes: ['En Mejor jugador, abre Comparar jugadores por criterio y elige una posición para ver los partidos y puntos de cada jugador en ese puesto. Todas conserva la comparación general.'],
   },
   {
     version: '0.93.1',

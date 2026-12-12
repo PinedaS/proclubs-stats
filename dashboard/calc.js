@@ -2238,17 +2238,22 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   return out;
 }
 
+export function matchesInPosition(timeline, position) {
+  const matches = new Map();
+  for (const t of timeline) {
+    if (t.position !== position) continue;
+    if (!matches.has(t.person_id)) matches.set(t.person_id, new Set());
+    matches.get(t.person_id).add(t.match_id);
+  }
+  return new Map([...matches].map(([id, ids]) => [id, ids.size]));
+}
+
 /** Ranking del mejor jugador con el desglose de cada criterio. */
 export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false, position = null } = {}) {
   if (position) {
-    const matches = new Map();
-    for (const t of timeline) {
-      if (t.position !== position) continue;
-      if (!matches.has(t.person_id)) matches.set(t.person_id, new Set());
-      matches.get(t.person_id).add(t.match_id);
-    }
+    const matches = matchesInPosition(timeline, position);
     // Mismo mínimo sobre los partidos del club, contando solo los PJ en la posición.
-    ranking = ranking.map((p) => ({ ...p, matches: matches.get(p.person_id)?.size ?? 0 }));
+    ranking = ranking.map((p) => ({ ...p, matches: matches.get(p.person_id) ?? 0 }));
   }
   const clubMatches = ranking[0]?.club_matches ?? 0;
   const min = bestMinMatches(clubMatches);
