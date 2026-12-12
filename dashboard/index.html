@@ -181,11 +181,11 @@
         <div id="best-body"></div>
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
-          <p>Fórmula 0.91.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
+          <p>Fórmula 0.95.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
           <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
-          <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para el ajuste de <strong>Impacto</strong> se usa el menor de los recuentos de partidos comparables con y sin el jugador para cada tamaño del equipo. Si faltan partidos comparables sin él, su peso se reparte entre los demás criterios.</li></ul></details>
+          <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para <strong>Impacto</strong>, cada ventana empieza un partido después de la anterior. Se suma el menor recuento ponderado con y sin el jugador por ventana y tamaño de equipo y se divide entre 20. Así, una ausencia cuenta como máximo una vez.</li></ul></details>
           <details><summary>Posiciones, arquetipos y portería</summary><ul><li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. El cambio de posición no da compensaciones en ataque ni en calificación. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación.</li>
           <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
           <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
@@ -344,7 +344,7 @@
       <div class="card table-card">
         <div class="card-head">
           <h2 id="con-y-sin" tabindex="-1">El equipo con y sin cada jugador</h2>
-          <p class="muted small">Compara los resultados <strong>con</strong> y <strong>sin</strong> cada jugador. Las filas atenuadas tienen pocos partidos en alguno de los dos grupos. El rival y la posición también pueden influir.</p>
+          <p class="muted small">Compara los resultados <strong>con</strong> y <strong>sin</strong> cada jugador. Las filas atenuadas tienen pocos partidos en alguno de los dos grupos. El rival y la posición también pueden influir. Esta tabla incluye todo el período filtrado. Impacto en Mejor jugador solo compara partidos cercanos desde la primera aparición.</p>
         </div>
         <div id="impact-chart" data-chart class="impact-chart"></div>
         <div class="table-wrap"><table id="impact-table" class="data"></table></div>

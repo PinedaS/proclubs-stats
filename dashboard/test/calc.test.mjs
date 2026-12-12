@@ -49,7 +49,7 @@ describe('liderato de Mejor jugador', () => {
     const u = await C.bestUncertainty(order, fx.timeline, fx.ranking, () => true);
     assert.equal(u.runs, 100);
     const status = C.bestLeaderStatus(u.runs, u.place.get(order[0])[0], u.pairs);
-    assert.deepEqual(status, { ties: [false, true, false, false], tiedLeaders: 0, leaderShare: 1, hasTitle: true });
+    assert.deepEqual(status, { ties: [false, false, false, false], tiedLeaders: 0, leaderShare: 1, hasTitle: true });
     assert.deepEqual(await C.bestUncertainty(order, fx.timeline, fx.ranking, () => true), u);
     assert.equal(await C.bestUncertainty(order, fx.timeline, fx.ranking, () => false), null);
   });
@@ -692,6 +692,34 @@ describe('Comparar puntos por criterio en una posición', () => {
         'total de criterios',
       );
     assert.deepEqual(C.computeBest(), original);
+  });
+  test('Impacto excluye partidos previos al debut y distancias de 20, crece sin salto y tiene tope', () => {
+    const run = (pattern) => {
+      const timeline = Array.from(pattern, (key, i) =>
+        [2, key === 'A' ? 1 : 3].map((id) => ({
+          ...fx.timeline[0],
+          played_at: new Date(1700000000000 + i * 60000).toISOString(),
+          match_id: String(i),
+          person_id: id,
+          team_size: key === 'X' ? 3 : 2,
+          incomplete: false,
+          match_type: 'leagueMatch',
+          outcome: key === 'A' ? 'win' : 'loss',
+        })),
+      )
+        .flat()
+        .reverse();
+      const r = C.computeBest(rankingOf(timeline), timeline).rows.find((r) => r.p.person_id === 1);
+      const part = r.parts.find((x) => x.c.key === 'impact');
+      return [r.impactN, part.weight, part.points];
+    };
+    assert.deepEqual(run('BBBBB' + 'A'.repeat(10)), [0, 0, null]);
+    assert.deepEqual(run('A'.repeat(10) + 'X'.repeat(19) + 'B'), [0, 0, null]);
+    const [n, w, points] = run('A'.repeat(10) + 'B');
+    assert.equal(n, 19 / 20);
+    near(w, (10 * n) / 15, 1e-9, 'peso parcial');
+    assert.ok(points > 0);
+    assert.equal(run('AB'.repeat(40))[1], 10);
   });
   test('jugar en otro puesto no cuenta como ausencia para Impacto', () => {
     const sample = fx.timeline[0];

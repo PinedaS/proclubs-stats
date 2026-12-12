@@ -743,3 +743,9 @@ En las simulaciones 50/50 con la captura de 219 partidos, la diferencia absoluta
 ### 2026-12-12 · 0.92.0 · Lectura de Mejor jugador (#219)
 
 Se conserva la fórmula 0.91.0. La comparación usa aportes efectivos sin redondear. La evolución conjunta recalcula el acumulado hasta cada partido y aplica el mínimo de cada corte. La ventana solo limita los puntos visibles. El cambio reciente toma cinco partidos del club. Los datos de rotación se concentran en Por posición y las asociaciones con ganar en Hallazgos. Pages registra el corte de revisión al publicar para separarlo de las mediciones filtradas en vivo.
+
+## 2026-12-12 · Impacto progresivo en MI-100 (0.95.0, #230)
+
+Cambio aprobado para evitar el salto al llegar a cinco ausencias. Desde la primera aparición bajo los filtros se comparan resultados por igual número de humanos en ventanas móviles de 20 partidos. Cada diferencia se pondera por con × sin / (con + sin). La suma de mínimos ponderados dividida por 20 determina tanto la corrección por muestra como el peso base de Impacto, 10 × mín(1, muestra / 15). Se conserva la fórmula previa para contrastes históricos.
+
+En 219 partidos de dos clubes, los 736 puntajes acumulados reprodujeron la simulación. El cambio absoluto medio aislado por ausencia bajó de 0,205 a 0,050 puntos y el máximo de 2,584 a 0,476. Se conservó el orden final en ambos clubes. Empezar en el último debut de la plantilla dejó 274 puntajes sin Impacto frente a 85 con debut individual (123 con último debut de los clasificados). Se mantiene el debut individual para evitar reiniciar la muestra al incorporar jugadores. La proximidad temporal no controla todas las diferencias de plantilla y nivel. Conviene contrastar con 15 partidos nuevos.

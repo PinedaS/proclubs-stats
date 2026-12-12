@@ -64,7 +64,7 @@ Principios decididos (el porqué y las mediciones, en el historial):
 - Cada dato se compara con **los demás jugadores habituales de la misma posición** (sin el propio), acercado a 100 con pocos partidos y con pocas personas de referencia. Ataque y defensa pesan según la familia del arquetipo de cada partido; el arquero tiene su propia defensa.
 - Nota según la dispersión entre jugadores (escala A, dispersión mínima 10). Mínimo para entrar: 15 % de los partidos del club en el rango y al menos 5 (`bestMinMatches`).
 - Ajustes por contexto calculados **en vivo**: nivel del rival, humanos en cancha, cambio de arquetipo en la posición principal, amistosos a la mitad, abandonos por minutos. El factor de nivel del Pro está apagado (`LEVEL_FACTOR_ON = false`).
-- Impacto con y sin él estratificado por humanos (sin dato si hay menos de 5 partidos sin él); MVP ponderado por los humanos de los dos equipos; "Cuida el balón*" castiga perderla, no conducir; "Empate técnico" por remuestreo.
+- Impacto con y sin él estratificado por humanos (desde el debut filtrado, ventanas móviles de 20 partidos, peso lineal hasta 15 partidos equivalentes); MVP ponderado por los humanos de los dos equipos; "Cuida el balón*" castiga perderla, no conducir; "Empate técnico" por remuestreo.
 - **Temas abiertos:** la lista viva es `REVIEW_TOPICS` en `dashboard/review-topics.js` (panel "Valores en evaluación" y tareas periódicas). Al cambiar un peso, actualizar el texto del tema.
 
 ## 6. Datos de EA: lo esencial

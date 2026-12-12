@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.95.0',
+    date: '2026-12-12',
+    title: 'Impacto gana peso poco a poco',
+    changes: [
+      'Mejor jugador compara partidos cercanos desde que debutaste en el período elegido, con igual número de humanos. El peso de Impacto crece hasta 15 partidos equivalentes.',
+      'El desglose y la comparación por posición muestran cuánto pesa Impacto para cada jugador.',
+    ],
+  },
+  {
     version: '0.94.0',
     date: '2026-12-12',
     title: 'Compara los puntos en una posición',
