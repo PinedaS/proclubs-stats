@@ -21,12 +21,20 @@ async function count(path) {
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
 
 const clubs = await (await fetch(`${URL_}/rest/v1/clubs?select=club_id,name`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } })).json();
-const titles = JSON.parse(gh('issue', 'list', '--repo', repo, '--state', 'all', '--limit', '500', '--search', 'in:title "Revisión de la fórmula:"', '--json', 'title')).map((i) => i.title);
+const snapshot = process.argv.includes('--snapshot');
+const cuts = [];
+const issues = JSON.parse(gh('issue', 'list', '--repo', repo, '--state', 'all', '--limit', '500', '--search', 'in:title "Revisión de la fórmula:"', '--json', 'title,number,state'));
+const titles = issues.map((i) => i.title);
 
 for (const c of clubs) {
   const n = await count(`matches?select=match_id&club_id=eq.${Number(c.club_id)}`);
   const prefix = `Revisión de la fórmula: ${c.name} llegó a `;
   const last = Math.max(0, ...titles.filter((t) => t.startsWith(prefix)).map((t) => Number(t.slice(prefix.length).match(/^\d+/)?.[0] ?? 0)));
+  if (snapshot) {
+    const issue = issues.find((i) => i.title.startsWith(prefix + last + ' '));
+    if (last && issue) cuts.push({ club: c.club_id, last, count: n, number: issue.number, open: issue.state === 'OPEN' });
+    continue;
+  }
   console.log(`${c.name}: ${n} partidos; última revisión con ${last || 'ninguna'}`);
   if (!last || n - last < REVIEW_EVERY_MATCHES) continue; // sin revisión previa registrada: no se abre nada (la primera se registra a mano)
   const body = `Este club sumó ${n - last} partidos desde la última revisión (${last} → ${n}). Regla del dueño: todo el algoritmo del mejor jugador se evalúa cada ${REVIEW_EVERY_MATCHES} partidos nuevos de un club.
@@ -50,3 +58,5 @@ ${REVIEW_TOPICS.map(({ title, question, review }) => `- [ ] **${title}:** ${ques
   }
   console.log(gh('issue', 'create', '--repo', repo, '--title', `${prefix}${n} partidos`, '--label', 'fórmula', '--body', body).trim());
 }
+
+if (snapshot) console.log(JSON.stringify(cuts));

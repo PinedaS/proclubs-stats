@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.92.0',
+    date: '2026-12-12',
+    title: 'Compara los puntajes de Mejor jugador',
+    changes: [
+      'Mira cómo cambió la clasificación en cinco partidos y compara la evolución de varios jugadores o sus puntos por criterio.',
+      'Abre una ficha para ver fortalezas y rendimiento por posición y arquetipo. Los datos asociados a ganar pasan a Hallazgos. La fórmula sigue igual.',
+    ],
+  },
+  {
     version: '0.91.0',
     date: '2026-12-12',
     title: 'Mejor jugador compara cada posición con el contexto del partido',

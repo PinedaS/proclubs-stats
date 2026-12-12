@@ -57,6 +57,7 @@ import {
   BEST_SCALE_A_SPREAD,
   compareBestScales,
   scaleReviewMatches,
+  scoreReviewMatches,
   scaleEvidence,
   SCALE_MIN_HALF_MATCHES,
   SCALE_MIN_SHARED_PLAYERS,
@@ -1542,27 +1543,8 @@ function rotationKindSwitch(onChange) {
   );
 }
 
-/** Tabla "Qué cambia al rotar" en vivo para todo el equipo (Mejor jugador → ¿Cómo se calcula?). */
-function rotationEffectsBlock() {
-  const kind = state.rotFxKind ?? 'position',
-    K = ROTATION_KINDS[kind];
-  const res = rotationEffectsLive(null, state.timeline, false, kind);
-  const box = el('div', {});
-  const redraw = () => box.replaceWith(rotationEffectsBlock());
-  box.append(
-    rotationKindSwitch(redraw),
-    !res.rows
-      ? el('p', { class: 'muted small' }, `Actuaciones de al menos 30 min ${K.off}: ${res.off}. Para medir el cambio hacen falta al menos ${res.minOff} actuaciones en cada grupo.`)
-      : rotationEffectsTable(
-          res.rows,
-          `Comparamos a cada jugador consigo mismo ${K.home} y ${K.off}, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Hay ${res.n} actuaciones de al menos 30 min en partidos sin abandonos, ${res.off} ${K.off}. Ve el detalle por jugador en «Quién rota de posición o de arquetipo» (Por posición). ${rotationUnitsNote}`,
-          kind,
-        ),
-  );
-  return box;
-}
 const rotationUnitsNote =
-  'El cambio de cada estadística se mide en puntos de índice, donde 100 es el promedio de los demás en esa posición. La calificación usa puntos de la nota de EA. ± indica el margen de error. La señal se considera clara si alcanza dos veces su margen. * = dato experimental.';
+  'Los cambios son puntos de índice (por ejemplo, en tiros no son cantidades de disparos), donde 100 es el promedio de los demás en esa posición. La calificación usa puntos de la nota de EA. ± indica el margen de error. La señal se considera clara si alcanza dos veces su margen. * = dato experimental.';
 
 /** Tabla de efectos (fija o en vivo) con su explicación. */
 function rotationEffectsTable(list, intro, kind = 'position') {
@@ -1583,7 +1565,7 @@ function rotationEffectsTable(list, intro, kind = 'position') {
           el(
             'tr',
             {},
-            [['Parte', 'left'], ['Dato', 'left'], [ROTATION_KINDS[kind].offShort], ['Efecto'], ['En la fórmula', 'left']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)),
+            [['Parte', 'left'], ['Dato', 'left'], [ROTATION_KINDS[kind].offShort], ['Efecto']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)),
           ),
         ),
         el(
@@ -1603,7 +1585,6 @@ function rotationEffectsTable(list, intro, kind = 'position') {
                   : r.lean
                     ? el('td', { class: `rot-lean-${r.lean}` }, ROTATION_LEAN_LABEL[r.lean], el('br'), el('span', { class: 'small muted' }, 'faltan partidos para confirmarlo'))
                     : el('td', { class: 'muted' }, `Sin cambio claro con estos partidos${r.note ? ` (${r.note})` : ''}`),
-                i === 0 ? el('td', { class: 'left small', rowspan: String(list2.length) }, list2.find((x) => x.formula)?.formula ?? '') : null,
               ),
             );
           }),
@@ -6775,12 +6756,272 @@ function bestHistoryChart(personId) {
   return box;
 }
 
+function bestTable(headers, rows) {
+  return el(
+    'div',
+    { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': headers.join(', ') },
+    el(
+      'table',
+      { class: 'data' },
+      el(
+        'thead',
+        {},
+        el(
+          'tr',
+          {},
+          headers.map((h, i) => el('th', { scope: 'col', class: i ? '' : 'left' }, h)),
+        ),
+      ),
+      el(
+        'tbody',
+        {},
+        rows.map((row) =>
+          el(
+            'tr',
+            {},
+            row.map((v, i) => (i ? el('td', {}, v) : el('th', { scope: 'row', class: 'left wrap' }, v))),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+function bestDelta(v) {
+  return (v >= 0.005 ? '+' : '') + fmtNum(Math.abs(v) < 0.005 ? 0 : v, 2);
+}
+function bestProfile(r) {
+  const groups = new Map(),
+    positions = new Map();
+  let seconds = 0;
+  for (const t of state.timeline ?? []) {
+    if (t.person_id !== r.p.person_id) continue;
+    const key = t.position + '/' + t.archetype_id,
+      s = Number(t.seconds_played) || 0;
+    seconds += s;
+    positions.set(t.position, (positions.get(t.position) ?? 0) + s);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  const lines = [...positions]
+    .sort((a, b) => b[1] - a[1])
+    .map(([pos]) => POS_SHORT[pos] ?? '—')
+    .join(' / ');
+  const data = [...groups.values()].map((group) => {
+    const t = group[0];
+    const avg = (k) => {
+      const vals = group.filter((x) => x[k] != null);
+      return vals.length ? fmtNum(vals.reduce((n, x) => n + Number(x[k]), 0) / vals.length, 2) : '—';
+    };
+    const time = group.reduce((n, x) => n + Number(x.seconds_played ?? 0), 0);
+    const ga = group.reduce((n, x) => n + Number(x.goals ?? 0) + Number(x.assists ?? 0), 0);
+    const peers = new Set((state.timeline ?? []).filter((x) => x.position === t.position && x.person_id !== t.person_id && x.seconds_played > 0).map((x) => x.person_id));
+    return [
+      (POS_LABEL[t.position] ?? 'Sin posición') + ' · ' + (t.archetype_id == null ? 'Sin arquetipo registrado' : archetypeName(t.archetype_id)),
+      new Set(group.map((x) => x.match_id)).size,
+      seconds ? fmtNum((100 * time) / seconds, 1) + ' %' : '—',
+      avg('pro_overall'),
+      avg('rating'),
+      time && group.every((x) => x.goals != null && x.assists != null) ? fmtNum((5400 * ga) / time, 2) : '—',
+      peers.size,
+    ];
+  });
+  const parts = r.parts
+    .filter((x) => x.points != null && x.share > 0)
+    .map((x) => ({ name: x.c.label, v: x.points - x.share / 2 }))
+    .sort((a, b) => b.v - a.v);
+  const summary = (title, items) =>
+    items.length
+      ? el(
+          'p',
+          {},
+          el('strong', {}, title + ' · '),
+          items
+            .slice(0, 2)
+            .map((x) => x.name + ' (' + bestDelta(x.v) + ')')
+            .join(' · '),
+        )
+      : null;
+  return {
+    lines,
+    detail: el(
+      'div',
+      { class: 'best-profile small' },
+      summary(
+        'Fortalezas',
+        parts.filter((x) => x.v >= 0.005),
+      ),
+      summary(
+        'Por mejorar',
+        parts.reverse().filter((x) => x.v <= -0.005),
+      ),
+      el('p', { class: 'muted' }, 'Puntos por encima o por debajo de una nota de 50 con sus pesos efectivos.'),
+      el(
+        'details',
+        {},
+        el('summary', {}, 'Rendimiento por posición y arquetipo'),
+        bestTable(['Posición y arquetipo', 'PJ', 'Minutos (%)', 'Media del Pro', 'Nota EA', 'G+A / 90', 'Compañeros'], data),
+        el(
+          'p',
+          { class: 'muted' },
+          'Datos sin ajustes. Las medias usan solo registros disponibles. Compañeros cuenta a los demás que jugaron en esa posición en el período, incluso si aún no son habituales.',
+        ),
+      ),
+    ),
+  };
+}
+function bestCompare(rows) {
+  if (rows.length < 2) return null;
+  const out = el('div');
+  const picks = [0, 1].map((i) =>
+    el(
+      'select',
+      { 'aria-label': 'Jugador ' + (i + 1) },
+      rows.map((r, j) => el('option', { value: j, selected: i === j }, r.p.person_name)),
+    ),
+  );
+  function draw() {
+    const [a, b] = picks.map((p) => rows[Number(p.value)]);
+    const pair = (name, x, y) => [name, x == null ? '—' : fmtNum(x, 2), y == null ? '—' : fmtNum(y, 2), bestDelta((x ?? 0) - (y ?? 0))];
+    out.replaceChildren(
+      bestTable(
+        ['Criterio', a.p.person_name, b.p.person_name, 'Diferencia'],
+        [...a.parts.map((x, i) => pair(x.c.label, x.points, b.parts[i].points)), pair(el('strong', {}, 'Total'), a.total, b.total)],
+      ),
+    );
+  }
+  picks.forEach((p, i) =>
+    p.addEventListener('change', () => {
+      if (p.value === picks[1 - i].value) picks[1 - i].selectedIndex = rows.findIndex((_, j) => j !== p.selectedIndex);
+      draw();
+    }),
+  );
+  draw();
+  return el(
+    'details',
+    { class: 'best-sure' },
+    el('summary', {}, 'Comparar puntos por criterio'),
+    el('div', { class: 'best-tools' }, picks),
+    el('p', { class: 'muted small' }, 'Puntos del primero menos los del segundo. El guion indica peso repartido y cuenta como cero en la resta. Los totales usan valores sin redondear.'),
+    out,
+  );
+}
+
+function bestTrend(rows, matches) {
+  const out = el('div');
+  const panel = el(
+    'details',
+    { class: 'best-sure' },
+    el('summary', {}, 'Evolución del puntaje'),
+    el(
+      'p',
+      { class: 'muted small' },
+      'Cada punto acumula los partidos del filtro hasta ese encuentro del club. Los espacios indican que faltaba el mínimo para clasificar. El tramo solo cambia lo que ves.',
+    ),
+  );
+  const span = el(
+    'select',
+    { 'aria-label': 'Tramo visible' },
+    [15, 30, 0].map((n) => el('option', { value: n, selected: n === 30 }, n ? 'Últimos ' + n : 'Todos los partidos')),
+  );
+  const checks = rows.map((_, i) => el('input', { type: 'checkbox', checked: i < 3 }));
+  const cache = new Map();
+  let version = 0;
+  async function draw() {
+    const token = ++version;
+    if (!panel.open) return;
+    const selected = rows.filter((_, i) => checks[i].checked);
+    if (!selected.length) {
+      out.replaceChildren('Elige al menos un jugador.');
+      return;
+    }
+    out.replaceChildren('Calculando la evolución…');
+    const start = Math.max(1, matches.length - (Number(span.value) || matches.length) + 1);
+    const points = [];
+    for (let i = start; i <= matches.length; i++) {
+      if (!cache.has(i)) {
+        if (i % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+        if (token !== version || !panel.isConnected) return;
+        cache.set(i, new Map(scoreReviewMatches(matches.slice(0, i), {}).map((x) => [x.id, x.total])));
+      }
+      points.push([i, ...selected.map((r) => cache.get(i).get(r.p.person_id))]);
+    }
+    const graph = svg('svg', { viewBox: '0 0 600 240', role: 'img', 'aria-label': 'Puntaje acumulado por partido. Datos en la tabla siguiente.', style: 'width:100%' });
+    function label(x, y, value) {
+      const text = svg('text', { x, y, fill: 'currentColor', 'font-size': 15 });
+      text.textContent = String(value);
+      graph.append(text);
+    }
+    for (const v of [0, 25, 50, 75, 100]) {
+      const y = 210 - v * 2;
+      graph.append(svg('line', { x1: 40, x2: 578, y1: y, y2: y, stroke: 'var(--border)' }));
+      label(2, y + 5, v);
+    }
+    label(40, 234, start);
+    if (points.length > 1) label(554, 234, matches.length);
+    selected.forEach((r, j) => {
+      const color = personColor(r.p.person_id);
+      let last = null;
+      points.forEach(([n, ...values], i) => {
+        const v = values[j];
+        if (v == null) {
+          last = null;
+          return;
+        }
+        const x = 40 + (i * 538) / Math.max(1, points.length - 1),
+          y = 210 - 2 * v;
+        if (last) graph.append(svg('line', { x1: last.x, y1: last.y, x2: x, y2: y, stroke: color, 'stroke-width': 2 }));
+        graph.append(svgTitle(svg('circle', { cx: x, cy: y, r: 3, fill: color }), r.p.person_name + ' · PJ ' + n + ' · ' + fmtNum(v, 2)));
+        last = { x, y };
+      });
+    });
+    out.replaceChildren(
+      graph,
+      el(
+        'details',
+        {},
+        el('summary', {}, 'Ver puntajes por partido'),
+        bestTable(
+          ['PJ del club', ...selected.map((r) => r.p.person_name)],
+          points.map(([n, ...vals]) => [n, ...vals.map((v) => (v == null ? '—' : fmtNum(v, 2)))]),
+        ),
+      ),
+    );
+  }
+  const preset = (name, n) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'link-btn',
+        onclick: () => {
+          checks.forEach((c, i) => {
+            c.checked = i < n;
+          });
+          draw();
+        },
+      },
+      name,
+    );
+  panel.append(
+    el('div', { class: 'best-tools' }, span, preset('Tres primeros', 3), preset('Todos', rows.length), preset('Limpiar', 0)),
+    el(
+      'div',
+      { class: 'best-tools small' },
+      checks.map((c, i) => el('label', { style: 'border-bottom:3px solid ' + personColor(rows[i].p.person_id) }, c, rows[i].p.person_name)),
+    ),
+    out,
+  );
+  panel.addEventListener('toggle', draw);
+  panel.addEventListener('change', draw);
+  return panel;
+}
+
 async function renderBest(requestId) {
   const box = $('#best-body');
   if (state.timelineFailed) {
     $('#best-eval').replaceChildren();
     $('#best-eval-alert').replaceChildren();
-    $('#rotation-effects-best').replaceChildren();
+
     $('#best-min').textContent = '—';
     box.replaceChildren(
       el(
@@ -6822,7 +7063,7 @@ async function renderBest(requestId) {
     ),
   );
   $('#best-archetype-share').textContent = pct(ARCH_SPLIT.balanced.attack + ARCH_SPLIT.balanced.defense);
-  $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
+
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
   $('#best-min').textContent = clubMatches
     ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
@@ -6835,6 +7076,8 @@ async function renderBest(requestId) {
     );
     return;
   }
+  const matches = scaleReviewMatches(state.timeline ?? []);
+  const previous = new Map(matches.length > 5 ? scoreReviewMatches(matches.slice(0, -5), {}).map((x) => [x.id, x.total]) : []);
   const subLine = (sub) =>
     sub?.length
       ? el(
@@ -6847,9 +7090,16 @@ async function renderBest(requestId) {
     'div',
     { class: 'best-list' },
     rows.map((r, i) => {
+      const profile = bestProfile(r);
       const detail = el(
         'div',
         { class: 'best-detail', hidden: true },
+        profile.detail,
+        el(
+          'span',
+          { class: 'best-sure-line muted small' },
+          `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
+        ),
         r.difficulty != null ? el('p', { class: 'muted small' }, `Ajuste medio por nivel del rival: ×${fmtNum(r.difficulty, 2)}. Con ×1,00 el dato conserva su valor.`) : null,
         // v2.52: el factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
         LEVEL_FACTOR_ON && r.level != null
@@ -6987,7 +7237,7 @@ async function renderBest(requestId) {
             detail.hidden = !detail.hidden;
             head.setAttribute('aria-expanded', String(!detail.hidden));
             // v2.58: la evolución se calcula y dibuja la primera vez que se abre (visible = con ancho).
-            if (!detail.hidden && !detail.querySelector('.best-history')) detail.prepend(bestHistoryChart(r.p.person_id));
+            if (!detail.hidden && !detail.querySelector('.best-history')) detail.append(bestHistoryChart(r.p.person_id));
           },
         },
         el('span', { class: i === 0 ? 'best-place' : `best-place m${i + 1}` }, String(i + 1)),
@@ -6996,11 +7246,13 @@ async function renderBest(requestId) {
           'span',
           { class: 'best-name' },
           r.p.person_name,
-          el('span', { class: 'muted small' }, ` ${r.p.matches} PJ`),
+
           el(
             'span',
             { class: 'best-sure-line muted small' },
-            `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
+            r.p.matches + ' PJ · ' + profile.lines,
+            i ? ' · A ' + fmtNum(rows[0].total - r.total, 2) + ' del 1.º' : '',
+            previous.has(r.p.person_id) ? ' · ' + bestDelta(r.total - previous.get(r.p.person_id)) + ' en 5 PJ' : '',
           ),
         ),
         el('span', { class: 'best-bar' }, el('i', { style: `width:${Math.max(2, r.total ?? 0)}%` })),
@@ -7026,6 +7278,8 @@ async function renderBest(requestId) {
       `Hay empate técnico si dos jugadores en puestos consecutivos cambian de orden o igualan en puntaje en al menos el ${fmtNum(100 * BEST_TIE_SWAP)} % de las pruebas en las que ambos cumplen el mínimo de partidos.`,
     ),
   );
+  const method = el('details', {}, el('summary', {}, 'Cómo se hacen las pruebas'), ...Array.from(sure.querySelectorAll('p')));
+  sure.append(el('p', { class: 'small muted' }, 'La frecuencia indica cuántas veces se repitió el puesto al variar la muestra de partidos. No predice resultados futuros.'), method);
   bestUncertainty(
     rows.map((r) => r.p.person_id),
     state.timeline ?? [],
@@ -7050,6 +7304,17 @@ async function renderBest(requestId) {
       } else {
         leaderNote.textContent = `Liderazgo por confirmar. ${leader.person_name} quedó primero en el ${fmtNum(100 * leaderShare)} % de las pruebas.`;
       }
+      if (hasTitle)
+        leaderNote.textContent +=
+          ' · ' +
+          fmtNum(rows[0].total, 1) +
+          ' puntos' +
+          (rows.length > 1 ? ' · Ventaja de ' + fmtNum(rows[0].total - rows[1].total, 2) : '') +
+          ' · Primero en ' +
+          u.place.get(leader.person_id)[0] +
+          ' de ' +
+          u.runs +
+          ' pruebas';
       rows.forEach((r, i) => {
         const inGroup = i < tiedLeaders;
         const item = items[i];
@@ -7061,16 +7326,26 @@ async function renderBest(requestId) {
         const name = item.querySelector('.best-name');
         const share = (100 * u.place.get(r.p.person_id)[inGroup ? 0 : i]) / u.runs;
         const placeLabel = inGroup ? 'Al frente' : `${i + 1}.º`;
-        name.append(el('span', { class: 'best-sure-line muted small' }, `${placeLabel} en el ${fmtNum(share)} % de las repeticiones`));
+        name.append(el('span', { class: 'best-sure-line muted small' }, `${placeLabel} en el ${fmtNum(share)} % de pruebas`));
         const excluded = u.excluded.get(r.p.person_id);
         if (excluded) name.append(el('span', { class: 'best-sure-line muted small' }, `Fuera por el mínimo en ${excluded}/${u.runs} repeticiones`));
       });
-      u.pairs.forEach((p, i) => {
-        const label = i < tiedLeaders ? `${rows[i].p.person_name} y ${rows[i + 1].p.person_name}` : `${i + 1}.º y ${i + 2}.º`;
-        const counts = `Cambiaron de orden ${p.swaps} veces y empataron ${p.tied}. Ambos cumplieron el mínimo en ${p.compared} de ${u.runs} pruebas.`;
-        const gap = i === 0 ? ` · Diferencia de ${fmtNum((rows[0].total ?? 0) - (rows[1].total ?? 0), 2)} puntos` : '';
-        sure.append(el('p', { class: ties[i] ? 'best-tie' : 'muted small' }, `${ties[i] ? 'Empate técnico · ' : ''}${label}${gap} · ${counts}`));
-      });
+      if (u.pairs.length)
+        sure.append(
+          bestTable(
+            ['Jugadores', 'Diferencia', 'Inversiones', 'Iguales', 'Pruebas válidas', 'Resultado'],
+            u.pairs.map((p, i) => [
+              rows[i].p.person_name + ' / ' + rows[i + 1].p.person_name,
+              fmtNum(rows[i].total - rows[i + 1].total, 2),
+              p.swaps,
+              p.tied,
+              p.compared + ' / ' + u.runs,
+              !p.compared ? 'Sin comparación' : ties[i] ? 'Empate técnico' : 'Sin empate técnico',
+            ]),
+          ),
+        );
+      else sure.append(el('p', {}, 'Solo un jugador alcanza el mínimo.'));
+      sure.append(method);
       const tieCount = ties.filter(Boolean).length;
       sureState.textContent = tieCount ? ` Empates técnicos: ${tieCount}.` : '';
     })
@@ -7083,6 +7358,9 @@ async function renderBest(requestId) {
       leaderNote,
       list,
       sure,
+      bestCompare(rows),
+      bestTrend(rows, matches),
+      el('div', { class: 'best-tools' }, jump('Qué cambia al rotar · Por posición', 'roles', '#rotation-effects')),
       others.length ? el('p', { class: 'muted small best-others' }, `Todavía sin el mínimo de ${min} partidos: ${others.map((o) => `${o.person_name} (${o.matches} PJ)`).join(', ')}.`) : null,
       clubMatches < FEW_MATCHES ? el('p', { class: 'few-data' }, `Con ${clubMatches} partidos del club, este ranking todavía puede cambiar mucho.`) : null,
     ].filter(Boolean),
@@ -8396,9 +8674,11 @@ const fcard = (title, sub, ...body) =>
 function renderFindings() {
   const box = $('#findings');
   if (!box) return;
-  // 0.70.0: "Para la fórmula" se movió a Mejor jugador → Valores en evaluación.
+
   // 0.71.0: duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
-  box.replaceChildren(findDecide());
+  const formula = findFormula();
+  if (formula) formula.id = 'formula-finding';
+  box.replaceChildren(...[findDecide(), formula].filter(Boolean));
   const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
   renderUsVsThem($('#club-vs'));
   renderWhereHurt($('#club-hurt'));
@@ -8721,7 +9001,7 @@ function findFormula() {
   const { rows, max } = data;
   return fcard(
     'Para la fórmula: qué se relaciona con ganar',
-    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Sirve para la revisión periódica de la fórmula: no cambia nada por sí solo.',
+    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Una asociación no demuestra que ese dato cause el resultado ni modifica el puntaje.',
     el(
       'div',
       { class: 'find-rows' },
@@ -8734,7 +9014,7 @@ function findFormula() {
             { class: 'fr-label' },
             r.label,
             el('span', { class: 'muted small' }, ` · ${r.matches} PJ · ${r.players} jugadores`),
-            r.clear ? el('span', { class: 'badge find-clear' }, 'Misma dirección en las dos mitades') : null,
+            r.clear ? el('span', { class: 'badge find-clear' }, '✓') : null,
           ),
           el(
             'div',
@@ -8749,7 +9029,11 @@ function findFormula() {
         );
       }),
     ),
-    el('p', { class: 'muted small' }, 'Verde: va con más puntos. Rojo: con menos. Atenuado: señal sin confirmar. * = experimental.'),
+    el(
+      'p',
+      { class: 'muted small' },
+      'El centro marca cero. Verde indica más puntos y rojo, menos. ± muestra el error estándar. ✓ indica la misma dirección en ambas mitades. Las barras tenues corresponden a señales sin confirmar. * Dato experimental.',
+    ),
   );
 }
 
@@ -8851,6 +9135,47 @@ function renderPendingEvaluations(topics) {
   );
 }
 
+function jump(title, view, target) {
+  return el(
+    'button',
+    {
+      type: 'button',
+      class: 'link-btn',
+      onclick: async () => {
+        await setView(view);
+        const section = $(target) ?? $('#view-' + view);
+        const fold = section.closest('details');
+        if (fold) fold.open = true;
+        section.setAttribute('tabindex', '-1');
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: 'center' });
+      },
+    },
+    title,
+  );
+}
+function reviewCut() {
+  const club = state.clubId;
+  const line = el('p', { class: 'small muted' }, 'Corte de revisión no disponible.');
+  fetch('./reviews.json?v=__V__')
+    .then((res) => (res.ok ? res.json() : []))
+    .then((cuts) => {
+      const cut = cuts.find((c) => String(c.club) === String(club));
+      if (!cut || !Number.isInteger(cut.number)) return;
+      const next = cut.last + REVIEW_EVERY_MATCHES;
+      line.replaceChildren(
+        'Al publicar esta versión · ' + cut.count + ' partidos sin filtros · ',
+        el(
+          'a',
+          { href: 'https://github.com/PinedaS/proclubs-stats/issues/' + cut.number, target: '_blank', rel: 'noopener noreferrer' },
+          'Tarea ' + (cut.open ? 'abierta' : 'cerrada') + ' a los ' + cut.last + ' partidos',
+        ),
+        ' · ' + (cut.count >= next ? 'Umbral alcanzado en ' + next + ' PJ' : 'Próximo aviso a los ' + next + ' PJ (faltaban ' + (next - cut.count) + ')'),
+      );
+    })
+    .catch(() => {});
+  return line;
+}
 function renderBestEval() {
   const box = $('#best-eval');
   if (!box) return;
@@ -8871,13 +9196,14 @@ function renderBestEval() {
   };
   box.replaceChildren(
     el(
-      'div',
-      { class: 'card' },
+      'details',
+      { class: 'card best-review', open: alerts > 0 },
+      el('summary', { class: 'card-head' }, 'Valores en evaluación · ' + REVIEW_TOPICS.length + ' temas · ' + alerts + ' alertas con estos filtros'),
       el(
         'div',
         { class: 'card-head' },
-        el('h2', {}, 'Valores en evaluación'),
         el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
+        reviewCut(),
         el('h3', {}, 'Resultados con los filtros actuales'),
         el('p', { class: 'muted small' }, 'Se recalculan con los partidos que coinciden con tus filtros. Una alerta señala un tema que vale la pena revisar.'),
       ),
@@ -8897,8 +9223,8 @@ function renderBestEval() {
               i.alert
                 ? el('span', { class: 'eval-warn' }, '⚠ Revisar')
                 : el('span', { class: 'eval-ok muted small' }, i.evidence.every((e) => e.fit.status === 'insufficient') ? 'Muestra insuficiente' : 'Sin sugerencia de cambio'),
-              el('div', { class: 'muted small' }, `Hoy: ${i.current}`),
             ),
+            el('div', { class: 'muted small' }, 'En uso · ' + i.current),
             i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : null,
             el(
               'ul',
@@ -8936,7 +9262,7 @@ function renderBestEval() {
         ),
       ),
     ),
-    findFormula(),
+    jump('Qué se relaciona con ganar · Hallazgos', 'findings', '#formula-finding'),
   );
   const flag = $('#best-eval-alert');
   if (flag) flag.replaceChildren(alerts ? el('a', { class: 'eval-flag', href: '#best-eval' }, `⚠ ${alerts} valor${alerts === 1 ? '' : 'es'} de la fórmula para revisar`) : '');

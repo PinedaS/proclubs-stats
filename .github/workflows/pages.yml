@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
   pages: write
   id-token: write
 
@@ -27,6 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      - name: Guardar los cortes de revisión por club
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/revision-formula.mjs --snapshot > dashboard/reviews.json || echo '[]' > dashboard/reviews.json
       - name: Versionar archivos (evita mezclar versiones viejas desde la caché)
         run: |
           V="${GITHUB_SHA::7}"

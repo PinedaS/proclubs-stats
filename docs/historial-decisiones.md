@@ -739,3 +739,7 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
 Con actuaciones idénticas, dividirlas entre posiciones podía aumentar la nota por las referencias distintas y los cocientes inversos. Se aprobó combinar partido e historial local, moderar los índices inversos, dar valor neutral a minutos sin pares y retirar el ajuste automático por cambiar de posición. Se conservan pesos, mínimos y ajuste de arquetipo. Las referencias externas hacían depender la nota de partidos de otro club.
 
 En las simulaciones 50/50 con la captura de 219 partidos, la diferencia absoluta media entre actuaciones iguales bajó de 2,402 a 0,429 y de 1,434 a 0,256 puntos. Las mitades pares e impares aún discrepan en el club con tres clasificados. Cada 15 partidos se contrasta la fórmula anterior con la vigente, con atención al cuidado del balón, las posiciones sin pares y la predicción con partidos nuevos.
+
+### 2026-12-12 · 0.92.0 · Lectura de Mejor jugador (#219)
+
+Se conserva la fórmula 0.91.0. La comparación usa aportes efectivos sin redondear. La evolución conjunta recalcula el acumulado hasta cada partido y aplica el mínimo de cada corte. La ventana solo limita los puntos visibles. El cambio reciente toma cinco partidos del club. Los datos de rotación se concentran en Por posición y las asociaciones con ganar en Hallazgos. Pages registra el corte de revisión al publicar para separarlo de las mediciones filtradas en vivo.
