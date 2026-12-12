@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.97.0',
+    date: '2026-12-12',
+    title: 'Referencias progresivas por posición',
+    changes: [
+      'En Mejor jugador, tus minutos cuentan desde el primer partido. Al medir cuántos compañeros sirven de referencia, cada uno gana peso hasta completar 10 partidos efectivos en ese puesto.',
+    ],
+  },
+  {
     version: '0.96.0',
     date: '2026-12-12',
     title: 'Compara desde el debut de cada jugador',

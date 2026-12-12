@@ -1815,8 +1815,7 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
     if (!t.position || t.person_id === self) continue;
     positions.add(t.position);
     if (!valid(t)) continue;
-    const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Set(), matches: new Map() };
-    b.people.add(t.person_id);
+    const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Map(), matches: new Map() };
     const mw = t._mw ?? 1; // v2.17: amistoso = ½
     // v2.40 (corrección de un error): el promedio de los demás se ajusta por la dificultad
     // y el nivel igual que los partidos del jugador. Antes solo se ajustaban los del
@@ -1831,6 +1830,7 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
       match.den += d;
       b.matches.set(t.match_id, match);
     }
+    b.people.set(t.person_id, (b.people.get(t.person_id) ?? 0) + mw);
     b.n += mw;
     base.set(t.position, b);
   }
@@ -1872,7 +1872,7 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
     else if (spec.low) r = mv === 0 ? (bv === 0 ? 1 : 2.5) : bv / mv;
     else r = bv === 0 ? (mv === 0 ? 1 : 2.5) : mv / bv;
     r = Math.min(2.5, Math.max(0.25, r));
-    acc += m.sec * (1 + (r - 1) * peerTrust(b.n, b.people.size));
+    acc += m.sec * (1 + (r - 1) * peerTrust(b.n, referenceCount(b.people, legacy, self)));
     w += m.sec;
     if (m.sec > 0) compared.add(pos);
   }
@@ -1933,13 +1933,15 @@ export function teamSizeFactors(all, spec, valid) {
   return (t) => f.get(Number(t.team_size) || 0) ?? 1;
 }
 
-/**
- * Confianza en el promedio de los demás en una posición: partidos de ellos ÷ (partidos + 5).
- * 0.58.0 (aprobado por el usuario en la revisión de los 50 partidos): además × personas ÷
- * (personas + 1). Si el promedio sale de una sola persona, su buen o mal momento movía el
- * índice de los demás: con 1 persona la comparación cuenta la mitad, con 2 dos tercios…
- * Simulado antes con datos reales: ningún puesto cambió.
- */
+// 0.97: solo cambia la diversidad de la referencia, no el promedio observado.
+// Cada mapa corresponde a un dato y una posición. 0.90 conserva personas enteras.
+export const BEST_PEER_FULL = 10;
+function referenceCount(people, legacy, self) {
+  let count = 0;
+  for (const [id, n] of people) if (id !== self) count += legacy ? 1 : Math.min(1, n / BEST_PEER_FULL);
+  return count;
+}
+
 export const BEST_PEER_PEOPLE_K = 1;
 export function peerTrust(peerMatches, peerPeople) {
   if (!(peerMatches > 0) || !(peerPeople > 0)) return 0;
@@ -2056,8 +2058,8 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   for (const t of peerRows) {
     if (t.rating == null || !t.position) continue;
     // v2.40: el promedio se ajusta igual que el jugador (calificación × dificultad y nivel).
-    const e = posAvg.get(t.position) ?? { s: 0, n: 0, people: new Set() };
-    e.people.add(t.person_id);
+    const e = posAvg.get(t.position) ?? { s: 0, n: 0, people: new Map() };
+    e.people.set(t.person_id, (e.people.get(t.person_id) ?? 0) + t._mw);
     e.s += t._mw * t._rat * t._d;
     e.n += t._mw;
     posAvg.set(t.position, e);
@@ -2091,7 +2093,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       }
       const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
-      num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0)));
+      num += w * (1 + (r - 1) * peerTrust(peerN, referenceCount(pa.people, legacy, p.person_id)));
       den += w;
       compared.add(t.position);
     }

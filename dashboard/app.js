@@ -80,6 +80,7 @@ import {
   BEST_MIN_MATCHES,
   BEST_PEER_SHARE,
   BEST_PEER_MIN,
+  BEST_PEER_FULL,
   BEST_NOTE_PER_SD,
   BEST_MIN_SPREAD,
   BEST_REFERENCE_SPREAD,
@@ -5961,7 +5962,7 @@ const BEST_COLS = [
   ['Criterio', 'Qué se evalúa. Debajo están los datos que usa cada criterio y sus índices. El asterisco (*) marca un dato experimental.'],
   [
     'Índice',
-    `100 es la referencia y un índice más alto mejora la nota. La referencia por posición usa a los demás compañeros con al menos ${BEST_PEER_MIN} partidos y el ${fmtNum(100 * BEST_PEER_SHARE)} % de los partidos del club. MVP ajustado y Juego limpio usan el promedio de la clasificación. En Impacto, 100 indica el mismo porcentaje de puntos con y sin el jugador.`,
+    `100 es la referencia y un índice más alto mejora la nota. La referencia por posición usa a los demás compañeros con al menos ${BEST_PEER_MIN} partidos y el ${fmtNum(100 * BEST_PEER_SHARE)} % de los partidos del club. Para medir la diversidad de esa referencia, cada compañero cuenta de forma gradual hasta completar ${BEST_PEER_FULL} partidos efectivos con datos en esa posición. MVP ajustado y Juego limpio usan el promedio de la clasificación. En Impacto, 100 indica el mismo porcentaje de puntos con y sin el jugador.`,
   ],
   [
     'Índice ajustado por partidos',

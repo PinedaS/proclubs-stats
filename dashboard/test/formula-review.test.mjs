@@ -123,7 +123,7 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   printReview(capture);
   const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
   assert.match(output, /dispersión mínima vigente: 10/);
-  assert.match(output, /Correlación: escala 5 r=0\.26 .* \| A \(10\) r=0\.74/);
+  assert.match(output, /Correlación: escala 5 r=0\.51 .* \| A \(10\) r=0\.77/);
   assert.match(output, /Cambio absoluto medio diario del club: escala 5 0\.15 .* \| A \(10\) 0\.13/);
   assert.match(output, /Cambios de líder entre días con líder único: escala 5 1\/\d+ \| A \(10\) 1\/\d+/);
   assert.match(output, /Puestos y puntajes al último día: escala 5 1\. Jugador 1 \(50\.69\).* \| A \(10\) 1\. Jugador 1 \(50\.93\)/);
@@ -272,10 +272,10 @@ test('MI-100 pondera por intentos, excluye al propio y usa el histórico si falt
   const mine = [datum(1, 1, 4), { ...datum(1, 3, 6), attempts: 3 }];
   const all = [...mine, datum(2, 1, 2), datum(2, 2, 6)];
   // Histórico 4. En el primer partido (4+2)/2=3, en el tercero 4 por intento.
-  close(roleIndex(mine, all, rate), 100 * (1 + (10 / 15 - 1) * peerTrust(2, 1)));
+  close(roleIndex(mine, all, rate), 100 * (1 + (10 / 15 - 1) * peerTrust(2, 0.2)));
   close(roleIndex(mine, all, rate, all, null, new Set(), true), 100 * (1 + (10 / 16 - 1) * peerTrust(2, 1)));
   const inverse = { ...rate, low: true };
-  close(roleIndex(mine, all, inverse), 100 * (1 + (30 / 25 - 1) * peerTrust(2, 1)));
+  close(roleIndex(mine, all, inverse), 100 * (1 + (30 / 25 - 1) * peerTrust(2, 0.2)));
   const zero = datum(1, 1, 0);
   assert.equal(roleIndex([zero], [zero, datum(2, 1, 0)], inverse), 100);
 });
@@ -340,5 +340,14 @@ test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en
       b[key].players.map((x) => x.total),
     );
     assert.notEqual(a[key].players[0].rating.actual.mean, b[key].players[0].rating.actual.mean);
+  }
+});
+
+test('MI-100 suma referencias por posición con peso parcial y tope por compañero', () => {
+  const mine = [datum(1, 0, 2)];
+  const peers = Array.from({ length: 12 }, (_, i) => datum(2, i + 1, 1));
+  for (const n of [1, 5, 9, 10, 11, 12]) {
+    const all = [...mine, ...peers.slice(0, n), { ...datum(3, 20, 1), _mw: 0.5 }, datum(3, 21, 1, 'midfielder')];
+    close(roleIndex(mine, all, rate), 100 * (1 + peerTrust(n + 0.5, Math.min(1, n / 10) + 0.05)));
   }
 });
