@@ -101,11 +101,11 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio del acumulado desde hace cinco partidos del club si ya clasificaba y la frecuencia del puesto en las pruebas. Abre la ficha para ver qué criterios aportan más o menos que una nota de 50 con los pesos efectivos. El detalle por posición y arquetipo muestra los registros sin ajustes.
 
-**Comparar jugadores por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. **Todas** muestra los puntos de la clasificación general. Al elegir un puesto, se recalculan los aportes en esa posición para todos los jugadores que alcanzan el mínimo del período en ese puesto. Los dos elegidos pueden haber jugado partidos distintos. Solo aparecen posiciones que ambos han jugado. Si alguno no llega al mínimo, el botón queda deshabilitado y se indican sus partidos y el mínimo. Si cambias de pareja y el puesto deja de estar disponible, vuelve a **Todas**. Jugar en otro puesto no cuenta como ausencia para Impacto. El filtro solo afecta a esta tabla.
+**Comparar jugadores por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. Encima de la tabla se indican los partidos equivalentes y el peso efectivo de Impacto para cada jugador. **Todas** muestra los puntos de la clasificación general. Al elegir un puesto, se recalculan los aportes en esa posición para todos los jugadores que alcanzan el mínimo del período en ese puesto. Los dos elegidos pueden haber jugado partidos distintos. Solo aparecen posiciones que ambos han jugado. Si alguno no llega al mínimo, el botón queda deshabilitado y se indican sus partidos y el mínimo. Si cambias de pareja y el puesto deja de estar disponible, vuelve a **Todas**. Jugar en otro puesto no cuenta como ausencia para Impacto. El filtro solo afecta a esta tabla.
 
 **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
 
-- **Puntaje de 0 a 100** con 9 criterios. Los pesos son fijos, salvo ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
+- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 
   | Criterio | Peso base | % base |
   |---|---|---|
@@ -114,7 +114,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
   | Defensa frente a su posición | 15 | 14,3 % |
   | Pase frente a su posición | 10 | 9,5 % |
   | Cuida el balón* | 15 | 14,3 % |
-  | Impacto en el equipo | 10 | 9,5 % |
+  | Impacto en el equipo | 0–10 | Hasta 9,5 % |
   | MVP | 5 | 4,8 % |
   | Juego limpio | 5 | 4,8 % |
   | Ubicación* | 5 | 4,8 % |
@@ -155,7 +155,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Jugadores en cancha:** la calificación y los datos por 90 minutos se ajustan según cuántos humanos jugaron, porque con menos humanos cada uno toca más el balón.
 - **Dificultad:** MVP, juego limpio e impacto también tienen en cuenta el nivel del rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
-- **Impacto en el equipo:** compara el % de puntos (victoria 3, empate 1, derrota 0) con y sin el jugador, solo entre partidos con el mismo número de humanos: cuando alguien falta hay menos humanos, y eso cambia los resultados del equipo. Se corrige según el menor entre partidos con él y sin él. Con menos de 5 partidos sin él, no cuenta para ese jugador y su peso se reparte entre sus demás criterios (desde el 29/11/2026; antes quedaba en 100, y eso restaba a quien rendía por encima en todo lo demás).
+- **Impacto en el equipo** compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Solo compara equipos con el mismo número de humanos dentro de ventanas móviles de 20 partidos. Al elegir una posición, jugar en otra ocupa un lugar en la ventana y se excluye de ambos recuentos. En cada ventana y tamaño de equipo se toma el menor recuento ponderado con y sin el jugador. La suma se divide entre 20, incluidas las ventanas parciales de los extremos. Con 7,5 partidos equivalentes se usa la mitad del peso base y con 15 se usa todo. El peso sobrante se reparte. Es una asociación, no una medida causal.
 - **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Un índice de 100 da una nota de 50. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
 - **Justo para quien rota:** todo se compara con el promedio de su posición. El portero se mide por % de atajadas en vez de por ataque.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.

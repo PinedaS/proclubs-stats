@@ -1561,9 +1561,10 @@ export const BEST_MIN_SPREAD = BEST_SCALE_A_SPREAD;
 // v2.17 (aprobado por el usuario): en la fórmula, un amistoso vale la mitad que un
 // partido de liga o de play-off. Los datos y las demás pestañas no cambian.
 export const BEST_FRIENDLY_WEIGHT = 0.5;
-// v2.17: Impacto se corrige por el menor entre partidos con él y sin él, y queda
-// neutro (100) con menos de este número de partidos sin él.
-export const BEST_IMPACT_MIN_WITHOUT = 5;
+// El umbral fijo solo se conserva para reproducir fórmulas históricas.
+const BEST_IMPACT_MIN_WITHOUT = 5;
+export const BEST_IMPACT_WINDOW = 20;
+export const BEST_IMPACT_FULL = 15;
 export const matchWeight = (t) => (t.match_type === 'friendlyMatch' ? BEST_FRIENDLY_WEIGHT : 1);
 // v2.40 (revisión con 91 partidos, aprobada por el usuario el 2026-11-25): dentro de cada
 // persona, la calificación de EA SUBE +0,18 por división más alta (±0,08), así que el
@@ -1649,7 +1650,7 @@ export const BEST_CRITERIA = [
     key: 'impact',
     label: 'Impacto en el equipo',
     weight: 10,
-    help: `Compara el porcentaje de puntos posibles que ganó el club con y sin el jugador, con ajuste por nivel del rival. Cada punto porcentual de diferencia suma o resta un punto al índice. Usa partidos con igual número de jugadores del club y requiere al menos ${BEST_IMPACT_MIN_WITHOUT} partidos comparables sin él. Si faltan, el peso se reparte entre los demás criterios.`,
+    help: `Compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos y ajusta por rival. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
   },
   {
     key: 'mvp',
@@ -1939,7 +1940,7 @@ export function compositeIndex(rows, all, specs, peers = all, rotF = null, compa
 }
 
 /** Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos. */
-export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null) {
+export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
@@ -2143,54 +2144,57 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   // Arqueros del club en el rango: con uno solo, sus índices de arquero dan 100 (no hay con quién compararlo).
   const keepers = new Set(rows.filter((t) => t.position === 'goalkeeper').map((t) => t.person_id));
   for (const p of people) out.get(p.person_id).onlyKeeper = keepers.size === 1 && keepers.has(p.person_id);
-  // Impacto: % de victorias con él menos sin él (amistoso = ½). v2.17: se corrige por el
-  // menor entre partidos con él y sin él (impactN), y con menos de 5 sin él no cuenta (v2.51).
-  // v2.18: cada victoria vale según la división y el rival del partido (no el nivel del
-  // jugador: es un resultado del equipo).
-  // v2.20: % de puntos posibles (victoria 3, empate 1, derrota 0), no solo victorias.
-  const POINTS = { win: 3, draw: 1, loss: 0 };
-  const winPct = (list) => {
-    const n = list.reduce((a, m) => a + (mwOf.get(m.id) ?? 1), 0);
-    return { n, pct: n ? (100 * list.reduce((a, m) => a + (POINTS[m.outcome] ?? 0) * (mwOf.get(m.id) ?? 1) * (diffOf.get(m.id) ?? 1), 0)) / (3 * n) : null };
-  };
-  // v2.25 (aprobado por el usuario): con y sin él se compara SOLO entre partidos con el
-  // mismo número de humanos. Cuando alguien falta hay menos humanos, y eso cambia los
-  // resultados del equipo (en un club se ganaban más puntos con 2 que con 3): sin esto,
-  // parte del impacto era efecto del tamaño y no del jugador. Cada tamaño pesa
-  // n_con × n_sin / (n_con + n_sin); "partidos sin él" cuenta solo los comparables.
-  const sizeOf = new Map(rows.map((t) => [t.match_id, Number(t.team_size) || 0]));
-  const sizes = [...new Set(roster.map((m) => sizeOf.get(m.id) ?? 0))];
+  const sizeOf = new Map(timeline.map((t) => [t.match_id, Number(t.team_size) || 0]));
+  const games = roster.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)) || String(a.id).localeCompare(String(b.id)));
   for (const p of people) {
-    const o = out.get(p.person_id);
+    const id = p.person_id;
+    const o = out.get(id);
+    const debut = games.findIndex((m) => m.people.has(id));
+    const playedHere = position ? new Set((byPerson.get(id) ?? []).map((t) => t.match_id)) : null;
+    const span = previousImpact ? 1 : BEST_IMPACT_WINDOW;
+    const groups = new Map();
+    // Cada partido pertenece a 20 ventanas, incluidas las parciales en los bordes.
+    // Otra posición ocupa su lugar cronológico sin sumarse a ningún grupo.
+    for (let i = previousImpact ? 0 : debut; i >= 0 && i < games.length; i++) {
+      const m = games[i];
+      const present = m.people.has(id);
+      if (present && playedHere && !playedHere.has(m.id)) continue;
+      const size = sizeOf.get(m.id);
+      const weight = mwOf.get(m.id) ?? 1;
+      const points = (weight * (diffOf.get(m.id) ?? 1) * (POINTS_OF[m.outcome] ?? 0) * 100) / 3;
+      for (let offset = 0; offset < span; offset++) {
+        const start = previousImpact ? 0 : i - offset;
+        let window = groups.get(start);
+        if (!window) groups.set(start, (window = new Map()));
+        let g = window.get(size);
+        if (!g) window.set(size, (g = { yes: 0, no: 0, a: 0, b: 0 }));
+        if (present) {
+          g.yes += weight;
+          g.a += points;
+        } else {
+          g.no += weight;
+          g.b += points;
+        }
+      }
+    }
     let num = 0,
       den = 0,
-      nWithout = 0,
-      nMin = 0;
-    // Jugar en otra posición no es estar ausente.
-    const playedHere = position ? new Set((byPerson.get(p.person_id) ?? []).map((t) => t.match_id)) : null;
-    for (const k of sizes) {
-      const same = roster.filter((m) => (sizeOf.get(m.id) ?? 0) === k);
-      const w = winPct(same.filter((m) => (playedHere ? playedHere.has(m.id) : m.people.has(p.person_id))));
-      const wo = winPct(same.filter((m) => !m.people.has(p.person_id)));
-      if (!w.n || !wo.n) continue; // sin partidos con y sin él de ese tamaño: no hay comparación
-      const weight = (w.n * wo.n) / (w.n + wo.n);
-      num += weight * (w.pct - wo.pct);
-      den += weight;
-      nWithout += wo.n;
-      nMin += Math.min(w.n, wo.n);
-    }
-    const playedAny = roster.some((m) => m.people.has(p.person_id));
-    o.impactWithout = nWithout;
-    o.impactN = nMin;
-    if (den && nWithout >= BEST_IMPACT_MIN_WITHOUT) o.impact = 100 + num / den;
-    // v2.51 (aprobado por el usuario, 2026-11-29, opción B): sin partidos suficientes sin
-    // él, el Impacto cuenta como dato que falta y su peso se reparte entre sus demás
-    // criterios. Antes quedaba en 100 (nota 50), que no era neutro: acercaba a 50 a quien
-    // rendía por encima en todo lo demás.
-    else if (playedAny) {
-      o.impact = null;
-      o.impactNeutral = true;
-    } else o.impact = null;
+      nMin = 0,
+      nWithout = 0;
+    for (const window of groups.values())
+      for (const { yes, no, a, b } of window.values()) {
+        if (!yes || !no) continue;
+        const weight = (yes * no) / (yes + no);
+        num += weight * (a / yes - b / no);
+        den += weight;
+        nMin += Math.min(yes, no);
+        nWithout += no;
+      }
+    // Deshacer el solapamiento para que una ausencia nunca cuente más de una vez.
+    o.impactWithout = nWithout / span;
+    o.impactN = nMin / span;
+    o.impact = den && (!previousImpact || nWithout >= BEST_IMPACT_MIN_WITHOUT) ? 100 + num / den : null;
+    if (o.impact == null && debut >= 0) o.impactNeutral = true;
   }
   // v2.26: el MVP se elige entre los humanos de LOS DOS equipos (verificado el
   // 2026-11-22), así que cada MVP vale según el total de humanos en cancha: nuestros
@@ -2249,7 +2253,7 @@ export function matchesInPosition(timeline, position) {
 }
 
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false, position = null } = {}) {
+export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false, position = null, previousImpact = legacy } = {}) {
   if (position) {
     const matches = matchesInPosition(timeline, position);
     // Mismo mínimo sobre los partidos del club, contando solo los PJ en la posición.
@@ -2262,15 +2266,16 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
     const parts = BEST_CRITERIA.map(
       /** @returns {any} */ (c) => {
         const v = raw[c.key];
-        // Peso de la persona: ataque y defensa según su arquetipo (v2.16); el resto, fijo.
-        const weight = raw.weights?.[c.key] ?? c.weight;
+        // Peso de la persona: ataque y defensa según su arquetipo (v2.16); Impacto según la muestra comparable.
+        const base = raw.weights?.[c.key] ?? c.weight;
+        const weight = c.key === 'impact' && !previousImpact ? base * Math.min(1, raw.impactN / BEST_IMPACT_FULL) : base;
         if (v == null || !Number.isFinite(v)) return { c, weight, idx: null, adj: null, sub: raw.sub[c.key] };
         // v2.17: partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.
         const n = c.key === 'impact' ? (raw.impactN ?? 0) : (raw.effMatches ?? p.matches);
@@ -2312,6 +2317,7 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
         parts,
         impactNeutral: raw.impactNeutral,
         impactWithout: raw.impactWithout,
+        impactN: raw.impactN,
         families: raw.families,
         neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label),
         uncomparedPositions: raw.uncomparedPositions,

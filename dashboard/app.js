@@ -92,7 +92,8 @@ import {
   SCALE_MIN_DAYS,
   RIVAL_ELASTICITY,
   RIVAL_CAP,
-  BEST_IMPACT_MIN_WITHOUT,
+  BEST_IMPACT_FULL,
+  BEST_IMPACT_WINDOW,
   LEVEL_FACTOR_ON,
   BEST_CRITERIA,
   BEST_SURE_RUNS,
@@ -5951,7 +5952,7 @@ const BEST_COLS = [
   ],
   [
     'Índice ajustado por partidos',
-    `Con pocos partidos, el índice se acerca a 100. Se calcula como 100 + (índice − 100) × partidos ponderados ÷ (partidos ponderados + ${BEST_SHRINK_K}). Para Impacto se suman los menores recuentos de partidos con y sin el jugador para cada tamaño de equipo comparable.`,
+    `Con pocos partidos, el índice se acerca a 100. Se calcula como 100 + (índice − 100) × partidos ponderados ÷ (partidos ponderados + ${BEST_SHRINK_K}). Para Impacto se toma el menor recuento ponderado con y sin el jugador en cada ventana y tamaño de equipo. La suma se divide entre ${BEST_IMPACT_WINDOW} para compensar el solapamiento.`,
   ],
   ['Nota', `El índice corregido se convierte en una nota: ${bestNoteFormula} Un índice de 100 da una nota de 50. La nota se limita a 0–100.`],
   ['Peso efectivo', 'Porcentaje del puntaje para este jugador después de repartir ataque y defensa según el arquetipo y redistribuir los criterios sin dato.'],
@@ -6155,11 +6156,21 @@ function bestProfile(r) {
     ),
   };
 }
+function impactSummary(r) {
+  const share = r.parts.find((x) => x.c.key === 'impact')?.share;
+  return share == null
+    ? 'Impacto sin partidos comparables. Su peso se reparte entre los demás criterios.'
+    : `Impacto pesa ${fmtNum(share, 2)} % · ${fmtNum(r.impactN, 2)} partidos equivalentes. Alcanza su peso base con ${BEST_IMPACT_FULL}.`;
+}
 function bestCompare(rows, min) {
   if (rows.length < 2) return null;
   const out = el('div', { class: 'compare-points' });
   const sample = el('div', { class: 'compare-sample muted small', role: 'status' });
-  const help = el('p', { class: 'muted small' }, 'Diferencia = primero − segundo. El guion cuenta como cero. Los totales se calculan antes de redondear.');
+  const help = el(
+    'p',
+    { class: 'muted small' },
+    'Los puntos dependen de la nota y del peso efectivo de cada criterio. Diferencia = primero − segundo. El guion cuenta como cero. Los totales se calculan antes de redondear.',
+  );
   const group = el('div', { class: 'chips-btn compare-positions', role: 'group', 'aria-label': 'Posición para comparar' });
   let active = '';
   const options = [['', 'Todas'], ...Object.entries(POS_LABEL)].map(([key, label]) => {
@@ -6213,6 +6224,7 @@ function bestCompare(rows, min) {
       [a, b] = ids.map((id) => result.rows.find((r) => r.p.person_id === id));
       notes.unshift([a, b].map((r) => r.p.person_name + ' · ' + r.p.matches + ' PJ').join('  /  '));
     }
+    for (const r of [a, b]) notes.push(r.p.person_name + ' · ' + impactSummary(r));
     sample.replaceChildren(...notes.map((text) => el('p', {}, text)));
     const pair = (name, x, y) => [name, x == null ? '—' : fmtNum(x, 2), y == null ? '—' : fmtNum(y, 2), bestDelta((x ?? 0) - (y ?? 0))];
     out.replaceChildren(
@@ -6392,7 +6404,7 @@ async function renderBest(requestId) {
         'tr',
         {},
         el('td', { class: 'left' }, c.label),
-        el('td', {}, c.key === 'attack' || c.key === 'defense' ? archetypeWeightRange(c.key) : pct(c.weight)),
+        el('td', {}, c.key === 'attack' || c.key === 'defense' ? archetypeWeightRange(c.key) : c.key === 'impact' ? '0–' + pct(c.weight) : pct(c.weight)),
         el('td', { class: 'left muted small wrap' }, c.help),
       ),
     ),
@@ -6477,13 +6489,7 @@ async function renderBest(requestId) {
               `Jugó el ${fmtNum(100 * r.archRotatedShare, 0)} % de sus minutos ponderados en su posición principal con otro arquetipo. ${r.archFactor < 1 ? `En esos minutos, su calificación se divide por ${fmtNum(r.archFactor, 3)} para compensar la baja del equipo al cambiar de arquetipo.` : 'La calificación queda igual con estos partidos.'}`,
             )
           : null,
-        r.impactNeutral
-          ? el(
-              'p',
-              { class: 'muted small' },
-              `Impacto requiere al menos ${BEST_IMPACT_MIN_WITHOUT} partidos ponderados sin él con el mismo número de jugadores del club que cuando juega. Hay ${fmtNum(r.impactWithout ?? 0, Number.isInteger(r.impactWithout ?? 0) ? 0 : 1)}, contando el peso de amistosos y abandonos. Su peso se reparte entre los demás criterios.`,
-            )
-          : null,
+        el('p', { class: 'muted small' }, impactSummary(r)),
         r.neutral?.length ? el('p', { class: 'muted small' }, `Se usa 100 como referencia por falta de datos comparables en ${r.neutral.join(', ')}.`) : null,
         r.uncomparedPositions.length
           ? el(
