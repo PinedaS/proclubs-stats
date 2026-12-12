@@ -1462,3 +1462,16 @@ body.first-load .foot { visibility: hidden; }
   :where(button, summary, .switch) { min-width: 24px; min-height: 24px; }
   :where(.link-btn, .switch, details:not(.pop, .picker-help) > summary) { min-height: 32px; }
 }
+
+.recent-summary {
+  position: relative; z-index: 1; max-width: 1240px; margin: 0 auto;
+  padding: 0 16px 10px; font-size: var(--fs-sm); overflow-wrap: anywhere;
+}
+.recent-summary summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
+.recent-summary ul { max-width: 42rem; margin: 12px 0; padding: 0; }
+.recent-summary li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+}
+.recent-summary small { display: block; color: var(--ink-2); }
+.recent-summary a { color: var(--accent); }

@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.93.0',
+    date: '2026-12-12',
+    title: 'Resultados recientes y estado de los datos',
+    changes: [
+      'Abre el resumen debajo de las fichas del club para consultar los últimos marcadores y comparar dos grupos de cinco partidos cuando haya diez disponibles.',
+      'Consulta cuántos registros por jugador coinciden con EA y usa el aviso de posibles faltantes para revisar el detalle.',
+    ],
+  },
+  {
     version: '0.92.2',
     date: '2026-12-12',
     internal: true,

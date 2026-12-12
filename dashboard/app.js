@@ -1,4 +1,6 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
+import { setupSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
+// @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { setupNavigation, showView } from './navigation.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
@@ -451,6 +453,8 @@ function kpi(label, value, hint, deltaClass) {
   );
 }
 
+const clubSummary = setupSummary();
+
 async function renderHeader(requestId) {
   const club = state.clubs.find((c) => c.club_id === state.clubId) ?? null;
   const [snaps, recent, seasonStatus] = await Promise.all([
@@ -459,6 +463,7 @@ async function renderHeader(requestId) {
     api.getSeasonStatus(state.clubId).catch(() => null),
   ]);
   if (requestId !== state.requestId) return;
+  clubSummary.update(recent);
   state.clubSnaps = snaps;
   // clubs.season es el JUEGO ("FC27" -> "FC 27"); la temporada va aparte (club_seasons).
   const game = String(club?.season ?? '').replace(/^FC\s*(\d+)$/i, 'FC $1') || 'FC';
@@ -488,29 +493,7 @@ async function renderHeader(requestId) {
     $('#club-season').textContent = [game, seasonText, `${fmtNum(capturedMatches ?? 0)} partido${capturedMatches === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
     $('#club-season').title = 'Juego, temporada y partidos con los filtros actuales.';
   }
-  const form = el(
-    'div',
-    {
-      class: 'form-chips',
-      role: 'img',
-      'aria-label': `Últimos resultados: ${(recent ?? [])
-        .slice(0, 5)
-        .map((m) => OUTCOME[m.outcome]?.label ?? '—')
-        .join(', ')}`,
-    },
-    recent?.length
-      ? [...recent.slice(0, 5)].reverse().map((m) =>
-          el(
-            'span',
-            {
-              class: `result ${m.outcome}`,
-              title: `${OUTCOME[m.outcome]?.label ?? ''} ${m.goals_for}–${m.goals_against}${m.opponent_name ? ` vs. ${m.opponent_name}` : ''} · ${fmtDate(m.played_at, false)}`,
-            },
-            OUTCOME[m.outcome]?.letter ?? '?',
-          ),
-        )
-      : el('span', { class: 'muted' }, '—'),
-  );
+  const form = recentForm(recent);
   $('#club-kpis').replaceChildren(
     kpi(
       'Nivel del club',
@@ -3352,17 +3335,9 @@ const RECON_STATUS = {
 
 /** Aviso discreto en la cabecera: solo aparece si algún miembro tiene partidos sin capturar. */
 async function renderReconAlert(requestId) {
-  const rows = await api.getReconciliation(state.clubId);
+  const rows = await api.getReconciliation(state.clubId).catch(() => null);
   if (requestId !== state.requestId) return;
-  const missing = rows.filter((r) => r.status === 'faltan');
-  const link = $('#recon-alert');
-  if (!missing.length) {
-    link.hidden = true;
-    return;
-  }
-  link.hidden = false;
-  link.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '⚠'), el('span', {}, `Posibles datos sin guardar · ${missing.length} jugador${missing.length === 1 ? '' : 's'}`));
-  link.title = 'EA contó más partidos, goles o asistencias de los que guardamos. Consulta la verificación.';
+  showCoverage(rows);
 }
 
 function renderRecon(rows) {
@@ -7416,6 +7391,7 @@ async function initClubs() {
     ++state.requestId;
     api.invalidateReadCache();
     state.clubId = Number(select.value);
+    clubSummary.reset();
     renderClubNotice(null);
     checkClubNotices();
     // Lo que depende del club se vuelve a pedir.

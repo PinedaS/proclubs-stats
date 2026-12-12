@@ -258,6 +258,7 @@ flowchart LR
   A --> P["api.js<br/>fetch a PostgREST y Storage"]
   A --> CH["changelog.js<br/>versiones"]
   A --> V["views/matches.js<br/>vista Partidos"]
+  A --> R["views/summary.js<br/>resultados y comparación con EA"]
   A --> UI["ui.js<br/>utilidades de dibujo"]
   V --> UI
   V --> P
