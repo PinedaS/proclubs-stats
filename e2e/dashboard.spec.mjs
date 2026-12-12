@@ -121,3 +121,35 @@ test('la comparación solo habilita posiciones compartidas con suficientes parti
   await expect(group.getByRole('button')).toHaveCount(1);
   await expect(box.locator('.compare-sample')).toContainText('No han jugado');
 });
+
+test('Compañeros alterna desde el debut y todo el período en tabla y gráfica', async ({ page, baseURL }) => {
+  const sample = makeFixture().timeline[0];
+  const timeline = Array.from({ length: 20 }, (_, i) =>
+    (i < 5 || i >= 15 ? [1] : [1, 2]).map((id) => ({
+      ...sample,
+      person_id: id,
+      person_name: 'Jugador ' + id,
+      match_id: String(i + 1),
+      played_at: new Date(1794000000000 + i * 60000).toISOString(),
+      outcome: i < 5 ? 'win' : 'loss',
+    })),
+  ).flat();
+  const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await page.locator('[data-view="pairs"]').click();
+  const row = page.locator('#impact-table tbody tr').last();
+  await expect(row).toContainText('10 / 5');
+  await expect(page.locator('#impact-chart .dbar-val')).toHaveText('0 pp');
+  await page.getByRole('button', { name: 'Todo el período', exact: true }).click();
+  await expect(row).toContainText('10 / 10');
+  await expect(page.locator('#impact-chart .dbar-val')).toHaveText('-50 pp');
+  await page.getByRole('button', { name: 'Desde su debut' }).click();
+  await expect(row).toContainText('10 / 5');
+});

@@ -717,9 +717,9 @@ describe('Comparar puntos por criterio en una posición', () => {
     assert.deepEqual(run('A'.repeat(10) + 'X'.repeat(19) + 'B'), [0, 0, null]);
     const [n, w, points] = run('A'.repeat(10) + 'B');
     assert.equal(n, 19 / 20);
-    near(w, (10 * n) / 15, 1e-9, 'peso parcial');
+    near(w, (5 * n) / 15, 1e-9, 'peso parcial');
     assert.ok(points > 0);
-    assert.equal(run('AB'.repeat(40))[1], 10);
+    assert.equal(run('AB'.repeat(40))[1], 5);
   });
   test('jugar en otro puesto no cuenta como ausencia para Impacto', () => {
     const sample = fx.timeline[0];
@@ -744,4 +744,28 @@ describe('Comparar puntos por criterio en una posición', () => {
     assert.equal(empty.rows.length, 0);
     assert.ok(empty.others.every((p) => p.matches === 0));
   });
+});
+
+test('Compañeros separa partidos previos al debut y cuenta ausencias comunes solo desde ambos debuts', () => {
+  const games = ['C', 'A', 'AB', 'C', 'C', 'C', 'C', 'C', 'B', 'AB', 'AB', 'AB']
+    .map((ids, i) => ({ at: String(i).padStart(2, '0'), people: new Map([...ids].map((id) => [id, true])), outcome: i === 0 ? 'win' : 'loss', gf: i === 0 ? 7 : 0, ga: 1 }))
+    .reverse();
+  const people = ['A', 'B'].map((person_id) => ({ person_id, person_name: person_id, matches: 5 }));
+  const [a, b] = C.teammateResults(games, people, true);
+  assert.equal(a.b.n, 6);
+  assert.equal(a.b.gf, 0);
+  assert.equal(b.b.n, 5);
+  assert.deepEqual(a.overlaps, [{ name: 'B', n: 5, total: 6 }]);
+  const [full] = C.teammateResults(games, people, false);
+  assert.equal(full.b.n, 7);
+  assert.equal(full.b.gf, 1);
+  assert.deepEqual(full.overlaps, a.overlaps);
+  assert.deepEqual(
+    C.teammateResults(
+      games.filter((m) => m.at !== '04'),
+      people,
+      true,
+    )[0].overlaps,
+    [],
+  );
 });

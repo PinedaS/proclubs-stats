@@ -73,6 +73,7 @@ import {
   LINEUP_SLOT_MARGIN,
   suggestLineup,
   matchRoster,
+  teammateResults,
   POINTS_OF,
   BEST_SHRINK_K,
   BEST_MIN_SHARE,
@@ -160,7 +161,6 @@ import {
   splitExtra,
   teamResults,
   vedText,
-  fewMatches,
   lowNote,
   rivalGames,
   weekKey,
@@ -3028,10 +3028,10 @@ async function renderCompare(filters, requestId) {
 }
 
 /** Diferencia con signo y color: positivo = al equipo le va mejor. */
-function deltaCell(v, digits, suffix = '') {
+function deltaCell(v, digits, suffix = '', muted = false) {
   if (v == null || Number.isNaN(v)) return el('td', { class: 'muted' }, '—');
   const text = `${v > 0 ? '+' : ''}${fmtNum(v, digits)}${suffix}`;
-  return el('td', { class: v > 0 ? 'delta-up' : v < 0 ? 'delta-down' : null }, el('strong', {}, text));
+  return el('td', { class: muted ? 'muted' : v > 0 ? 'delta-up' : v < 0 ? 'delta-down' : null }, el(muted ? 'span' : 'strong', {}, text));
 }
 
 /**
@@ -3047,64 +3047,77 @@ function renderPairs() {
   $('#pairs-combos')?.replaceChildren(findCombos()); // 0.71.0: antes en Hallazgos
 
   // 1. Con y sin cada jugador
-  const impact = people
-    .map((p) => {
-      const withP = all.filter((m) => m.people.has(p.person_id));
-      const withoutP = all.filter((m) => !m.people.has(p.person_id));
-      const a = teamResults(withP),
-        b = teamResults(withoutP);
-      return { p, a, b, delta: a.winPct != null && b.winPct != null ? a.winPct - b.winPct : null };
-    })
-    .filter((x) => x.a.n >= state.minMatches);
-  const cols = [
-    'Jugador',
-    'Partidos con / sin el jugador',
-    '% Vic. con',
-    '% Vic. sin',
-    'Cambio en victorias (puntos porcentuales)',
-    'Goles a favor / PJ (con / sin)',
-    'Goles en contra / PJ (con / sin)',
-    'Dif. de goles / PJ (con / sin)',
-    'Cambio en la diferencia de goles por partido',
-  ];
-  $('#impact-table').replaceChildren(
-    el(
-      'thead',
-      {},
-      el(
-        'tr',
-        {},
-        cols.map((h, i) => el('th', { scope: 'col', class: i === 0 ? 'left' : null }, h)),
-      ),
-    ),
-    el(
-      'tbody',
-      {},
-      impact.length
-        ? impact.map(({ p, a, b, delta }) =>
+  const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('#impact-period button'));
+  const drawImpact = (fromDebut) => {
+    buttons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(fromDebut === (i === 0))));
+    const sampleLabel = (n) => (n === 0 ? 'Sin contraste' : n < 5 ? 'Escasa' : n < 15 ? 'Limitada' : 'Amplia');
+    const impact = teammateResults(all, people, fromDebut).filter((x) => x.a.n >= state.minMatches);
+    $('#impact-context').textContent =
+      (fromDebut ? 'Cada fila empieza en la primera aparición del jugador dentro de los filtros. ' : 'Incluye partidos anteriores a la primera aparición de cada jugador. ') +
+      'Muestra según el grupo menor · Escasa de 1 a 4 PJ · Limitada de 5 a 14 · Amplia desde 15.';
+    const warnings = impact.flatMap(({ p, overlaps }) => overlaps.map(({ name, n, total }) => el('li', {}, `${name} también faltó en ${n} de las ${total} ausencias de ${p.person_name}.`)));
+    $('#impact-overlap').replaceChildren(
+      ...(warnings.length
+        ? [
             el(
-              'tr',
-              {
-                class: `clickable${lowNote(Math.min(a.n, b.n))}`,
-                title: fewMatches(b.n) ? `Pocos partidos sin ${p.person_name}: la diferencia no es confiable` : null,
-                ...onActivate(() => openPerson(p.person_id)),
-              },
-              el('td', {}, playerCell(p.person_name)),
-              el('td', {}, `${a.n} / ${b.n}`),
-              el('td', {}, fmtPct(a.winPct, 0)),
-              el('td', {}, fmtPct(b.winPct, 0)),
-              deltaCell(delta, 0, ' pts'),
-              el('td', {}, `${fmtNum(a.gf, 2)} / ${fmtNum(b.gf, 2)}`),
-              el('td', {}, `${fmtNum(a.ga, 2)} / ${fmtNum(b.ga, 2)}`),
-              // 0.69.1 (pedido del usuario): diferencia de goles por partido con y sin él.
-              el('td', {}, `${fmtSigned2(a.gf - a.ga)} / ${b.n ? fmtSigned2(b.gf - b.ga) : '—'}`),
-              deltaCell(b.n ? a.gf - a.ga - (b.gf - b.ga) : null, 2),
+              'details',
+              {},
+              el('summary', {}, 'Ausencias compartidas · ' + warnings.length),
+              el(
+                'p',
+                { class: 'muted' },
+                'Desde que ambos debutaron en el período, faltaron juntos al menos 5 veces y en el 80 % o más de las ausencias indicadas. Esto dificulta separar su efecto individual.',
+              ),
+              el('ul', {}, ...warnings),
             ),
-          )
-        : [emptyRow(cols.length, 'Sin datos para estos filtros.')],
-    ),
-  );
-  renderImpactChart(impact.filter((x) => x.delta != null && x.b.n > 0));
+          ]
+        : []),
+    );
+    const cols = ['Jugador', 'PJ con / sin', '% vic. con', '% vic. sin', 'Δ vic. (pp)', 'Muestra', 'GF/PJ con / sin', 'GC/PJ con / sin', 'Dif./PJ con / sin', 'Δ dif./PJ'];
+    $('#impact-table').replaceChildren(
+      el(
+        'thead',
+        {},
+        el(
+          'tr',
+          {},
+          cols.map((h, i) => el('th', { scope: 'col', class: i === 0 ? 'left' : null }, h)),
+        ),
+      ),
+      el(
+        'tbody',
+        {},
+        impact.length
+          ? impact.map(({ p, a, b, delta }) =>
+              el(
+                'tr',
+                {
+                  class: `clickable${Math.min(a.n, b.n) < 5 ? ' low-sample' : ''}`,
+                  title: Math.min(a.n, b.n) < 5 ? `Pocos partidos para ${p.person_name}: la diferencia no es confiable` : null,
+                  ...onActivate(() => openPerson(p.person_id)),
+                },
+                el('td', {}, playerCell(p.person_name)),
+                el('td', {}, `${a.n} / ${b.n}`),
+                el('td', {}, fmtPct(a.winPct, 0)),
+                el('td', {}, fmtPct(b.winPct, 0)),
+                deltaCell(delta, 0, ' pp', Math.min(a.n, b.n) < 5),
+                el('td', {}, sampleLabel(Math.min(a.n, b.n))),
+                el('td', {}, `${fmtNum(a.gf, 2)} / ${fmtNum(b.gf, 2)}`),
+                el('td', {}, `${fmtNum(a.ga, 2)} / ${fmtNum(b.ga, 2)}`),
+                // 0.69.1 (pedido del usuario): diferencia de goles por partido con y sin él.
+                el('td', {}, `${fmtSigned2(a.gf - a.ga)} / ${b.n ? fmtSigned2(b.gf - b.ga) : '—'}`),
+                deltaCell(b.n ? a.gf - a.ga - (b.gf - b.ga) : null, 2, '', Math.min(a.n, b.n) < 5),
+              ),
+            )
+          : [emptyRow(cols.length, 'Sin datos para estos filtros.')],
+      ),
+    );
+    renderImpactChart(impact.filter((x) => x.delta != null && x.b.n > 0));
+  };
+  buttons.forEach((btn, i) => {
+    btn.onclick = () => drawImpact(i === 0);
+  });
+  drawImpact(buttons[0].getAttribute('aria-pressed') === 'true');
   renderPairMatrix(
     all,
     people.filter((p) => p.matches >= state.minMatches),
@@ -3259,7 +3272,7 @@ function renderImpactChart(list) {
         el(
           'div',
           {
-            class: `dbar${fewMatches(Math.min(a.n, b.n)) ? ' low-sample' : ''}`,
+            class: `dbar${Math.min(a.n, b.n) < 5 ? ' low-sample' : ''}`,
             role: 'listitem',
             title: `${p.person_name}: el equipo gana el ${fmtNum(a.winPct, 0)} % con él (${a.n} PJ) y el ${fmtNum(b.winPct, 0)} % sin él (${b.n} PJ)`,
           },
@@ -3270,7 +3283,7 @@ function renderImpactChart(list) {
             el('span', { class: 'dbar-neg' }, delta < 0 ? el('i', { style: `width:${(100 * -delta) / max}%` }) : null),
             el('span', { class: 'dbar-pos' }, delta > 0 ? el('i', { style: `width:${(100 * delta) / max}%` }) : null),
           ),
-          el('span', { class: 'dbar-val' }, `${delta > 0 ? '+' : ''}${fmtNum(delta, 0)} pts`),
+          el('span', { class: 'dbar-val' }, `${delta > 0 ? '+' : ''}${fmtNum(delta, 0)} pp`),
         ),
       ),
     ),

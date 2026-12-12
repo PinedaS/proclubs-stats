@@ -830,7 +830,10 @@ body:has(#changelog[open]) .release-update { opacity: 0; }
 .impact-chart { padding: 0 18px 12px; }
 .dbars { display: grid; gap: 6px; }
 .dbar { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 72px; gap: 10px; align-items: center; }
-.dbar.low-sample .dbar-track i { opacity: .5; }
+#impact-period, #impact-context, #impact-overlap { padding-inline: 14px; }
+#impact-overlap details { margin: .6rem 0; }
+#impact-overlap summary { cursor: pointer; }
+.dbar.low-sample .dbar-track i { opacity: .6; background: currentColor; }
 .dbar-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dbar-track { display: grid; grid-template-columns: 1fr 1fr; height: 14px; }
 .dbar-neg { display: flex; justify-content: flex-end; border-right: 2px solid var(--ink-3); }
