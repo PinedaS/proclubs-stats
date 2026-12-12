@@ -60,6 +60,8 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 ## 4. Pestañas
 
+En el celular, abre **Vistas** para elegir cualquier pestaña o desliza la barra. En **Por posición** y **Hallazgos**, toca un título con **+** para ver los detalles y con **−** para plegarlos.
+
 ### Ranking
 
 - **Podio:** los 3 mejores en el dato por el que esté ordenada la tabla. Solo suben quienes tienen 3 o más partidos.
