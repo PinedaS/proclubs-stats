@@ -37,22 +37,26 @@ import {
 } from './ui.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { initMatchesView } from './views/matches.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
+import { hasMatchingMatch, missingMatchIncidents } from './missing-matches.js?v=__V__';
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
   datesFilterLabel,
-  shareFiltersText,
+  shareFilterChips,
   POS_SHORT,
   archetypeName,
+  ARCHETYPES,
   ROTATION_KINDS,
   mainPositionAndArchetype,
   isArchRotated,
   rotationEffectsLive,
-  BALL_MIN,
+  PROFILE_MIN,
+  DEFENSE_MIN_TACKLES,
+  defenseProfileData,
   ballTouches,
   ballDanger,
   ballUseData,
-  BALL_METRIC,
   ballOutcome,
   FORMATIONS,
   DEFAULT_FORMATION,
@@ -60,6 +64,8 @@ import {
   lineupData,
   lineupProfile,
   lineupSlotAlternative,
+  lineupArchetypeAllows,
+  canPlayLineupSlot,
   LINEUP_SLOT_MARGIN,
   suggestLineup,
   matchRoster,
@@ -75,6 +81,7 @@ import {
   BEST_SCALE_A_SPREAD,
   compareBestScales,
   scaleReviewMatches,
+  scoreReviewMatches,
   scaleEvidence,
   SCALE_MIN_HALF_MATCHES,
   SCALE_MIN_SHARED_PLAYERS,
@@ -115,6 +122,7 @@ import {
   archLevelTitle,
   addExtraCounters,
   deriveRow,
+  playerRadarData,
   isAdded,
   metricLabel,
   metricOptionLabel,
@@ -245,6 +253,16 @@ const prefs = {
     }
   },
 };
+
+// Ancho en px de un texto con la fuente dada, medido antes de dibujarlo (el SVG aún no está en la página).
+let measureCtx;
+function textWidth(font) {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  return (text) => {
+    measureCtx.font = font;
+    return measureCtx.measureText(text).width;
+  };
+}
 
 /**
  * Ficha grande de división: ícono + texto. Cuando el ícono carga, el texto del
@@ -799,9 +817,6 @@ const RANKING_COLUMNS = [
     exp: true,
     better: 'low',
   },
-  // 0.58.0 (pedido del usuario): código 212, SIN CONFIRMAR y así de visible. Nuestros datos encajan con
-  // "perdió el balón por quedarse con él" (nunca sin una pérdida, ~39 % de las pérdidas, nunca en
-  // arqueros), pero no se ha comparado con el juego. No entra en la fórmula.
   ...[
     ['fb_use_the_ball_exp', 'abs', '', 'en total'],
     ['use_the_ball_p90_exp', 'rate', ' por 90 min', 'por 90 min'],
@@ -812,11 +827,9 @@ const RANKING_COLUMNS = [
     kind,
     exp: true,
     better: 'low',
-    unconfirmed: true,
     digits: kind === 'rate' ? 2 : undefined,
-    pick: `Amarra y la pierde${suf}*`,
-    label: `⚠ Amarra y la pierde${suf}* (sin confirmar)`,
-    title: `⚠ SIN CONFIRMAR. Avisos de EA, ${how}. Podrían indicar pérdidas por retener el balón. Falta comprobarlo en el juego. Este dato cuenta en «Cuida el balón*».`,
+    label: `Amarra y la pierde${suf}*`,
+    title: `Avisos de EA, ${how}, que parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan. Este dato cuenta en «Cuida el balón*».`,
   })),
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
@@ -927,7 +940,7 @@ function renderColumnPicker() {
               const name = metricOptionLabel(c);
               return el(
                 'div',
-                { class: `picker-option${c.exp ? ' exp' : ''}${c.unconfirmed ? ' unconfirmed' : ''}` },
+                { class: `picker-option${c.exp ? ' exp' : ''}` },
                 el(
                   'button',
                   { type: 'button', class: 'picker-item', onclick: () => setAddedCols([...state.addedCols, c.key]) },
@@ -936,13 +949,7 @@ function renderColumnPicker() {
                     'span',
                     {},
                     el('span', { class: 'picker-name' }, name),
-                    el(
-                      'span',
-                      { class: 'picker-tags' },
-                      c.kind === 'abs' ? 'Total' : 'Tasa o promedio',
-                      c.exp ? ' · Experimental' : ' · Oficial',
-                      c.unconfirmed ? el('strong', { class: 'warn-tag' }, ' · Sin confirmar') : null,
-                    ),
+                    el('span', { class: 'picker-tags' }, c.kind === 'abs' ? 'Total' : 'Tasa o promedio', c.exp ? ' · Experimental' : ' · Oficial'),
                   ),
                 ),
                 el(
@@ -1169,22 +1176,6 @@ function renderRanking() {
     : [emptyRow(columns.length + 1)];
   // La columna "#" va primero y es la fija; el nombre queda justo después.
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
-  // 0.58.0: si hay un dato SIN CONFIRMAR en la tabla (o se ordena por él en el celular), un aviso
-  // visible arriba: el tooltip del encabezado no existe en el celular.
-  document.getElementById('unconfirmed-note')?.remove();
-  const unconf = columns.filter((c) => c.unconfirmed);
-  if (unconf.length) {
-    table
-      .closest('.table-wrap, .card')
-      ?.before(
-        el(
-          'p',
-          { id: 'unconfirmed-note', class: 'unconfirmed-note', role: 'note' },
-          el('strong', {}, '⚠ Sin confirmar: '),
-          '«Amarra y la pierde*» podría indicar pérdidas por retener el balón. Falta comprobarlo en el juego. El aviso cuenta en «Cuida el balón*».',
-        ),
-      );
-  }
 
   // Gráficas del ranking (se dibujan al ancho real; ocultas no tienen ancho).
   if (state.view === 'ranking') {
@@ -1473,27 +1464,8 @@ function rotationKindSwitch(onChange) {
   );
 }
 
-/** Tabla "Qué cambia al rotar" en vivo para todo el equipo (Mejor jugador → ¿Cómo se calcula?). */
-function rotationEffectsBlock() {
-  const kind = state.rotFxKind ?? 'position',
-    K = ROTATION_KINDS[kind];
-  const res = rotationEffectsLive(null, state.timeline, false, kind);
-  const box = el('div', {});
-  const redraw = () => box.replaceWith(rotationEffectsBlock());
-  box.append(
-    rotationKindSwitch(redraw),
-    !res.rows
-      ? el('p', { class: 'muted small' }, `Actuaciones de al menos 30 min ${K.off}: ${res.off}. Para medir el cambio hacen falta al menos ${res.minOff} actuaciones en cada grupo.`)
-      : rotationEffectsTable(
-          res.rows,
-          `Comparamos a cada jugador consigo mismo ${K.home} y ${K.off}, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Hay ${res.n} actuaciones de al menos 30 min en partidos sin abandonos, ${res.off} ${K.off}. Ve el detalle por jugador en «Quién rota de posición o de arquetipo» (Por posición). ${rotationUnitsNote}`,
-          kind,
-        ),
-  );
-  return box;
-}
 const rotationUnitsNote =
-  'El cambio de cada estadística se mide en puntos de índice, donde 100 es el promedio de los demás en esa posición. La calificación usa puntos de la nota de EA. ± indica el margen de error. La señal se considera clara si alcanza dos veces su margen. * = dato experimental.';
+  'Los cambios son puntos de índice (por ejemplo, en tiros no son cantidades de disparos), donde 100 es el promedio de los demás en esa posición. La calificación usa puntos de la nota de EA. ± indica el margen de error. La señal se considera clara si alcanza dos veces su margen. * = dato experimental.';
 
 /** Tabla de efectos (fija o en vivo) con su explicación. */
 function rotationEffectsTable(list, intro, kind = 'position') {
@@ -1514,7 +1486,7 @@ function rotationEffectsTable(list, intro, kind = 'position') {
           el(
             'tr',
             {},
-            [['Parte', 'left'], ['Dato', 'left'], [ROTATION_KINDS[kind].offShort], ['Efecto'], ['En la fórmula', 'left']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)),
+            [['Parte', 'left'], ['Dato', 'left'], [ROTATION_KINDS[kind].offShort], ['Efecto']].map(([h, c]) => el('th', { scope: 'col', class: c ?? null }, h)),
           ),
         ),
         el(
@@ -1534,7 +1506,6 @@ function rotationEffectsTable(list, intro, kind = 'position') {
                   : r.lean
                     ? el('td', { class: `rot-lean-${r.lean}` }, ROTATION_LEAN_LABEL[r.lean], el('br'), el('span', { class: 'small muted' }, 'faltan partidos para confirmarlo'))
                     : el('td', { class: 'muted' }, `Sin cambio claro con estos partidos${r.note ? ` (${r.note})` : ''}`),
-                i === 0 ? el('td', { class: 'left small', rowspan: String(list2.length) }, list2.find((x) => x.formula)?.formula ?? '') : null,
               ),
             );
           }),
@@ -1706,6 +1677,8 @@ const BALL_Y = {
     label: 'Peligro por toque*',
     axis: '↑ más peligro por toque*',
     key: 'danger',
+    unit: 'por 100 toques',
+    outcome: 'genera más peligro por toque',
     invert: false,
     quads: ['Más de ambos*', 'Más peligro*', 'Más conducciones*', 'Menos de ambos*'],
     what: 'Tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón (pase completado o conducción*).',
@@ -1718,10 +1691,30 @@ const BALL_Y = {
         (p) => `crea ${p} menos de peligro por toque que ${t}`,
       ),
   },
+  creation: {
+    label: 'Creación por toque*',
+    axis: '↑ más creación por toque*',
+    key: 'creation',
+    unit: 'por 100 toques',
+    outcome: 'crea más jugadas por toque',
+    invert: false,
+    quads: ['Más de ambos*', 'Más creación*', 'Más conducciones*', 'Menos de ambos*'],
+    what: 'Suma pases filtrados completados* y rivales superados* por toque aproximado. Una jugada puede incluir ambas acciones.',
+    up: 'Arriba = genera más acciones de creación por toque que un jugador típico de su posición.',
+    example: (v, t = 'un jugador típico de su posición') =>
+      ballRel(
+        v,
+        `genera casi las mismas acciones de creación por toque que ${t}`,
+        (x) => `genera ${x} las acciones de creación por toque de ${t}`,
+        (p) => `genera ${p} menos acciones de creación por toque que ${t}`,
+      ),
+  },
   worse: {
     label: '% de pases con aviso «debió pasar a otro»*',
     axis: '↑ menos avisos de pase*',
     key: 'worseIdx',
+    unit: 'por 100 pases intentados',
+    outcome: 'recibe más avisos «debió pasar a otro» por pase',
     invert: true,
     quads: ['↑ Cond. · ↓ Avisos*', '↓ Cond. · ↓ Avisos*', '↑ Cond. · ↑ Avisos*', '↓ Cond. · ↑ Avisos*'],
     what: 'Cuántas veces el juego avisa "debió pasar a otro" (pasó, pero había un compañero mejor ubicado), por cada pase intentado. Mide la elección del pase, no si se quedó con el balón.',
@@ -1738,6 +1731,8 @@ const BALL_Y = {
     label: 'Pérdidas por toque*',
     axis: '↑ menos pérdidas por toque*',
     key: 'lossIdx',
+    unit: 'por 100 toques',
+    outcome: 'pierde más balones por toque',
     invert: true,
     quads: ['↑ Cond. · ↓ Pérdidas*', '↓ Cond. · ↓ Pérdidas*', '↑ Cond. · ↑ Pérdidas*', '↓ Cond. · ↑ Pérdidas*'],
     what: 'Balones perdidos por cada vez que toca el balón (pase completado o conducción*).',
@@ -1751,7 +1746,142 @@ const BALL_Y = {
       ),
   },
 };
-const BALL_POS = { forward: 'delantero', midfielder: 'medio' };
+
+const BALL_X = { label: 'Conducciones por pase completado*', unit: 'por 100 pases completados' };
+
+const formatProfileRate = (value, axis) => (value == null ? '—' : `${fmtNum((axis.scale ?? 100) * value, 2)} ${axis.unit}`);
+
+/** @param {{size?: (d: any) => number, extra?: (d: any) => string}} options */
+function renderProfileScatter(box, data, X, Y, options = {}) {
+  const { size, extra } = options;
+  const yOf = (d) => d.rates[Y.key].index;
+  const W = Math.max(280, widthOf(box, 300) - 36),
+    mobile = W < 520; // − el relleno de .chart
+  // v0.83.2: en el celular, más alto para que los nombres tengan dónde apartarse.
+  const H = Math.round(Math.min(420, Math.max(mobile ? 340 : 300, W * 0.62))),
+    L = 40,
+    R = mobile ? 12 : 24,
+    T = 26,
+    B = 40;
+  // Escala logarítmica centrada en 100: el doble y la mitad quedan a la misma distancia.
+  const lg = (v) => Math.log2(Math.min(3, Math.max(1 / 3, v / 100)));
+  const span = Math.max(1, ...data.flatMap((d) => [Math.abs(lg(d.horizontal.index)), Math.abs(lg(yOf(d)))])) * 1.08;
+  const sx = (v) => L + ((lg(v) + span) / (2 * span)) * (W - L - R);
+  const sy = (v) => {
+    const f = (lg(v) + span) / (2 * span);
+    return T + (Y.invert ? f : 1 - f) * (H - T - B);
+  };
+  const s = svg('svg', {
+    viewBox: `0 0 ${W} ${H}`,
+    width: W,
+    height: H,
+    class: 'pchart-svg ball-svg',
+    role: 'group',
+    'aria-label': `Eje horizontal, ${X.label}. Eje vertical, ${Y.label}. Ambas escalas tienen 100 como referencia.`,
+  });
+  // Cuadrantes y su nombre.
+  s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
+  // v0.83.2: cajas aproximadas de los textos ya puestos, para que los nombres no se monten encima en el celular.
+  const placed = [];
+  const reserve = (x, y, text, anchor, cw) => {
+    const w = text.length * cw;
+    const x0 = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
+    placed.push({ x0, x1: x0 + w, y0: y - 12, y1: y + 4 });
+  };
+  const hits = (b) => placed.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+  const q = (x, y, text, anchor) => {
+    reserve(x, y, text, anchor, 6);
+    s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
+  };
+  if (!mobile) {
+    if (Y.quads) {
+      q(W - R - 4, T + 12, Y.quads[0], 'end');
+      q(L + 4, T + 12, Y.quads[1], 'start');
+      q(W - R - 4, H - B - 6, Y.quads[2], 'end');
+      q(L + 4, H - B - 6, Y.quads[3], 'start');
+    }
+    q(W - R - 4, sy(100) - 5, 'jugador típico (100)', 'end');
+  }
+  // Ejes.
+  const ticks = [50, 100, 200].filter((v) => Math.abs(lg(v)) <= span);
+  for (const v of ticks) {
+    s.append(svgText(sx(v), H - B + 16, String(v), { class: 'axis', 'text-anchor': 'middle' }));
+    s.append(svgText(L - 6, sy(v) + 4, String(v), { class: 'axis', 'text-anchor': 'end' }));
+  }
+  s.append(svgText((L + W - R) / 2, H - 6, `${X.label} →`, { class: 'axis', 'text-anchor': 'middle' }));
+  s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
+  // Puntos con color por jugador. Cuando hay un tercer dato, los puntos grandes se dibujan primero.
+  const ordered = size ? [...data].sort((a, b) => size(b) - size(a)) : data;
+  const maxSize = size ? size(ordered[0]) : 0;
+  const dots = ordered.map((d) => ({ d, x: sx(d.horizontal.index), y: sy(yOf(d)), r: maxSize > 0 ? 5 + 8 * Math.sqrt(size(d) / maxSize) : 8 }));
+  // Los círculos también ocupan lugar: ningún nombre se dibuja encima de otro punto.
+  for (const o of dots) placed.push({ x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r });
+  // v0.83.2: el nombre prueba su lado, el otro, encima y debajo del punto, y luego se aparta
+  // hacia arriba o abajo, sin salir de la gráfica. Si nada queda libre, toma el lugar con menos choques.
+  const measure = textWidth('600 12px ' + getComputedStyle(document.body).fontFamily);
+  const labelPos = (x, y, r, text) => {
+    const w = measure(text);
+    const pref = x < W - R - 90;
+    const make = (x0, ly) => {
+      // Dentro del área de la gráfica: a la izquierda están los números y el nombre del eje.
+      x0 = Math.max(L + 2, Math.min(W - 2 - w, x0));
+      return { x0, ly, x1: x0 + w, y0: ly - 12, y1: ly + 4 };
+    };
+    const side = (right, dy) => make(right ? x + r + 4 : x - r - 4 - w, y + 4 + dy);
+    const tries = [side(pref, 0), side(!pref, 0), make(x - w / 2, y - r - 6), make(x - w / 2, y + r + 14)];
+    for (const dy of [-16, 16, -32, 32, -48, 48]) tries.push(side(pref, dy), side(!pref, dy));
+    const inside = tries.filter((b) => b.y0 >= 2 && b.y1 <= H - B);
+    const free = inside.find((b) => !hits(b));
+    if (free) return free;
+    const clash = (b) => placed.filter((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0).length;
+    return (inside.length ? inside : tries).reduce((a, b) => (clash(b) < clash(a) ? b : a));
+  };
+  const detailId = `${box.id}-point-detail`;
+  const detail = el('section', { id: detailId, class: 'ball-point small', 'aria-label': 'Detalle del punto', tabindex: '-1', hidden: '' });
+  const pointRate = (axis, rate) =>
+    el(
+      'li',
+      {},
+      el('strong', {}, `${axis.label}. `),
+      `Jugador: ${formatProfileRate(rate.actual, axis)} (${fmtNum(rate.n)} PJ). Referencia: ${formatProfileRate(rate.reference, axis)} (${fmtNum(rate.refN)} actuaciones).`,
+    );
+  let selectedDot;
+  for (const { d, x, y, r } of dots) {
+    const rate = d.rates[Y.key];
+    const tip = `${d.label}. ${X.label}: ${fmtNum(d.horizontal.index)}. ${Y.label}: ${fmtNum(rate.index)}.`;
+    const g = svg('g', { class: 'sc-dot', tabindex: '0', role: 'button', 'aria-label': tip, 'aria-controls': detailId, 'aria-expanded': 'false' });
+    g.append(svgTitle(svg('circle', { cx: x, cy: y, r, style: `fill: ${personColor(d.id)}` }), tip));
+    const lb = labelPos(x, y, r, d.label);
+    placed.push(lb);
+    g.append(svgText(lb.x0, lb.ly, d.label, { class: 'sc-label' }));
+    const showPoint = () => {
+      selectedDot?.setAttribute('aria-expanded', 'false');
+      if (selectedDot === g) {
+        selectedDot = null;
+        detail.hidden = true;
+        return;
+      }
+      g.setAttribute('aria-expanded', 'true');
+      selectedDot = g;
+      detail.replaceChildren(
+        el('strong', {}, d.label),
+        el('ul', {}, pointRate(X, d.horizontal), pointRate(Y, rate), extra ? el('li', {}, extra(d)) : null),
+        el('button', { type: 'button', class: 'link-btn', onclick: () => openPerson(d.id) }, 'Ver perfil del jugador →'),
+      );
+      detail.hidden = false;
+      detail.focus();
+    };
+    g.addEventListener('click', showPoint);
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showPoint();
+      }
+    });
+    s.append(g);
+  }
+  return { graph: s, detail };
+}
 
 function renderBallUse(box) {
   if (!box) return;
@@ -1759,14 +1889,9 @@ function renderBallUse(box) {
   const by = state.ballBy === 'archetype' ? 'archetype' : 'position';
   const all = ballUseData(state.timeline, state.oppPlayers ?? [], ref, by);
   const grp = by === 'archetype' ? 'su arquetipo' : 'su posición';
-  if (!all.length) {
-    box.replaceChildren(
-      el('p', { class: 'muted small chart-empty' }, `Se requieren al menos ${BALL_MIN} actuaciones propias y ${BALL_MIN} de referencia, todas de 45 min o más, en la posición o arquetipo elegido.`),
-    );
-    return;
-  }
-  const Y = BALL_Y[state.ballY] ?? BALL_Y.danger;
-  const yOf = (d) => d[Y.key];
+  const yKey = state.ballY ?? 'danger';
+  const Y = BALL_Y[yKey];
+  const yOf = (d) => d.rates[Y.key].index;
   const data = all.filter((d) => yOf(d) != null);
   const missing = all.filter((d) => yOf(d) == null).map((d) => d.label);
   // Selector del eje vertical (redibuja solo esta gráfica).
@@ -1865,104 +1990,46 @@ function renderBallUse(box) {
     el('strong', {}, Y.up.replace('su posición', grp)),
     top ? ` Por ejemplo, ${top.label} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top), `un jugador típico de ${grp}`)}.` : '',
   );
-  // v2.45: lo que dicen nuestros resultados del dato elegido y de la retención.
-  const outY = ballOutcome(state.timeline, state.ballY in BALL_METRIC ? (state.ballY ?? 'danger') : 'danger');
+  const outY = ballOutcome(state.timeline, yKey);
   const outR = ballOutcome(state.timeline, 'retention');
-  const f2 = (v) => fmtNum(v, 2);
-  const yName =
-    { danger: 'genera más peligro por toque', worse: 'recibe más avisos «debió pasar a otro»', loss: 'pierde más balones por toque' }[state.ballY ?? 'danger'] ?? 'genera más peligro por toque';
+  const ppm = (points, n) => `${fmtNum(points, 2)} puntos por partido (${fmtNum(n)} actuaciones)`;
   const evidence = el(
-    'p',
+    'div',
     { class: 'ball-evidence small' },
-    el('strong', {}, 'Lo que dicen nuestros resultados: '),
-    outY
-      ? `en los partidos en que un jugador ${yName} que de costumbre, el equipo suma ${f2(outY.hi)} puntos por partido; cuando lo hace menos, ${f2(outY.lo)}. `
-      : 'todavía hay pocos partidos para medirlo. ',
-    outR ? `Más conducciones por pase* de lo habitual. ${f2(outR.hi)} frente a ${f2(outR.lo)} puntos por partido${Math.abs(outR.hi - outR.lo) < 0.3 ? ' (casi sin diferencia)' : ''}. ` : '',
-    'Cada uno comparado consigo mismo; son relaciones, no causas, y con pocos partidos pueden ser casualidad.',
+    el('strong', {}, 'Resultados de esos partidos'),
+    el(
+      'p',
+      {},
+      outY
+        ? `Cuando un jugador ${Y.outcome} que de costumbre, su equipo promedia ${ppm(outY.hi, outY.nHi)}. Cuando la tasa es baja, promedia ${ppm(outY.lo, outY.nLo)}.`
+        : 'Hay pocas actuaciones para comparar los puntos del equipo en los grupos alto y bajo.',
+    ),
+    outR ? el('p', {}, `Conducciones por pase completado*. Grupo alto: ${ppm(outR.hi, outR.nHi)}. Grupo bajo: ${ppm(outR.lo, outR.nLo)}.`) : null,
+    el(
+      'p',
+      { class: 'muted' },
+      'Se comparan los tercios alto y bajo de cada jugador en la misma posición. Un partido puede aportar varias actuaciones. Los datos describen los resultados de esos partidos.',
+      yKey === 'danger' ? ' El peligro ya incluye goles y asistencias.' : '',
+    ),
   );
-  const W = Math.max(280, widthOf(box, 300) - 36),
-    mobile = W < 520; // − el relleno de .chart
-  const H = Math.round(Math.min(420, Math.max(300, W * 0.62))),
-    L = 40,
-    R = mobile ? 12 : 24,
-    T = 26,
-    B = 40;
-  // Escala logarítmica centrada en 100: el doble y la mitad quedan a la misma distancia.
-  const lg = (v) => Math.log2(Math.min(3, Math.max(1 / 3, v / 100)));
-  const span = Math.max(1, ...data.flatMap((d) => [Math.abs(lg(d.retention)), Math.abs(lg(yOf(d)))])) * 1.08;
-  const sx = (v) => L + ((lg(v) + span) / (2 * span)) * (W - L - R);
-  const sy = (v) => {
-    const f = (lg(v) + span) / (2 * span);
-    return T + (Y.invert ? f : 1 - f) * (H - T - B);
-  };
-  const s = svg('svg', {
-    viewBox: `0 0 ${W} ${H}`,
-    width: W,
-    height: H,
-    class: 'pchart-svg ball-svg',
-    role: 'img',
-    'aria-label': `Eje horizontal, conducciones por pase*. Eje vertical, ${Y.label}. Más arriba indica mejor resultado en el dato elegido.`,
+  if (!data.length) {
+    box.replaceChildren(
+      picker,
+      explain,
+      el('p', { class: 'muted small chart-empty' }, `Se requieren al menos ${PROFILE_MIN} actuaciones propias y ${PROFILE_MIN} de referencia con datos, y una referencia mayor que cero.`),
+    );
+    return;
+  }
+  const { graph, detail } = renderProfileScatter(box, data, BALL_X, Y, {
+    size: (d) => d.touches90,
+    extra: (d) => `${fmtNum(d.touches90)} toques aproximados por 90 min*.`,
   });
-  // Cuadrantes y su nombre.
-  s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
-  const q = (x, y, text, anchor) => s.append(svgText(x, y, text, { class: 'quad-label', 'text-anchor': anchor }));
-  q(W - R - 4, T + 12, Y.quads[0], 'end');
-  q(L + 4, T + 12, Y.quads[1], 'start');
-  q(W - R - 4, H - B - 6, Y.quads[2], 'end');
-  q(L + 4, H - B - 6, Y.quads[3], 'start');
-  // Ejes.
-  const ticks = [50, 100, 200].filter((v) => Math.abs(lg(v)) <= span);
-  for (const v of ticks) {
-    s.append(svgText(sx(v), H - B + 16, String(v), { class: 'axis', 'text-anchor': 'middle' }));
-    s.append(svgText(L - 6, sy(v) + 4, String(v), { class: 'axis', 'text-anchor': 'end' }));
-  }
-  s.append(svgText((L + W - R) / 2, H - 6, 'Conducciones por pase* →', { class: 'axis', 'text-anchor': 'middle' }));
-  s.append(svgText(12, (T + H - B) / 2, Y.axis, { class: 'axis axis-strong', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }));
-  // v0.56.1: la línea del 100 dice qué es.
-  s.append(svgText(W - R - 4, sy(100) - 5, 'jugador típico (100)', { class: 'quad-label', 'text-anchor': 'end' }));
-  // Puntos: tamaño según toques por 90; color propio de cada jugador; nombre al lado.
-  const tMax = Math.max(...data.map((d) => d.touches90));
-  for (const d of [...data].sort((a, b) => b.touches90 - a.touches90)) {
-    const x = sx(d.retention),
-      y = sy(yOf(d)),
-      r = 5 + 8 * Math.sqrt(d.touches90 / tMax);
-    const fmtP = (v) => (v == null ? '—' : fmtNum(v, 2));
-    // v0.56.1: los números en palabras ("1,8 veces…"), frente a un jugador típico de su posición.
-    const pos = by === 'archetype' ? archetypeName(d.arch) : (BALL_POS[d.position] ?? 'jugador');
-    const typ = `un ${pos} típico`;
-    const parts = [
-      BALL_Y.danger.example(d.danger, typ),
-      ballRel(
-        d.retention,
-        `hace casi tantas conducciones por pase* como ${typ}`,
-        (x) => `hace ${x} las conducciones por pase* de ${typ}`,
-        (p) => `hace ${p} menos conducciones por pase* que ${typ}`,
-      ),
-      d.lossIdx != null ? BALL_Y.loss.example(d.lossIdx, typ) : null,
-      d.worseIdx != null ? BALL_Y.worse.example(d.worseIdx, typ) : null,
-    ].filter(Boolean);
-    const tip =
-      `${d.name} (de ${pos}): ${parts.join('; ')}. ` +
-      `Toca el balón ${fmtNum(d.touches90, 0)} veces por 90 min, en ${d.n} PJ. Equipo: ${fmtP(d.hiPts)} pts por partido cuando retiene más que de costumbre (${d.hiN} PJ) y ${fmtP(d.loPts)} cuando retiene menos (${d.loN} PJ); con pocos partidos puede ser casualidad.`;
-    const g = svg('g', { class: 'sc-dot', tabindex: '0', role: 'button', 'aria-label': tip });
-    g.append(svgTitle(svg('circle', { cx: x, cy: y, r, style: `fill: ${personColor(d.id)}` }), tip));
-    const right = x < W - R - 90;
-    g.append(svgText(right ? x + r + 4 : x - r - 4, y + 4, d.label, { class: 'sc-label', 'text-anchor': right ? 'start' : 'end' }));
-    g.addEventListener('click', () => openPerson(d.id));
-    g.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openPerson(d.id);
-      }
-    });
-    s.append(g);
-  }
   // Tabla compacta debajo (accesible y con lo que no cabe en la gráfica).
   const table = el(
     'details',
     { class: 'ball-table' },
     el('summary', {}, 'Ver los números'),
+    evidence,
     el(
       'div',
       { class: 'table-wrap' },
@@ -1979,8 +2046,9 @@ function renderBallUse(box) {
               ['Jugador'],
               ['PJ'],
               ['Toques aproximados por 90 min*'],
-              ['Conducciones por pase*'],
+              ['Conducciones por pase completado*'],
               ['Peligro por toque*'],
+              ['Creación por toque*'],
               ['Pérdidas por toque*'],
               [
                 '% de pases con aviso «debió pasar a otro»*',
@@ -1994,7 +2062,7 @@ function renderBallUse(box) {
           'tbody',
           {},
           [...all]
-            .sort((a, b) => b.danger - a.danger)
+            .sort((a, b) => (b.rates.danger.index ?? -1) - (a.rates.danger.index ?? -1))
             .map((d) =>
               el(
                 'tr',
@@ -2003,9 +2071,10 @@ function renderBallUse(box) {
                 el('td', {}, fmtNum(d.n)),
                 el('td', {}, fmtNum(d.touches90, 0)),
                 el('td', {}, fmtNum(d.retention, 0)),
-                el('td', {}, fmtNum(d.danger, 0)),
-                el('td', {}, d.lossIdx == null ? '—' : fmtNum(d.lossIdx, 0)),
-                el('td', {}, d.worsePct == null ? '—' : `${fmtPct(d.worsePct, 0)}${d.worseIdx == null ? '' : ` (${fmtNum(d.worseIdx, 0)})`}`),
+                el('td', {}, fmtNum(d.rates.danger.index)),
+                el('td', {}, fmtNum(d.rates.creation.index)),
+                el('td', {}, fmtNum(d.rates.lossIdx.index)),
+                el('td', {}, d.rates.worseIdx.actual == null ? '—' : `${fmtPct(100 * d.rates.worseIdx.actual, 0)}${d.rates.worseIdx.index == null ? '' : ` (${fmtNum(d.rates.worseIdx.index)})`}`),
                 el(
                   'td',
                   { title: 'Puntos por partido del equipo con más conducciones por pase* que la mediana del jugador y con tantas como la mediana o menos.' },
@@ -2017,29 +2086,152 @@ function renderBallUse(box) {
       ),
     ),
   );
-  const refNote =
-    ref === 'all'
-      ? `100 es la referencia de los demás jugadores de esa posición o arquetipo, incluidos los rivales.${data[0] ? ` Hay ${fmtNum(Math.max(...data.map((d) => d.rivalRefN)))} registros de rivales en el grupo con más datos de rivales.` : ''}`
-      : '100 es la referencia de los demás compañeros en esa posición o arquetipo.';
+  const reference = ref === 'all' ? 'compañeros y rivales' : 'los demás compañeros';
   box.replaceChildren(
     picker,
     explain,
-    s,
-    evidence,
+    graph,
     el(
       'p',
-      { class: 'muted small' },
-      `${refNote} Son datos experimentales. Pasa el cursor por un punto para ver sus números; tócalo para ver al jugador.`,
-      missing.length ? ` Sin este dato: ${missing.join(', ')}.` : '',
+      { class: 'ball-legend muted small' },
+      `100 = referencia de ${reference} en ${grp}. Punto más grande = más toques aproximados por 90 min*. Toca un punto para ver sus tasas.`,
+      missing.length ? ` Sin índice para este dato: ${missing.join(', ')}.` : '',
     ),
+    detail,
     table,
   );
 }
+const DEFENSE_X = { label: 'Entradas intentadas por 90 min', unit: 'por 90 min', scale: 1 };
+const DEFENSE_Y = {
+  interceptions: { key: 'interceptions', label: 'Intercepciones por 90 min*', axis: '↑ más intercepciones por 90 min*', unit: 'por 90 min', scale: 1 },
+  success: { key: 'success', label: '% de entradas ganadas', axis: '↑ mayor % de entradas ganadas', unit: '%' },
+};
+
+function renderDefenseProfile(box) {
+  if (!box) return;
+  const hasRivals = Boolean(state.oppPlayers?.length);
+  const ref = state.defenseProfileRef === 'team' || !hasRivals ? 'team' : 'all';
+  const Y = DEFENSE_Y[state.defenseProfileY ?? 'interceptions'];
+  const all = defenseProfileData(state.timeline, state.oppPlayers ?? [], ref);
+  const data = all.filter((d) => d.rates[Y.key].index != null);
+  const picker = (group, options) =>
+    el(
+      'div',
+      { class: 'ball-ctl' },
+      el('span', { class: 'muted small' }, group),
+      el(
+        'div',
+        { class: 'segmented', role: 'group', 'aria-label': group },
+        options.map(({ label, active, disabled, select }) => el('button', { type: 'button', 'aria-pressed': String(active), disabled: disabled ? '' : null, onclick: select }, label)),
+      ),
+    );
+  const controls = el(
+    'div',
+    { class: 'ball-controls' },
+    picker(
+      'Eje vertical',
+      Object.values(DEFENSE_Y).map((axis) => ({
+        label: axis.label,
+        active: Y === axis,
+        select: () => {
+          state.defenseProfileY = axis.key;
+          renderDefenseProfile(box);
+        },
+      })),
+    ),
+    picker(
+      'Comparar con',
+      [
+        { key: 'all', label: 'Todos los humanos', disabled: !hasRivals },
+        { key: 'team', label: 'Compañeros' },
+      ].map(({ key, label, disabled }) => ({
+        label,
+        active: ref === key,
+        disabled,
+        select: () => {
+          state.defenseProfileRef = key;
+          renderDefenseProfile(box);
+        },
+      })),
+    ),
+  );
+  if (!data.length) {
+    box.replaceChildren(
+      controls,
+      el(
+        'p',
+        { class: 'muted small chart-empty' },
+        `Se requieren ${PROFILE_MIN} actuaciones propias y ${PROFILE_MIN} de referencia con datos y una referencia mayor que cero.`,
+        Y.key === 'success' ? ` El porcentaje requiere también ${DEFENSE_MIN_TACKLES} intentos en cada grupo.` : '',
+      ),
+    );
+    return;
+  }
+  const { graph, detail } = renderProfileScatter(box, data, DEFENSE_X, Y, {
+    extra: Y.key === 'success' ? (d) => `Entradas intentadas: ${fmtNum(d.attempts)} del jugador y ${fmtNum(d.refAttempts)} de la referencia.` : null,
+  });
+  const headers = ['Jugador', 'PJ', DEFENSE_X.label, 'Referencia', Y.label, 'Referencia'];
+  const table = el(
+    'details',
+    { class: 'ball-table' },
+    el('summary', {}, 'Ver los números'),
+    el(
+      'div',
+      { class: 'table-wrap' },
+      el(
+        'table',
+        { class: 'data' },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            headers.map((label) => el('th', { scope: 'col' }, label)),
+          ),
+        ),
+        el(
+          'tbody',
+          {},
+          data.map((d) =>
+            el(
+              'tr',
+              {},
+              el('th', { scope: 'row', class: 'left' }, d.label),
+              el('td', {}, fmtNum(d.rates[Y.key].n)),
+              el('td', {}, formatProfileRate(d.horizontal.actual, DEFENSE_X)),
+              el('td', {}, formatProfileRate(d.horizontal.reference, DEFENSE_X)),
+              el('td', {}, formatProfileRate(d.rates[Y.key].actual, Y)),
+              el('td', {}, formatProfileRate(d.rates[Y.key].reference, Y)),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  const reference = ref === 'all' ? 'compañeros y rivales' : 'los demás compañeros';
+  box.replaceChildren(
+    controls,
+    graph,
+    el(
+      'p',
+      { class: 'ball-legend muted small' },
+      `100 = referencia de ${reference} en la misma posición. Toca un punto para ver las tasas y su muestra.`,
+      data.length < all.length ? ` Con este eje aparecen ${fmtNum(data.length)} de ${fmtNum(all.length)} perfiles.` : '',
+    ),
+    detail,
+    table,
+  );
+}
+
 const LINEUP_MIN_HUMANS = 2;
 const lineupCache = new WeakMap();
 const lineupFormationByClub = new Map();
 /** @type {Map<string, Map<number, string>>} */
 const lineupSlotChoices = new Map();
+/** @type {Map<number, Map<string, string>>} */
+const lineupArchetypeChoices = new Map();
+const lineupArchetypeGroup = (arch) => (['1', '2'].includes(String(arch)) ? 'goalkeeper' : 'field');
 const formationLabel = ({ name, alt }) => (alt ? `${alt} · ${name.slice(name.indexOf(' ') + 1)}` : name);
 
 function renderLineup(box) {
@@ -2075,8 +2267,18 @@ function renderLineup(box) {
   );
   formationSelect.value = formation.id;
   const controls = el('div', { class: 'lineup-controls' }, el('label', { class: 'muted small', for: 'lineup-formation' }, 'Formación', formationSelect));
-  if (!lineupCache.has(state.timeline)) lineupCache.set(state.timeline, lineupData(state.timeline));
-  const { per, peersIn, ctx, evidence } = lineupCache.get(state.timeline);
+  if (!lineupCache.has(state.timeline)) {
+    const rowsByLine = new Map();
+    for (const row of state.timeline) {
+      if (!row.position || !(Number(row.seconds_played) > 0)) continue;
+      const rows = rowsByLine.get(row.position) ?? [];
+      rows.push(row);
+      rowsByLine.set(row.position, rows);
+    }
+    const archetypeHistory = new Map([...rowsByLine].map(([line, rows]) => [line, archLevelsByPerson(rows)]));
+    lineupCache.set(state.timeline, { ...lineupData(state.timeline), archetypeHistory });
+  }
+  const { per, peersIn, ctx, evidence, archetypeHistory } = lineupCache.get(state.timeline);
   const clubMatches = new Set(state.timeline.map((t) => t.match_id)).size;
   const eligible = [...per].filter(([, p]) => [...p.lines.values()].some((a) => a.n >= LINEUP_MIN)).sort((a, b) => b[1].ids.size - a[1].ids.size);
   if (!eligible.length) {
@@ -2092,25 +2294,151 @@ function renderLineup(box) {
   const selected = eligible.filter(([id]) => plays(id)).map(([id]) => id);
   const tooFew = selected.length < LINEUP_MIN_HUMANS;
   const chosen = tooFew ? [] : selected;
-  const automaticPicks = suggestLineup(chosen, per, formation);
+  const plannedArchetypes = lineupArchetypeChoices.get(clubId) ?? new Map();
+  const archetypeKey = (id, group) => `${id}:${group}`;
+  const archetypeGroupForLine = (line) => (line === 'goalkeeper' ? 'goalkeeper' : 'field');
+  const lineupArchetypesPlayed = (id, line) => archetypeHistory.get(line)?.get(id) ?? [];
+  const usualArchetype = (id, line) => lineupArchetypesPlayed(id, line).find(({ arch }) => ARCHETYPES[arch] && lineupArchetypeGroup(arch) === archetypeGroupForLine(line))?.arch;
+  const archetypes = {
+    get(id, line) {
+      // Los partidos deciden la línea. El arquetipo solo desempata dentro de ella.
+      const usual = usualArchetype(id, line);
+      return plannedArchetypes.get(archetypeKey(id, archetypeGroupForLine(line))) ?? (ARCHETYPES[usual]?.sure ? usual : null);
+    },
+  };
+  const manualArchetypes = new Map();
+  for (const id of chosen) {
+    const arch = plannedArchetypes.get(archetypeKey(id, 'field'));
+    if (ARCHETYPES[arch]) manualArchetypes.set(id, arch);
+  }
+  const profilesFor = (id) => formation.profiles.filter((slot) => slot.line === 'goalkeeper' || lineupArchetypeAllows(manualArchetypes.get(id), slot.id));
+  const automaticPicks = suggestLineup(chosen, per, formation, undefined, archetypes, manualArchetypes);
   const choiceKey = String(clubId) + ':' + formation.id;
   const storedChoices = lineupSlotChoices.get(choiceKey) ?? new Map();
   const slotOptions = new Map();
   const choices = new Map();
-  for (const { id, slot } of automaticPicks) {
-    if (!slot || peersIn(slot.line) < 2) continue;
+  const hasLineHistory = (id, line) => (per.get(id).lines.get(line)?.n ?? 0) >= LINEUP_MIN;
+  for (const { id, slot, fromAttack } of automaticPicks) {
+    if (manualArchetypes.has(id) && slot?.line !== 'goalkeeper') {
+      const options = formation.profiles.filter((candidate) => lineupArchetypeAllows(manualArchetypes.get(id), candidate.id));
+      if (options.length) slotOptions.set(id, options);
+      const selected = options.find((candidate) => candidate.id === storedChoices.get(id));
+      if (selected && hasLineHistory(id, selected.line)) choices.set(id, selected.id);
+      continue;
+    }
+    if (!slot || fromAttack || peersIn(slot.line) < 2) continue;
     const acc = per.get(id).lines.get(slot.line);
-    const other = lineupSlotAlternative(acc, slot, formation.profiles);
-    if (!other || Math.abs((acc.fit?.[slot.id] ?? 0) - (acc.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN) continue;
-    slotOptions.set(id, [slot, other]);
+    const profiles = profilesFor(id);
+    const other = lineupSlotAlternative(acc, slot, profiles);
+    const options = [slot];
+    if (other && Math.abs((acc.fit?.[slot.id] ?? 0) - (acc.fit?.[other.id] ?? 0)) < LINEUP_SLOT_MARGIN) options.push(other);
+    if (options.length < 2) continue;
+    slotOptions.set(id, options);
     const selected = storedChoices.get(id);
-    if ([slot.id, other.id].includes(selected)) choices.set(id, selected);
+    if (options.some((candidate) => candidate.id === selected)) choices.set(id, selected);
   }
-  const picks = choices.size ? suggestLineup(chosen, per, formation, choices) : automaticPicks;
+  const picks = choices.size ? suggestLineup(chosen, per, formation, choices, archetypes, manualArchetypes) : automaticPicks;
   const bySlot = new Map(formation.profiles.map((s) => [s.id, []]));
   for (const p of picks) if (p.slot) bySlot.get(p.slot.id).push(p.id);
   const shortName = (id) => per.get(id).name;
-  const lineRating = (id, slot) => per.get(id).lines.get(slot.line).rating;
+  const archetypeChoice = (id, line) => {
+    const choiceId = 'lineup-archetype-' + id;
+    const group = archetypeGroupForLine(line);
+    const key = archetypeKey(id, group);
+    const usual = usualArchetype(id, line);
+    const playedHere = new Set(lineupArchetypesPlayed(id, line).map(({ arch }) => String(arch)));
+    const played = new Map();
+    for (const history of archetypeHistory.values()) {
+      for (const { arch, n } of history.get(id) ?? []) {
+        if (ARCHETYPES[arch] && lineupArchetypeGroup(arch) === group) {
+          const archId = String(arch);
+          played.set(archId, (played.get(archId) ?? 0) + n);
+        }
+      }
+    }
+    const mostPlayed = Math.max(0, ...played.values());
+    const isMostPlayed = (arch) => played.get(String(arch)) === mostPlayed;
+    const historyMark = (arch) => (isMostPlayed(arch) ? '⭐' : '🟢');
+    const selected = plannedArchetypes.get(key) ?? '';
+    const otherLines =
+      ARCHETYPES[selected]?.sure && played.has(selected) && !playedHere.has(selected)
+        ? [...archetypeHistory.keys()].filter((other) => lineupArchetypesPlayed(id, other).some(({ arch }) => String(arch) === selected))
+        : [];
+    const historyLabel = otherLines.length
+      ? `${archetypeName(selected)} · Historial como ${otherLines.map((other) => POS_LABEL[other].toLowerCase()).join(' y ')}`
+      : '⭐ Más usado · 🟢 Ya usado con estos filtros';
+    const available = Object.entries(ARCHETYPES).filter(([arch]) => lineupArchetypeGroup(arch) === group);
+    const select = /** @type {HTMLSelectElement} */ (
+      el(
+        'select',
+        {
+          id: choiceId,
+          'aria-label': 'Arquetipo de ' + shortName(id),
+          title: historyLabel,
+          onchange: (event) => {
+            const value = /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+            if (value) plannedArchetypes.set(key, value);
+            else plannedArchetypes.delete(key);
+            lineupArchetypeChoices.set(clubId, plannedArchetypes);
+            renderLineup(box);
+            document.getElementById(choiceId)?.focus();
+          },
+        },
+        el('option', { value: '' }, usual == null ? 'Automático · sin historial' : `${ARCHETYPES[usual].sure ? historyMark(usual) + ' ' : ''}Automático · ${archetypeName(usual)}`),
+        el('option', { value: 'none' }, 'Sin arquetipo'),
+        available.map(([key, item]) => {
+          if (!played.has(key)) return el('option', { value: key }, item.name);
+          if (!item.sure) return el('option', { value: key, title: 'Identificación del historial sin confirmar' }, archetypeName(key));
+          const history = isMostPlayed(key) ? 'de los más usados con estos filtros' : 'ya usado';
+          const where = playedHere.has(key) ? 'en esta línea' : 'en otra línea';
+          return el('option', { value: key, 'aria-label': `${item.name}, ${history}, ${where}` }, `${historyMark(key)} ${item.name}`);
+        }),
+      )
+    );
+    select.value = selected;
+    return el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Arquetipo', select);
+  };
+  const slotChoiceFor = (id, assigned) => {
+    const options = slotOptions.get(id);
+    if (!options) return null;
+    const choiceId = 'lineup-slot-' + id;
+    const automatic = automaticPicks.find((pick) => pick.id === id)?.slot;
+    const select = /** @type {HTMLSelectElement} */ (
+      el(
+        'select',
+        {
+          id: choiceId,
+          'aria-label': 'Puesto de ' + shortName(id),
+          title: '🔹 Historial en la línea. El puesto exacto se infiere.',
+          onchange: (event) => {
+            const value = /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+            if (value) storedChoices.set(id, value);
+            else storedChoices.delete(id);
+            lineupSlotChoices.set(choiceKey, storedChoices);
+            renderLineup(box);
+            document.getElementById(choiceId)?.focus();
+          },
+        },
+        el('option', { value: '' }, automatic ? `🔹 Automático · ${automatic.label}` : 'Automático'),
+        options.map((slot) => {
+          const reserved = [...choices].filter(([otherId, value]) => otherId !== id && value === slot.id).length;
+          const hasHistory = hasLineHistory(id, slot.line);
+          return el(
+            'option',
+            {
+              value: slot.id,
+              'aria-label': hasHistory ? `${slot.label}, historial como ${lineName(slot.line)}` : `${slot.label}, con historial insuficiente`,
+              disabled: !hasHistory || reserved >= slot.cap ? true : null,
+            },
+            hasHistory ? `🔹 ${slot.label}` : slot.label,
+          );
+        }),
+      )
+    );
+    select.value = choices.get(id) === assigned?.id ? (assigned?.id ?? '') : '';
+    return el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Puesto', select);
+  };
+  const lineRating = (id, slot) => per.get(id).lines.get(slot.line)?.rating;
   const spot = ({ profile, x, y }) => {
     const s = formation.profiles.find((slot) => slot.id === profile);
     const id = bySlot.get(profile).shift();
@@ -2196,8 +2524,8 @@ function renderLineup(box) {
       .map(([l, b]) => `${POS_LABEL[l]?.toLowerCase()}: ${b.alone ? 'sin con quién comparar' : `índice ${fmtNum(b.idx, 0)} ±${fmtNum(b.se, 0)}`} en ${b.n} PJ`);
     if (alt.length) parts.push(`(${alt.join('; ')})`);
     const lines = [parts.join(' · ')];
-    const profiles = formation.profiles.filter((s) => s.line === slot.line);
-    lines.push(`El mejor encaje en un puesto de esta línea aporta ${fmtSigned2(lineupProfile(a, profiles))} puntos a la elección entre líneas.`);
+    const profiles = profilesFor(id).filter((s) => s.line === slot.line);
+    lines.push(`El mejor encaje en un puesto de esta línea aporta ${fmtSigned2(lineupProfile(a, profiles, choices.get(id)))} puntos a la elección entre líneas.`);
     const det = a.detail?.[slot.id]?.filter((d) => d.v != null);
     if (det && peersIn(slot.line) >= 2) {
       const show = (d, positive) => {
@@ -2218,14 +2546,15 @@ function renderLineup(box) {
   };
   const confidence = (id, slot) => {
     const a = per.get(id).lines.get(slot.line);
-    const other = lineupSlotAlternative(a, slot, formation.profiles);
+    if (!canPlayLineupSlot(a, slot)) return { lvl: 'Baja', note: 'Banda elegida a mano. Hay poco respaldo en centros y desborde.' };
+    const other = lineupSlotAlternative(a, slot, profilesFor(id));
     const subSure = !other || (peersIn(slot.line) >= 2 && Math.abs((a.fit?.[slot.id] ?? 0) - (a.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN);
     const lvl = a.n >= 10 && !a.alone && peersIn(slot.line) >= 2 ? (subSure ? 'Alta' : 'Media') : a.n >= 5 ? 'Media' : 'Baja';
     const note =
       other && !subSure
         ? peersIn(slot.line) < 2
           ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.'
-          : `Encaje parecido al de \${other.label.toLowerCase()}. Si el puesto de mejor encaje está libre y hay cupo para quienes lo prefieren, tiene prioridad.`
+          : `Encaje parecido al de ${other.label.toLowerCase()}. Si el puesto de mejor encaje está libre y hay cupo para quienes lo prefieren, tiene prioridad.`
         : null;
     return { lvl, note };
   };
@@ -2235,11 +2564,43 @@ function renderLineup(box) {
     const label = (positive ? (d.mt.goodLabel ?? d.mt.label) : d.mt.label).toLowerCase();
     return d.mt.p90 ? `${label} (${fmtNum(d.v, 1)} por 90 min)` : `${label} (${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit})`;
   };
+  const cardHeader = (id, slot, level, title) =>
+    el(
+      'header',
+      {},
+      avatar(shortName(id)),
+      el('div', {}, el('strong', {}, shortName(id)), el('span', { class: 'muted small' }, ` · ${slot.label}`)),
+      el('span', { class: `badge conf-${level.toLowerCase()}`, title }, level),
+    );
   const order = [...new Set(formation.slots.toSorted((a, b) => a.y - b.y).map((slot) => slot.profile))];
   const cards = picks
     .filter((p) => p.slot)
     .sort((x, y) => order.indexOf(x.slot.id) - order.indexOf(y.slot.id))
     .map((p) => {
+      if (p.fromAttack) {
+        const lines = per.get(p.id).lines;
+        const attack = lines.get('forward');
+        const midfield = lines.get(p.slot.line);
+        return el(
+          'article',
+          { class: 'lineup-why', 'data-person': p.id },
+          cardHeader(p.id, p.slot, 'Baja', 'Puesto alternativo al llenarse el ataque.'),
+          el(
+            'ul',
+            {},
+            el(
+              'li',
+              {},
+              p.swappedWith == null
+                ? 'Los puestos de ataque están ocupados. Entra en un puesto libre del mediocampo.'
+                : `Los puestos de ataque están ocupados. ${shortName(p.swappedWith)} puede cubrir otro puesto del mediocampo con un encaje parecido y le deja el puesto de ${p.slot.label.toLowerCase()}.`,
+            ),
+            el('li', {}, `Tiene ${attack.n} PJ de delantero y ${midfield?.n ?? 0} PJ en el mediocampo con estos filtros.`),
+          ),
+          archetypeChoice(p.id, p.slot.line),
+          slotChoiceFor(p.id, p.slot),
+        );
+      }
       const a = per.get(p.id).lines.get(p.slot.line);
       const c = confidence(p.id, p.slot);
       // Por qué esta línea.
@@ -2262,47 +2623,10 @@ function renderLineup(box) {
               .reverse()
               .slice(0, 1)
           : [];
-      const options = slotOptions.get(p.id);
-      const choiceId = 'lineup-slot-' + p.id;
-      const slotChoice = options
-        ? /** @type {HTMLSelectElement} */ (
-            el(
-              'select',
-              {
-                id: choiceId,
-                'aria-label': 'Puesto de ' + shortName(p.id),
-                onchange: (event) => {
-                  const selected = /** @type {HTMLSelectElement} */ (event.currentTarget).value;
-                  if (selected) storedChoices.set(p.id, selected);
-                  else storedChoices.delete(p.id);
-                  lineupSlotChoices.set(choiceKey, storedChoices);
-                  renderLineup(box);
-                  document.getElementById(choiceId)?.focus();
-                },
-              },
-              el('option', { value: '' }, 'Automático · ' + options[0].label),
-              options.map((slot) => {
-                const reserved = [...choices].filter(([id, value]) => id !== p.id && value === slot.id).length;
-                return el('option', { value: slot.id, disabled: reserved >= slot.cap ? true : null }, slot.label);
-              }),
-            )
-          )
-        : null;
-      if (slotChoice) slotChoice.value = choices.get(p.id) === p.slot.id ? p.slot.id : '';
       return el(
         'article',
         { class: 'lineup-why', 'data-person': p.id },
-        el(
-          'header',
-          {},
-          avatar(shortName(p.id)),
-          el('div', {}, el('strong', {}, shortName(p.id)), el('span', { class: 'muted small' }, ` · ${p.slot.label}`)),
-          el(
-            'span',
-            { class: `badge conf-${c.lvl.toLowerCase()}`, title: 'La confianza depende de los partidos en esa línea, de cuántos compañeros sirven de referencia y de la diferencia entre puestos.' },
-            c.lvl,
-          ),
-        ),
+        cardHeader(p.id, p.slot, c.lvl, 'La confianza depende de los partidos en esa línea, de cuántos compañeros sirven de referencia y de la diferencia entre puestos.'),
         el(
           'ul',
           {},
@@ -2312,7 +2636,8 @@ function renderLineup(box) {
           bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
           c.note ? el('li', { class: 'muted' }, c.note) : null,
         ),
-        slotChoice ? el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Puesto', slotChoice) : null,
+        archetypeChoice(p.id, p.slot.line),
+        slotChoiceFor(p.id, p.slot),
         el(
           'details',
           { class: 'why-more' },
@@ -2341,7 +2666,22 @@ function renderLineup(box) {
       : cards.length
         ? cards
         : el('p', { class: 'muted small' }, `Elige al menos ${LINEUP_MIN_HUMANS} jugadores.`),
-    left.length ? el('p', { class: 'muted small' }, `Sin lugar en las posiciones donde tienen datos: ${left.map((p) => shortName(p.id)).join(', ')}.`) : null,
+    left.map(({ id }) => {
+      const lines = per.get(id).lines;
+      const line = [...lines].filter(([, acc]) => acc.n >= LINEUP_MIN).sort((a, b) => b[1].n - a[1].n)[0]?.[0];
+      return el(
+        'article',
+        { class: 'lineup-why' },
+        el('strong', {}, shortName(id)),
+        el(
+          'p',
+          { class: 'muted small' },
+          manualArchetypes.has(id) ? `Sin puesto automático con ${ARCHETYPES[manualArchetypes.get(id)].name}.` : 'Sin cupo en las líneas donde tiene suficientes partidos.',
+        ),
+        archetypeChoice(id, line),
+        slotChoiceFor(id, null),
+      );
+    }),
     chosen.length >= LINEUP_MIN_HUMANS ? lineupTogether(chosen, picks) : null,
     evNote,
   );
@@ -2352,14 +2692,16 @@ function renderLineup(box) {
     el(
       'p',
       {},
-      `La línea se elige con el perfil del puesto, la calificación frente a los demás (${LINEUP_MIN}+ PJ), su margen de error y los resultados con él frente a lo esperado por el nivel del rival${slope ? ` (hoy, ${fmtSigned2(slope)} pts por cada 100 de nivel)` : ''}. `,
-      corr.length
-        ? `La calificación se corrige por lo medido en estos partidos: ${corr.join(' y ')}. `
-        : 'Humanos y nivel del rival no cambian la calificación de forma clara en estos partidos: no se corrige. ',
-      'El perfil combina acciones por 90 min, acierto y avisos de ubicación*. Las pérdidas por oportunidad* se dividen por la suma de pases intentados y conducciones*. Las pérdidas por toque* de Mejor jugador y Con el balón usan los pases completados, así que el porcentaje puede variar. ',
-      'Un dato puede cambiar de peso si hay suficientes partidos y su relación con el marcador mantiene el mismo sentido en las dos mitades del periodo. Los datos ligados directamente al marcador conservan su peso inicial. ',
-      adjusted.length ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. ` : 'Con estos filtros se usan los pesos de partida. ',
-      'Las asociaciones son observacionales.',
+      `La línea se evalúa desde ${LINEUP_MIN} partidos. Se combinan el encaje, la calificación y los resultados. Si el jugador tiene mucho menos historial en una línea que en otra, esa opción pierde peso. `,
+      corr.length ? `Ajustes de calificación del filtro: ${corr.join(' y ')}. ` : '',
+      slope ? `Expectativa de margen: ${fmtSigned2(slope)} por cada 100 de nivel rival.` : '',
+    ),
+    el(
+      'p',
+      {},
+      adjusted.length
+        ? `Pesos ajustados: ${adjusted.map((v) => `${evTxt(v)} ×${fmtNum(v.factor, 2)}`).join(', ')}. Se exige que las dos mitades del periodo coincidan en el sentido de la asociación.`
+        : 'Con estos filtros se usan los pesos de partida.',
     ),
   );
 }
@@ -3167,8 +3509,40 @@ async function renderIntegrity(requestId) {
   await run();
 }
 
+async function renderMissingMatchIncidents(requestId) {
+  const section = $('#recon-incidents');
+  section.hidden = true;
+  const clubId = state.clubId;
+  const incidents = missingMatchIncidents(clubId);
+  if (!incidents.length) return;
+
+  const results = await Promise.allSettled(incidents.map(({ type, from, to }) => api.getMatches({ clubId, types: [type], from, to, excludeIncomplete: false })));
+  if (requestId !== state.requestId) return;
+  const pending = incidents.filter((incident, i) => {
+    const result = results[i];
+    return result.status === 'rejected' || !hasMatchingMatch(incident, result.value);
+  });
+  if (!pending.length) return;
+
+  const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
+  $('#recon-incident-list').replaceChildren(
+    ...pending.map((incident) =>
+      el(
+        'li',
+        {},
+        el('div', { class: 'recon-incident-rival' }, incident.opponent),
+        el('time', { class: 'muted small', datetime: incident.from.slice(0, 10) }, dateFormat.format(new Date(incident.from))),
+        el('span', { class: 'recon-incident-score' }, `${incident.goalsFor}–${incident.goalsAgainst}`),
+      ),
+    ),
+  );
+  $('#recon-incidents-error').hidden = results.every((result) => result.status === 'fulfilled');
+  section.hidden = false;
+}
+
 async function renderMembers(requestId) {
   renderIntegrity(requestId); // en paralelo: no espera a la conciliación
+  const incidents = renderMissingMatchIncidents(requestId);
   const recon = await api.getReconciliation(state.clubId);
   if (requestId !== state.requestId) return;
   renderRecon(recon);
@@ -3234,6 +3608,7 @@ async function renderMembers(requestId) {
         : [emptyRow(cols.length, 'Aún no hay totales de jugadores según EA.')],
     ),
   );
+  await incidents;
 }
 
 // ---------------------------------------------------------------------------
@@ -4751,6 +5126,76 @@ function profileTiles(rows) {
   );
 }
 
+function playerRadar(player, ranking) {
+  if (!player) return null;
+  const axes = playerRadarData(player, ranking);
+  if (axes.every((axis) => axis.fraction == null)) return null;
+
+  const cx = 128,
+    cy = 87,
+    radius = 52;
+  const point = (i, distance) => {
+    const angle = (2 * Math.PI * i) / axes.length;
+    return [cx + distance * Math.sin(angle), cy - distance * Math.cos(angle)];
+  };
+  const image = svg('svg', {
+    class: 'radar-svg',
+    viewBox: '0 0 256 160',
+    role: 'img',
+    'aria-label': axes.map(({ detail, value }) => detail + ' ' + (value === '—' ? 'sin dato' : value)).join(', '),
+  });
+  for (const level of [0.25, 0.5, 0.75, 1]) {
+    image.append(svg('polygon', { class: 'gridline radar-ring', points: axes.map((_, i) => point(i, level * radius).join(',')).join(' ') }));
+  }
+  axes.forEach((_, i) => {
+    const [x, y] = point(i, radius);
+    image.append(svg('line', { class: 'gridline', x1: cx, y1: cy, x2: x, y2: y }));
+  });
+  const points = axes.map(({ fraction }, i) => (fraction == null ? null : point(i, fraction * radius)));
+  if (points.every((p) => p != null)) {
+    image.append(svg('polygon', { class: 'radar-area', points: points.map((p) => p.join(',')).join(' ') }));
+  } else {
+    // Dejar abierto el contorno donde falta un dato.
+    points.forEach((p, i) => {
+      const next = points[(i + 1) % points.length];
+      if (p && next) image.append(svg('line', { class: 'radar-edge', x1: p[0], y1: p[1], x2: next[0], y2: next[1] }));
+    });
+  }
+  axes.forEach(({ label, detail, value }, i) => {
+    const p = points[i];
+    if (p) image.append(svg('circle', { class: 'radar-dot', cx: p[0], cy: p[1], r: 3.6 }));
+    const [x, y] = point(i, radius + 7);
+    const anchor = i === 0 ? 'middle' : x > cx ? 'start' : 'end';
+    const text = svg('text', { class: 'radar-label', x: x + (i === 0 ? 0 : x > cx ? 3 : -3), y, 'text-anchor': anchor });
+    text.textContent = label;
+    const title = svg('title');
+    title.textContent = detail + ': ' + value;
+    text.append(title);
+    image.append(text);
+  });
+  return el(
+    'div',
+    { class: 'chart person-radar' },
+    el('h3', {}, 'Radar de rendimiento'),
+    image,
+    el(
+      'details',
+      { class: 'radar-details' },
+      el('summary', {}, 'Ver valores'),
+      el(
+        'dl',
+        {},
+        axes.map(({ detail, value }) => [el('dt', {}, detail), el('dd', {}, value)]),
+      ),
+      el(
+        'p',
+        { class: 'muted small' },
+        'El eje de Creatividad usa asistencias. El borde indica el máximo del club con estos filtros para los datos por 90 min, 10 en calificación y 100 % en los porcentajes.',
+      ),
+    ),
+  );
+}
+
 async function renderPerson(filters, requestId) {
   const box = $('#person-detail');
   if (state.personId == null) {
@@ -4932,7 +5377,7 @@ async function renderPerson(filters, requestId) {
   const panels = {
     resumen: [
       basics,
-      sec('Fortalezas y aspectos por mejorar', improveBlock(state.personId)),
+      el('div', { class: 'person-overview' }, playerRadar(summary, state.ranking), el('div', { class: 'person-strengths' }, sec('Fortalezas y aspectos por mejorar', improveBlock(state.personId)))),
       sec('En este club, según EA', careerSection),
       sec('Su Pro', profileSection),
       el('div', { class: 'grid-2' }, chartBox, overallBox),
@@ -5301,8 +5746,10 @@ function renderRoleDots(rows, group) {
   // se dibuja en el borde, hueco y con su número.
   const CAP = 60;
   const span = Math.min(CAP, Math.max(30, ...vals.map((v) => Math.abs(v - 100)))) * 1.1;
+  const labels = cols.map((c) => (c.key === 'tackles90_idx' ? 'Entradas por 90 min' : c.label));
+  const measureLabel = textWidth('700 12px ' + getComputedStyle(box).fontFamily);
   const W = widthOf(box),
-    L = 120,
+    L = Math.max(120, Math.ceil(Math.max(...labels.map(measureLabel))) + 12),
     R = 44,
     rowH = 34,
     T = 10,
@@ -5322,10 +5769,7 @@ function renderRoleDots(rows, group) {
   );
   cols.forEach((c, i) => {
     const y = T + i * rowH + rowH / 2;
-    s.append(
-      svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid-line' }),
-      svgText(L - 8, y + 4, c.key === 'tackles90_idx' ? 'Entradas por 90 min' : c.label, { class: 'axis strong', 'text-anchor': 'end' }),
-    );
+    s.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid-line' }), svgText(L - 8, y + 4, labels[i], { class: 'axis strong', 'text-anchor': 'end' }));
     for (const r of people) {
       if (r[c.key] == null) continue;
       const v = Number(r[c.key]);
@@ -5335,7 +5779,11 @@ function renderRoleDots(rows, group) {
         svg('line', { x1: sx(100), x2: sx(v), y1: y, y2: y, style: `stroke:${personColor(r.person_id)}`, class: 'lolli' }),
         svg('circle', { cx: sx(v), cy: y, r: 6, style: out ? `fill:none;stroke:${personColor(r.person_id)};stroke-width:2.5` : `fill:${personColor(r.person_id)}` }),
       );
-      if (out) g.append(svgText(sx(v) + (v > 100 ? 9 : -9), y + 4, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': v > 100 ? 'start' : 'end' }));
+      // v0.83.2: si queda por debajo de la escala, el número va encima del punto: a la izquierda está el nombre de la fila.
+      if (out)
+        g.append(
+          v > 100 ? svgText(sx(v) + 9, y + 4, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'start' }) : svgText(sx(v), y - 10, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'middle' }),
+        );
       svgTitle(g, `${r.person_name} · ${c.label}: ${fmtNum(v, 0)} (${r.matches} PJ)${out ? ' · fuera de la escala' : ''}`);
       s.append(g);
     }
@@ -5548,7 +5996,11 @@ function bestBallcareHelp() {
       {},
       el('dt', {}, 'Los dos datos'),
       el('dd', {}, 'Pérdidas por toque* = pérdidas ÷ (pases completados + conducciones*). Esa suma aproxima cuántas veces tuvo el balón.'),
-      el('dd', {}, '«Amarra y la pierde*» por toque = avisos de EA divididos por los toques aproximados. Sigue sin confirmar que cada aviso indique una pérdida por retener el balón.'),
+      el(
+        'dd',
+        {},
+        '«Amarra y la pierde*» por toque = avisos de EA divididos por los toques aproximados. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
+      ),
       el('dd', {}, `Con los dos datos, las pérdidas valen ${losses.w} de cada ${total} partes del criterio y el aviso ${feedback.w}. Si falta uno, el otro lleva todo el peso.`),
       el('dt', {}, 'Ejemplo'),
       el('dd', {}, '8 pases completados, 4 conducciones y 3 pérdidas: 3 ÷ (8 + 4) = 25 % de pérdidas por toque.'),
@@ -5611,12 +6063,272 @@ function bestHistoryChart(personId) {
   return box;
 }
 
+function bestTable(headers, rows) {
+  return el(
+    'div',
+    { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': headers.join(', ') },
+    el(
+      'table',
+      { class: 'data' },
+      el(
+        'thead',
+        {},
+        el(
+          'tr',
+          {},
+          headers.map((h, i) => el('th', { scope: 'col', class: i ? '' : 'left' }, h)),
+        ),
+      ),
+      el(
+        'tbody',
+        {},
+        rows.map((row) =>
+          el(
+            'tr',
+            {},
+            row.map((v, i) => (i ? el('td', {}, v) : el('th', { scope: 'row', class: 'left wrap' }, v))),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+function bestDelta(v) {
+  return (v >= 0.005 ? '+' : '') + fmtNum(Math.abs(v) < 0.005 ? 0 : v, 2);
+}
+function bestProfile(r) {
+  const groups = new Map(),
+    positions = new Map();
+  let seconds = 0;
+  for (const t of state.timeline ?? []) {
+    if (t.person_id !== r.p.person_id) continue;
+    const key = t.position + '/' + t.archetype_id,
+      s = Number(t.seconds_played) || 0;
+    seconds += s;
+    positions.set(t.position, (positions.get(t.position) ?? 0) + s);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  const lines = [...positions]
+    .sort((a, b) => b[1] - a[1])
+    .map(([pos]) => POS_SHORT[pos] ?? '—')
+    .join(' / ');
+  const data = [...groups.values()].map((group) => {
+    const t = group[0];
+    const avg = (k) => {
+      const vals = group.filter((x) => x[k] != null);
+      return vals.length ? fmtNum(vals.reduce((n, x) => n + Number(x[k]), 0) / vals.length, 2) : '—';
+    };
+    const time = group.reduce((n, x) => n + Number(x.seconds_played ?? 0), 0);
+    const ga = group.reduce((n, x) => n + Number(x.goals ?? 0) + Number(x.assists ?? 0), 0);
+    const peers = new Set((state.timeline ?? []).filter((x) => x.position === t.position && x.person_id !== t.person_id && x.seconds_played > 0).map((x) => x.person_id));
+    return [
+      (POS_LABEL[t.position] ?? 'Sin posición') + ' · ' + (t.archetype_id == null ? 'Sin arquetipo registrado' : archetypeName(t.archetype_id)),
+      new Set(group.map((x) => x.match_id)).size,
+      seconds ? fmtNum((100 * time) / seconds, 1) + ' %' : '—',
+      avg('pro_overall'),
+      avg('rating'),
+      time && group.every((x) => x.goals != null && x.assists != null) ? fmtNum((5400 * ga) / time, 2) : '—',
+      peers.size,
+    ];
+  });
+  const parts = r.parts
+    .filter((x) => x.points != null && x.share > 0)
+    .map((x) => ({ name: x.c.label, v: x.points - x.share / 2 }))
+    .sort((a, b) => b.v - a.v);
+  const summary = (title, items) =>
+    items.length
+      ? el(
+          'p',
+          {},
+          el('strong', {}, title + ' · '),
+          items
+            .slice(0, 2)
+            .map((x) => x.name + ' (' + bestDelta(x.v) + ')')
+            .join(' · '),
+        )
+      : null;
+  return {
+    lines,
+    detail: el(
+      'div',
+      { class: 'best-profile small' },
+      summary(
+        'Fortalezas',
+        parts.filter((x) => x.v >= 0.005),
+      ),
+      summary(
+        'Por mejorar',
+        parts.reverse().filter((x) => x.v <= -0.005),
+      ),
+      el('p', { class: 'muted' }, 'Puntos por encima o por debajo de una nota de 50 con sus pesos efectivos.'),
+      el(
+        'details',
+        {},
+        el('summary', {}, 'Rendimiento por posición y arquetipo'),
+        bestTable(['Posición y arquetipo', 'PJ', 'Minutos (%)', 'Media del Pro', 'Nota EA', 'G+A / 90', 'Compañeros'], data),
+        el(
+          'p',
+          { class: 'muted' },
+          'Datos sin ajustes. Las medias usan solo registros disponibles. Compañeros cuenta a los demás que jugaron en esa posición en el período, incluso si aún no son habituales.',
+        ),
+      ),
+    ),
+  };
+}
+function bestCompare(rows) {
+  if (rows.length < 2) return null;
+  const out = el('div');
+  const picks = [0, 1].map((i) =>
+    el(
+      'select',
+      { 'aria-label': 'Jugador ' + (i + 1) },
+      rows.map((r, j) => el('option', { value: j, selected: i === j }, r.p.person_name)),
+    ),
+  );
+  function draw() {
+    const [a, b] = picks.map((p) => rows[Number(p.value)]);
+    const pair = (name, x, y) => [name, x == null ? '—' : fmtNum(x, 2), y == null ? '—' : fmtNum(y, 2), bestDelta((x ?? 0) - (y ?? 0))];
+    out.replaceChildren(
+      bestTable(
+        ['Criterio', a.p.person_name, b.p.person_name, 'Diferencia'],
+        [...a.parts.map((x, i) => pair(x.c.label, x.points, b.parts[i].points)), pair(el('strong', {}, 'Total'), a.total, b.total)],
+      ),
+    );
+  }
+  picks.forEach((p, i) =>
+    p.addEventListener('change', () => {
+      if (p.value === picks[1 - i].value) picks[1 - i].selectedIndex = rows.findIndex((_, j) => j !== p.selectedIndex);
+      draw();
+    }),
+  );
+  draw();
+  return el(
+    'details',
+    { class: 'best-sure' },
+    el('summary', {}, 'Comparar puntos por criterio'),
+    el('div', { class: 'best-tools' }, picks),
+    el('p', { class: 'muted small' }, 'Puntos del primero menos los del segundo. El guion indica peso repartido y cuenta como cero en la resta. Los totales usan valores sin redondear.'),
+    out,
+  );
+}
+
+function bestTrend(rows, matches) {
+  const out = el('div');
+  const panel = el(
+    'details',
+    { class: 'best-sure' },
+    el('summary', {}, 'Evolución del puntaje'),
+    el(
+      'p',
+      { class: 'muted small' },
+      'Cada punto acumula los partidos del filtro hasta ese encuentro del club. Los espacios indican que faltaba el mínimo para clasificar. El tramo solo cambia lo que ves.',
+    ),
+  );
+  const span = el(
+    'select',
+    { 'aria-label': 'Tramo visible' },
+    [15, 30, 0].map((n) => el('option', { value: n, selected: n === 30 }, n ? 'Últimos ' + n : 'Todos los partidos')),
+  );
+  const checks = rows.map((_, i) => el('input', { type: 'checkbox', checked: i < 3 }));
+  const cache = new Map();
+  let version = 0;
+  async function draw() {
+    const token = ++version;
+    if (!panel.open) return;
+    const selected = rows.filter((_, i) => checks[i].checked);
+    if (!selected.length) {
+      out.replaceChildren('Elige al menos un jugador.');
+      return;
+    }
+    out.replaceChildren('Calculando la evolución…');
+    const start = Math.max(1, matches.length - (Number(span.value) || matches.length) + 1);
+    const points = [];
+    for (let i = start; i <= matches.length; i++) {
+      if (!cache.has(i)) {
+        if (i % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+        if (token !== version || !panel.isConnected) return;
+        cache.set(i, new Map(scoreReviewMatches(matches.slice(0, i), {}).map((x) => [x.id, x.total])));
+      }
+      points.push([i, ...selected.map((r) => cache.get(i).get(r.p.person_id))]);
+    }
+    const graph = svg('svg', { viewBox: '0 0 600 240', role: 'img', 'aria-label': 'Puntaje acumulado por partido. Datos en la tabla siguiente.', style: 'width:100%' });
+    function label(x, y, value) {
+      const text = svg('text', { x, y, fill: 'currentColor', 'font-size': 15 });
+      text.textContent = String(value);
+      graph.append(text);
+    }
+    for (const v of [0, 25, 50, 75, 100]) {
+      const y = 210 - v * 2;
+      graph.append(svg('line', { x1: 40, x2: 578, y1: y, y2: y, stroke: 'var(--border)' }));
+      label(2, y + 5, v);
+    }
+    label(40, 234, start);
+    if (points.length > 1) label(554, 234, matches.length);
+    selected.forEach((r, j) => {
+      const color = personColor(r.p.person_id);
+      let last = null;
+      points.forEach(([n, ...values], i) => {
+        const v = values[j];
+        if (v == null) {
+          last = null;
+          return;
+        }
+        const x = 40 + (i * 538) / Math.max(1, points.length - 1),
+          y = 210 - 2 * v;
+        if (last) graph.append(svg('line', { x1: last.x, y1: last.y, x2: x, y2: y, stroke: color, 'stroke-width': 2 }));
+        graph.append(svgTitle(svg('circle', { cx: x, cy: y, r: 3, fill: color }), r.p.person_name + ' · PJ ' + n + ' · ' + fmtNum(v, 2)));
+        last = { x, y };
+      });
+    });
+    out.replaceChildren(
+      graph,
+      el(
+        'details',
+        {},
+        el('summary', {}, 'Ver puntajes por partido'),
+        bestTable(
+          ['PJ del club', ...selected.map((r) => r.p.person_name)],
+          points.map(([n, ...vals]) => [n, ...vals.map((v) => (v == null ? '—' : fmtNum(v, 2)))]),
+        ),
+      ),
+    );
+  }
+  const preset = (name, n) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'link-btn',
+        onclick: () => {
+          checks.forEach((c, i) => {
+            c.checked = i < n;
+          });
+          draw();
+        },
+      },
+      name,
+    );
+  panel.append(
+    el('div', { class: 'best-tools' }, span, preset('Tres primeros', 3), preset('Todos', rows.length), preset('Limpiar', 0)),
+    el(
+      'div',
+      { class: 'best-tools small' },
+      checks.map((c, i) => el('label', { style: 'border-bottom:3px solid ' + personColor(rows[i].p.person_id) }, c, rows[i].p.person_name)),
+    ),
+    out,
+  );
+  panel.addEventListener('toggle', draw);
+  panel.addEventListener('change', draw);
+  return panel;
+}
+
 async function renderBest(requestId) {
   const box = $('#best-body');
   if (state.timelineFailed) {
     $('#best-eval').replaceChildren();
     $('#best-eval-alert').replaceChildren();
-    $('#rotation-effects-best').replaceChildren();
+
     $('#best-min').textContent = '—';
     box.replaceChildren(
       el(
@@ -5658,7 +6370,7 @@ async function renderBest(requestId) {
     ),
   );
   $('#best-archetype-share').textContent = pct(ARCH_SPLIT.balanced.attack + ARCH_SPLIT.balanced.defense);
-  $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
+
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
   $('#best-min').textContent = clubMatches
     ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
@@ -5671,6 +6383,8 @@ async function renderBest(requestId) {
     );
     return;
   }
+  const matches = scaleReviewMatches(state.timeline ?? []);
+  const previous = new Map(matches.length > 5 ? scoreReviewMatches(matches.slice(0, -5), {}).map((x) => [x.id, x.total]) : []);
   const subLine = (sub) =>
     sub?.length
       ? el(
@@ -5683,9 +6397,16 @@ async function renderBest(requestId) {
     'div',
     { class: 'best-list' },
     rows.map((r, i) => {
+      const profile = bestProfile(r);
       const detail = el(
         'div',
         { class: 'best-detail', hidden: true },
+        profile.detail,
+        el(
+          'span',
+          { class: 'best-sure-line muted small' },
+          `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
+        ),
         r.difficulty != null ? el('p', { class: 'muted small' }, `Ajuste medio por nivel del rival: ×${fmtNum(r.difficulty, 2)}. Con ×1,00 el dato conserva su valor.`) : null,
         // v2.52: el factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
         LEVEL_FACTOR_ON && r.level != null
@@ -5718,7 +6439,7 @@ async function renderBest(requestId) {
           ? el(
               'p',
               { class: 'muted small' },
-              `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos ponderados fuera de su posición principal. ${r.rotFactor < 1 ? `En esos minutos, su calificación se divide por ${fmtNum(r.rotFactor, 3)} para compensar la baja del equipo al rotar.` : 'La calificación queda igual con estos partidos.'} ${r.rotAttack?.length ? `Datos de Ataque compensados: ${r.rotAttack.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}.` : 'Los datos de Ataque quedan igual con estos partidos.'} Ve el detalle en «¿Cómo se calcula?».`,
+              `Jugó el ${fmtNum(100 * r.rotatedShare, 0)} % de sus minutos ponderados fuera de su posición principal. Cambiar de posición no añade puntos por rotación. Ve el detalle en «¿Cómo se calcula?».`,
             )
           : null,
         r.archRotatedShare > 0.005
@@ -5737,7 +6458,11 @@ async function renderBest(requestId) {
           : null,
         r.neutral?.length ? el('p', { class: 'muted small' }, `Se usa 100 como referencia por falta de datos comparables en ${r.neutral.join(', ')}.`) : null,
         r.uncomparedPositions.length
-          ? el('p', { class: 'muted small' }, `Posiciones sin referencia utilizable: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`)
+          ? el(
+              'p',
+              { class: 'muted small' },
+              `Posiciones sin referencia utilizable (índice neutral de 100 en los datos aplicables): ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`,
+            )
           : null,
         r.families && Object.values(r.families).some((s) => s > 0)
           ? el(
@@ -5819,7 +6544,7 @@ async function renderBest(requestId) {
             detail.hidden = !detail.hidden;
             head.setAttribute('aria-expanded', String(!detail.hidden));
             // v2.58: la evolución se calcula y dibuja la primera vez que se abre (visible = con ancho).
-            if (!detail.hidden && !detail.querySelector('.best-history')) detail.prepend(bestHistoryChart(r.p.person_id));
+            if (!detail.hidden && !detail.querySelector('.best-history')) detail.append(bestHistoryChart(r.p.person_id));
           },
         },
         el('span', { class: i === 0 ? 'best-place' : `best-place m${i + 1}` }, String(i + 1)),
@@ -5828,11 +6553,13 @@ async function renderBest(requestId) {
           'span',
           { class: 'best-name' },
           r.p.person_name,
-          el('span', { class: 'muted small' }, ` ${r.p.matches} PJ`),
+
           el(
             'span',
             { class: 'best-sure-line muted small' },
-            `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
+            r.p.matches + ' PJ · ' + profile.lines,
+            i ? ' · A ' + fmtNum(rows[0].total - r.total, 2) + ' del 1.º' : '',
+            previous.has(r.p.person_id) ? ' · ' + bestDelta(r.total - previous.get(r.p.person_id)) + ' en 5 PJ' : '',
           ),
         ),
         el('span', { class: 'best-bar' }, el('i', { style: `width:${Math.max(2, r.total ?? 0)}%` })),
@@ -5858,6 +6585,8 @@ async function renderBest(requestId) {
       `Hay empate técnico si dos jugadores en puestos consecutivos cambian de orden o igualan en puntaje en al menos el ${fmtNum(100 * BEST_TIE_SWAP)} % de las pruebas en las que ambos cumplen el mínimo de partidos.`,
     ),
   );
+  const method = el('details', {}, el('summary', {}, 'Cómo se hacen las pruebas'), ...Array.from(sure.querySelectorAll('p')));
+  sure.append(el('p', { class: 'small muted' }, 'La frecuencia indica cuántas veces se repitió el puesto al variar la muestra de partidos. No predice resultados futuros.'), method);
   bestUncertainty(
     rows.map((r) => r.p.person_id),
     state.timeline ?? [],
@@ -5882,6 +6611,17 @@ async function renderBest(requestId) {
       } else {
         leaderNote.textContent = `Liderazgo por confirmar. ${leader.person_name} quedó primero en el ${fmtNum(100 * leaderShare)} % de las pruebas.`;
       }
+      if (hasTitle)
+        leaderNote.textContent +=
+          ' · ' +
+          fmtNum(rows[0].total, 1) +
+          ' puntos' +
+          (rows.length > 1 ? ' · Ventaja de ' + fmtNum(rows[0].total - rows[1].total, 2) : '') +
+          ' · Primero en ' +
+          u.place.get(leader.person_id)[0] +
+          ' de ' +
+          u.runs +
+          ' pruebas';
       rows.forEach((r, i) => {
         const inGroup = i < tiedLeaders;
         const item = items[i];
@@ -5893,16 +6633,26 @@ async function renderBest(requestId) {
         const name = item.querySelector('.best-name');
         const share = (100 * u.place.get(r.p.person_id)[inGroup ? 0 : i]) / u.runs;
         const placeLabel = inGroup ? 'Al frente' : `${i + 1}.º`;
-        name.append(el('span', { class: 'best-sure-line muted small' }, `${placeLabel} en el ${fmtNum(share)} % de las repeticiones`));
+        name.append(el('span', { class: 'best-sure-line muted small' }, `${placeLabel} en el ${fmtNum(share)} % de pruebas`));
         const excluded = u.excluded.get(r.p.person_id);
         if (excluded) name.append(el('span', { class: 'best-sure-line muted small' }, `Fuera por el mínimo en ${excluded}/${u.runs} repeticiones`));
       });
-      u.pairs.forEach((p, i) => {
-        const label = i < tiedLeaders ? `${rows[i].p.person_name} y ${rows[i + 1].p.person_name}` : `${i + 1}.º y ${i + 2}.º`;
-        const counts = `Cambiaron de orden ${p.swaps} veces y empataron ${p.tied}. Ambos cumplieron el mínimo en ${p.compared} de ${u.runs} pruebas.`;
-        const gap = i === 0 ? ` · Diferencia de ${fmtNum((rows[0].total ?? 0) - (rows[1].total ?? 0), 2)} puntos` : '';
-        sure.append(el('p', { class: ties[i] ? 'best-tie' : 'muted small' }, `${ties[i] ? 'Empate técnico · ' : ''}${label}${gap} · ${counts}`));
-      });
+      if (u.pairs.length)
+        sure.append(
+          bestTable(
+            ['Jugadores', 'Diferencia', 'Inversiones', 'Iguales', 'Pruebas válidas', 'Resultado'],
+            u.pairs.map((p, i) => [
+              rows[i].p.person_name + ' / ' + rows[i + 1].p.person_name,
+              fmtNum(rows[i].total - rows[i + 1].total, 2),
+              p.swaps,
+              p.tied,
+              p.compared + ' / ' + u.runs,
+              !p.compared ? 'Sin comparación' : ties[i] ? 'Empate técnico' : 'Sin empate técnico',
+            ]),
+          ),
+        );
+      else sure.append(el('p', {}, 'Solo un jugador alcanza el mínimo.'));
+      sure.append(method);
       const tieCount = ties.filter(Boolean).length;
       sureState.textContent = tieCount ? ` Empates técnicos: ${tieCount}.` : '';
     })
@@ -5915,6 +6665,9 @@ async function renderBest(requestId) {
       leaderNote,
       list,
       sure,
+      bestCompare(rows),
+      bestTrend(rows, matches),
+      el('div', { class: 'best-tools' }, jump('Qué cambia al rotar · Por posición', 'roles', '#rotation-effects')),
       others.length ? el('p', { class: 'muted small best-others' }, `Todavía sin el mínimo de ${min} partidos: ${others.map((o) => `${o.person_name} (${o.matches} PJ)`).join(', ')}.`) : null,
       clubMatches < FEW_MATCHES ? el('p', { class: 'few-data' }, `Con ${clubMatches} partidos del club, este ranking todavía puede cambiar mucho.`) : null,
     ].filter(Boolean),
@@ -6090,6 +6843,7 @@ async function refreshData() {
     if (state.view === 'roles') {
       renderLineup($('#lineup'));
       renderBallUse($('#ball-use'));
+      renderDefenseProfile($('#defense-profile'));
       renderRotation($('#rotation-table'));
       const real = state.roleMode === 'real';
       tasks.push(real ? renderPositions(filters, requestId) : renderRoles(filters, requestId));
@@ -6182,12 +6936,93 @@ function showNewMatches(kind) {
 }
 showNewMatches.timer = 0;
 
+/** @type {Map<number, { season: number, playoffSeason: number | null }>} */
+const seenClubNotices = new Map();
+/** @type {{ clubId: number, season: number, newSeason: boolean, playoff: boolean } | null} */
+let pendingClubNotice = null;
+/** @type {{ clubId: number } | null} */
+let clubNoticeRequest = null;
+
+function renderClubNotice(notice) {
+  pendingClubNotice = notice;
+  const box = $('#club-notice');
+  const message = $('#club-notice-text');
+  box.hidden = !notice;
+  const parts = [];
+  if (notice?.newSeason) parts.push(`Comenzó la temporada ${notice.season}.`);
+  if (notice?.playoff) parts.push(`Ya se registró el primer partido de play-off de ${notice.newSeason ? 'esta temporada' : `la temporada ${notice.season}`}.`);
+  const text = parts.join(' ');
+  if (message.textContent !== text) {
+    message.textContent = text;
+    $('#club-notice-announcement').textContent = text;
+  }
+}
+
+function rememberClubNotice(clubId, seen) {
+  seenClubNotices.set(clubId, seen);
+  prefs.save({ clubNotices: { ...prefs.load().clubNotices, [clubId]: seen } });
+}
+
+function rememberedClubNotice(clubId) {
+  return prefs.load().clubNotices?.[clubId] ?? seenClubNotices.get(clubId);
+}
+
+async function checkClubNotices() {
+  const clubId = state.clubId;
+  if (!clubId || document.hidden || clubNoticeRequest?.clubId === clubId) return;
+  const request = { clubId };
+  clubNoticeRequest = request;
+  const isCurrent = () => clubNoticeRequest === request && state.clubId === clubId && !document.hidden;
+  try {
+    const seasons = await api.getSeasons(clubId);
+    const current = seasons.find((season) => !season.ended_at);
+    if (!isCurrent() || !current) return;
+    const { season_no: season, started_at: startedAt } = current;
+    const hasPlayoff = await api.hasSeasonPlayoffMatch(clubId, startedAt).catch(() => null);
+    if (!isCurrent()) return;
+
+    // La primera visita toma como referencia lo ya registrado para este club.
+    const saved = rememberedClubNotice(clubId);
+    const baselinePlayoff = hasPlayoff == null ? null : hasPlayoff ? season : 0;
+    const seen = {
+      season: saved?.season ?? season,
+      playoffSeason: saved?.playoffSeason ?? baselinePlayoff,
+    };
+    if (!saved || seen.playoffSeason !== saved.playoffSeason) rememberClubNotice(clubId, seen);
+
+    const newSeason = season > seen.season;
+    const knownPlayoff = pendingClubNotice?.clubId === clubId && pendingClubNotice.season === season && pendingClubNotice.playoff;
+    const playoff = (hasPlayoff ?? knownPlayoff) && seen.playoffSeason != null && seen.playoffSeason < season;
+    renderClubNotice(newSeason || playoff ? { clubId, season, newSeason, playoff } : null);
+    if (newSeason && !state.seasons.some((item) => item.season_no === season)) loadSeasons();
+  } catch {
+    // Un error de lectura conserva el aviso y la referencia previos.
+  } finally {
+    if (clubNoticeRequest === request) clubNoticeRequest = null;
+  }
+}
+
 function startNewMatchesWatch() {
   $('#new-matches').addEventListener('click', autoRefresh);
-  setInterval(checkNewMatches, SIMULATE_NEW_MATCH ? 10_000 : NEW_MATCHES_CHECK_MS);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) checkNewMatches();
+  $('#dismiss-club-notice').addEventListener('click', () => {
+    const notice = pendingClubNotice;
+    if (!notice) return;
+    const seen = rememberedClubNotice(notice.clubId);
+    rememberClubNotice(notice.clubId, {
+      season: notice.newSeason ? notice.season : seen.season,
+      playoffSeason: notice.playoff ? notice.season : seen.playoffSeason,
+    });
+    renderClubNotice(null);
   });
+  const check = () => {
+    checkNewMatches();
+    checkClubNotices();
+  };
+  setInterval(check, SIMULATE_NEW_MATCH ? 10_000 : NEW_MATCHES_CHECK_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check();
+  });
+  checkClubNotices();
 }
 
 function setView(view) {
@@ -6261,48 +7096,178 @@ function watchPlayerColumns() {
   }).observe(document.querySelector('main'), { childList: true, subtree: true });
 }
 
-/**
- * Etiqueta de versión y ventana de novedades: cada versión es un desplegable con
- * sus cambios; la actual viene abierta. El commit publicado va al pie, para soporte.
- */
-function renderChangelog() {
-  const current = CHANGELOG[0];
-  $('#version-label').textContent = `v${current.version}`;
-  // pages.yml cambia el marcador de versión por el commit en todo este archivo, así que
-  // aquí se reconoce el commit por su forma (hexadecimal), no comparando con el marcador.
+const RELEASE_CHECK_MS = 5 * 60_000;
+
+/** Compara las versiones numéricas X.Y.Z del historial. */
+function isNewerRelease(version, reference) {
+  return version.localeCompare(reference, 'en', { numeric: true }) > 0;
+}
+
+/** @param {{ version: string, date: string, title: string, changes: string[], formerly?: string }} release */
+function renderRelease(release, open) {
+  return el(
+    'details',
+    { class: 'release', open },
+    el(
+      'summary',
+      {},
+      el('span', { class: 'release-version' }, `v${release.version}`),
+      el('span', { class: 'release-title' }, release.title),
+      el('span', { class: 'muted small' }, fmtDate(`${release.date}T12:00:00`, false), release.formerly ? ` · antes v${release.formerly}` : ''),
+    ),
+    el(
+      'ul',
+      {},
+      release.changes.map((change) => el('li', {}, change)),
+    ),
+  );
+}
+
+function setupChangelog() {
+  const current = CHANGELOG[0].version;
+  const releases = CHANGELOG.filter((release) => !release.internal);
+  const latest = releases[0];
+  const button = $('#open-changelog');
+  const notice = /** @type {HTMLElement} */ ($('#release-update'));
+  const viewNotice = $('#view-release-update');
+  const reload = $('#reload-release-update');
+  const noticeTitle = $('#release-update-title');
+  const noticeCopy = $('#release-update-copy');
+  const announcement = $('#release-announcement');
+  const preview = /** @type {HTMLElement} */ ($('#release-preview'));
+  const dialog = /** @type {HTMLDialogElement} */ ($('#changelog'));
+  const entries = releases.map((release, index) => renderRelease(release, index === 0));
+  let seenInSession = '';
+  let publishedVersion = '';
+  let dismissedVersion = '';
+  let openedFromNotice = false;
+  let checking = false;
+
+  $('#version-label').textContent = `v${current}`;
   const commit = new URL(import.meta.url).searchParams.get('v');
   $('#changelog-body').replaceChildren(
-    ...[
-      el(
-        'p',
-        { class: 'beta-note' },
-        el('span', { class: 'beta-tag' }, 'Beta'),
-        ' La versión beta sigue en ajustes. Los datos de EA se conservan completos y tal como llegan. La primera versión estable será la 1.0.0.',
-      ),
-      // 0.73.0 (pedido del usuario): solo lo que nota quien usa el dashboard; las versiones
-      // técnicas (internal: true) siguen en changelog.js y en las Releases de GitHub.
-      ...CHANGELOG.filter((v) => !v.internal).map((v, i) =>
-        el(
-          'details',
-          { class: 'release', open: i === 0 },
-          el(
-            'summary',
-            {},
-            el('span', { class: 'release-version' }, `v${v.version}`),
-            el('span', { class: 'release-title' }, v.title),
-            // Versionado semántico desde el 2026-12-01: el número de antes queda a la vista.
-            el('span', { class: 'muted small' }, fmtDate(`${v.date}T12:00:00`, false), v.formerly ? ` · antes v${v.formerly}` : ''),
-          ),
-          el(
-            'ul',
-            {},
-            v.changes.map((c) => el('li', {}, c)),
-          ),
-        ),
-      ),
-      commit && /^[0-9a-f]{7,40}$/.test(commit) ? el('p', { class: 'muted small' }, `Publicación ${commit}`) : null,
-    ].filter(Boolean),
+    el(
+      'p',
+      { class: 'beta-note' },
+      el('span', { class: 'beta-tag' }, 'Beta'),
+      ' La versión beta sigue en ajustes. Los datos de EA se conservan completos y tal como llegan. La primera versión estable será la 1.0.0.',
+    ),
+    ...entries,
+    ...(commit && /^[0-9a-f]{7,40}$/.test(commit) ? [el('p', { class: 'muted small' }, `Publicación ${commit}`)] : []),
   );
+
+  const seenVersion = (saved = prefs.load()) => {
+    const seen = saved.seenRelease || '';
+    return isNewerRelease(seenInSession, seen) ? seenInSession : seen;
+  };
+  const updateNotice = () => {
+    const saved = prefs.load();
+    const unread = isNewerRelease(latest.version, seenVersion(saved));
+    const needsReload = Boolean(publishedVersion);
+    const version = publishedVersion || latest.version;
+    const dismissed = [saved.dismissedRelease, dismissedVersion].some((value) => value && !isNewerRelease(version, value));
+    button.toggleAttribute('data-unread', unread || needsReload);
+    button.setAttribute('aria-label', `Novedades, versión ${current}${unread || needsReload ? ', hay cambios nuevos' : ''}`);
+
+    const alreadyApplied = !needsReload && saved.reloadRequestedFor === version;
+    notice.hidden = dismissed || alreadyApplied || !(unread || needsReload);
+    reload.hidden = !needsReload;
+    noticeTitle.textContent = needsReload ? 'Nueva versión disponible' : 'Novedades del tablero';
+    noticeCopy.textContent = needsReload ? 'Recarga la página para aplicar la actualización.' : latest.title;
+    const text = notice.hidden ? '' : `${noticeTitle.textContent}. ${noticeCopy.textContent}`;
+    if (announcement.textContent !== text) announcement.textContent = text;
+  };
+
+  const open = (event) => {
+    if (dialog.open) return;
+    openedFromNotice = event.currentTarget === viewNotice;
+    const seen = seenVersion();
+    entries.forEach((entry, index) => {
+      const unread = seen ? isNewerRelease(releases[index].version, seen) : index === 0;
+      if (unread) entry.setAttribute('open', '');
+    });
+    dialog.showModal();
+    if (isNewerRelease(latest.version, seen)) {
+      seenInSession = latest.version;
+      prefs.save({ seenRelease: latest.version });
+    }
+    updateNotice();
+  };
+  button.addEventListener('click', open);
+  viewNotice.addEventListener('click', open);
+  const reloadPage = () => {
+    // Si se aplica la versión solicitada, basta el punto para ver sus notas después.
+    prefs.save({ reloadRequestedFor: publishedVersion });
+    location.reload();
+  };
+  reload.addEventListener('click', reloadPage);
+  $('#dismiss-release-update').addEventListener('click', () => {
+    dismissedVersion = publishedVersion || latest.version;
+    prefs.save({ dismissedRelease: dismissedVersion });
+    const hadFocus = notice.contains(document.activeElement);
+    updateNotice();
+    if (hadFocus) button.focus({ preventScroll: true });
+  });
+  $('#close-changelog').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    if (openedFromNotice && notice.hidden && document.activeElement === document.body) button.focus({ preventScroll: true });
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === PREFS_KEY || event.key === null) updateNotice();
+  });
+  updateNotice();
+
+  async function checkRelease() {
+    if (document.hidden || checking) return;
+    checking = true;
+    try {
+      const response = await fetch(new URL('./release.json', import.meta.url), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return;
+      const release = await response.json();
+      if (
+        typeof release?.version !== 'string' ||
+        !/^\d+\.\d+\.\d+$/.test(release.version) ||
+        typeof release.date !== 'string' ||
+        typeof release.title !== 'string' ||
+        !Array.isArray(release.changes) ||
+        !release.changes.every((change) => typeof change === 'string')
+      )
+        return;
+
+      const available = isNewerRelease(release.version, latest.version) ? release.version : '';
+      if (available === publishedVersion) return;
+      publishedVersion = available;
+      preview.hidden = !available;
+      updateNotice();
+      if (available) {
+        preview.replaceChildren(
+          renderRelease(release, true),
+          el(
+            'div',
+            { class: 'release-reload' },
+            el('p', {}, 'Recarga la página para aplicar esta actualización.'),
+            el('button', { type: 'button', class: 'status guide-btn', onclick: reloadPage }, 'Recargar página'),
+          ),
+        );
+      }
+    } catch {
+      // Si falla la consulta, se vuelve a intentar sin interrumpir la vista.
+    } finally {
+      checking = false;
+    }
+  }
+
+  setInterval(checkRelease, RELEASE_CHECK_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkRelease();
+  });
+  checkRelease();
 }
 
 /**
@@ -6361,7 +7326,37 @@ const currentDatesLabel = () => datesFilterLabel({ lastN: state.lastN, seasonNo:
  * llega una recarga), para que la imagen de Compartir diga con qué datos se hizo.
  */
 function currentShareFilters() {
-  return state.shareFilters ? shareFiltersText(state.shareFilters) : '';
+  return state.shareFilters ? shareFilterChips(state.shareFilters) : [];
+}
+
+/**
+ * Franja de pastillas con los filtros, arriba de la imagen. Copia el aspecto de los
+ * tipos de partido marcados; los colores se resuelven aquí porque las variables CSS
+ * de la página no llegan a la imagen.
+ */
+function shareFiltersRow() {
+  const chips = currentShareFilters();
+  if (!chips.length) return null;
+  const root = getComputedStyle(document.documentElement);
+  const v = (name) => root.getPropertyValue(name).trim();
+  const fontSize = getComputedStyle($('.chip span')).fontSize;
+  const row = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px' });
+  for (const text of chips) {
+    const chip = el('span', {}, text);
+    Object.assign(chip.style, {
+      display: 'inline-block',
+      padding: '6px 12px',
+      borderRadius: '999px',
+      border: `1px solid ${v('--accent')}`,
+      backgroundColor: v('--accent-soft'),
+      color: v('--ink'),
+      fontSize,
+      fontWeight: '600',
+      lineHeight: '1.3',
+    });
+    row.append(chip);
+  }
+  return row;
 }
 
 /** Lo elegido en los menús "Fechas" y "Vista", a la vista sin abrirlos. */
@@ -6422,6 +7417,8 @@ async function initClubs() {
     ++state.requestId;
     api.invalidateReadCache();
     state.clubId = Number(select.value);
+    renderClubNotice(null);
+    checkClubNotices();
     // Lo que depende del club se vuelve a pedir.
     state.members = null;
     state.personId = null;
@@ -6573,9 +7570,10 @@ async function cardToPng(card, clubName) {
   const foot = el(
     'div',
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
-    el('div', {}, currentShareFilters()),
-    el('div', {}, `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`),
+    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
   );
+  const filters = shareFiltersRow();
+  if (filters) wrap.append(filters);
   wrap.append(clone, foot);
 
   // Una foto repetida solo se convierte una vez. Si el servidor no permite
@@ -6767,6 +7765,7 @@ async function init() {
   setupChartToggles();
   setupShareButtons();
   registerServiceWorker();
+  setupChangelog();
   await initClubs();
   document.querySelector('.filters').addEventListener('change', updateFiltersSummary);
   document.querySelector('.filters').addEventListener('input', updateFiltersSummary);
@@ -6858,19 +7857,12 @@ async function init() {
   const resetSortIf = (flag) => {
     if (RANKING_COLUMNS.find((c) => c.key === state.sort.key)?.[flag]) state.sort = { key: 'avg_rating', dir: -1 };
   };
-  // Guía y novedades: <dialog> nativo (Esc cierra; clic fuera del contenido también).
-  for (const [dlg, open, close] of [
-    ['#guide', '#open-guide', '#close-guide'],
-    ['#changelog', '#open-changelog', '#close-changelog'],
-  ]) {
-    const d = $(dlg);
-    $(open).addEventListener('click', () => d.showModal());
-    $(close).addEventListener('click', () => d.close());
-    d.addEventListener('click', (e) => {
-      if (e.target === d) d.close();
-    });
-  }
-  renderChangelog();
+  const guide = $('#guide');
+  $('#open-guide').addEventListener('click', () => guide.showModal());
+  $('#close-guide').addEventListener('click', () => guide.close());
+  guide.addEventListener('click', (event) => {
+    if (event.target === guide) guide.close();
+  });
 
   const saved = prefs.load();
   if (typeof saved.showExp === 'boolean') state.showExp = saved.showExp;
@@ -6989,9 +7981,11 @@ const fcard = (title, sub, ...body) =>
 function renderFindings() {
   const box = $('#findings');
   if (!box) return;
-  // 0.70.0: "Para la fórmula" se movió a Mejor jugador → Valores en evaluación.
+
   // 0.71.0: duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
-  box.replaceChildren(findDecide());
+  const formula = findFormula();
+  if (formula) formula.id = 'formula-finding';
+  box.replaceChildren(...[findDecide(), formula].filter(Boolean));
   const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
   renderUsVsThem($('#club-vs'));
   renderWhereHurt($('#club-hurt'));
@@ -7314,7 +8308,7 @@ function findFormula() {
   const { rows, max } = data;
   return fcard(
     'Para la fórmula: qué se relaciona con ganar',
-    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Sirve para la revisión periódica de la fórmula: no cambia nada por sí solo.',
+    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Una asociación no demuestra que ese dato cause el resultado ni modifica el puntaje.',
     el(
       'div',
       { class: 'find-rows' },
@@ -7327,7 +8321,7 @@ function findFormula() {
             { class: 'fr-label' },
             r.label,
             el('span', { class: 'muted small' }, ` · ${r.matches} PJ · ${r.players} jugadores`),
-            r.clear ? el('span', { class: 'badge find-clear' }, 'Misma dirección en las dos mitades') : null,
+            r.clear ? el('span', { class: 'badge find-clear' }, '✓') : null,
           ),
           el(
             'div',
@@ -7342,7 +8336,11 @@ function findFormula() {
         );
       }),
     ),
-    el('p', { class: 'muted small' }, 'Verde: va con más puntos. Rojo: con menos. Atenuado: señal sin confirmar. * = experimental.'),
+    el(
+      'p',
+      { class: 'muted small' },
+      'El centro marca cero. Verde indica más puntos y rojo, menos. ± muestra el error estándar. ✓ indica la misma dirección en ambas mitades. Las barras tenues corresponden a señales sin confirmar. * Dato experimental.',
+    ),
   );
 }
 
@@ -7444,6 +8442,47 @@ function renderPendingEvaluations(topics) {
   );
 }
 
+function jump(title, view, target) {
+  return el(
+    'button',
+    {
+      type: 'button',
+      class: 'link-btn',
+      onclick: async () => {
+        await setView(view);
+        const section = $(target) ?? $('#view-' + view);
+        const fold = section.closest('details');
+        if (fold) fold.open = true;
+        section.setAttribute('tabindex', '-1');
+        section.focus({ preventScroll: true });
+        section.scrollIntoView({ block: 'center' });
+      },
+    },
+    title,
+  );
+}
+function reviewCut() {
+  const club = state.clubId;
+  const line = el('p', { class: 'small muted' }, 'Corte de revisión no disponible.');
+  fetch('./reviews.json?v=__V__')
+    .then((res) => (res.ok ? res.json() : []))
+    .then((cuts) => {
+      const cut = cuts.find((c) => String(c.club) === String(club));
+      if (!cut || !Number.isInteger(cut.number)) return;
+      const next = cut.last + REVIEW_EVERY_MATCHES;
+      line.replaceChildren(
+        'Al publicar esta versión · ' + cut.count + ' partidos sin filtros · ',
+        el(
+          'a',
+          { href: 'https://github.com/PinedaS/proclubs-stats/issues/' + cut.number, target: '_blank', rel: 'noopener noreferrer' },
+          'Tarea ' + (cut.open ? 'abierta' : 'cerrada') + ' a los ' + cut.last + ' partidos',
+        ),
+        ' · ' + (cut.count >= next ? 'Umbral alcanzado en ' + next + ' PJ' : 'Próximo aviso a los ' + next + ' PJ (faltaban ' + (next - cut.count) + ')'),
+      );
+    })
+    .catch(() => {});
+  return line;
+}
 function renderBestEval() {
   const box = $('#best-eval');
   if (!box) return;
@@ -7464,13 +8503,14 @@ function renderBestEval() {
   };
   box.replaceChildren(
     el(
-      'div',
-      { class: 'card' },
+      'details',
+      { class: 'card best-review', open: alerts > 0 },
+      el('summary', { class: 'card-head' }, 'Valores en evaluación · ' + REVIEW_TOPICS.length + ' temas · ' + alerts + ' alertas con estos filtros'),
       el(
         'div',
         { class: 'card-head' },
-        el('h2', {}, 'Valores en evaluación'),
         el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
+        reviewCut(),
         el('h3', {}, 'Resultados con los filtros actuales'),
         el('p', { class: 'muted small' }, 'Se recalculan con los partidos que coinciden con tus filtros. Una alerta señala un tema que vale la pena revisar.'),
       ),
@@ -7490,8 +8530,8 @@ function renderBestEval() {
               i.alert
                 ? el('span', { class: 'eval-warn' }, '⚠ Revisar')
                 : el('span', { class: 'eval-ok muted small' }, i.evidence.every((e) => e.fit.status === 'insufficient') ? 'Muestra insuficiente' : 'Sin sugerencia de cambio'),
-              el('div', { class: 'muted small' }, `Hoy: ${i.current}`),
             ),
+            el('div', { class: 'muted small' }, 'En uso · ' + i.current),
             i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : null,
             el(
               'ul',
@@ -7529,7 +8569,7 @@ function renderBestEval() {
         ),
       ),
     ),
-    findFormula(),
+    jump('Qué se relaciona con ganar · Hallazgos', 'findings', '#formula-finding'),
   );
   const flag = $('#best-eval-alert');
   if (flag) flag.replaceChildren(alerts ? el('a', { class: 'eval-flag', href: '#best-eval' }, `⚠ ${alerts} valor${alerts === 1 ? '' : 'es'} de la fórmula para revisar`) : '');

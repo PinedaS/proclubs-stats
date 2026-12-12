@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareBestScales, computeBest, scaleEvidence, scaleReviewMatches } from '../calc.js';
+import { roleIndex, peerTrust, bestIndices, compareBestScales, computeBest, scaleEvidence, scaleReviewMatches } from '../calc.js';
 import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -262,4 +262,83 @@ test('agrupa la foto del día UTC y descuenta todos los goles humanos solo cuand
   assert.deepEqual(result.rivals[0].points.difference, { n: 2, mean: 0, se: 0 });
   assert.deepEqual(result.rivals[0].rating.difference, { n: 3, mean: 0, se: 0 });
   assert.equal(analyzeReview({ clubs: [club], matches, pms }).missingSnapshot, 10);
+});
+
+const datum = (id, match_id, value, position = 'forward', seconds_played = 5400) => ({ person_id: id, match_id, value, position, seconds_played, _d: 1, _mw: 1 });
+const rate = { kind: 'ratio', num: (t) => t.value, den: (t) => t.attempts ?? 1 };
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' frente a ' + expected);
+
+test('MI-100 pondera por intentos, excluye al propio y usa el histórico si falta el par del partido', () => {
+  const mine = [datum(1, 1, 4), { ...datum(1, 3, 6), attempts: 3 }];
+  const all = [...mine, datum(2, 1, 2), datum(2, 2, 6)];
+  // Histórico 4. En el primer partido (4+2)/2=3, en el tercero 4 por intento.
+  close(roleIndex(mine, all, rate), 100 * (1 + (10 / 15 - 1) * peerTrust(2, 1)));
+  close(roleIndex(mine, all, rate, all, null, new Set(), true), 100 * (1 + (10 / 16 - 1) * peerTrust(2, 1)));
+  const inverse = { ...rate, low: true };
+  close(roleIndex(mine, all, inverse), 100 * (1 + (30 / 25 - 1) * peerTrust(2, 1)));
+  const zero = datum(1, 1, 0);
+  assert.equal(roleIndex([zero], [zero, datum(2, 1, 0)], inverse), 100);
+});
+test('MI-100 conserva minutos sin compañeros como neutros y distingue datos ausentes', () => {
+  const peer = datum(2, 1, 2),
+    first = datum(1, 1, 4);
+  const base = roleIndex([first], [first, peer], rate);
+  for (const share of [0.1, 0.25, 0.4, 0.5]) {
+    const rows = [{ ...first, seconds_played: 5400 * (1 - share) }, datum(1, 2, 9, 'defender', 5400 * share)];
+    close(roleIndex(rows, [...rows, peer], rate), 100 + (base - 100) * (1 - share));
+  }
+  assert.equal(roleIndex([first], [first, peer], { ...rate, ok: (t) => t.person_id === 1 }), null);
+});
+test('misma actuación por partido con especialistas y dos jugadores que alternan posiciones', () => {
+  const all = Array.from({ length: 20 }, (_, i) => [1, 2, 3, 4].map((id) => datum(id, i, 1 + (i % 3), id === 1 || id === 3 + (i % 2) ? 'forward' : 'midfielder')));
+  // Las parejas alternas comparten la misma distribución histórica en cada línea.
+  for (const pair of all) for (const t of pair) t.value = 1 + (Math.floor(t.match_id / 2) % 3);
+  for (const id of [1, 2, 3, 4])
+    close(
+      roleIndex(
+        all.flat().filter((t) => t.person_id === id),
+        all.flat(),
+        rate,
+      ),
+      100,
+    );
+});
+test('un arquero sin pares aporta defensa neutral y no recibe bonificación por rotar', () => {
+  const m = match(1, 1),
+    p = player(m, 1, 8, { position: 'goalkeeper', saves: 5, goals_conceded: 0 });
+  const index = bestIndices([{ person_id: 1 }], [p]).get(1);
+  assert.equal(index.defense, 100);
+  assert.equal(index.rating, 100);
+  assert.equal(index.attack, null);
+  assert.equal(index.rotFactor, 1);
+  assert.deepEqual(index.rotAttack, []);
+});
+test('la revisión compara la fórmula anterior con la oficial sin mezclar clubes', () => {
+  const matches = Array.from({ length: 12 }, (_, i) => match(i + 1, i + 1));
+  const pms = matches.flatMap((m) => [1, 2, 3].map((id) => player(m, id, 8, { possession_lost_exp: id, carries_exp: 10, passes_made: 12 })));
+  const capture = { clubs: [club], matches, pms };
+  const result = analyzeReview(capture).clubs[0];
+  const last = (x) => x.stability.days.at(-1).ranking;
+  assert.notDeepEqual(last(result.previous), last(result.scaleA));
+  const second = { ...club, club_id: 22 };
+  const copy = (x) => ({ ...x, club_id: 22, goals: 5 });
+  const joined = analyzeReview({ clubs: [club, second], matches: [...matches, ...matches.map(copy)], pms: [...pms, ...pms.map(copy)] });
+  assert.deepEqual(joined.clubs[0], result);
+});
+
+test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en las dos fórmulas', () => {
+  const matches = Array.from({ length: 25 }, (_, i) => match(i + 1, i + 1));
+  const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
+  const a = report(6),
+    b = report(9);
+  for (const key of ['current', 'previous']) {
+    assert.equal(a[key].firstMatches, 10);
+    assert.equal(a[key].nextMatches, 15);
+    assert.equal(a[key].players.length, 3);
+    assert.deepEqual(
+      a[key].players.map((x) => x.total),
+      b[key].players.map((x) => x.total),
+    );
+    assert.notEqual(a[key].players[0].rating.actual.mean, b[key].players[0].rating.actual.mean);
+  }
 });

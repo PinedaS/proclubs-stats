@@ -702,3 +702,44 @@ No hay API oficial. Se usan los endpoints públicos que lee la web de Clubes de 
   - Puntaje con pocos partidos (a cada habitual se le dejaron k de sus partidos al azar, 40 veces): distancia al puntaje con todos ±4,5 con 5 PJ, ±4,2 con 10, ±3,4 con 15, ±3,3 con 20 y ±2,6 con 25 (87 % de las pruebas a ±5 puntos con 15 PJ). Algo optimista para quien tiene pocos partidos en total.
   - Partidos que necesita un nuevo que juega todos desde que llega, con 93 partidos del club en el rango: 28 con el 30 %, 19 con el 20 %.
   - Efecto en el dueño: ninguno con los datos de hoy; al inicio de una temporada el piso oculta los primeros 4 partidos.
+
+- **2026-12-09, Con el balón (0.84.0):** «Creación por toque» usa pases filtrados completados y rivales superados para observar acciones previas a la finalización. Suma ambas acciones y divide por toques aproximados de las actuaciones con ambos contadores. Los puntos del equipo se consultan en «Ver los números» junto al tamaño de los grupos. El peligro incluye goles y asistencias de esos partidos, por lo que la comparación de puntos se presenta como descripción.
+- **2026-12-09, Defensa sin balón (0.84.0):** comprobación previa con los filtros iniciales de ambos clubes en el dashboard. Entradas intentadas e intercepciones por 90 min tenían 12 perfiles jugador–posición elegibles (6 delanteros, 5 mediocampistas y 1 defensor). Con al menos tres actuaciones por mitad y referencia por posición, la correlación de rangos de los índices fue 1,00 y 0,70 en un club y 0,10 y 0,10 en el otro, con cinco perfiles por club. Se muestran como perfiles descriptivos. El eje de acierto exige al menos diez intentos del jugador y diez de la referencia.
+
+- **2026-12-09 (0.85.0).** La alineación permite indicar el arquetipo previsto, con el más usado en el filtro como sugerencia. Las afinidades se infieren de los [atributos de los arquetipos publicados por EA](https://www.ea.com/es-mx/games/ea-sports-fc/fc-27/news/pitch-notes-fc27-the-grounds-deep-dive). El aporte se limita a encajes cercanos y se reduce a medida que hay más partidos en la línea. Las cinco formaciones con tres centrales usan carrileros adelantados. Su perfil parte de las actuaciones en defensa y pondera centros, desborde, recuperaciones y cobertura. La cifra de defensas del selector sigue describiendo la línea de atrás. El puesto y el lado exactos siguen siendo inferidos porque EA solo da la línea.
+
+- **2026-12-09 (0.85.0).** En las formaciones que usan volantes de banda, el desempate compara centros completados, acierto en centros y desborde. Cuando los centros completados y rivales superados quedan ambos claramente por debajo de la referencia, la banda se reserva para otro jugador o la IA. El reparto cuenta por separado los cupos interiores y de banda, y permite aprovechar el historial en otra línea. Con datos faltantes o sin referencia, la banda sigue disponible.
+
+- **2026-12-09 (0.85.0).** Cuando el ataque está lleno, se reparten los puestos libres de mediapunta, volante e interior entre los delanteros seleccionados que quedaron sin cupo. Este reparto conserva las asignaciones respaldadas por historial y marca las alternativas con confianza baja. En banda se conserva el requisito de encaje por fuera.
+
+- **2026-12-09 (0.85.0).** Si un Mago queda de pivote, el reparto automático busca un interior o una mediapunta libre de encaje cercano. Se conserva el margen habitual entre puestos y se respetan las elecciones explícitas.
+
+- **2026-12-09 (0.85.0).** Cuando un delantero queda como interior o volante por falta de cupo arriba, el reparto prueba intercambiarlo con un mediapunta. Elige al compañero con menor pérdida de encaje dentro del margen habitual. Se respetan las reservas manuales y la evidencia exigida para jugar por fuera.
+
+- **2026-12-09 (0.85.0).** El arquetipo aporta las posiciones sugeridas que transcribe [Clublytics](https://clublytics.online/guides/best-playstyles-in-pro-clubs-fc-26), a la espera de cotejarlas en el juego. Se usa dentro del margen de encaje cercano y su aporte disminuye con más partidos. Los identificadores inciertos solo se aplican mediante una elección explícita del nombre.
+
+- **2026-12-09 (0.85.0).** Un delantero que todavía queda fuera puede tomar el puesto de un compañero con encaje parecido en otra plaza libre del mediocampo. Así se pueden aprovechar las bandas sin enviar ahí al delantero cuando su historial de centros y desborde indica poco encaje. Se conservan las reservas manuales y los cupos.
+
+- **2026-12-09 (tarea #198).** Novedades recuerda la última versión visible consultada en cada navegador. El despliegue publica un JSON de la última versión con notas para el equipo, a partir del mismo historial. La pestaña visible lo consulta al abrirse, cada cinco minutos y al volver al primer plano. La tarjeta aparece en la esquina inferior con acceso a los cambios y a la recarga. Se puede cerrar por versión durante la visita y recuperar desde Novedades.
+
+- **2026-12-09 (tarea #201).** Los avisos del club usan la temporada abierta confirmada y el primer partido de play-off de esa temporada con estadísticas de jugadores guardadas. La primera visita toma los datos existentes como referencia. El navegador conserva por club los avisos cerrados.
+
+- **2026-12-10 (0.88.0).** El radar del Resumen usa la calificación media, la precisión de pase, el porcentaje de victorias y cuatro recuentos por 90 minutos. Esos cuatro ejes comparten el máximo de cada dato entre los jugadores del club en el periodo filtrado, para poder comparar fichas bajo los mismos filtros. La calificación llega a 10 y los porcentajes a 100 %. Los valores visibles conservan sus unidades. Si falta un dato, su eje lleva un guion y el contorno queda abierto.
+
+- **2026-12-10 (0.88.1).** Una muestra pequeña acerca el índice de calificación a 100 y puede favorecer una rotación con pocos partidos al maximizar el puntaje del grupo. Para repartir las líneas se resta una penalización gradual de hasta 16 puntos por la diferencia de respaldo frente a la línea más jugada de esa persona. Los partidos, el rendimiento y los cupos siguen contando. Se conserva la posibilidad de usar una línea con poco historial cuando los datos o el reparto la favorecen.
+
+- **2026-12-10 (0.88.1).** El arquetipo de campo elegido a mano restringe los puestos compatibles tanto en el reparto como en el selector. Si falta un puesto compatible, la ficha conserva la elección y muestra el motivo. En Automático, el arquetipo conserva su peso de desempate.
+
+- **2026-12-10 (tarea #209).** La tarjeta de Novedades también aparece si la versión ya está aplicada y sus notas siguen pendientes. Cerrar el aviso se recuerda por versión y por navegador; el punto sigue indicando las notas sin leer. El botón de recarga se reserva para una publicación posterior a la versión abierta.
+
+- **2026-12-10 (0.89.0).** El dueño eligió bajar al 15 % el mínimo para entrar a Mejor jugador. Se mantienen el piso de cinco partidos y la Escala A. En la simulación del historial completo (100 y 99 partidos), el corte pasó de 20 a 15 partidos en ambos clubes y los puestos y puntajes coincidieron con los vigentes. Con un piso de cinco partidos, los mínimos del 10 %, 15 % y 20 % produjeron la misma clasificación en los 45 cortes históricos evaluados, de 20 a 60 partidos cada uno. Los cortes se solapan.
+
+### 2026-12-12 · Mejor jugador 0.91.0 (MI-100)
+
+Con actuaciones idénticas, dividirlas entre posiciones podía aumentar la nota por las referencias distintas y los cocientes inversos. Se aprobó combinar partido e historial local, moderar los índices inversos, dar valor neutral a minutos sin pares y retirar el ajuste automático por cambiar de posición. Se conservan pesos, mínimos y ajuste de arquetipo. Las referencias externas hacían depender la nota de partidos de otro club.
+
+En las simulaciones 50/50 con la captura de 219 partidos, la diferencia absoluta media entre actuaciones iguales bajó de 2,402 a 0,429 y de 1,434 a 0,256 puntos. Las mitades pares e impares aún discrepan en el club con tres clasificados. Cada 15 partidos se contrasta la fórmula anterior con la vigente, con atención al cuidado del balón, las posiciones sin pares y la predicción con partidos nuevos.
+
+### 2026-12-12 · 0.92.0 · Lectura de Mejor jugador (#219)
+
+Se conserva la fórmula 0.91.0. La comparación usa aportes efectivos sin redondear. La evolución conjunta recalcula el acumulado hasta cada partido y aplica el mínimo de cada corte. La ventana solo limita los puntos visibles. El cambio reciente toma cinco partidos del club. Los datos de rotación se concentran en Por posición y las asociaciones con ganar en Hallazgos. Pages registra el corte de revisión al publicar para separarlo de las mediciones filtradas en vivo.

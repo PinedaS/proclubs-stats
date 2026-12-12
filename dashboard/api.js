@@ -409,6 +409,20 @@ export function getSeasons(clubId) {
   return request(`club_seasons?select=season_no,started_at,ended_at,detected_by,expected_end_at&order=season_no.desc${clubParam(clubId)}`);
 }
 
+/** Primer partido de play-off de la temporada con estadísticas ya capturadas. */
+export async function hasSeasonPlayoffMatch(clubId, startedAt) {
+  const params = new URLSearchParams({
+    select: 'match_id,player_match_stats!inner(match_id)',
+    club_id: `eq.${Number(clubId)}`,
+    match_type: 'eq.playoffMatch',
+    played_at: `gte.${startedAt}`,
+    order: 'played_at.asc,match_id.asc',
+    limit: '1',
+    'player_match_stats.limit': '1',
+  });
+  return (await request(`matches?${params}`)).length > 0;
+}
+
 /** Seguimiento de temporada, disponible desde la migración 035. */
 // 0.73.0: la vista llega con la migración 035. Si todavía no existe (404), no se vuelve
 // a pedir en esta sesión; al recargar la página se prueba de nuevo.

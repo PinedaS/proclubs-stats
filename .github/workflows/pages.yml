@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
   pages: write
   id-token: write
 
@@ -27,9 +28,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      - name: Guardar los cortes de revisión por club
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/revision-formula.mjs --snapshot > dashboard/reviews.json || echo '[]' > dashboard/reviews.json
       - name: Versionar archivos (evita mezclar versiones viejas desde la caché)
         run: |
           V="${GITHUB_SHA::7}"
+          # Permite consultar la última novedad publicada desde una pestaña que sigue abierta.
+          node --input-type=module -e 'import { CHANGELOG } from "./dashboard/changelog.js"; console.log(JSON.stringify(CHANGELOG.find((release) => !release.internal)));' > dashboard/release.json
           # Las pruebas (datos inventados) no se publican.
           rm -rf dashboard/test
           sed -i "s/__V__/${V}/g" dashboard/index.html

@@ -58,7 +58,7 @@ export function archetypeName(id) {
   return a.sure ? a.name : `${a.name}?`;
 }
 export const ROTATION_FORMULA_TEXT = {
-  attack: 'El ajuste de ataque se calcula con los partidos seleccionados.',
+  attack: 'Cambiar de posición no da una compensación en ataque.',
   none: 'No se ajusta en la fórmula.',
   ballcare: 'La fórmula mantiene las tasas de este criterio al rotar.',
 };
@@ -215,7 +215,7 @@ export const ROTATION_METRICS = [
   },
   {
     part: 'Cuida el balón*',
-    item: '⚠ Amarra y la pierde por toque* (sin confirmar)',
+    item: 'Amarra y la pierde por toque*',
     f: rratio(rn('fb_use_the_ball_exp'), (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? NaN)),
     low: true,
   },
@@ -362,7 +362,7 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
     let formula = m.formula;
     if (kind === 'archetype' && formula && (m.part === 'Ataque' || m.part === 'Defensa'))
       formula = 'No se ajusta aquí: ataque y defensa ya pesan según el arquetipo de cada partido (ofensivo, equilibrado o defensivo).';
-    if (m.rating) {
+    if (m.rating && kind === 'archetype') {
       const people = rotationPeople(timeline, kind),
         trust = rotationTrust(people);
       const f = Math.min(1, Math.max(ROTATION_FACTOR_MIN, 1 + (fit.b / meanRating) * trust));
@@ -374,16 +374,7 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
             : `Con estos partidos, la calificación conserva su valor al rotar.`
           : `El ajuste de la calificación usa el cambio observado en «Todo el equipo».`;
     }
-    // 0.64.0: Ataque, en vivo: qué datos se compensan al rotar de posición y con qué factor.
-    if (kind === 'position' && m.formula === ROTATION_FORMULA_TEXT.attack) {
-      if (personId != null) formula = 'Se compensa con lo del equipo (ver "Todo el equipo"), no con lo de cada uno.';
-      else {
-        const fx = [...rotationAttackFactors(timeline).values()];
-        formula = fx.length
-          ? `Se compensa en sus minutos fuera de su posición, solo en los datos con baja clara del equipo y como máximo al doble. Factores: ${fx.map((x) => `${x.label} ×${fmtNum(1 / x.f, 2)}`).join(', ')}. ${rotationTrustText(rotationPeople(timeline))}`
-          : 'Se compensaría solo en los datos con una baja clara del equipo; con estos partidos no hay ninguno, así que no se ajusta.';
-      }
-    }
+    if (kind === 'position' && (m.rating || m.formula === ROTATION_FORMULA_TEXT.attack)) formula = 'Cambiar de posición no modifica la calificación ni los datos de ataque.';
     // 0.63.1 (pedido del usuario): sin llegar a "claro", si pasa de una vez su margen se dice hacia
     // dónde va y que faltan partidos para confirmarlo (las dos cosas a la vez).
     const lean = !clear && Math.abs(fit.b) >= fit.se ? (better ? 'good' : 'bad') : null;
@@ -399,10 +390,29 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
 // más peligro generan por toque; nadie quedaba en "amarra sin generar".
 // ---------------------------------------------------------------------------
 
-export const BALL_MIN = 5; // partidos de 45+ min en esa posición para aparecer (y de los demás para comparar)
+export const PROFILE_MIN = 5; // Actuaciones propias y de referencia para un índice por posición.
 export const ballTouches = (t) => Number(t.passes_made ?? 0) + Number(t.carries_exp ?? 0);
 export const ballDanger = (t) =>
   Number(t.shots ?? 0) + 2 * Number(t.goals ?? 0) + 2 * Number(t.assists ?? 0) + Number(t.through_passes_exp ?? 0) + Number(t.beats_exp ?? 0) + Number(t.second_assists_exp ?? 0);
+
+const ballCreation = (t) => (t.through_passes_exp == null || t.beats_exp == null ? null : Number(t.through_passes_exp) + Number(t.beats_exp));
+
+const rateExposure = () => ({ num: 0, den: 0, n: 0 });
+function addRateExposure(exposure, num, den) {
+  if (num == null || !(den > 0)) return;
+  exposure.num += Number(num);
+  exposure.den += den;
+  exposure.n++;
+}
+
+function compareRates(own, group, minDen = 0) {
+  const refN = group.n - own.n;
+  const refDen = group.den - own.den;
+  const actual = own.den > 0 ? own.num / own.den : null;
+  const reference = refDen > 0 ? (group.num - own.num) / refDen : null;
+  const index = own.n >= PROFILE_MIN && refN >= PROFILE_MIN && own.den >= minDen && refDen >= minDen && actual != null && reference > 0 ? (100 * actual) / reference : null;
+  return { actual, reference, n: own.n, refN, index };
+}
 
 /**
  * ref: 'all' (v2.45, por defecto) = el promedio de la posición incluye a los humanos rivales
@@ -415,17 +425,27 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
   const gk = by === 'archetype' ? (t) => (t.archetype_id == null ? null : `a${t.archetype_id}`) : (t) => t.position;
   const valid = (t) => Number(t.seconds_played) >= 2700 && t.carries_exp != null && ['forward', 'midfielder'].includes(t.position) && gk(t) != null;
   const rows = timeline.filter((t) => !t.incomplete && valid(t));
-  const acc = () => ({ n: 0, pm: 0, pa: 0, car: 0, lost: 0, worse: 0, dng: 0, tch: 0, m90: 0, list: [] });
-  // worse: avisos del juego "debió pasar a otro"* (código 182): pasó, pero había un compañero mejor.
+  const acc = () => ({
+    horizontal: rateExposure(),
+    danger: rateExposure(),
+    creation: rateExposure(),
+    loss: rateExposure(),
+    worse: rateExposure(),
+    tch: 0,
+    m90: 0,
+    list: [],
+  });
   const add = (a, t) => {
-    a.n++;
-    a.pm += Number(t.passes_made ?? 0);
-    a.pa += Number(t.pass_attempts ?? 0);
-    a.car += Number(t.carries_exp ?? 0);
-    a.lost += Number(t.possession_lost_exp ?? 0);
-    a.worse += Number(t.should_have_passed_exp ?? 0);
-    a.dng += ballDanger(t);
-    a.tch += ballTouches(t);
+    const touches = ballTouches(t);
+    // La tasa horizontal divide los totales. También cuenta las conducciones en partidos sin pases completados.
+    a.horizontal.num += Number(t.carries_exp);
+    a.horizontal.den += Number(t.passes_made ?? 0);
+    a.horizontal.n++;
+    addRateExposure(a.danger, ballDanger(t), touches);
+    addRateExposure(a.creation, ballCreation(t), touches);
+    addRateExposure(a.loss, t.possession_lost_exp, touches);
+    addRateExposure(a.worse, t.should_have_passed_exp, Number(t.pass_attempts));
+    a.tch += touches;
     a.m90 += Number(t.seconds_played) / 5400;
     a.list.push(t);
   };
@@ -458,14 +478,14 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
   const out = [];
   for (const a of per.values()) {
     const g = pos.get(a.group);
-    const o = { n: g.n - a.n, pm: g.pm - a.pm, pa: g.pa - a.pa, car: g.car - a.car, lost: g.lost - a.lost, worse: g.worse - a.worse, dng: g.dng - a.dng, tch: g.tch - a.tch };
-    if (a.n < BALL_MIN || o.n < BALL_MIN || !a.pm || !o.pm || !a.tch || !o.tch || !o.dng) continue;
-    const retention = (100 * (a.car / a.pm)) / (o.car / o.pm);
-    const danger = (100 * (a.dng / a.tch)) / (o.dng / o.tch);
-    const lossIdx = o.lost ? (100 * (a.lost / a.tch)) / (o.lost / o.tch) : null;
-    // v2.43: "Elige un pase peor*": avisos de "debió pasar a otro" por cada pase intentado.
-    const worsePct = a.pa ? (100 * a.worse) / a.pa : null;
-    const worseIdx = a.pa && o.pa && o.worse ? (100 * (a.worse / a.pa)) / (o.worse / o.pa) : null;
+    const horizontal = compareRates(a.horizontal, g.horizontal);
+    if (horizontal.index == null) continue;
+    const rates = {
+      danger: compareRates(a.danger, g.danger),
+      creation: compareRates(a.creation, g.creation),
+      lossIdx: compareRates(a.loss, g.loss),
+      worseIdx: compareRates(a.worse, g.worse),
+    };
     // Efecto en el equipo: puntos cuando retiene más que su propia mediana frente a menos.
     const ratio = (t) => (Number(t.passes_made) ? Number(t.carries_exp ?? 0) / Number(t.passes_made) : 0);
     const sorted = a.list.map(ratio).sort((x, y) => x - y),
@@ -474,18 +494,20 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
       lo = a.list.filter((t) => ratio(t) <= med);
     const ppm = (l) => (l.length ? l.reduce((s, t) => s + pts(t.outcome), 0) / l.length : null);
     out.push({
-      ...a,
-      retention,
-      danger,
-      lossIdx,
-      worsePct,
-      worseIdx,
+      id: a.id,
+      name: a.name,
+      position: a.position,
+      group: a.group,
+      arch: a.arch,
+      n: horizontal.n,
+      retention: horizontal.index,
+      horizontal,
+      rates,
       touches90: a.tch / a.m90,
       hiPts: ppm(hi),
       loPts: ppm(lo),
       hiN: hi.length,
       loN: lo.length,
-      refN: o.n,
       rivalRefN: rivalN[a.group] ?? 0,
       label: multiPos.has(a.id) ? `${a.name} (${by === 'archetype' ? archetypeName(a.arch) : POS_SHORT[a.position]})` : a.name,
     });
@@ -501,7 +523,11 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
  */
 export const BALL_METRIC = {
   danger: (t) => ballDanger(t) / ballTouches(t),
-  worse: (t) => (Number(t.pass_attempts) ? Number(t.should_have_passed_exp ?? 0) / Number(t.pass_attempts) : null),
+  creation: (t) => {
+    const creation = ballCreation(t);
+    return creation == null ? null : creation / ballTouches(t);
+  },
+  worse: (t) => (t.should_have_passed_exp != null && Number(t.pass_attempts) > 0 ? Number(t.should_have_passed_exp) / Number(t.pass_attempts) : null),
   loss: (t) => (t.possession_lost_exp == null ? null : Number(t.possession_lost_exp) / ballTouches(t)),
   retention: (t) => (Number(t.passes_made) ? Number(t.carries_exp ?? 0) / Number(t.passes_made) : null),
 };
@@ -533,6 +559,62 @@ export function ballOutcome(timeline, key) {
   return { lo: avg(lo), hi: avg(hi), nLo: lo.length, nHi: hi.length };
 }
 
+export const DEFENSE_MIN_TACKLES = 10;
+
+export function defenseProfileData(timeline, rivals = [], ref = 'all') {
+  const valid = (t) => Number(t.seconds_played) >= 2700 && ['forward', 'midfielder', 'defender'].includes(t.position);
+  const acc = () => ({ attempts: rateExposure(), interceptions: rateExposure(), success: rateExposure() });
+  const add = (a, t) => {
+    const attempts = t.tackle_attempts == null ? null : Number(t.tackle_attempts);
+    const won = t.tackles_made == null ? null : Number(t.tackles_made);
+    const minutes90 = Number(t.seconds_played) / 5400;
+    addRateExposure(a.attempts, attempts, minutes90);
+    addRateExposure(a.interceptions, t.interceptions_exp, minutes90);
+    // Los partidos con cero intentos también aportan al recuento de actuaciones observadas.
+    if (won != null && won >= 0 && attempts != null && attempts >= won) {
+      a.success.num += won;
+      a.success.den += attempts;
+      a.success.n++;
+    }
+  };
+  const players = new Map();
+  const groups = new Map();
+  const group = (position) => {
+    if (!groups.has(position)) groups.set(position, acc());
+    return groups.get(position);
+  };
+  for (const t of timeline) {
+    if (t.incomplete || !valid(t)) continue;
+    const key = `${t.person_id}|${t.position}`;
+    if (!players.has(key)) players.set(key, { ...acc(), id: t.person_id, name: t.person_name, position: t.position });
+    add(players.get(key), t);
+    add(group(t.position), t);
+  }
+  if (ref === 'all') {
+    for (const t of rivals) {
+      if (!t.incomplete && valid(t)) add(group(t.position), t);
+    }
+  }
+  const points = [];
+  for (const a of players.values()) {
+    const g = groups.get(a.position);
+    const horizontal = compareRates(a.attempts, g.attempts);
+    if (horizontal.index == null) continue;
+    points.push({
+      id: a.id,
+      label: `${a.name} (${POS_SHORT[a.position]})`,
+      horizontal,
+      rates: {
+        interceptions: compareRates(a.interceptions, g.interceptions),
+        success: compareRates(a.success, g.success, DEFENSE_MIN_TACKLES),
+      },
+      attempts: a.success.den,
+      refAttempts: g.success.den - a.success.den,
+    });
+  }
+  return points;
+}
+
 // ---------------------------------------------------------------------------
 // Alineación sugerida. EA solo aporta cuatro posiciones generales. El puesto
 // dentro de una línea se infiere por perfil, con el lado indistinto.
@@ -545,6 +627,7 @@ export const LINEUP_SLOTS = [
   { id: 'cdm', label: 'Pivote', short: 'MCD', line: 'midfielder' },
   { id: 'cam', label: 'Mediapunta*', short: 'MCO*', line: 'midfielder' },
   { id: 'wm', label: 'Volante*', short: 'VOL*', line: 'midfielder' },
+  { id: 'wb', label: 'Carrilero*', short: 'CAR*', line: 'defender' },
   { id: 'cb', label: 'Central*', short: 'DFC*', line: 'defender' },
   { id: 'fb', label: 'Lateral*', short: 'LAT*', line: 'defender' },
   { id: 'gk', label: 'Arquero', short: 'ARQ', line: 'goalkeeper' },
@@ -555,7 +638,7 @@ const PITCH_COLUMNS = { 1: [50], 2: [29, 71], 3: [17, 50, 83], 4: [12, 37, 63, 8
 /** @param {[number, ...string[]][]} rows Altura y perfiles de cada fila, de izquierda a derecha. */
 function formation(id, name, rows, alt = '') {
   const slots = rows.flatMap(([y, ...profiles]) => {
-    const widePair = profiles.length === 2 && profiles.every((profile) => profile === 'wm');
+    const widePair = profiles.length === 2 && profiles.every((profile) => profile === 'wm' || profile === 'wb');
     const narrowTrio = profiles.length === 3 && profiles.every((profile) => profile === 'cam');
     const columns = widePair ? [15, 85] : narrowTrio ? [26, 50, 74] : PITCH_COLUMNS[profiles.length];
     return profiles.map((profile, i) => ({
@@ -570,7 +653,8 @@ function formation(id, name, rows, alt = '') {
     id,
     cap: profiles.filter((slot) => slot.line === id).reduce((sum, slot) => sum + slot.cap, 0),
   }));
-  const defenders = lines.find((line) => line.id === 'defender').cap;
+  // El nombre de la formación cuenta la línea de atrás, no a los carrileros adelantados.
+  const defenders = slots.filter(({ profile }) => profile === 'cb' || profile === 'fb').length;
   return { id, name, alt, defenders, slots, profiles, lines };
 }
 
@@ -584,11 +668,11 @@ const ONE_STRIKER = /** @type {[number, ...string[]]} */ ([13, 'st']);
 // Guía de formaciones de Clubes FC 27 de proclubshq.com (2026-12-03).
 // Catálogo pendiente de corroborar con el juego. Solo alt indica un nombre confirmado.
 export const FORMATIONS = [
-  formation('3-1-4-2', '3-1-4-2', [TWO_STRIKERS, [40, 'wm', 'cm', 'cm', 'wm'], [57, 'cdm'], BACK_THREE]),
-  formation('3-4-1-2', '3-4-1-2', [TWO_STRIKERS, [32, 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
-  formation('3-4-2-1', '3-4-2-1', [ONE_STRIKER, [32, 'cam', 'cam'], [52, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
-  formation('3-4-3-flat', '3-4-3 Flat', [FRONT_THREE, [46, 'wm', 'cm', 'cm', 'wm'], BACK_THREE]),
-  formation('3-5-2', '3-5-2', [TWO_STRIKERS, [35, 'wm', 'cam', 'wm'], [54, 'cdm', 'cdm'], BACK_THREE]),
+  formation('3-1-4-2', '3-1-4-2', [TWO_STRIKERS, [40, 'wb', 'cm', 'cm', 'wb'], [57, 'cdm'], BACK_THREE]),
+  formation('3-4-1-2', '3-4-1-2', [TWO_STRIKERS, [32, 'cam'], [52, 'wb', 'cm', 'cm', 'wb'], BACK_THREE]),
+  formation('3-4-2-1', '3-4-2-1', [ONE_STRIKER, [32, 'cam', 'cam'], [52, 'wb', 'cm', 'cm', 'wb'], BACK_THREE]),
+  formation('3-4-3-flat', '3-4-3 Flat', [FRONT_THREE, [46, 'wb', 'cm', 'cm', 'wb'], BACK_THREE]),
+  formation('3-5-2', '3-5-2', [TWO_STRIKERS, [35, 'wb', 'cam', 'wb'], [54, 'cdm', 'cdm'], BACK_THREE]),
   formation('4-1-2-1-2-narrow', '4-1-2-1-2 Narrow', [TWO_STRIKERS, [30, 'cam'], [44, 'cm', 'cm'], [58, 'cdm'], BACK_FOUR]),
   formation('4-1-2-1-2-wide', '4-1-2-1-2 Wide', [TWO_STRIKERS, [30, 'cam'], [44, 'wm', 'wm'], [58, 'cdm'], BACK_FOUR]),
   formation('4-1-3-2', '4-1-3-2', [TWO_STRIKERS, [39, 'wm', 'cm', 'wm'], [56, 'cdm'], BACK_FOUR]),
@@ -619,6 +703,8 @@ export const DEFAULT_FORMATION = FORMATIONS.find((f) => f.id === '4-3-3-holding'
 export const LINEUP_MIN = 3; // partidos observados en una línea para sugerirla
 export const LINEUP_CTX_WEIGHT = 8; // puntos de índice por cada punto por partido de diferencia del equipo con él en esa línea
 export const LINEUP_MIN_SD = 0.6;
+const LINEUP_EXPERIENCE_WEIGHT = 16; // límite comparable con los 16,5 puntos de la calificación ajustada
+const lineupSampleTrust = (matches) => matches / (matches + 8);
 // Datos de cada puesto (pedido del usuario: volumen Y eficacia, todos los útiles).
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
 // k intentos de "peso"; low: menos es mejor; w: importancia. * = experimental (contador
@@ -791,6 +877,17 @@ export const LINEUP_METRICS = {
     { ...PASS_ACCURACY, w: 0.75 },
     LOST_PER_TOUCH(1.5),
     OUT_OF_POSITION(1),
+  ],
+  wb: [
+    { ...CROSS_OK90, w: 1.5 },
+    { ...CROSS_PCT, w: 1.5 },
+    { ...BEATS90, w: 1 },
+    { ...WON90, w: 1 },
+    { ...TACKLE_ACCURACY, w: 1 },
+    { ...INT90, w: 1 },
+    { ...PASS_ACCURACY, w: 0.75 },
+    LOST_PER_TOUCH(1.25),
+    OUT_OF_POSITION(1.5),
   ],
   cb: [
     { ...TACKLE_ACCURACY, w: 2 },
@@ -1040,7 +1137,7 @@ export function lineupData(timeline) {
       // 0.72.0: puntos sobre lo esperado por el nivel del rival, no sobre el promedio.
       a.overPpm = played ? a.over / played : null;
       a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 15)) : 0;
-      a.score = 100 + 0.55 * (a.rn / (a.rn + 8)) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
+      a.score = 100 + 0.55 * lineupSampleTrust(a.rn) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
     }
   // El perfil se compara dentro de la línea. La dispersión mínima evita que una
   // diferencia minúscula reciba la misma nota que una grande con solo dos personas.
@@ -1106,10 +1203,19 @@ export function lineupData(timeline) {
   return { per, peersIn, clubPpm, ctx, evidence };
 }
 
-export function lineupProfile(acc, slots) {
+function lacksLineupWidth(detail) {
+  // Solo se descarta la banda cuando ambas señales observadas quedan por debajo de la referencia.
+  return ['cross_ok90', 'beats90'].every((key) => detail?.some((d) => d.mt.key === key && d.v != null && d.z < -0.2));
+}
+
+export function canPlayLineupSlot(acc, slot) {
+  return slot.id !== 'wm' || !lacksLineupWidth(acc.detail?.wm);
+}
+
+export function lineupProfile(acc, slots, reserved = null) {
   // El mejor puesto disponible cuenta al decidir la línea. Con pocos
   // compañeros o partidos, su influencia se acerca a cero.
-  const bestFit = Math.max(...slots.map((slot) => acc.fit[slot.id]));
+  const bestFit = Math.max(...slots.filter((slot) => slot.id === reserved || canPlayLineupSlot(acc, slot)).map((slot) => acc.fit[slot.id]));
   return 12 * bestFit * (acc.n / (acc.n + 12)) * (acc.peersTrust / (1 + acc.peersTrust));
 }
 
@@ -1119,12 +1225,42 @@ const LINEUP_CORE = {
   cm: ['fwd_pct', 'thr90', 'ast90'],
   cdm: ['tk_pct', 'int90', 'oop_pct'],
   cam: ['thr90', 'ast90', 'goals90'],
-  wm: ['cross_pct', 'won90', 'beats90'],
+  wm: ['cross_pct', 'cross_ok90', 'beats90'],
+  wb: ['cross_pct', 'cross_ok90', 'won90'],
   cb: ['tk_pct', 'aerDef90', 'int90'],
   fb: ['tk_pct', 'cross_ok90', 'won90'],
 };
 export const LINEUP_SLOT_MARGIN = 0.25;
 const LINEUP_SLOT_TIE_SCORE = 0.005;
+
+// Posiciones del menú según la transcripción de Clublytics, pendiente de corroborar en el juego.
+// https://clublytics.online/guides/best-playstyles-in-pro-clubs-fc-26
+// Los lados se agrupan. El carrilero se infiere cuando aparecen tanto lateral como volante.
+const LINEUP_ARCHETYPE_ROLES = {
+  1: ['gk'],
+  2: ['gk'],
+  3: ['fb', 'cb', 'cdm'],
+  4: ['fb', 'cb', 'cdm'],
+  5: ['fb', 'wb', 'cdm', 'cm', 'wm', 'wing'],
+  6: ['fb', 'wb', 'cdm', 'wm'],
+  7: ['cb', 'cdm', 'cm', 'cam'],
+  8: ['cdm', 'cm', 'cam', 'wm'],
+  9: ['cm', 'cam', 'wm', 'wing'],
+  10: ['cam', 'wm', 'wing'],
+  11: ['st', 'cam', 'wm', 'wing'],
+  12: ['st', 'cam', 'wing'],
+  13: ['st', 'cam', 'wing'],
+};
+
+export function lineupArchetypeAllows(archetype, slotId) {
+  const roles = LINEUP_ARCHETYPE_ROLES[archetype];
+  return !roles || roles.includes(slotId);
+}
+
+function lineupArchetypeFit(acc, slotId, archetype) {
+  if (!LINEUP_ARCHETYPE_ROLES[archetype]?.includes(slotId)) return 0;
+  return 0.04 * (12 / (12 + (acc.n ?? 0)));
+}
 
 function lineupCoreFit(acc, id) {
   const metrics = LINEUP_CORE[id];
@@ -1134,30 +1270,59 @@ function lineupCoreFit(acc, id) {
 
 export function lineupSlotAlternative(acc, slot, profiles) {
   return profiles
-    .filter((candidate) => candidate.line === slot.line && candidate.id !== slot.id)
+    .filter((candidate) => candidate.line === slot.line && candidate.id !== slot.id && canPlayLineupSlot(acc, candidate))
     .sort((a, b) => (acc.fit?.[b.id] ?? 0) - (acc.fit?.[a.id] ?? 0) || lineupCoreFit(acc, b.id) - lineupCoreFit(acc, a.id))[0];
 }
 
 // Con perfiles casi empatados, pesan las responsabilidades principales del puesto.
-export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles) {
+export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles, archetype = null) {
   const other = lineupSlotAlternative(acc, slot, profiles);
   const fit = acc.fit?.[slot.id] ?? 0;
   if (!other) return fit;
   const gap = fit - (acc.fit?.[other.id] ?? 0);
   const close = Math.max(0, 1 - Math.abs(gap) / (2 * LINEUP_SLOT_MARGIN));
-  const score = gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  const profileScore = gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  const archetypeEdge = lineupArchetypeFit(acc, slot.id, archetype) - lineupArchetypeFit(acc, other.id, archetype);
   // Si el desempate queda en cero a dos decimales, no invierte el encaje de partida.
-  if (Math.abs(score) < LINEUP_SLOT_TIE_SCORE && gap !== 0 && score * gap <= 0) {
-    return Math.sign(gap) * Math.min(Math.abs(gap), LINEUP_SLOT_TIE_SCORE);
-  }
-  return score;
+  const score = Math.abs(profileScore) < LINEUP_SLOT_TIE_SCORE && gap !== 0 && profileScore * gap <= 0 ? Math.sign(gap) * Math.min(Math.abs(gap), LINEUP_SLOT_TIE_SCORE) : profileScore;
+  const archetypeCloseness = Math.max(0, 1 - Math.abs(gap) / LINEUP_SLOT_MARGIN);
+  return score + archetypeCloseness * archetypeEdge;
 }
 
-export function suggestLineup(players, per, formation, slotChoices = new Map()) {
+/**
+ * @param {{get: (id: number, line: string) => string | number | null | undefined}} archetypes Arquetipo previsto para la línea.
+ */
+export function suggestLineup(players, per, formation, slotChoices = new Map(), archetypes = new Map(), manualArchetypes = new Map()) {
   const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
-  const linePicks = assignLineup(players, formation.lines, (id, line) => {
+  const allowed = (id, slot) => slot.line === 'goalkeeper' || lineupArchetypeAllows(manualArchetypes.get(id), slot.id);
+  const explicitlyPicked = (id, slot) => manualArchetypes.has(id) && slotChoices.get(id) === slot.id;
+  const canPlay = (id, acc, slot) => allowed(id, slot) && (canPlayLineupSlot(acc, slot) || explicitlyPicked(id, slot));
+  // Separa el cupo de banda para que el reparto entre líneas respete también su disponibilidad.
+  const wideSlot = formation.profiles.find((slot) => slot.id === 'wm');
+  // Con requisitos por arquetipo se cuentan los puestos exactos desde el reparto entre líneas.
+  const lineSlots = manualArchetypes.size
+    ? formation.profiles.map((slot) => ({ id: slot.line, cap: slot.cap, profile: slot }))
+    : formation.lines.flatMap((line) =>
+        line.id === wideSlot?.line
+          ? [
+              { ...line, cap: line.cap - wideSlot.cap },
+              { ...line, cap: wideSlot.cap, profile: wideSlot },
+            ]
+          : [{ ...line, profile: null }],
+      );
+  const strongestSample = new Map(players.map((id) => [id, Math.max(0, ...Array.from(per.get(id).lines.values(), ({ n }) => n))]));
+  const linePicks = assignLineup(players, lineSlots, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
-    return acc && acc.n >= LINEUP_MIN ? acc.lineScore + lineupProfile(acc, profilesByLine.get(line.id)) : null;
+    if (!acc || acc.n < LINEUP_MIN || (line.profile && !canPlay(id, acc, line.profile))) return null;
+    // Una muestra pequeña acerca el índice a 100. Compara también su respaldo con el de su línea más jugada.
+    const experienceCost = LINEUP_EXPERIENCE_WEIGHT * (lineupSampleTrust(strongestSample.get(id)) - lineupSampleTrust(acc.n));
+    const reserved = line.profile && explicitlyPicked(id, line.profile) ? 100 : 0;
+    const profile = lineupProfile(
+      acc,
+      profilesByLine.get(line.id).filter((slot) => allowed(id, slot)),
+      reserved ? line.profile.id : null,
+    );
+    return acc.lineScore + profile - experienceCost + reserved;
   });
   const picks = linePicks.filter((pick) => !pick.slot);
   for (const line of formation.lines) {
@@ -1169,15 +1334,30 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
     }
     // Reserva los puestos elegidos por el usuario. El resto se reparte solo por encaje.
     const available = profiles.map((slot) => ({ ...slot }));
-    const automatic = ids.filter((id) => {
-      const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
-      if (!slot) return true;
-      slot.cap--;
-      picks.push({ id, slot });
-      return false;
+    const accOf = (id) => per.get(id).lines.get(line.id);
+    const centralOnly = new Set(wideSlot?.line === line.id ? ids.filter((id) => !canPlayLineupSlot(accOf(id), wideSlot)) : []);
+    let centralCap = available.reduce((cap, slot) => cap + (slot.id === 'wm' ? 0 : slot.cap), 0);
+    const automatic = manualArchetypes.size
+      ? ids
+      : ids.filter((id) => {
+          const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
+          if (!slot || !canPlayLineupSlot(accOf(id), slot)) return true;
+          if (slot.id !== 'wm') {
+            if (centralCap <= centralOnly.size && !centralOnly.has(id)) return true;
+            centralOnly.delete(id);
+            centralCap--;
+          }
+          slot.cap--;
+          picks.push({ id, slot });
+          return false;
+        });
+    const profilesFor = (id) => profiles.filter((slot) => allowed(id, slot));
+    const fitOf = (id, slot) => (canPlay(id, accOf(id), slot) ? lineupSlotFit(accOf(id), slot, profilesFor(id), archetypes.get(id, line.id)) : null);
+    const assignments = assignLineup(automatic, available, (id, slot) => {
+      const fit = fitOf(id, slot);
+      // La reserva conserva prioridad entre asignaciones factibles sin dejar fuera a otro humano.
+      return fit == null ? null : fit + (manualArchetypes.size && slotChoices.get(id) === slot.id ? 10 : 0);
     });
-    const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
-    const assignments = assignLineup(automatic, available, fitOf);
     const free = new Map(available.map(({ id, cap }) => [id, cap]));
     for (const { slot } of assignments) {
       if (slot) free.set(slot.id, free.get(slot.id) - 1);
@@ -1187,12 +1367,25 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
     // en lugares ya libres. Si hay competencia, prevalece el reparto de equipo.
     const moves = new Map();
     for (const pick of assignments) {
-      if (!pick.slot) continue;
+      if (!pick.slot || slotChoices.get(pick.id) === pick.slot.id) continue;
       const acc = per.get(pick.id).lines.get(line.id);
-      const other = lineupSlotAlternative(acc, pick.slot, profiles);
+      const eligibleProfiles = profilesFor(pick.id);
+      const archetype = archetypes.get(pick.id, line.id);
+      // Si el Mago queda de pivote, busca un puesto libre de creación con encaje parecido.
+      const creativeRole =
+        Number(archetype) === 11 && pick.slot.id === 'cdm'
+          ? lineupSlotAlternative(
+              acc,
+              pick.slot,
+              // El interior es una alternativa del simulador si el historial lo respalda.
+              eligibleProfiles.filter((slot) => free.get(slot.id) && (slot.id === 'cam' || slot.id === 'cm')),
+            )
+          : null;
+      const other = creativeRole ?? lineupSlotAlternative(acc, pick.slot, eligibleProfiles);
       if (!other || !free.get(other.id)) continue;
       const gap = (acc.fit?.[other.id] ?? 0) - (acc.fit?.[pick.slot.id] ?? 0);
-      if (gap <= 0 || gap >= LINEUP_SLOT_MARGIN) continue;
+      const adjustedGap = gap + lineupArchetypeFit(acc, other.id, archetype) - lineupArchetypeFit(acc, pick.slot.id, archetype);
+      if (Math.abs(gap) >= LINEUP_SLOT_MARGIN || (!creativeRole && adjustedGap <= 0)) continue;
       const requests = moves.get(other) ?? [];
       requests.push(pick);
       moves.set(other, requests);
@@ -1206,7 +1399,70 @@ export function suggestLineup(players, per, formation, slotChoices = new Map()) 
     }
     picks.unshift(...assignments);
   }
-  return picks;
+  // Si se llena el ataque, ofrece a los delanteros un puesto libre en el mediocampo ofensivo.
+  const unplaced = picks.filter(({ slot }) => !slot);
+  if (!unplaced.length) return picks;
+  const attackingMidfield = { cam: 3, wm: 2, cm: 1 };
+  const vacant = formation.profiles
+    .filter(({ id }) => attackingMidfield[id])
+    .map((slot) => ({ ...slot, cap: slot.cap - picks.filter((pick) => pick.slot?.id === slot.id).length }))
+    .filter(({ cap }) => cap > 0);
+  const assignedForwards = picks.filter((pick) => pick.slot?.line === 'forward').length;
+  const availableForwards = formation.lines.find((line) => line.id === 'forward')?.cap;
+  if (!vacant.length || assignedForwards !== availableForwards) return picks;
+  const fallbackFit = (id, slot) => {
+    const { lines } = per.get(id);
+    const attack = lines.get('forward');
+    if (!attack || attack.n < LINEUP_MIN || !allowed(id, slot)) return null;
+    if (slot.id === 'wm' && lacksLineupWidth(lines.get('midfielder')?.detail?.wm ?? attack.detail?.wing)) return null;
+    return attackingMidfield[slot.id] + lineupArchetypeFit(attack, slot.id, archetypes.get(id, slot.line));
+  };
+  const alternatives = assignLineup(
+    unplaced.map(({ id }) => id),
+    vacant,
+    fallbackFit,
+  ).map((pick) => ({ ...pick, fromAttack: Boolean(pick.slot) }));
+  const placed = picks.filter(({ slot }) => slot);
+
+  const free = new Map(vacant.map(({ id, cap }) => [id, cap]));
+  for (const { slot } of alternatives) {
+    if (slot) free.set(slot.id, free.get(slot.id) - 1);
+  }
+
+  // Primero incluye a quienes siguen fuera. Luego prueba adelantar a los que ya entraron.
+  const moved = new Set();
+  for (const alternative of alternatives.toSorted((a, b) => Number(a.fromAttack) - Number(b.fromAttack))) {
+    if (alternative.slot?.id === 'cam') continue;
+    const destinations = alternative.slot ? [alternative.slot] : vacant.filter(({ id }) => free.get(id) > 0);
+    const candidates = placed.flatMap((pick) => {
+      const current = pick.slot;
+      if (!attackingMidfield[current.id] || (alternative.slot && current.id !== 'cam') || slotChoices.get(pick.id) === current.id || moved.has(pick.id)) return [];
+      const score = fallbackFit(alternative.id, current);
+      if (score == null) return [];
+      const acc = per.get(pick.id).lines.get(current.line);
+      return destinations.flatMap((slot) => {
+        if (slot.id === current.id || !canPlay(pick.id, acc, slot)) return [];
+        const cost = (acc.fit[current.id] ?? 0) - (acc.fit[slot.id] ?? 0);
+        return cost < LINEUP_SLOT_MARGIN ? [{ pick, acc, slot, score, cost }] : [];
+      });
+    });
+    const best = candidates.sort((a, b) => b.score - a.score || a.cost - b.cost)[0];
+    if (!best) continue;
+    if (!alternative.slot) free.set(best.slot.id, free.get(best.slot.id) - 1);
+    alternative.slot = best.pick.slot;
+    alternative.score = best.score;
+    alternative.fromAttack = true;
+    alternative.swappedWith = best.pick.id;
+    moved.add(best.pick.id);
+    best.pick.slot = best.slot;
+    best.pick.score = lineupSlotFit(
+      best.acc,
+      best.slot,
+      profilesByLine.get(best.slot.line).filter((slot) => allowed(best.pick.id, slot)),
+      archetypes.get(best.pick.id, best.slot.line),
+    );
+  }
+  return [...placed, ...alternatives];
 }
 
 /**
@@ -1287,7 +1543,7 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 // partidos del club en el rango filtrado y al menos 5 PJ (antes, solo el 30 %). El 20 % deja
 // entrar antes a quien llega a mitad de temporada; el piso evita que al inicio de una
 // temporada entre alguien con 1 o 2 partidos (el 5 es el mismo de la corrección).
-export const BEST_MIN_SHARE = 0.2;
+export const BEST_MIN_SHARE = 0.15;
 export const BEST_MIN_MATCHES = 5;
 /** Partidos que hacen falta para entrar a Mejor jugador con `clubMatches` partidos del club. */
 export const bestMinMatches = (clubMatches) => Math.max(BEST_MIN_MATCHES, Math.ceil(BEST_MIN_SHARE * clubMatches));
@@ -1379,7 +1635,7 @@ export const BEST_CRITERIA = [
     key: 'ballcare',
     label: 'Cuida el balón*',
     weight: 15,
-    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por nivel del rival. Menos pérdidas y avisos mejoran la nota. El significado del aviso sigue sin confirmar.',
+    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por nivel del rival. Menos pérdidas y avisos mejoran la nota. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
   },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
@@ -1493,7 +1749,7 @@ export const SUB = {
     { label: 'Pérdidas por toque*', w: 67, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
     // 0.59.0: código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
     {
-      label: '«Amarra y la pierde*» por toque (sin confirmar)',
+      label: '«Amarra y la pierde» por toque*',
       w: 33,
       kind: 'ratio',
       low: true,
@@ -1513,43 +1769,60 @@ export function difficultyOf(t, meanSkill) {
   return fDiv * fRival;
 }
 
-/**
- * Índice de un dato frente a la posición: para cada posición que jugó, su valor (con la
- * dificultad de cada partido) dividido por el promedio del club en esa posición;
- * luego se promedian las posiciones por sus minutos. Recortado a ×0,25–×2,5 por dato.
- */
-export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = new Set()) {
+/** MI-100 compara tasas por posición y combina los índices por minutos efectivos.
+ * legacy reproduce la 0.90.0 solo para la revisión periódica. */
+export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = new Set(), legacy = false) {
   const rf = rotF?.get(spec)?.f ?? 1; // 0.64.0: compensación por rotar (solo Ataque)
   const valid = (t) => (spec.ok ? spec.ok(t) : true) && Number(t.seconds_played ?? 0) > 0;
-  // v2.16: el promedio de la posición es el de los DEMÁS (sin él). Sin nadie más en
-  // esa posición, sus minutos ahí no cuentan; con pocos partidos de los demás, la
-  // comparación se acerca a 1 (peerTrust).
   const self = rows[0]?.person_id;
   const sizeF = teamSizeFactors(all, spec, valid);
   const num = (t) => spec.num(t) / sizeF(t);
   const base = new Map();
+  const positions = new Set();
+  const value = (t) => (spec.low ? num(t) / t._d : num(t) * t._d);
+  const denominator = (t) => (spec.kind === 'p90' ? Number(t.seconds_played) : spec.den(t));
+  // La referencia del encuentro usa las mismas unidades que el histórico.
+  // El peso del partido se aplica después, al acumular el dato del jugador.
   // v2.21: el promedio de la posición sale solo de los jugadores del ranking (peers).
   for (const t of peers) {
-    if (!valid(t) || !t.position || t.person_id === self) continue;
-    const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Set() };
+    if (!t.position || t.person_id === self) continue;
+    positions.add(t.position);
+    if (!valid(t)) continue;
+    const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Set(), matches: new Map() };
     b.people.add(t.person_id);
     const mw = t._mw ?? 1; // v2.17: amistoso = ½
     // v2.40 (corrección de un error): el promedio de los demás se ajusta por la dificultad
     // y el nivel igual que los partidos del jugador. Antes solo se ajustaban los del
     // jugador, y en un club de división alta todos quedaban "por encima del promedio".
-    b.num += mw * (spec.low ? num(t) / t._d : num(t) * t._d);
-    b.den += mw * (spec.kind === 'p90' ? Number(t.seconds_played) : spec.den(t));
+    const v = value(t),
+      d = denominator(t);
+    b.num += mw * v;
+    b.den += mw * d;
+    if (!legacy) {
+      const match = b.matches.get(t.match_id) ?? { num: 0, den: 0 };
+      match.num += v;
+      match.den += d;
+      b.matches.set(t.match_id, match);
+    }
     b.n += mw;
     base.set(t.position, b);
   }
   const mine = new Map();
   for (const t of rows) {
     if (!valid(t) || !t.position) continue;
-    const m = mine.get(t.position) ?? { num: 0, den: 0, sec: 0 };
+    const m = mine.get(t.position) ?? { num: 0, den: 0, sec: 0, expected: 0 };
     const mw = t._mw ?? 1;
     const fr = t._rotated ? rf : 1;
     m.num += mw * (spec.low ? num(t) / fr / t._d : (num(t) / fr) * t._d);
-    m.den += mw * (spec.kind === 'p90' ? Number(t.seconds_played) : spec.den(t));
+    const d = denominator(t);
+    m.den += mw * d;
+    const b = base.get(t.position);
+    if (!legacy && b?.den) {
+      const historical = b.num / b.den;
+      const match = b.matches.get(t.match_id);
+      const reference = match?.den ? (historical + match.num / match.den) / 2 : historical;
+      m.expected += mw * d * reference;
+    }
     m.sec += mw * Number(t.seconds_played);
     mine.set(t.position, m);
   }
@@ -1557,11 +1830,19 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
     w = 0;
   for (const [pos, m] of mine) {
     const b = base.get(pos);
+    // Sin compañeros, estos minutos aportan índice 100. Un dato ausente
+    // de un compañero existente sigue siendo desconocido.
+    if (!legacy && !positions.has(pos)) {
+      acc += m.sec;
+      w += m.sec;
+      continue;
+    }
     if (!b || !b.den || !m.den) continue;
-    const bv = b.num / b.den,
+    const bv = legacy ? b.num / b.den : m.expected / m.den,
       mv = m.num / m.den;
     let r;
-    if (spec.low) r = mv === 0 ? (bv === 0 ? 1 : 2.5) : bv / mv;
+    if (spec.low && !legacy) r = bv + mv ? (2 * bv) / (bv + mv) : 1;
+    else if (spec.low) r = mv === 0 ? (bv === 0 ? 1 : 2.5) : bv / mv;
     else r = bv === 0 ? (mv === 0 ? 1 : 2.5) : mv / bv;
     r = Math.min(2.5, Math.max(0.25, r));
     acc += m.sec * (1 + (r - 1) * peerTrust(b.n, b.people.size));
@@ -1633,9 +1914,6 @@ export function teamSizeFactors(all, spec, valid) {
  * Simulado antes con datos reales: ningún puesto cambió.
  */
 export const BEST_PEER_PEOPLE_K = 1;
-// 0.59.0 (aprobado por el usuario): rotar de posición no se castiga en la calificación. Desde la
-// 0.61.1 el factor ya no es fijo (era 0,935, medido el 2026-12-02): rotationRatingCost() lo calcula
-// con los mismos partidos que la fórmula. Ataque, defensa y pase no se ajustan.
 export function peerTrust(peerMatches, peerPeople) {
   if (!(peerMatches > 0) || !(peerPeople > 0)) return 0;
   return (peerMatches / (peerMatches + BEST_SHRINK_K)) * (peerPeople / (peerPeople + BEST_PEER_PEOPLE_K));
@@ -1653,15 +1931,15 @@ export const POSITIONING_SPEC = {
 };
 
 /** Índice compuesto de un criterio: promedio ponderado de sus datos (los que faltan se omiten). */
-export function compositeIndex(rows, all, specs, peers = all, rotF = null, compared = new Set()) {
-  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF, compared) }));
+export function compositeIndex(rows, all, specs, peers = all, rotF = null, compared = new Set(), legacy = false) {
+  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF, compared, legacy) }));
   const ok = parts.filter((x) => x.v != null);
   const ws = ok.reduce((a, x) => a + x.w, 0);
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
 }
 
 /** Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos. */
-export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id))) {
+export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
@@ -1736,9 +2014,9 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   }
   // 0.61.1: cuánto se descuenta al rotar, calculado con estos mismos partidos (ver rotationRatingCost).
   const rotCost = rotationRatingCost(timeline);
-  const rotFactor = rotCost.factor;
+  const rotFactor = legacy ? rotCost.factor : 1;
   const archFactor = rotationRatingCost(timeline, 'archetype').factor;
-  const atkF = rotationAttackFactors(timeline); // 0.64.0: datos de Ataque con baja clara al rotar
+  const atkF = legacy ? rotationAttackFactors(timeline) : new Map(); // 0.64.0: datos de Ataque con baja clara al rotar
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
@@ -1772,10 +2050,16 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     for (const t of mine) {
       const pa = posAvg.get(t.position),
         o = own.get(t.position);
-      if (t.rating == null || !pa || !o) continue;
-      const peerN = pa.n - o.n;
-      if (peerN <= 1e-9) continue; // nadie más jugó esa posición: no cuenta
-      // 0.59.0: fuera de su posición principal se descuenta lo que baja cualquiera al rotar.
+      if (t.rating == null || !o) continue;
+      const peerN = (pa?.n ?? 0) - o.n;
+      if (!pa || peerN <= 1e-9) {
+        if (!legacy) {
+          const seconds = t._mw * Number(t.seconds_played ?? 0);
+          num += seconds;
+          den += seconds;
+        }
+        continue;
+      }
       const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, pa.people.size - (pa.people.has(p.person_id) ? 1 : 0)));
@@ -1799,11 +2083,12 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     const secs = (list) => list.reduce((a, t) => a + t._mw * Number(t.seconds_played ?? 0), 0);
     // Partidos efectivos (amistoso = ½) para la corrección por pocos partidos.
     o.effMatches = [...new Map(mine.map((t) => [t.match_id, t._mw])).values()].reduce((a, v) => a + v, 0);
-    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF, compared) : null;
+    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF, compared, legacy) : null;
     o.attack = att?.v ?? null;
     o.sub.attack = att?.parts;
-    const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows, null, compared) : null;
-    const defK = keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows, null, compared) : null;
+    const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows, null, compared, legacy) : null;
+    const soloKeeper = !legacy && keeper.length && !peerRows.some((t) => t.position === 'goalkeeper' && t.person_id !== p.person_id);
+    const defK = soloKeeper ? { v: 100, parts: [] } : keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows, null, compared, legacy) : null;
     const parts = [
       [defF, secs(field)],
       [defK, secs(keeper)],
@@ -1824,10 +2109,10 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     const share = (fam) => (fs ? secs(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
     o.families = Object.fromEntries(Object.keys(ARCH_SPLIT).map((f) => [f, share(f)]));
     o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * ARCH_SPLIT[f][k], 0)])) : null;
-    const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared);
+    const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared, legacy);
     o.passing = pas.v;
     o.sub.passing = pas.parts;
-    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows, null, compared);
+    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows, null, compared, legacy);
     o.ballcare = care.v;
     o.sub.ballcare = care.parts;
   }
@@ -1850,7 +2135,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   for (const p of people) {
     const mine = (byPerson.get(p.person_id) ?? []).filter((t) => t.position !== 'goalkeeper');
     const o = out.get(p.person_id);
-    o.positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers, null, o.compared) : null;
+    o.positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers, null, o.compared, legacy) : null;
     o.uncomparedPositions = [...new Set((byPerson.get(p.person_id) ?? []).map((t) => t.position).filter(Boolean))].filter((pos) => !o.compared.has(pos));
   }
   // Arqueros del club en el rango: con uno solo, sus índices de arquero dan 100 (no hay con quién compararlo).
@@ -1950,7 +2235,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
 }
 
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD } = {}) {
+export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false } = {}) {
   const clubMatches = ranking[0]?.club_matches ?? 0;
   const min = bestMinMatches(clubMatches);
   const eligible = ranking.filter((r) => r.matches >= min);
@@ -1958,7 +2243,7 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
@@ -2156,12 +2441,12 @@ function stability(matches, options) {
   };
 }
 
-/** Compara las dos escalas en los mismos partidos, ya ordenados cronológicamente. */
+/** Mide una fórmula sobre encuentros ordenados cronológicamente. */
+export function reviewBestFormula(matches, options = {}) {
+  return { reliability: reliability(matches, options), stability: stability(matches, options) };
+}
 export function compareBestScales(matches) {
-  const measure = (minSpread) => {
-    const options = { minSpread };
-    return { reliability: reliability(matches, options), stability: stability(matches, options) };
-  };
+  const measure = (minSpread) => reviewBestFormula(matches, { minSpread });
   return { scale5: measure(BEST_REFERENCE_SPREAD), scaleA: measure(BEST_SCALE_A_SPREAD) };
 }
 
@@ -2535,6 +2820,32 @@ export function deriveRow(r) {
   return out;
 }
 
+const PLAYER_RADAR_AXES = [
+  { key: 'avg_rating', label: 'Calificación', detail: 'Calificación media', max: 10 },
+  { key: 'pass_accuracy_pct', label: 'Pases', detail: 'Precisión de pase', max: 100 },
+  { key: 'shots_p90', label: 'Tiros', detail: 'Tiros por 90 min' },
+  { key: 'tackles_made_p90', label: 'Entradas', detail: 'Entradas ganadas por 90 min' },
+  { key: 'win_pct', label: 'Victorias', detail: 'Porcentaje de victorias', max: 100 },
+  { key: 'assists_per90', label: 'Creatividad', detail: 'Asistencias por 90 min' },
+  { key: 'goals_per90', label: 'Goles', detail: 'Goles por 90 min' },
+];
+
+/** El radar conserva el valor mostrado y escala solo la distancia al centro. */
+export function playerRadarData(player, ranking) {
+  const read = (row, key) => {
+    const raw = row[key];
+    const value = Number(raw);
+    return raw != null && Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  return PLAYER_RADAR_AXES.map(({ key, label, detail, max }) => {
+    const value = read(player, key);
+    const limit = max ?? ranking.reduce((highest, row) => Math.max(highest, read(row, key) ?? 0), 0);
+    const fraction = value == null ? null : limit === 0 ? 0 : Math.min(1, value / limit);
+    const text = max === 100 ? fmtPct(value) : fmtNum(value, 2);
+    return { label, detail, value: text, fraction };
+  });
+}
+
 export const isAdded = (c) => state.addedCols.includes(c.key);
 
 export const metricLabel = (c, text) => (c.exp && !text.includes('*') ? `${text}*` : text);
@@ -2547,7 +2858,7 @@ export const passesKinds = (c) => {
   return (c.kind === 'abs' ? k.abs : k.rate) && (c.exp ? state.showExp : k.official);
 };
 
-export const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', c.unconfirmed ? 'unconfirmed' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
+export const cellClass = (c, extra = '') => [c.text ? 'left' : '', c.exp ? 'exp' : '', isAdded(c) ? 'added' : '', extra].join(' ').trim() || null;
 
 /**
  * Posiciones de cada persona según sus minutos en los partidos filtrados.
@@ -3577,15 +3888,15 @@ export function datesFilterLabel({ lastN, seasonNo, from, to }) {
 export const MATCH_TYPE_NAMES = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
 
 /**
- * Filtros que cambian los datos, en una línea para las imágenes de Compartir.
+ * Filtros que cambian los datos, una pastilla por filtro arriba de las imágenes de Compartir.
  * Las opciones solo visuales (gráficas, experimentales) no se incluyen.
  */
-export function shareFiltersText({ types, dates, minMatches, excludeIncomplete }) {
+export function shareFilterChips({ types, dates, minMatches, excludeIncomplete }) {
   const all = Object.keys(MATCH_TYPE_NAMES);
   const chosen = all.filter((t) => types.includes(t));
-  const parts = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
+  const chips = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
   // El mínimo solo filtra jugadores en las tablas, no los partidos.
-  if (minMatches > 1) parts.push(`tablas con mín. ${minMatches} partidos`);
-  if (excludeIncomplete) parts.push('sin partidos abandonados');
-  return `Filtros: ${parts.join(' · ')}`;
+  if (minMatches > 1) chips.push(`Tablas con mín. ${minMatches} partidos`);
+  if (excludeIncomplete) chips.push('Sin partidos abandonados');
+  return chips;
 }

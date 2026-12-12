@@ -185,7 +185,7 @@ describe('Con el balón', () => {
   test('por posición: un punto por jugador y posición con 5+ partidos', () => {
     const d = C.ballUseData(fx.timeline, [], 'team', 'position');
     assert.ok(d.length >= 4);
-    for (const x of d) assert.ok(x.n >= C.BALL_MIN && x.retention > 0 && x.danger > 0 && x.touches90 > 0);
+    for (const x of d) assert.ok(x.n >= C.PROFILE_MIN && x.retention > 0 && x.rates.danger.index > 0 && x.touches90 > 0);
     assert.ok(
       d.some((x) => x.label.includes('(')),
       'quien juega dos posiciones lleva la posición en la etiqueta',
@@ -200,10 +200,63 @@ describe('Con el balón', () => {
     // Frente a una copia exacta de sí mismos, la retención da 100.
     for (const x of d) near(x.retention, 100, 15, `retención de ${x.label}`);
   });
+  test('creación suma los contadores observados y excluye al jugador de su referencia', () => {
+    const row = {
+      position: 'midfielder',
+      seconds_played: 5400,
+      passes_made: 15,
+      carries_exp: 5,
+      pass_attempts: 18,
+      through_passes_exp: 2,
+      beats_exp: 2,
+      possession_lost_exp: 1,
+      should_have_passed_exp: 0,
+    };
+    const own = Array.from({ length: 5 }, () => ({ ...row, person_id: 1 }));
+    const peer = Array.from({ length: 5 }, () => ({ ...row, person_id: 2, through_passes_exp: 1, beats_exp: 1 }));
+    const missing = { ...row, person_id: 2, passes_made: 50, beats_exp: null, possession_lost_exp: null, should_have_passed_exp: null };
+    const result = C.ballUseData([...own, ...peer, missing], [], 'team').find((r) => r.id === 1);
+    assert.deepEqual(result.rates.creation, { actual: 0.2, reference: 0.1, n: 5, refN: 5, index: 200 });
+    assert.deepEqual(result.rates.lossIdx, { actual: 0.05, reference: 0.05, n: 5, refN: 5, index: 100 });
+    assert.equal(result.rates.worseIdx.actual, 0);
+    assert.equal(result.rates.worseIdx.refN, 5);
+    assert.equal(result.rates.worseIdx.index, null);
+    const smallSample = C.ballUseData([...own, ...peer.slice(1), missing], [], 'team').find((r) => r.id === 1);
+    assert.equal(smallSample.rates.creation.index, null);
+    assert.equal(C.BALL_METRIC.creation(missing), null);
+    assert.equal(C.BALL_METRIC.creation(row), 0.2);
+  });
   test('ballOutcome necesita 15+ partidos por tercio', () => {
     const o = C.ballOutcome(fx.timeline, 'danger');
     assert.ok(o && o.nLo >= 15 && o.nHi >= 15);
     assert.equal(C.ballOutcome(fx.timeline.slice(0, 20), 'danger'), null);
+  });
+});
+
+describe('Defensa sin balón', () => {
+  test('compara por posición, excluye al jugador y conserva la muestra observada', () => {
+    const defender = { person_id: 1, position: 'defender', seconds_played: 5400, tackle_attempts: 4, tackles_made: 2, interceptions_exp: 3 };
+    const own = Array.from({ length: 5 }, () => ({ ...defender }));
+    const rivals = Array.from({ length: 5 }, () => ({ ...defender, tackle_attempts: 2, tackles_made: 1, interceptions_exp: 1 }));
+    const unrelated = [...rivals.map((t) => ({ ...t, position: 'midfielder' })), ...rivals.map((t) => ({ ...t, position: 'goalkeeper' }))];
+    const [point] = C.defenseProfileData([...own, { ...defender, incomplete: true }, { ...defender, seconds_played: 2699 }], [...rivals, ...unrelated]);
+    assert.deepEqual(point.horizontal, { actual: 4, reference: 2, n: 5, refN: 5, index: 200 });
+    assert.deepEqual(point.rates.interceptions, { actual: 3, reference: 1, n: 5, refN: 5, index: 300 });
+    assert.deepEqual(point.rates.success, { actual: 0.5, reference: 0.5, n: 5, refN: 5, index: 100 });
+    assert.deepEqual(C.defenseProfileData(own, rivals, 'team'), []);
+  });
+
+  test('el acierto exige diez intentos y las intercepciones distinguen cero de un dato ausente', () => {
+    const row = { person_id: 1, position: 'midfielder', seconds_played: 5400, tackle_attempts: 1, tackles_made: 1, interceptions_exp: 0 };
+    const own = Array.from({ length: 5 }, () => ({ ...row }));
+    const peers = Array.from({ length: 5 }, () => ({ ...row, person_id: 2, tackle_attempts: 3, interceptions_exp: 2 }));
+    const timeline = [...own, ...peers, { ...row, interceptions_exp: null, tackle_attempts: null }];
+    const point = C.defenseProfileData(timeline, [], 'team').find((d) => d.id === 1);
+    assert.equal(point.rates.interceptions.index, 0);
+    assert.equal(point.rates.interceptions.n, 5);
+    assert.equal(point.rates.success.index, null);
+    assert.equal(point.attempts, 5);
+    assert.equal(point.refAttempts, 15);
   });
 });
 
@@ -257,12 +310,14 @@ describe('Mejor jugador (computeBest)', () => {
     assert.ok(b.rows.every((r) => r.p.matches >= b.min) && b.others.every((r) => r.matches < b.min));
     assert.equal(b.rows[0].p.person_name, 'Jugador A', 'el que rinde mejor queda primero');
   });
-  test('mínimo para entrar: el 20 % de los partidos del club y nunca menos de 5', () => {
+  test('mínimo para entrar: el 15 % de los partidos del club y nunca menos de 5', () => {
     assert.equal(C.bestMinMatches(0), 5);
     assert.equal(C.bestMinMatches(3), 5, 'al inicio de la temporada manda el piso');
-    assert.equal(C.bestMinMatches(25), 5);
-    assert.equal(C.bestMinMatches(26), 6);
-    assert.equal(C.bestMinMatches(93), 19);
+    assert.equal(C.bestMinMatches(33), 5);
+    assert.equal(C.bestMinMatches(34), 6);
+    assert.equal(C.bestMinMatches(99), 15);
+    assert.equal(C.bestMinMatches(100), 15);
+    assert.equal(C.bestMinMatches(101), 16);
     const b = C.computeBest(fx.ranking, fx.timeline);
     assert.equal(b.min, C.bestMinMatches(b.clubMatches));
     // Con pocos partidos del club nadie llega al piso: el ranking queda vacío.
@@ -302,6 +357,10 @@ describe('Mejor jugador (computeBest)', () => {
   test('los amistosos valen la mitad', () => {
     assert.equal(C.matchWeight({ match_type: 'friendlyMatch' }), C.BEST_FRIENDLY_WEIGHT);
     assert.equal(C.matchWeight({ match_type: 'leagueMatch' }), 1);
+  });
+  test('el comparador conserva la clasificación de la versión 0.90.0', () => {
+    const scores = C.computeBest(fx.ranking, fx.timeline, { legacy: true }).rows.map((r) => Number(r.total.toFixed(1)));
+    assert.deepEqual(scores, [67.6, 49.8, 48.7, 48.3, 44.1]);
   });
   test('mismo resultado que el guardado (cambiar la fórmula exige actualizar golden-best.json)', () => {
     const got = Object.fromEntries(C.computeBest(fx.ranking, fx.timeline).rows.map((r) => [r.p.person_name, Math.round(r.total * 10) / 10]));
@@ -597,13 +656,15 @@ describe('filtros en la imagen de Compartir', () => {
     assert.match(C.datesFilterLabel({ lastN: null, seasonNo: null, from: '', to: '2026-11-03' }), /^… – 3 /);
   });
   test('sin filtros dice que se usan todos los datos', () => {
-    assert.equal(C.shareFiltersText({ types: ALL, dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Todos los tipos de partido · Todas las fechas');
+    assert.deepEqual(C.shareFilterChips({ types: ALL, dates: null, minMatches: 1, excludeIncomplete: false }), ['Todos los tipos de partido', 'Todas las fechas']);
   });
-  test('nombra los tipos en orden fijo y suma las opciones que cambian los datos', () => {
-    assert.equal(
-      C.shareFiltersText({ types: ['friendlyMatch', 'leagueMatch'], dates: 'Temporada 3', minMatches: 5, excludeIncomplete: true }),
-      'Filtros: Liga, Amistoso · Temporada 3 · tablas con mín. 5 partidos · sin partidos abandonados',
-    );
-    assert.equal(C.shareFiltersText({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Ningún tipo de partido · Todas las fechas');
+  test('nombra los tipos en orden fijo y suma una pastilla por cada opción que cambia los datos', () => {
+    assert.deepEqual(C.shareFilterChips({ types: ['friendlyMatch', 'leagueMatch'], dates: 'Temporada 3', minMatches: 5, excludeIncomplete: true }), [
+      'Liga, Amistoso',
+      'Temporada 3',
+      'Tablas con mín. 5 partidos',
+      'Sin partidos abandonados',
+    ]);
+    assert.deepEqual(C.shareFilterChips({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), ['Ningún tipo de partido', 'Todas las fechas']);
   });
 });

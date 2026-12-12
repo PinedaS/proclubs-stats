@@ -50,6 +50,11 @@
         <a id="recon-alert" class="status warning" href="#verificacion" hidden></a>
         <div id="dispatch-alert" class="status warning" role="status" hidden></div>
         <button type="button" id="new-matches" class="status good new-matches" aria-live="polite" hidden></button>
+        <span id="club-notice-announcement" class="visually-hidden" role="status"></span>
+        <div id="club-notice" class="status club-notice" hidden>
+          <span id="club-notice-text"></span>
+          <button type="button" id="dismiss-club-notice" class="link-btn" aria-label="Cerrar aviso del club">Cerrar</button>
+        </div>
       </div>
     </div>
     <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
@@ -165,30 +170,28 @@
       <div class="card">
         <div class="card-head">
           <h2>Mejor jugador <span class="tag tag-exp">*</span></h2>
-          <p class="muted small">Puntaje de 0 a 100. Abre un jugador para ver cómo se calculó.</p>
+          <p class="muted small">Puntaje de 0 a 100 · Abre una fila para ver el desglose. El cambio de puntaje en 5 PJ compara el acumulado actual con el de hace cinco partidos del club, si ya clasificaba.</p><p class="muted small">Mínimo para entrar · <span id="best-min">—</span>.</p>
           <div id="best-eval-alert"></div>
         </div>
         <div id="best-body"></div>
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
-          <ol>
-            <li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
-            <li><strong>Dificultad</strong> según el <strong>nivel del rival</strong>. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
-            <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
-            <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos con referencia. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li>
-            <li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. Si el rendimiento del equipo baja al rotar, la fórmula puede compensar la calificación y algunos datos de <strong>Ataque</strong>. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación. Abajo se ve el ajuste con estos filtros.
-              <div id="rotation-effects-best"></div></li>
-            <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
-            <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li>
-            <li><strong>Jugadores en cancha</strong>. La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha. Con pocos partidos de ese tamaño, el ajuste es menor. Los porcentajes quedan fuera de este ajuste.</li>
-            <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta el nivel del rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por nivel del rival. Impacto compara partidos con el mismo número de jugadores del club.</li>
-            <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para el ajuste de <strong>Impacto</strong> se usa el menor de los recuentos de partidos comparables con y sin el jugador para cada tamaño del equipo. Si faltan partidos comparables sin él, su peso se reparte entre los demás criterios.</li>
-            <li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
-            <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li>
-            <li><strong>Para entrar:</strong> <span id="best-min">—</span>.</li>
-          </ol>
+          <p>Fórmula 0.91.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
+          <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
+          <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para el ajuste de <strong>Impacto</strong> se usa el menor de los recuentos de partidos comparables con y sin el jugador para cada tamaño del equipo. Si faltan partidos comparables sin él, su peso se reparte entre los demás criterios.</li></ul></details>
+          <details><summary>Posiciones, arquetipos y portería</summary><ul><li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. El cambio de posición no da compensaciones en ataque ni en calificación. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación.</li>
+          <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
+          <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
+          <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos efectivos. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li></ul></details>
+          <details><summary>Rival, tamaño del equipo y tipo de partido</summary><ul><li><strong>Dificultad</strong> según el <strong>nivel del rival</strong>. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
+          <li><strong>Jugadores en cancha</strong>. La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha. Con pocos partidos de ese tamaño, el ajuste es menor. Los porcentajes quedan fuera de este ajuste.</li>
+          <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta el nivel del rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por nivel del rival. Impacto compara partidos con el mismo número de jugadores del club.</li>
+          <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li></ul></details>
+          <details><summary>Conversión a puntos</summary><ul><li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
+          <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li></ul></details>
+
         </details>
       </div>
       <div id="best-eval" class="find-grid"></div>
@@ -201,9 +204,17 @@
           <p class="muted small">Ustedes eligen la formación y quién juega. Los datos ayudan a ubicar a los humanos y la IA cubre los puestos libres.</p>
           <details class="small muted fold">
             <summary>¿Cómo se calcula?</summary>
-            <p>EA no da la formación usada. El catálogo viene de la guía de Clubes de Pro Clubs HQ y está pendiente de confirmar con el juego. La línea viene de EA y el puesto se infiere por perfil, con el lado indistinto. Los perfiles con * son experimentales.</p>
-            <p>Dentro de cada línea, el puesto lo decide solo el encaje de cada uno. Los puestos que nadie ocupa los cubre la IA.</p>
-            <div id="lineup-method"></div>
+            <ul>
+              <li>Los partidos del filtro orientan el puesto de cada jugador.</li>
+              <li>El arquetipo automático ayuda a desempatar. Si eliges uno, el reparto solo busca sus puestos compatibles.</li>
+              <li>Si se llena el ataque, un delantero puede pasar al mediocampo con confianza baja.</li>
+            </ul>
+            <details class="fold">
+              <summary>Detalles técnicos</summary>
+              <p>EA registra la línea general. El dashboard infiere el puesto y dibuja los lados de forma indistinta. El catálogo de formaciones viene de Pro Clubs HQ y está pendiente de confirmar con el juego. El asterisco identifica perfiles experimentales.</p>
+              <p>Para volante cuentan los centros y el desborde. El carrilero se evalúa con partidos en defensa. Las pérdidas por oportunidad* usan pases intentados y conducciones* en el denominador.</p>
+              <div id="lineup-method"></div>
+            </details>
           </details>
         </div>
         <div id="lineup"></div>
@@ -215,17 +226,33 @@
           <details class="col-help small">
             <summary>¿Cómo se calcula?</summary>
             <ul>
-              <li><strong>Eje horizontal · Conducciones por pase*.</strong> Mide conducciones por pase completado. A la derecha del 100 hay más que la referencia y a la izquierda hay menos.</li>
+              <li><strong>Eje horizontal · Conducciones por pase completado*.</strong> Divide las conducciones por los pases completados. La tasa puede subir al conducir más o al completar menos pases.</li>
               <li><strong>Peligro por toque*.</strong> Combina tiros, goles, asistencias, pases filtrados*, rivales superados* y segundas asistencias*. Goles y asistencias cuentan doble. Los toques se aproximan sumando pases completados y conducciones*.</li>
+              <li><strong>Creación por toque*.</strong> Suma pases filtrados completados* y rivales superados* por toque aproximado. Se cuentan las actuaciones con ambos datos.</li>
               <li><strong>% de pases con aviso «debió pasar a otro»*.</strong> Divide los avisos del juego entre los pases intentados. Más arriba significa menos avisos por pase.</li>
               <li><strong>Pérdidas por toque*.</strong> Divide los balones perdidos entre los toques aproximados. Menos pérdidas por toque salen más arriba.</li>
               <li><strong>100 es la referencia.</strong> Se calcula con los demás jugadores de la misma posición o arquetipo. Con «Todos los humanos» incluye a los rivales. Con «Compañeros» solo incluye a los del club. 200 es el doble y 50 la mitad.</li>
               <li><strong>Tamaño del punto · Toques aproximados por 90 min*.</strong> Suma pases completados y conducciones*.</li>
-              <li><strong>Qué partidos entran.</strong> Para aparecer en la gráfica, cuentan las actuaciones de al menos 45 min como delantero o mediocampista, en partidos completos y con datos de conducciones*. Cada punto requiere al menos 5 actuaciones propias y 5 de referencia en el grupo. Mejor jugador usa pérdidas por toque* y varios de estos contadores en su propio cálculo.</li>
+              <li><strong>Qué partidos entran.</strong> Para aparecer en la gráfica, cuentan las actuaciones de al menos 45 min como delantero o mediocampista, en partidos completos y con datos de conducciones*. Cada punto requiere al menos 5 actuaciones propias y 5 de referencia con datos para ambos ejes. Mejor jugador usa pérdidas por toque* y varios de estos contadores en su propio cálculo.</li>
             </ul>
           </details>
         </div>
         <div id="ball-use" data-chart class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="card-head">
+          <h2>Defensa sin balón</h2>
+          <p class="muted small">Compara con su posición. A la derecha, más entradas intentadas por 90 min. Arriba, más intercepciones* o un mayor porcentaje de entradas ganadas.</p>
+          <details class="col-help small">
+            <summary>¿Cómo se calcula?</summary>
+            <ul>
+              <li>El 100 corresponde a los demás jugadores de la misma posición. «Todos los humanos» incluye a los rivales. Los puntos representan a los jugadores del club por cada posición que jugaron.</li>
+              <li>Se usan actuaciones de 45 min o más de jugadores de campo, con al menos 5 propias y 5 de referencia con datos para cada eje. Se excluyen los partidos incompletos del club. El porcentaje de entradas ganadas exige al menos 10 intentos del jugador y 10 de la referencia.</li>
+              <li>Las acciones por 90 min dependen de las oportunidades que tiene el jugador para defender. Los puntos describen su actividad en los partidos filtrados.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="defense-profile" data-chart class="chart"></div>
       </div>
       <section class="card table-card" aria-labelledby="role-stats-title">
         <div class="card-head">
@@ -263,12 +290,12 @@
       <div class="card table-card" id="rotation-card">
         <div class="card-head">
           <h2>Quién rota de posición o de arquetipo</h2>
-          <p class="muted small">Ve quién cambió de posición o arquetipo. Mejor jugador puede compensar parte de la caída de la calificación y, al cambiar de posición, ajustar algunos datos de ataque.</p>
+          <p class="muted small">Ve quién cambió de posición o arquetipo. En la posición principal, cambiar de arquetipo puede ajustar la calificación.</p>
         </div>
         <div class="table-wrap"><table id="rotation-table" class="data wrap-head"></table></div>
         <details class="card-head rotation-effects-head fold">
           <summary><h3>Qué cambia al rotar</h3></summary>
-          <p class="muted small">Cómo cambian los datos al rotar y cuáles ajusta Mejor jugador.</p>
+          <p class="muted small">Cómo cambia el rendimiento al alternar posiciones o arquetipos.</p>
           <div id="rotation-effects"></div>
         </details>
       </div>
@@ -363,6 +390,12 @@
           <h2>Posibles partidos sin guardar <span class="tag tag-ea">EA frente al registro</span></h2>
           <p class="muted small">Compara los totales de EA con lo guardado desde el primer registro. <strong>⚠ Faltan</strong> indica un posible hueco. <strong>Más datos guardados</strong> puede deberse a qué partidos cuenta EA. <a href="#" id="close-verification">Volver al ranking</a></p>
         </div>
+        <section id="recon-incidents" class="recon-incidents" aria-labelledby="recon-incidents-title" hidden>
+          <h3 id="recon-incidents-title">Encuentros sospechosos</h3>
+          <p class="muted small">El rival probable sale de las listas de EA y el marcador se deduce de los totales del club.</p>
+          <ul id="recon-incident-list" class="recon-incident-list"></ul>
+          <p id="recon-incidents-error" class="muted small" hidden>No se pudo comprobar si estos encuentros ya están guardados.</p>
+        </section>
         <div class="table-wrap"><table id="recon-table" class="data"></table></div>
       </div>
       <div class="card table-card">
@@ -476,12 +509,28 @@
     </div>
   </dialog>
 
+  <span id="release-announcement" class="visually-hidden" role="status"></span>
+  <aside id="release-update" class="release-update" aria-labelledby="release-update-title" hidden>
+    <div class="release-update-head">
+      <h2 id="release-update-title">Novedades del tablero</h2>
+      <button type="button" id="dismiss-release-update" class="link-btn" aria-label="Cerrar aviso de actualización">Cerrar</button>
+    </div>
+    <p id="release-update-copy"></p>
+    <div class="release-update-actions">
+      <button type="button" id="view-release-update" class="status guide-btn" aria-haspopup="dialog">Ver cambios</button>
+      <button type="button" id="reload-release-update" class="status guide-btn release-update-reload" hidden>Recargar</button>
+    </div>
+  </aside>
+
   <dialog id="changelog" class="guide" aria-labelledby="changelog-title">
     <div class="guide-head">
       <h2 id="changelog-title">Novedades</h2>
       <button type="button" class="close" id="close-changelog">Cerrar</button>
     </div>
-    <div class="guide-body" id="changelog-body"></div>
+    <div class="guide-body">
+      <div id="release-preview" hidden></div>
+      <div id="changelog-body"></div>
+    </div>
   </dialog>
 
   <dialog id="share-image" class="guide" aria-labelledby="share-title">

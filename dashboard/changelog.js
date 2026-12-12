@@ -15,11 +15,130 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.83.4',
-    date: '2026-12-09',
+    version: '0.92.2',
+    date: '2026-12-12',
     internal: true,
     title: 'Partidos en un módulo del dashboard',
     changes: ['Se traslada la vista Partidos a su propio módulo y se comparten las utilidades de dibujo.'],
+  },
+  {
+    version: '0.92.0',
+    date: '2026-12-12',
+    title: 'Compara los puntajes de Mejor jugador',
+    changes: [
+      'Mira cómo cambió la clasificación en cinco partidos y compara la evolución de varios jugadores o sus puntos por criterio.',
+      'Abre una ficha para ver fortalezas y rendimiento por posición y arquetipo. Los datos asociados a ganar pasan a Hallazgos. La fórmula sigue igual.',
+    ],
+  },
+  {
+    version: '0.91.0',
+    date: '2026-12-12',
+    title: 'Mejor jugador compara cada posición con el contexto del partido',
+    changes: [
+      'El historial se recalcula con los compañeros de la misma posición en el partido y en el período elegido. Si nadie más ocupa esa posición, los minutos con datos reciben una referencia neutral.',
+      'Cambiar de posición deja de dar compensaciones en ataque y calificación. Se modera el efecto de valores extremos en datos donde menos es mejor, como las pérdidas por toque.',
+    ],
+  },
+  {
+    version: '0.90.0',
+    date: '2026-12-11',
+    title: 'Encuentros sospechosos en la verificación',
+    changes: ['En Posibles partidos sin guardar puedes ver el rival probable, la fecha y el marcador deducido de los encuentros investigados.'],
+  },
+  {
+    version: '0.89.0',
+    date: '2026-12-10',
+    title: 'Menor porcentaje para entrar en Mejor jugador',
+    changes: ['Para entrar a Mejor jugador basta con jugar el 15 % de los partidos del club en el periodo elegido. Sigue haciendo falta jugar al menos cinco.'],
+  },
+  {
+    version: '0.88.2',
+    date: '2026-12-10',
+    title: 'Novedades al volver al tablero',
+    changes: [
+      'La tarjeta también aparece si abres el tablero y tienes novedades pendientes. Solo ofrece recargar si la pestaña sigue en una versión anterior.',
+      'Si cierras la tarjeta, puedes consultar las notas después desde Novedades.',
+    ],
+  },
+  {
+    version: '0.88.1',
+    date: '2026-12-10',
+    title: 'Más respaldo para la alineación sugerida',
+    changes: [
+      'Al repartir las líneas, los partidos escasos pesan menos cuando el jugador tiene mucho más historial en otra línea.',
+      'La estrella distingue el arquetipo más usado y el punto verde marca los demás que el jugador ya usó. Automático usa el historial en la línea del puesto sugerido.',
+      'Si eliges un arquetipo, el menú Puesto muestra sus posiciones compatibles con la formación aunque Automático no asigne ninguna.',
+    ],
+  },
+  {
+    version: '0.88.0',
+    date: '2026-12-10',
+    title: 'Radar de rendimiento por jugador',
+    changes: [
+      'Abre cualquier jugador y consulta el radar en su Resumen. Muestra calificación, precisión de pase, tiros, entradas ganadas, victorias, asistencias y goles para los partidos que seleccionaste.',
+    ],
+  },
+  {
+    version: '0.87.0',
+    date: '2026-12-09',
+    title: 'Avisos de temporada y play-off',
+    changes: ['El tablero te avisa cuando se confirma una nueva temporada y cuando queda registrado su primer partido de play-off. Puedes cerrar el aviso y seguir consultando el tablero.'],
+  },
+  {
+    version: '0.86.0',
+    date: '2026-12-09',
+    title: 'Entérate de las novedades desde el tablero',
+    changes: [
+      'Un punto junto a la versión indica que hay cambios por leer. Toca el botón para ver las novedades.',
+      'Si sale una versión mientras tienes el tablero abierto, verás una tarjeta para leer los cambios, recargar o cerrar el aviso.',
+    ],
+  },
+  {
+    version: '0.85.0',
+    date: '2026-12-09',
+    title: 'Arquetipos y carrileros en la alineación sugerida',
+    changes: [
+      'Puedes elegir el arquetipo que llevará cada jugador. Se propone el más usado en los partidos del filtro. Sus posiciones sugeridas ayudan a desempatar puestos de encaje parecido.',
+      'La alineación sugerida distingue al carrilero del volante de banda. En las formaciones de tres centrales, para el carrilero cuentan la cobertura defensiva, los centros y el desborde.',
+      'Los volantes de banda se distinguen por centros y desborde. Si un jugador queda claramente por debajo de la referencia en ambos, el reparto busca un puesto por dentro.',
+      'Si se llena el ataque, un delantero seleccionado puede ocupar un puesto del mediocampo con confianza baja. Si la plaza libre encaja mejor con un compañero, el reparto puede moverlo y darle al delantero su puesto.',
+      'Un jugador que lleve Mago puede pasar de pivote a un puesto libre de creación si el encaje es parecido.',
+      'Los menús marcan el historial con símbolos en color. Los arquetipos de portería solo se ofrecen en la ficha del arquero.',
+      'La ayuda de la alineación resume lo esencial y permite abrir el detalle técnico.',
+      'La explicación de encajes parecidos muestra el nombre del otro puesto.',
+    ],
+  },
+  {
+    version: '0.84.0',
+    date: '2026-12-09',
+    title: 'Creación por toque y Defensa sin balón',
+    changes: [
+      'En Con el balón puedes comparar pases filtrados y rivales superados por toque aproximado. Toca un punto para ver las tasas del jugador y de su referencia, con el número de actuaciones.',
+      'La gráfica explica el índice 100 y el tamaño de los puntos. Los resultados del equipo se consultan en «Ver los números».',
+      'Defensa sin balón compara entradas intentadas, intercepciones y acierto en las entradas frente a los demás jugadores de la misma posición.',
+    ],
+  },
+  {
+    version: '0.83.4',
+    date: '2026-12-09',
+    title: 'Una marca más simple para «Amarra y la pierde»',
+    changes: ['«Amarra y la pierde» lleva el mismo asterisco que los demás datos experimentales. Su ayuda explica qué falta comprobar en el juego.'],
+  },
+  {
+    version: '0.83.3',
+    date: '2026-12-09',
+    title: 'Filtros más visibles en Compartir',
+    changes: ['Los filtros usados aparecen ahora arriba de la imagen, como pastillas, en lugar de una línea pequeña al pie.'],
+  },
+  {
+    version: '0.83.2',
+    date: '2026-12-09',
+    title: 'Gráficas más claras en el celular',
+    changes: [
+      'En «Con el balón», los nombres se acomodan alrededor de los puntos para evitar cruces con otros nombres y textos.',
+      'En «Rivales repetidos», la tabla de cada rival se desplaza dentro de su tarjeta y la página ya no se mueve hacia los lados.',
+      'En «Rendimiento por posición», las etiquetas largas de cada fila ya no tocan el borde.',
+    ],
   },
   {
     version: '0.83.1',
