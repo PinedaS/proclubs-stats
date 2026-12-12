@@ -111,6 +111,7 @@ import {
   seasonBreakdown,
   seasonHeaderText,
   POS_LABEL,
+  shortDay,
   fmtSigned,
   fmtAgo,
   initials,
@@ -522,7 +523,7 @@ async function renderHeader(requestId) {
         last?.season_wins != null ? `${last.season_wins}-${last.season_draws}-${last.season_losses}` : '—',
         [
           last?.season_points != null ? `${fmtNum(last.season_points)} pts · goles ${last.season_goals ?? '—'} : ${last.season_goals_against ?? '—'}` : 'V-E-D',
-          current?.expected_end_at ? `termina ~${new Date(current.expected_end_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}` : null,
+          current?.expected_end_at ? `termina ~${shortDay(current.expected_end_at)}` : null,
         ]
           .filter(Boolean)
           .join(' · '),
@@ -4266,7 +4267,7 @@ function renderResultsByWeek(box, games) {
             { class: 'vcol-stack', style: `height:${(100 * (w.win + w.draw + w.loss)) / max}%` },
             ['loss', 'draw', 'win'].map((o) => (w[o] ? el('i', { class: `seg-${o}`, style: `flex:${w[o]}` }) : null)),
           ),
-          el('span', { class: 'vcol-label' }, new Date(`${k}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })),
+          el('span', { class: 'vcol-label' }, shortDay(`${k}T12:00:00`)),
         ),
       ),
     ),

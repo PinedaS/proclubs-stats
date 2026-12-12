@@ -2616,10 +2616,23 @@ export const fmtPct = (v, d = 1) => (v == null ? '—' : `${fmtNum(v, d)} %`);
 
 export const fmtSigned = (v) => (v == null ? '—' : v > 0 ? `+${fmtNum(v)}` : fmtNum(v));
 
+// Una instancia por formato, sin guardar fechas ni resultados de los jugadores.
+function dateFormatter(/** @type {Intl.DateTimeFormatOptions} */ options) {
+  const formatter = new Intl.DateTimeFormat('es-CO', options);
+  return (value) => {
+    const date = new Date(value);
+    // Intl.format lanza RangeError donde toLocaleString devolvía «Invalid Date».
+    return Number.isNaN(date.getTime()) ? date.toString() : formatter.format(date);
+  };
+}
+
+const mediumDate = dateFormatter({ dateStyle: 'medium' });
+const mediumDateTime = dateFormatter({ dateStyle: 'medium', timeStyle: 'short' });
+export const shortDay = dateFormatter({ day: 'numeric', month: 'short' });
+export const shortTime = dateFormatter({ hour: 'numeric', minute: '2-digit' });
+
 export function fmtDate(iso, withTime = true) {
-  /** @type {Intl.DateTimeFormatOptions} */
-  const opts = withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' };
-  return new Date(iso).toLocaleString('es-CO', opts);
+  return withTime ? mediumDateTime(iso) : mediumDate(iso);
 }
 
 export function fmtAgo(minutes) {
@@ -2676,8 +2689,7 @@ export const divisionTitle = (apiDiv) => (apiDiv == null ? null : 'División que
 
 /** "Temporada 2 · 3 dic – hoy". */
 export function seasonLabel(s) {
-  const d = (iso) => new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
-  return `Temporada ${s.season_no} · ${d(s.started_at)} – ${s.ended_at ? d(s.ended_at) : 'hoy'}`;
+  return `Temporada ${s.season_no} · ${shortDay(s.started_at)} – ${s.ended_at ? shortDay(s.ended_at) : 'hoy'}`;
 }
 
 /**
@@ -3880,7 +3892,7 @@ export function evalItems() {
 
 /** Lo elegido en el menú "Fechas" ("Últimos 10 · Temporada 2"); null si no hay filtro de fechas. */
 export function datesFilterLabel({ lastN, seasonNo, from, to }) {
-  const short = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  const short = (v) => shortDay(`${v}T12:00:00`);
   const period = seasonNo != null ? `Temporada ${seasonNo}` : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
   return [lastN ? `Últimos ${lastN}` : null, period].filter(Boolean).join(' · ') || null;
 }

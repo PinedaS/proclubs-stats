@@ -1,7 +1,7 @@
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import * as api from '../api.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
-import { archetypeName, archetypeTitle, coverage, divisionTitle, gameDivision, niceRange, opponentSnapshot, platformLabel, playerTimeFlags, POS_LABEL } from '../calc.js?v=__V__';
+import { shortDay, shortTime, archetypeName, archetypeTitle, coverage, divisionTitle, gameDivision, niceRange, opponentSnapshot, platformLabel, playerTimeFlags, POS_LABEL } from '../calc.js?v=__V__';
 import {
   $,
   TYPE_LABEL,
@@ -153,8 +153,8 @@ export function initMatchesView({ state, openPerson, playerCell }) {
         el(
           'td',
           { class: 'left date-cell' },
-          el('span', {}, new Date(m.played_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })),
-          el('span', { class: 'muted small' }, new Date(m.played_at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })),
+          el('span', {}, shortDay(m.played_at)),
+          el('span', { class: 'muted small' }, shortTime(m.played_at)),
           el('span', { class: 'badge m-only' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar'),
         ),
         el('td', { class: 'left m-hide' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar')),

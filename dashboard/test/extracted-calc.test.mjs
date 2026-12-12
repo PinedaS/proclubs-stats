@@ -479,3 +479,13 @@ test('el radar usa máximos de club y conserva la diferencia entre cero y sin da
   );
   assert.equal(C.playerRadarData(player, [player]).at(-1).fraction, 1);
 });
+
+test('las fechas compartidas conservan el texto local, incluso al cambiar de día o con fechas inválidas', () => {
+  for (const iso of ['2026-12-10T04:59:00Z', '2026-12-10T05:00:00Z', '2026-12-10T12:00:00', 'inválida']) {
+    const date = new Date(iso);
+    assert.equal(C.shortDay(iso), date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }));
+    assert.equal(C.shortTime(iso), date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }));
+    assert.equal(C.fmtDate(iso), date.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }));
+    assert.equal(C.fmtDate(iso, false), date.toLocaleString('es-CO', { dateStyle: 'medium' }));
+  }
+});
