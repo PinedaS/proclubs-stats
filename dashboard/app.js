@@ -6156,7 +6156,20 @@ function bestProfile(r) {
 }
 function bestCompare(rows) {
   if (rows.length < 2) return null;
-  const out = el('div');
+  const out = el('div', { class: 'compare-points' });
+  const sample = el('p', { class: 'muted small', role: 'status', hidden: true });
+  const help = el('p', { class: 'muted small' }, 'Puntos del primero menos los del segundo. El guion indica peso repartido y cuenta como cero en la resta. Los totales usan valores sin redondear.');
+  const positions = new Set(state.timeline.map((t) => t.position));
+  const position = el(
+    'select',
+    { 'aria-label': 'Posición para comparar' },
+    el('option', { value: '' }, 'Todas las posiciones'),
+    Object.entries(POS_LABEL)
+      .filter(([key]) => positions.has(key))
+      .map(([key, label]) => el('option', { value: key }, label)),
+  );
+  const results = new Map();
+
   const picks = [0, 1].map((i) =>
     el(
       'select',
@@ -6165,7 +6178,25 @@ function bestCompare(rows) {
     ),
   );
   function draw() {
-    const [a, b] = picks.map((p) => rows[Number(p.value)]);
+    const selected = picks.map((p) => rows[Number(p.value)]);
+    const key = position.value;
+    sample.hidden = !key;
+    help.hidden = false;
+    let [a, b] = selected;
+    if (key) {
+      if (!results.has(key)) results.set(key, computeBest(state.ranking, state.timeline, { position: key }));
+      const result = results.get(key);
+      const players = [...result.rows.map((r) => r.p), ...result.others];
+      const ids = selected.map((r) => r.p.person_id);
+      const counts = ids.map((id) => players.find((p) => p.person_id === id));
+      sample.textContent = counts.map((p) => p.person_name + ' · ' + p.matches + ' PJ').join('  /  ') + ' · Mínimo en esta posición: ' + result.min + ' PJ.';
+      [a, b] = ids.map((id) => result.rows.find((r) => r.p.person_id === id));
+      if (!a || !b) {
+        help.hidden = true;
+        out.replaceChildren(el('p', {}, 'Ambos jugadores deben alcanzar el mínimo para comparar sus puntos. Elige otra posición o cambia de jugador.'));
+        return;
+      }
+    }
     const pair = (name, x, y) => [name, x == null ? '—' : fmtNum(x, 2), y == null ? '—' : fmtNum(y, 2), bestDelta((x ?? 0) - (y ?? 0))];
     out.replaceChildren(
       bestTable(
@@ -6174,6 +6205,7 @@ function bestCompare(rows) {
       ),
     );
   }
+  position.addEventListener('change', draw);
   picks.forEach((p, i) =>
     p.addEventListener('change', () => {
       if (p.value === picks[1 - i].value) picks[1 - i].selectedIndex = rows.findIndex((_, j) => j !== p.selectedIndex);
@@ -6181,14 +6213,7 @@ function bestCompare(rows) {
     }),
   );
   draw();
-  return el(
-    'details',
-    { class: 'best-sure' },
-    el('summary', {}, 'Comparar puntos por criterio'),
-    el('div', { class: 'best-tools' }, picks),
-    el('p', { class: 'muted small' }, 'Puntos del primero menos los del segundo. El guion indica peso repartido y cuenta como cero en la resta. Los totales usan valores sin redondear.'),
-    out,
-  );
+  return el('details', { class: 'best-sure' }, el('summary', {}, 'Comparar puntos por criterio'), el('div', { class: 'best-tools compare-tools' }, picks, position), sample, help, out);
 }
 
 function bestTrend(rows, matches) {
