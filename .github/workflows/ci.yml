@@ -129,3 +129,16 @@ jobs:
       # (95 % de líneas y funciones, 75 % de ramas). Sin dependencias: solo Node.
       - name: Pruebas unitarias de los cálculos
         run: npm run test:dashboard
+
+  navegador:
+    name: Dashboard (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:ui
