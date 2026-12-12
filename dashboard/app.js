@@ -1,3 +1,5 @@
+// @ts-ignore -- Pages reemplaza __V__ por el commit.
+import { setupNavigation, showView } from './navigation.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
@@ -7027,9 +7029,7 @@ function startNewMatchesWatch() {
 
 function setView(view) {
   state.view = view;
-  for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tab'))) b.setAttribute('aria-pressed', String(b.dataset.view === view));
-  // 0.71.0: en el celular la franja de pestañas se desliza; la activa queda a la vista.
-  document.querySelector(`.tab[data-view="${view}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  showView(view);
   if (view !== 'h2h') {
     // Los parámetros a/b solo tienen sentido en Cara a cara.
     const url = new URL(location.href);
@@ -7039,7 +7039,6 @@ function setView(view) {
       history.replaceState(null, '', url);
     }
   }
-  for (const v of ['ranking', 'best', 'roles', 'h2h', 'compare', 'pairs', 'matches', 'members', 'club', 'findings']) $(`#view-${v}`).hidden = v !== view;
   return refresh();
 }
 
@@ -7830,12 +7829,10 @@ async function init() {
     state.minMatches = Math.max(1, Number(e.target.value) || 1);
     refresh();
   });
-  for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tab'))) {
-    b.addEventListener('click', () => {
-      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-      setView(b.dataset.view);
-    });
-  }
+  setupNavigation((view) => {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    setView(view);
+  });
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     if (!location.hash && event?.oldURL.endsWith('#con-y-sin')) await setView('best');

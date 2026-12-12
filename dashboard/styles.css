@@ -261,6 +261,7 @@ a.status:hover { border-color: var(--warning); }
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
+.view-menu { display: none; }
 .tabs-inner { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .tab {
   flex: none;
@@ -294,7 +295,7 @@ main > *, .view > * { min-width: 0; }
 .tag-ea { background: var(--ea-tint); color: var(--ea-tag-ink); }
 
 /* Filtros en una franja: tipos + menús "Fechas" y "Vista" (details). */
-.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; position: relative; z-index: 5; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; position: relative; z-index: 7; }
 .pop { position: relative; min-width: 0; }
 .pop[open] { z-index: 6; }
 select, .pop > summary {
@@ -1298,7 +1299,16 @@ body.first-load .foot { visibility: hidden; }
   .kpi .value { min-height: 23px; font-size: var(--fs-md); overflow-wrap: anywhere; }
   .kpi .hint { display: none; }
 
-  /* Pestañas: desvanecido a la derecha = "hay más" */
+  .tabs { display: flex; align-items: center; }
+  .tabs-inner { min-width: 0; }
+  .view-menu { display: block; flex: none; width: 5.8rem; margin-right: 8px; min-height: 40px; cursor: pointer; }
+  .card-toggle {
+    display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px;
+    text-align: left; font: inherit; color: inherit; background: transparent; border: 0; padding: 0;
+  }
+  .card-toggle::after { content: '−'; margin-left: auto; color: var(--accent); }
+  .card-toggle[aria-expanded="false"]::after { content: '+'; }
+  .collapsed-mobile > :not(.card-head), .collapsed-mobile > .card-head > :not(h2) { display: none; }
   .tabs-inner { mask-image: linear-gradient(90deg, var(--mask-opaque) 85%, transparent); padding-right: 32px; }
   .tab { padding: 6px 12px; font-size: var(--fs-sm); }
 

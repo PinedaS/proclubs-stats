@@ -22,6 +22,15 @@ export const CHANGELOG = [
     changes: ['Se traslada la vista Partidos a su propio módulo y se comparten las utilidades de dibujo.'],
   },
   {
+    version: '0.92.1',
+    date: '2026-12-12',
+    title: 'Todas las vistas a un toque en el celular',
+    changes: [
+      'Los controles de Ranking ya no tapan el menú de fechas.',
+      'Usa el menú Vistas para cambiar de pestaña sin deslizar. En Por posición y Hallazgos, toca los títulos con + para abrir los detalles.',
+    ],
+  },
+  {
     version: '0.92.0',
     date: '2026-12-12',
     title: 'Compara los puntajes de Mejor jugador',
