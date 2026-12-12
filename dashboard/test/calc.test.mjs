@@ -55,8 +55,9 @@ describe('liderato de Mejor jugador', () => {
   });
 
   test('cuenta las repeticiones sin participación incluso con un solo candidato', async () => {
-    const timeline = fx.timeline.slice(0, 1);
-    const order = timeline.map((t) => t.person_id);
+    // 7 partidos de una sola persona: entra con 5 o más de ellos (el piso del mínimo).
+    const timeline = fx.timeline.filter((t) => t.person_id === fx.timeline[0].person_id).slice(0, 7);
+    const order = [timeline[0].person_id];
     const u = await C.bestUncertainty(order, timeline, fx.ranking, () => true);
     const firstPlaces = u.place.get(order[0])[0];
     assert.ok(u.excluded.get(order[0]) > 0);
@@ -255,6 +256,24 @@ describe('Mejor jugador (computeBest)', () => {
     for (let i = 1; i < b.rows.length; i++) assert.ok(b.rows[i - 1].total >= b.rows[i].total);
     assert.ok(b.rows.every((r) => r.p.matches >= b.min) && b.others.every((r) => r.matches < b.min));
     assert.equal(b.rows[0].p.person_name, 'Jugador A', 'el que rinde mejor queda primero');
+  });
+  test('mínimo para entrar: el 20 % de los partidos del club y nunca menos de 5', () => {
+    assert.equal(C.bestMinMatches(0), 5);
+    assert.equal(C.bestMinMatches(3), 5, 'al inicio de la temporada manda el piso');
+    assert.equal(C.bestMinMatches(25), 5);
+    assert.equal(C.bestMinMatches(26), 6);
+    assert.equal(C.bestMinMatches(93), 19);
+    const b = C.computeBest(fx.ranking, fx.timeline);
+    assert.equal(b.min, C.bestMinMatches(b.clubMatches));
+    // Con pocos partidos del club nadie llega al piso: el ranking queda vacío.
+    const few = fx.ranking.map((r) => ({ ...r, club_matches: 4, matches: Math.min(r.matches, 4) }));
+    const firstIds = new Set([...new Set(fx.timeline.map((t) => t.match_id))].slice(0, 4));
+    const early = C.computeBest(
+      few,
+      fx.timeline.filter((t) => firstIds.has(t.match_id)),
+    );
+    assert.equal(early.min, 5);
+    assert.equal(early.rows.length, 0);
   });
   test('cada criterio aporta según su peso (las partes suman el total)', () => {
     for (const r of C.computeBest(fx.ranking, fx.timeline).rows) {
@@ -565,5 +584,26 @@ describe('Evaluación por puesto', () => {
     assert.ok(e.b / e.se > 5, 'la asociación global supera el umbral');
     assert.equal(e.status, 'sin_respaldo');
     assert.equal(e.factor, 1);
+  });
+});
+
+describe('filtros en la imagen de Compartir', () => {
+  const ALL = ['leagueMatch', 'playoffMatch', 'friendlyMatch'];
+  test('fechas: sin filtro, temporada, rango y últimos N', () => {
+    assert.equal(C.datesFilterLabel({ lastN: null, seasonNo: null, from: '', to: '' }), null);
+    assert.equal(C.datesFilterLabel({ lastN: 10, seasonNo: 2, from: '', to: '' }), 'Últimos 10 · Temporada 2');
+    const range = C.datesFilterLabel({ lastN: null, seasonNo: null, from: '2026-11-03', to: '' });
+    assert.match(range, /^3 .+ – hoy$/);
+    assert.match(C.datesFilterLabel({ lastN: null, seasonNo: null, from: '', to: '2026-11-03' }), /^… – 3 /);
+  });
+  test('sin filtros dice que se usan todos los datos', () => {
+    assert.equal(C.shareFiltersText({ types: ALL, dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Todos los tipos de partido · Todas las fechas');
+  });
+  test('nombra los tipos en orden fijo y suma las opciones que cambian los datos', () => {
+    assert.equal(
+      C.shareFiltersText({ types: ['friendlyMatch', 'leagueMatch'], dates: 'Temporada 3', minMatches: 5, excludeIncomplete: true }),
+      'Filtros: Liga, Amistoso · Temporada 3 · tablas con mín. 5 partidos · sin partidos abandonados',
+    );
+    assert.equal(C.shareFiltersText({ types: [], dates: null, minMatches: 1, excludeIncomplete: false }), 'Filtros: Ningún tipo de partido · Todas las fechas');
   });
 });

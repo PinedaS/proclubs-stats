@@ -96,3 +96,68 @@ test('el encaje y el núcleo se comparan con la mejor alternativa disponible de 
   const gk = profiles.find((p) => p.id === 'gk');
   assert.equal(lineupSlotFit({ fit: { gk: 0.8 } }, gk, profiles), 0.8);
 });
+
+test('un desempate que apenas invierte el encaje conserva el mejor puesto inicial', () => {
+  const formation = FORMATIONS.find((f) => f.id === '4-2-3-1-wide');
+  const profiles = formation.profiles.filter((slot) => slot.line === 'midfielder');
+  const pivote = profiles.find((slot) => slot.id === 'cdm');
+  const volante = profiles.find((slot) => slot.id === 'wm');
+  const acc = {
+    fit: { cdm: -0.45, wm: -0.47, cam: -0.7 },
+    detail: { wm: [{ mt: { key: 'cross_pct' }, z: 0.014 }] },
+    n: 10,
+    lineScore: 100,
+    peersTrust: 1,
+  };
+  const per = new Map([[1, { lines: new Map([['midfielder', acc]]) }]]);
+  assert.ok(lineupSlotFit(acc, pivote, profiles) > lineupSlotFit(acc, volante, profiles));
+  assert.equal(suggestLineup([1], per, formation)[0].slot.id, 'cdm');
+
+  // Si hay competencia, una diferencia clara sigue pesando en el reparto.
+  acc.detail.wm[0].z = 0.5;
+  assert.ok(lineupSlotFit(acc, volante, profiles) > lineupSlotFit(acc, pivote, profiles));
+});
+
+test('respeta un puesto elegido y limita las reservas a los cupos de la formación', () => {
+  const formation = FORMATIONS.find((item) => item.id === '4-3-3-holding');
+  const fits = [
+    { cm: 0.1, cdm: 1 },
+    { cm: 0.5, cdm: 0 },
+  ];
+  const per = new Map(fits.map((fit, id) => [id, { lines: new Map([['midfielder', { fit, n: 10, lineScore: 100, peersTrust: 1 }]]) }]));
+  const slots = (choices) => Object.fromEntries(suggestLineup([0, 1], per, formation, choices).map(({ id, slot }) => [id, slot?.id]));
+  assert.deepEqual(slots(), { 0: 'cdm', 1: 'cm' });
+  assert.deepEqual(slots(new Map([[0, 'cm']])), { 0: 'cm', 1: 'cm' });
+  assert.deepEqual(
+    slots(
+      new Map([
+        [0, 'cdm'],
+        [1, 'cdm'],
+      ]),
+    ),
+    { 0: 'cdm', 1: 'cm' },
+  );
+});
+
+test('Automático conserva el mejor encaje parecido si el puesto está libre', () => {
+  const player = { fit: { cm: 0.5, cdm: 0.49 }, detail: { cdm: [{ mt: { key: 'tk_pct' }, z: 0.6 }] }, n: 10, lineScore: 100, peersTrust: 1 };
+  const per = new Map([0, 1, 2].map((id) => [id, { lines: new Map([['midfielder', player]]) }]));
+  const holding = FORMATIONS.find((f) => f.id === '4-3-3-holding');
+  const defend = FORMATIONS.find((f) => f.id === '4-3-3-defend');
+  const slots = (ids, formation, choices) => Object.fromEntries(suggestLineup(ids, per, formation, choices).map(({ id, slot }) => [id, slot?.id]));
+
+  assert.deepEqual(slots([0], holding), { 0: 'cm' });
+  assert.deepEqual(slots([0], holding, new Map([[0, 'cdm']])), { 0: 'cdm' });
+  assert.deepEqual(
+    slots(
+      [0, 1, 2],
+      holding,
+      new Map([
+        [1, 'cm'],
+        [2, 'cm'],
+      ]),
+    ),
+    { 0: 'cdm', 1: 'cm', 2: 'cm' },
+  );
+  assert.deepEqual(slots([0, 1], defend), { 0: 'cdm', 1: 'cdm' });
+});

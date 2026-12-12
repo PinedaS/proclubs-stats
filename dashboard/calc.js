@@ -1124,6 +1124,7 @@ const LINEUP_CORE = {
   fb: ['tk_pct', 'cross_ok90', 'won90'],
 };
 export const LINEUP_SLOT_MARGIN = 0.25;
+const LINEUP_SLOT_TIE_SCORE = 0.005;
 
 function lineupCoreFit(acc, id) {
   const metrics = LINEUP_CORE[id];
@@ -1144,10 +1145,15 @@ export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles) 
   if (!other) return fit;
   const gap = fit - (acc.fit?.[other.id] ?? 0);
   const close = Math.max(0, 1 - Math.abs(gap) / (2 * LINEUP_SLOT_MARGIN));
-  return gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  const score = gap * (1 - close) + 0.2 * close * (lineupCoreFit(acc, slot.id) - lineupCoreFit(acc, other.id));
+  // Si el desempate queda en cero a dos decimales, no invierte el encaje de partida.
+  if (Math.abs(score) < LINEUP_SLOT_TIE_SCORE && gap !== 0 && score * gap <= 0) {
+    return Math.sign(gap) * Math.min(Math.abs(gap), LINEUP_SLOT_TIE_SCORE);
+  }
+  return score;
 }
 
-export function suggestLineup(players, per, formation) {
+export function suggestLineup(players, per, formation, slotChoices = new Map()) {
   const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
   const linePicks = assignLineup(players, formation.lines, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
@@ -1161,10 +1167,44 @@ export function suggestLineup(players, per, formation) {
       picks.unshift(...ids.map((id) => ({ id, slot: profiles[0] })));
       continue;
     }
-    // Solo el encaje decide el puesto. Sin prioridad para los puestos de cupo único
-    // (decisión del dueño, 2026-12-08): no se puede medir si conviene un humano ahí.
+    // Reserva los puestos elegidos por el usuario. El resto se reparte solo por encaje.
+    const available = profiles.map((slot) => ({ ...slot }));
+    const automatic = ids.filter((id) => {
+      const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
+      if (!slot) return true;
+      slot.cap--;
+      picks.push({ id, slot });
+      return false;
+    });
     const fitOf = (id, slot) => lineupSlotFit(per.get(id).lines.get(line.id), slot, profiles);
-    picks.unshift(...assignLineup(ids, profiles, fitOf));
+    const assignments = assignLineup(automatic, available, fitOf);
+    const free = new Map(available.map(({ id, cap }) => [id, cap]));
+    for (const { slot } of assignments) {
+      if (slot) free.set(slot.id, free.get(slot.id) - 1);
+    }
+
+    // Recupera el encaje inicial solo si todos los que prefieren ese puesto caben
+    // en lugares ya libres. Si hay competencia, prevalece el reparto de equipo.
+    const moves = new Map();
+    for (const pick of assignments) {
+      if (!pick.slot) continue;
+      const acc = per.get(pick.id).lines.get(line.id);
+      const other = lineupSlotAlternative(acc, pick.slot, profiles);
+      if (!other || !free.get(other.id)) continue;
+      const gap = (acc.fit?.[other.id] ?? 0) - (acc.fit?.[pick.slot.id] ?? 0);
+      if (gap <= 0 || gap >= LINEUP_SLOT_MARGIN) continue;
+      const requests = moves.get(other) ?? [];
+      requests.push(pick);
+      moves.set(other, requests);
+    }
+    for (const [slot, requests] of moves) {
+      if (requests.length > free.get(slot.id)) continue;
+      for (const pick of requests) {
+        pick.slot = slot;
+        pick.score = fitOf(pick.id, slot);
+      }
+    }
+    picks.unshift(...assignments);
   }
   return picks;
 }
@@ -1226,7 +1266,7 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 // ---------------------------------------------------------------------------
 // Mejor jugador (EXPERIMENTAL). Fórmula aprobada por el usuario el 2026-11-16
 // (v2.10) y ampliada el mismo día (v2.12): criterios y pesos FIJOS (todos ven el
-// mismo ranking) y mínimo del 30 % de los partidos del club. No cambia ningún
+// mismo ranking) y un mínimo de partidos para entrar (BEST_MIN_*). No cambia ningún
 // dato de EA: es un cálculo encima.
 //
 //   1. Cada criterio es un índice: 100 = promedio (de la posición, cuando aplica).
@@ -1243,7 +1283,14 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 //      criterio o un dato, su peso se reparte entre los demás (se avisa).
 // ---------------------------------------------------------------------------
 
-export const BEST_MIN_SHARE = 0.3; // 30 % de los partidos del club en el rango filtrado
+// 0.83.0 (aprobado por el usuario, 2026-12-09, #186): para entrar hace falta el 20 % de los
+// partidos del club en el rango filtrado y al menos 5 PJ (antes, solo el 30 %). El 20 % deja
+// entrar antes a quien llega a mitad de temporada; el piso evita que al inicio de una
+// temporada entre alguien con 1 o 2 partidos (el 5 es el mismo de la corrección).
+export const BEST_MIN_SHARE = 0.2;
+export const BEST_MIN_MATCHES = 5;
+/** Partidos que hacen falta para entrar a Mejor jugador con `clubMatches` partidos del club. */
+export const bestMinMatches = (clubMatches) => Math.max(BEST_MIN_MATCHES, Math.ceil(BEST_MIN_SHARE * clubMatches));
 export const BEST_SHRINK_K = 5;
 // v2.21 (decisión del usuario): para servir de comparación en los promedios por posición
 // hace falta el 15 % de los partidos del club y al menos 5 PJ (el mismo 5 de la corrección).
@@ -1905,7 +1952,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
 /** Ranking del mejor jugador con el desglose de cada criterio. */
 export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD } = {}) {
   const clubMatches = ranking[0]?.club_matches ?? 0;
-  const min = Math.max(1, Math.ceil(BEST_MIN_SHARE * clubMatches));
+  const min = bestMinMatches(clubMatches);
   const eligible = ranking.filter((r) => r.matches >= min);
   const others = ranking.filter((r) => r.matches < min);
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
@@ -3518,4 +3565,27 @@ export function evalItems() {
     evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
   });
   return items;
+}
+
+/** Lo elegido en el menú "Fechas" ("Últimos 10 · Temporada 2"); null si no hay filtro de fechas. */
+export function datesFilterLabel({ lastN, seasonNo, from, to }) {
+  const short = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  const period = seasonNo != null ? `Temporada ${seasonNo}` : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
+  return [lastN ? `Últimos ${lastN}` : null, period].filter(Boolean).join(' · ') || null;
+}
+
+export const MATCH_TYPE_NAMES = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
+
+/**
+ * Filtros que cambian los datos, en una línea para las imágenes de Compartir.
+ * Las opciones solo visuales (gráficas, experimentales) no se incluyen.
+ */
+export function shareFiltersText({ types, dates, minMatches, excludeIncomplete }) {
+  const all = Object.keys(MATCH_TYPE_NAMES);
+  const chosen = all.filter((t) => types.includes(t));
+  const parts = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
+  // El mínimo solo filtra jugadores en las tablas, no los partidos.
+  if (minMatches > 1) parts.push(`tablas con mín. ${minMatches} partidos`);
+  if (excludeIncomplete) parts.push('sin partidos abandonados');
+  return `Filtros: ${parts.join(' · ')}`;
 }

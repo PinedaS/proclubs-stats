@@ -256,6 +256,7 @@ test('respuestas en orden invertido no mezclan ranking, línea de tiempo, fotos,
   await older;
   assert.equal(state, current);
   assert.equal(state.lastFrom, '2026-12-02');
+  assert.equal(state.lastFailed, false);
   assert.equal(state.filters.from, state.lastFrom);
   for (const key of ['ranking', 'timeline', 'oppPlayers', 'members', 'relative', 'records']) assert.equal(state[key][0].club, 102);
   assert.match(state.photos.get(1), /actual$/);
@@ -285,6 +286,7 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.equal(fetch.mock.callCount(), 3);
   const failed = await loadRefreshData(api, { ...previous, lastN: 1 }, () => true);
   assert.equal(failed.lastFrom, null);
+  assert.equal(failed.lastFailed, true, 'el corte de "Últimos N" no se aplicó');
   assert.deepEqual(failed.timeline, []);
   assert.equal(failed.timelineFailed, true);
   assert.equal(failed.photos.size, 0);

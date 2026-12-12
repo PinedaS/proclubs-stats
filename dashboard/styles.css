@@ -1037,6 +1037,8 @@ button.pitch-spot:focus-visible { outline: 2px solid var(--contrast-light); outl
 /* Explicación por jugador, al lado de la cancha. */
 .lineup-side { display: grid; gap: 10px; min-width: 0; }
 .lineup-why { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); transition: box-shadow .3s; }
+.lineup-slot-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.lineup-slot-choice select { min-width: 0; max-width: 100%; }
 .lineup-why.flash { box-shadow: 0 0 0 2px var(--accent); }
 .lineup-why header { display: flex; align-items: center; gap: 10px; }
 .lineup-why header > div { flex: 1; min-width: 0; }

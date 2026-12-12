@@ -40,6 +40,8 @@ import { initMatchesView } from './views/matches.js?v=__V__';
 // Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
+  datesFilterLabel,
+  shareFiltersText,
   POS_SHORT,
   archetypeName,
   ROTATION_KINDS,
@@ -64,6 +66,7 @@ import {
   POINTS_OF,
   BEST_SHRINK_K,
   BEST_MIN_SHARE,
+  BEST_MIN_MATCHES,
   BEST_PEER_SHARE,
   BEST_PEER_MIN,
   BEST_NOTE_PER_SD,
@@ -190,6 +193,7 @@ const state = {
   lastN: null, // v2.53: últimos N partidos (null = todos)
   lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
   baseFilters: null, // filtros de los datos que ya se dibujaron
+  shareFilters: null, // los mismos filtros, para el pie de las imágenes de Compartir
   ranking: [],
   records: new Map(),
   members: null,
@@ -2034,6 +2038,8 @@ function renderBallUse(box) {
 const LINEUP_MIN_HUMANS = 2;
 const lineupCache = new WeakMap();
 const lineupFormationByClub = new Map();
+/** @type {Map<string, Map<number, string>>} */
+const lineupSlotChoices = new Map();
 const formationLabel = ({ name, alt }) => (alt ? `${alt} · ${name.slice(name.indexOf(' ') + 1)}` : name);
 
 function renderLineup(box) {
@@ -2086,7 +2092,21 @@ function renderLineup(box) {
   const selected = eligible.filter(([id]) => plays(id)).map(([id]) => id);
   const tooFew = selected.length < LINEUP_MIN_HUMANS;
   const chosen = tooFew ? [] : selected;
-  const picks = suggestLineup(chosen, per, formation);
+  const automaticPicks = suggestLineup(chosen, per, formation);
+  const choiceKey = String(clubId) + ':' + formation.id;
+  const storedChoices = lineupSlotChoices.get(choiceKey) ?? new Map();
+  const slotOptions = new Map();
+  const choices = new Map();
+  for (const { id, slot } of automaticPicks) {
+    if (!slot || peersIn(slot.line) < 2) continue;
+    const acc = per.get(id).lines.get(slot.line);
+    const other = lineupSlotAlternative(acc, slot, formation.profiles);
+    if (!other || Math.abs((acc.fit?.[slot.id] ?? 0) - (acc.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN) continue;
+    slotOptions.set(id, [slot, other]);
+    const selected = storedChoices.get(id);
+    if ([slot.id, other.id].includes(selected)) choices.set(id, selected);
+  }
+  const picks = choices.size ? suggestLineup(chosen, per, formation, choices) : automaticPicks;
   const bySlot = new Map(formation.profiles.map((s) => [s.id, []]));
   for (const p of picks) if (p.slot) bySlot.get(p.slot.id).push(p.id);
   const shortName = (id) => per.get(id).name;
@@ -2205,7 +2225,7 @@ function renderLineup(box) {
       other && !subSure
         ? peersIn(slot.line) < 2
           ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.'
-          : `Encaje parecido al de ${other.label.toLowerCase()}. Las tareas principales ayudan a decidir.`
+          : `Encaje parecido al de \${other.label.toLowerCase()}. Si el puesto de mejor encaje está libre y hay cupo para quienes lo prefieren, tiene prioridad.`
         : null;
     return { lvl, note };
   };
@@ -2242,6 +2262,33 @@ function renderLineup(box) {
               .reverse()
               .slice(0, 1)
           : [];
+      const options = slotOptions.get(p.id);
+      const choiceId = 'lineup-slot-' + p.id;
+      const slotChoice = options
+        ? /** @type {HTMLSelectElement} */ (
+            el(
+              'select',
+              {
+                id: choiceId,
+                'aria-label': 'Puesto de ' + shortName(p.id),
+                onchange: (event) => {
+                  const selected = /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+                  if (selected) storedChoices.set(p.id, selected);
+                  else storedChoices.delete(p.id);
+                  lineupSlotChoices.set(choiceKey, storedChoices);
+                  renderLineup(box);
+                  document.getElementById(choiceId)?.focus();
+                },
+              },
+              el('option', { value: '' }, 'Automático · ' + options[0].label),
+              options.map((slot) => {
+                const reserved = [...choices].filter(([id, value]) => id !== p.id && value === slot.id).length;
+                return el('option', { value: slot.id, disabled: reserved >= slot.cap ? true : null }, slot.label);
+              }),
+            )
+          )
+        : null;
+      if (slotChoice) slotChoice.value = choices.get(p.id) === p.slot.id ? p.slot.id : '';
       return el(
         'article',
         { class: 'lineup-why', 'data-person': p.id },
@@ -2265,6 +2312,7 @@ function renderLineup(box) {
           bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
           c.note ? el('li', { class: 'muted' }, c.note) : null,
         ),
+        slotChoice ? el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Puesto', slotChoice) : null,
         el(
           'details',
           { class: 'why-more' },
@@ -5613,7 +5661,9 @@ async function renderBest(requestId) {
   $('#rotation-effects-best')?.replaceChildren(rotationEffectsBlock()); // en vivo: cambia con los filtros
   renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
   $('#best-min').textContent = clubMatches
-    ? `${min} ${min === 1 ? 'partido' : 'partidos'} (${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales)`
+    ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
+      ? `${min} partidos, el mínimo fijo (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales da menos)`
+      : `${min} partidos (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales; nunca menos de ${BEST_MIN_MATCHES})`
     : 'Sin partidos en este rango';
   if (!rows.length) {
     box.replaceChildren(
@@ -5980,6 +6030,9 @@ async function refreshData() {
   showError(null);
   try {
     const base = readBaseFilters();
+    // Fechas pedidas en esta recarga, para el pie de las imágenes de Compartir.
+    const dates = { lastN: state.lastN, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value };
+    const minMatches = state.minMatches;
     const previousPhotos = state.photos;
     // #7: las temporadas se vuelven a leer con los datos (lectura en caché 5 min), para que una
     // pestaña abierta durante un reinicio no dibuje la vuelta a la 5ª como un descenso.
@@ -5993,7 +6046,7 @@ async function refreshData() {
     const latest = await latestLoaded;
     await seasonsLoaded;
     if (!isCurrent() || !data) return false;
-    const { filters, lastFrom, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
+    const { filters, lastFrom, lastFailed, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
     // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.
     const photos = state.photos === previousPhotos ? data.photos : state.photos;
     // Media del Pro (EA) por persona: la más alta entre sus cuentas.
@@ -6009,6 +6062,8 @@ async function refreshData() {
     Object.assign(state, {
       dataRequestId: requestId,
       baseFilters: base,
+      // Lo que de verdad se aplicó: si el corte de "Últimos N" falló, no se menciona.
+      shareFilters: { types: base.types, dates: datesFilterLabel(lastFailed ? { ...dates, lastN: null } : dates), minMatches, excludeIncomplete: base.excludeIncomplete },
       lastFrom,
       photos,
       oppPlayers,
@@ -6299,14 +6354,19 @@ function registerServiceWorker() {
   });
 }
 
+const currentDatesLabel = () => datesFilterLabel({ lastN: state.lastN, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value });
+
+/**
+ * Los filtros con los que se cargaron los datos que se ven (no los marcados mientras
+ * llega una recarga), para que la imagen de Compartir diga con qué datos se hizo.
+ */
+function currentShareFilters() {
+  return state.shareFilters ? shareFiltersText(state.shareFilters) : '';
+}
+
 /** Lo elegido en los menús "Fechas" y "Vista", a la vista sin abrirlos. */
 function updateFiltersSummary() {
-  const from = $('#from').value,
-    to = $('#to').value;
-  const short = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
-  const period = state.seasonNo != null ? `Temporada ${state.seasonNo}` : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
-  // v2.53: "Últimos N" se suma al período ("Últimos 10 · Temporada 2").
-  $('#dates-value').textContent = [state.lastN ? `Últimos ${state.lastN}` : null, period].filter(Boolean).join(' · ') || 'Todas';
+  $('#dates-value').textContent = currentDatesLabel() || 'Todas';
   const opts = [];
   if (state.minMatches > 1) opts.push(`mín. ${state.minMatches} PJ`);
   // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
@@ -6513,7 +6573,8 @@ async function cardToPng(card, clubName) {
   const foot = el(
     'div',
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
-    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
+    el('div', {}, currentShareFilters()),
+    el('div', {}, `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`),
   );
   wrap.append(clone, foot);
 

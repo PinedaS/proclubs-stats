@@ -15,11 +15,44 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.81.1',
-    date: '2026-12-08',
+    version: '0.83.4',
+    date: '2026-12-09',
     internal: true,
     title: 'Partidos en un módulo del dashboard',
     changes: ['Se traslada la vista Partidos a su propio módulo y se comparten las utilidades de dibujo.'],
+  },
+  {
+    version: '0.83.1',
+    date: '2026-12-09',
+    title: 'Filtros en las imágenes de Compartir',
+    changes: ['Las imágenes de Compartir indican al pie los filtros usados: tipos de partido, fechas, mínimo de partidos de las tablas y si se excluyen los abandonados.'],
+  },
+  {
+    version: '0.83.0',
+    date: '2026-12-09',
+    title: 'Menos partidos para entrar a Mejor jugador',
+    changes: [
+      'Para entrar a Mejor jugador ahora basta con jugar el 20 % de los partidos del club (antes, el 30 %), así quien llega a mitad de temporada aparece antes.',
+      'Hacen falta al menos 5 partidos: al empezar una temporada ya no entra nadie con 1 o 2.',
+    ],
+  },
+  {
+    version: '0.82.1',
+    date: '2026-12-08',
+    title: 'Mejor encaje en los puestos libres',
+    changes: ['Si dos puestos tienen un encaje parecido y hay lugar para quienes prefieren el de mejor encaje, Alineación sugerida les da ese puesto.'],
+  },
+  {
+    version: '0.82.0',
+    date: '2026-12-08',
+    title: 'Elige entre puestos con encaje parecido',
+    changes: ['En Alineación sugerida puedes elegir el puesto de un jugador cuando dos opciones tienen un encaje parecido.'],
+  },
+  {
+    version: '0.81.1',
+    date: '2026-12-08',
+    title: 'Desempates de puestos en Alineación sugerida',
+    changes: ['Un desempate mínimo ya no manda a un jugador a un puesto con peor encaje inicial.'],
   },
   {
     version: '0.81.0',
