@@ -749,3 +749,9 @@ Se conserva la fórmula 0.91.0. La comparación usa aportes efectivos sin redond
 Cambio aprobado para evitar el salto al llegar a cinco ausencias. Desde la primera aparición bajo los filtros se comparan resultados por igual número de humanos en ventanas móviles de 20 partidos. Cada diferencia se pondera por con × sin / (con + sin). La suma de mínimos ponderados dividida por 20 determina tanto la corrección por muestra como el peso base de Impacto, 10 × mín(1, muestra / 15). Se conserva la fórmula previa para contrastes históricos.
 
 En 219 partidos de dos clubes, los 736 puntajes acumulados reprodujeron la simulación. El cambio absoluto medio aislado por ausencia bajó de 0,205 a 0,050 puntos y el máximo de 2,584 a 0,476. Se conservó el orden final en ambos clubes. Empezar en el último debut de la plantilla dejó 274 puntajes sin Impacto frente a 85 con debut individual (123 con último debut de los clasificados). Se mantiene el debut individual para evitar reiniciar la muestra al incorporar jugadores. La proximidad temporal no controla todas las diferencias de plantilla y nivel. Conviene contrastar con 15 partidos nuevos.
+
+## 2026-12-12 · Compañeros e Impacto (0.96.0, #232)
+
+El dueño aprobó reducir el peso base de Impacto de 10 a 5, manteniendo la ventana de 20 y la progresión hasta 15 equivalentes. Con 219 partidos y 736 puntajes acumulados, en 176 ausencias el cambio medio absoluto aislado pasó de 0,0502 a 0,0258 puntos. El máximo pasó de 0,476 a 0,249. El orden final de ambos clubes se mantuvo. Las ausencias simultáneas dificultan la atribución individual.
+
+Compañeros empieza por defecto en la primera aparición filtrada de cada jugador. Se conserva la comparación histórica opcional. Las etiquetas de muestra y el aviso de ausencias compartidas son ayudas descriptivas, sin garantía estadística.

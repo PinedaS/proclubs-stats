@@ -105,19 +105,19 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
 
-- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
+- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 100. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 
   | Criterio | Peso base | % base |
   |---|---|---|
-  | Calificación frente a su posición | 25 | 23,8 % |
-  | Ataque frente a su posición | 15 | 14,3 % |
-  | Defensa frente a su posición | 15 | 14,3 % |
-  | Pase frente a su posición | 10 | 9,5 % |
-  | Cuida el balón* | 15 | 14,3 % |
-  | Impacto en el equipo | 0–10 | Hasta 9,5 % |
-  | MVP | 5 | 4,8 % |
-  | Juego limpio | 5 | 4,8 % |
-  | Ubicación* | 5 | 4,8 % |
+  | Calificación frente a su posición | 25 | 25 % |
+  | Ataque frente a su posición | 15 | 15 % |
+  | Defensa frente a su posición | 15 | 15 % |
+  | Pase frente a su posición | 10 | 10 % |
+  | Cuida el balón* | 15 | 15 % |
+  | Impacto en el equipo | 0–5 | Hasta 5 % |
+  | MVP | 5 | 5 % |
+  | Juego limpio | 5 | 5 % |
+  | Ubicación* | 5 | 5 % |
 
   **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada. Desde el 02/12/2026 vale 15 (antes 10): un tercio es **"Amarra y la pierde\*"**, las veces que pierde el balón por quedarse con él (código 212 de EA, **⚠ sin confirmar**: con nuestros partidos encaja, pero falta compararlo con el juego).
 
@@ -218,7 +218,7 @@ Fíjate en los partidos (PJ) de cada celda: 2 partidos no se comparan con 30.
 
 Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, la matriz de parejas y el detalle de cada jugador.
 
-- **El equipo con y sin cada jugador:** % de victorias y goles en los partidos con él y sin él, con una gráfica de la diferencia.
+- **El equipo con y sin cada jugador:** % de victorias y goles en los partidos con él y sin él, con una gráfica de la diferencia. **Desde su debut** empieza en la primera aparición de cada jugador dentro de los filtros. **Todo el período** también incluye los partidos anteriores. La tabla y la gráfica usan resultados brutos. El grupo menor determina la muestra (0 sin contraste, 1–4 escasa, 5–14 limitada, 15 o más amplia). El aviso de ausencias compartidas cuenta desde que ambos aparecen, con al menos 5 ausencias conjuntas y un 80 % de coincidencia sobre las ausencias del jugador indicado. Solo considera compañeros con 5 o más partidos. Estas cifras no demuestran una causa.
 - **Con él y sin él:** elige un jugador y ves cómo le va al equipo **con él**, junto a cada compañero, y **sin él**. También ves cuánto cambia la calificación de cada compañero con él y sin él.
 - Es una correlación, no una causa: también influyen el rival, la posición y la suerte. Las filas con pocos partidos se ven atenuadas.
 - **Con quién nos va mejor:** cada combinación de humanos que jugaron 60+ minutos (3+ partidos), con sus puntos, goles y el nivel medio de los rivales (contra rivales más débiles es más fácil sumar).

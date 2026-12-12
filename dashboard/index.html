@@ -181,7 +181,7 @@
         <div id="best-body"></div>
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
-          <p>Fórmula 0.95.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
+          <p>Fórmula 0.96.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
           <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
@@ -344,8 +344,14 @@
       <div class="card table-card">
         <div class="card-head">
           <h2 id="con-y-sin" tabindex="-1">El equipo con y sin cada jugador</h2>
-          <p class="muted small">Compara los resultados <strong>con</strong> y <strong>sin</strong> cada jugador. Las filas atenuadas tienen pocos partidos en alguno de los dos grupos. El rival y la posición también pueden influir. Esta tabla incluye todo el período filtrado. Impacto en Mejor jugador solo compara partidos cercanos desde la primera aparición.</p>
+          <p class="muted small">Victorias y goles por partido con y sin cada jugador. La diferencia de victorias se expresa en puntos porcentuales (pp). El rival y la alineación también influyen.</p>
         </div>
+        <div class="chips-btn" id="impact-period" role="group" aria-label="Período de comparación">
+          <button type="button" aria-pressed="true">Desde su debut</button>
+          <button type="button" aria-pressed="false">Todo el período</button>
+        </div>
+        <p id="impact-context" class="small muted" role="status"></p>
+        <div id="impact-overlap" class="small"></div>
         <div id="impact-chart" data-chart class="impact-chart"></div>
         <div class="table-wrap"><table id="impact-table" class="data"></table></div>
       </div>

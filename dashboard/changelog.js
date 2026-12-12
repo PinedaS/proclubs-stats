@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.96.0',
+    date: '2026-12-12',
+    title: 'Compara desde el debut de cada jugador',
+    changes: [
+      'Compañeros permite alternar entre Desde su debut y Todo el período. Muestra el tamaño de la muestra y avisa cuando dos jugadores suelen faltar juntos.',
+      'En Mejor jugador, Impacto conserva los 15 partidos equivalentes y reduce su peso base de 10 a 5.',
+    ],
+  },
+  {
     version: '0.95.0',
     date: '2026-12-12',
     title: 'Impacto gana peso poco a poco',

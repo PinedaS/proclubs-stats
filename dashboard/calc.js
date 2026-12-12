@@ -1517,6 +1517,32 @@ export function matchRoster(rows) {
   for (const m of out.values()) for (const p of m.people.values()) p.rating = p.ratings.length ? p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length : null;
   return out;
 }
+// La tabla descriptiva usa resultados brutos. Las coincidencias siempre
+// empiezan cuando ambos jugadores ya aparecen en el período seleccionado.
+export function teammateResults(all, people, fromDebut) {
+  const games = all.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)) || String(a.id).localeCompare(String(b.id)));
+  const debut = new Map();
+  games.forEach((m, i) => {
+    for (const id of m.people.keys()) if (!debut.has(id)) debut.set(id, i);
+  });
+  return people.map((p) => {
+    const id = p.person_id;
+    const since = games.slice(debut.get(id) ?? games.length);
+    const withP = since.filter((m) => m.people.has(id));
+    const missing = since.filter((m) => !m.people.has(id));
+    const a = teamResults(withP),
+      b = teamResults(fromDebut ? missing : games.filter((m) => !m.people.has(id)));
+    const overlaps = [];
+    for (const q of people) {
+      if (q.person_id === id || q.matches < 5) continue;
+      const shared = games.slice(Math.max(debut.get(id), debut.get(q.person_id))).filter((m) => !m.people.has(id));
+      const n = shared.filter((m) => !m.people.has(q.person_id)).length;
+      if (n >= 5 && n >= 0.8 * shared.length) overlaps.push({ name: q.person_name, n, total: shared.length });
+    }
+    return { p, a, b, overlaps, delta: a.winPct != null && b.winPct != null ? a.winPct - b.winPct : null };
+  });
+}
+
 export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 
 // ---------------------------------------------------------------------------
@@ -1649,7 +1675,7 @@ export const BEST_CRITERIA = [
   {
     key: 'impact',
     label: 'Impacto en el equipo',
-    weight: 10,
+    weight: 5,
     help: `Compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos y ajusta por rival. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
   },
   {
@@ -2274,7 +2300,8 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
       /** @returns {any} */ (c) => {
         const v = raw[c.key];
         // Peso de la persona: ataque y defensa según su arquetipo (v2.16); Impacto según la muestra comparable.
-        const base = raw.weights?.[c.key] ?? c.weight;
+        // El modo histórico conserva el peso anterior al cambio de 0.96.
+        const base = c.key === 'impact' && previousImpact ? 10 : (raw.weights?.[c.key] ?? c.weight);
         const weight = c.key === 'impact' && !previousImpact ? base * Math.min(1, raw.impactN / BEST_IMPACT_FULL) : base;
         if (v == null || !Number.isFinite(v)) return { c, weight, idx: null, adj: null, sub: raw.sub[c.key] };
         // v2.17: partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.
