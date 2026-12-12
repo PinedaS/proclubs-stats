@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.93.1',
+    date: '2026-12-12',
+    internal: true,
+    title: 'Formato de fechas compartido',
+    changes: ['Se reutilizan los formatos de fecha y hora en Partidos, filtros y fichas del club.'],
+  },
+  {
     version: '0.93.0',
     date: '2026-12-12',
     title: 'Resultados recientes y estado de los datos',
