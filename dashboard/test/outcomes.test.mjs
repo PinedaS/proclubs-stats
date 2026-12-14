@@ -90,6 +90,28 @@ test('findCombosData separa por posición cuando se pide y agrega el resumen', (
   assert.equal(short.rows[0].n, 6);
 });
 
+test('revisión cruzada: partidos sin resultado, esperado fuera de rango y nombres repetidos', () => {
+  // Un partido sin resultado no cuenta en el grupo (ni PJ ni puntos).
+  const tl = [];
+  for (let m = 1; m <= 3; m++) tl.push(row(m, 1, 'forward', 'win'), row(m, 2, 'midfielder', 'win'));
+  tl.push(row(4, 1, 'forward', null), row(4, 2, 'midfielder', null));
+  const g = findCombosData(tl, { expected: flat }).rows[0];
+  assert.equal(g.n, 3);
+  assert.equal(g.p / g.n, 3);
+  assert.equal(g.summary.n, 3);
+  // Lo esperado se acota a 0–3.
+  close(outcomeOverExpected([row(1, 1, 'forward', 'loss')], () => -1.67).over, 0);
+  close(outcomeOverExpected([row(1, 1, 'forward', 'win')], () => 4).over, 0);
+  // Dos personas con el mismo nombre forman un solo grupo aunque lleguen en otro orden.
+  const same = [];
+  for (let m = 1; m <= 4; m++) {
+    const a = row(m, 10, 'forward', 'win', { person_name: 'Igual' }),
+      b = row(m, 11, 'midfielder', 'win', { person_name: 'Igual' });
+    same.push(...(m % 2 ? [a, b] : [b, a]));
+  }
+  assert.equal(findCombosData(same, { expected: flat }).rows[0].n, 4);
+});
+
 test('playerContributionData divide por gol, asistencia, calificación y arquetipo', () => {
   const tl = [];
   for (let m = 1; m <= 6; m++) tl.push(row(m, 1, 'forward', m <= 3 ? 'win' : 'loss', { goals: m <= 3 ? 1 : 0, rating: m <= 3 ? 8 : 6, archetype_id: m % 2 ? 12 : 10 }));

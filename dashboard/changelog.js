@@ -15,6 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.99.0',
+    date: '2026-12-14',
+    title: 'Resultados por alineación, posición y aporte',
+    changes: [
+      'En Alineación sugerida puedes ver cómo le fue al equipo con los humanos ubicados en la cancha. Si jugaron poco así, se muestran también los resultados de las parejas con más partidos.',
+      'En Compañeros puedes agrupar con o sin posiciones y comparar los puntos por partido con lo esperado según el nivel del rival.',
+      'En el detalle del jugador, Su aporte compara los resultados del equipo según si marcó, asistió o superó su calificación media. También puedes verlo por arquetipo.',
+      'Los arquetipos Creador y Reciclador ya están confirmados y dejan de mostrar el signo de pregunta.',
+    ],
+  },
+  {
     version: '0.98.1',
     date: '2026-12-14',
     title: 'Tema en evaluación actualizado',

@@ -81,7 +81,7 @@ Detalle, endpoints y verificaciones en `docs/datos-ea.md`.
 - **Divisiones:** división del juego = número de la API − 1 (API 1 = División Élite). Desde el 26-nov-2026 EA mezcla dos escalas: algunos valores llegan ×2 y otros en la original (también los del propio club desde la temporada 3), y un mismo número puede leerse en las dos. Nunca interpretar el número solo: la división se resuelve con los ascensos y descensos de la temporada (`resolveDivision` en `api.js`; `best_division` en `collector/src/club.ts`). Al empezar cada temporada **todos los clubes vuelven a la 5ª** (verificado el 2026-11-30).
 - **Temporadas:** por fecha e iguales para todos; EA no da su número. La detección (`collector/src/seasons.ts`) exige persistencia y confirmación independiente: **nunca "vacío = reinicio"** (EA ya devolvió una vez datos viejos). La temporada 3 empezó el 2026-12-03 (hora estimada).
 - **Escudo:** con `customKit.dCustomKit` 0 se usa el escudo del `teamId`; si no, el propio (`crestAssetId`).
-- **Arquetipos:** nombres oficiales de EA en español de Latinoamérica; qué número es cada uno lo dice la comunidad (7 Reciclador y 9 Creador sin confirmar).
+- **Arquetipos:** nombres oficiales de EA en español de Latinoamérica; qué número es cada uno lo dice la comunidad. Todos confirmados: el 9 (Creador) lo verificó el dueño en el juego el 2026-12-14 y el 7 (Reciclador) queda por descarte.
 - **Media del Pro:** EA da una por miembro y club; el colector la anota en el partido reciente del jugador (`pro_overall`).
 - **EA no expone:** formación, puesto exacto ni lado; quién le pasa a quién; distancia; posesión; división del rival en el partido.
 
@@ -107,7 +107,7 @@ Detalle, endpoints y verificaciones en `docs/datos-ea.md`.
 
 La lista viva está en el tablero y en `REVIEW_TOPICS`. Además:
 - **Beta:** sale con la **1.0.0** cuando (1) la detección de temporadas funcione en un reinicio real, (2) haya 50+ partidos capturados y (3) pasen dos semanas sin cambios de pestañas ni de fórmula. Revisar a mediados de diciembre de 2026. Para quitarla: borrar `.beta-tag` de `index.html` y la nota de `renderChangelog`.
-- **Sin confirmar con el juego:** código 212 ("Amarra y la pierde*"), código 174 ("Regates*"), penales (códigos 46 y 203), arquetipos 7 y 9, que la media de EA sea la del arquetipo del último partido, y el escudo de FC Aston Huila (`teamId` 243).
+- **Sin confirmar con el juego:** código 212 ("Amarra y la pierde*"), código 174 ("Regates*"), penales (códigos 46 y 203), que la media de EA sea la del arquetipo del último partido, y el escudo de FC Aston Huila (`teamId` 243).
 - **Revisión de los textos del dashboard** (pedida el 2026-12-08): poco explicativos, extensos o desactualizados.
 
 ## 10. Dónde anotar

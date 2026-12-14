@@ -32,8 +32,10 @@ export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', g
  * how: 'game' verificado con el juego por nosotros (11 = Mago, PinedaDS, 2026-11-30);
  * 'player' confirmado por jugadores de la comunidad; 'elimination' por descarte (EA confirma
  * 13 arquetipos: 2 arqueros, y el 1 y el 4 son el único nombre que queda para su posición);
- * 'stats' (sure=false) deducido por estadísticas: el 7 y el 9 podrían estar cruzados.
+ * 'stats' (sure=false) deducido por estadísticas.
  * Revisado contra el issue #5 el 2026-11-30. Con nuestros datos: 4, 5, 8 y 12 cuadran.
+ * 2026-12-14: el dueño confirmó en el juego que el 9 es Creador; el 7, el único nombre que
+ * quedaba (podían estar cruzados), es Reciclador por descarte.
  */
 export const ARCHETYPES = {
   1: { name: 'Paragoles', en: 'Shot Stopper', sure: true, how: 'elimination' },
@@ -42,9 +44,9 @@ export const ARCHETYPES = {
   4: { name: 'Jefe', en: 'Boss', sure: true, how: 'elimination' },
   5: { name: 'Disruptor', en: 'Disruptor', sure: true, how: 'player' },
   6: { name: 'Acechador', en: 'Marauder', sure: true, how: 'player' },
-  7: { name: 'Reciclador', en: 'Recycler', sure: false, how: 'stats' },
+  7: { name: 'Reciclador', en: 'Recycler', sure: true, how: 'elimination' },
   8: { name: 'Maestro', en: 'Maestro', sure: true, how: 'player' },
-  9: { name: 'Creador', en: 'Creator', sure: false, how: 'stats' },
+  9: { name: 'Creador', en: 'Creator', sure: true, how: 'game' },
   10: { name: 'Chispa', en: 'Spark', sure: true, how: 'player' },
   11: { name: 'Mago', en: 'Magician', sure: true, how: 'game' },
   12: { name: 'Rematador', en: 'Finisher', sure: true, how: 'player' },
@@ -3621,7 +3623,8 @@ export function outcomeOverExpected(rows, expected) {
   const games = [...seen.values()];
   const n = games.length;
   const count = (o) => games.filter((t) => t.outcome === o).length;
-  const res = games.map((t) => POINTS_OF[t.outcome] - expected(t));
+  // Lo esperado se acota a 0–3 puntos: la recta por nivel del rival puede salirse con rivales extremos.
+  const res = games.map((t) => POINTS_OF[t.outcome] - Math.min(3, Math.max(0, expected(t))));
   const over = n ? res.reduce((a, v) => a + v, 0) / n : null;
   const se = n > 1 ? Math.sqrt(res.reduce((a, v) => a + (v - over) ** 2, 0) / (n - 1) / n) : null;
   const avg = (k) => {
@@ -3689,6 +3692,8 @@ export function findCombosData(timeline = state.timeline, { withPositions = fals
   const meanSk = list.reduce((a, g) => a + (Number.isFinite(g.sk) ? g.sk : 0), 0) / (list.filter((g) => Number.isFinite(g.sk)).length || 1);
   const by = new Map();
   for (const g of list) {
+    // Solo partidos con resultado: así el recuento, los puntos y lo ajustado usan la misma muestra.
+    if (!Object.hasOwn(POINTS_OF, g.outcome)) continue;
     const main = new Map();
     for (const t of g.rows) {
       if (!(Number(t.seconds_played) >= 3600)) continue;
@@ -3697,12 +3702,12 @@ export function findCombosData(timeline = state.timeline, { withPositions = fals
     }
     const members = [...main.values()]
       .map((t) => ({ personId: t.person_id, name: t.person_name, position: withPositions ? (t.position ?? null) : null }))
-      .sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.position).localeCompare(String(b.position)));
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.personId).localeCompare(String(b.personId)) || String(a.position).localeCompare(String(b.position)));
     if (!members.length) continue;
     const k = members.map((m) => `${m.personId}:${m.position ?? ''}`).join('|');
     const e = by.get(k) ?? { who: members.map((m) => m.name), members, n: 0, p: 0, gf: 0, ga: 0, sk: 0, rows: [] };
     e.n++;
-    e.p += POINTS_OF[g.outcome] ?? 0;
+    e.p += POINTS_OF[g.outcome];
     e.gf += g.gf;
     e.ga += g.ga;
     e.sk += Number.isFinite(g.sk) ? g.sk : meanSk;
