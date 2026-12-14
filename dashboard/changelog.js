@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.98.0',
+    date: '2026-12-14',
+    title: 'Porcentajes sin intentos en Mejor jugador',
+    changes: [
+      'En Mejor jugador, un partido sin intentos de un dato en porcentaje (por ejemplo, sin tiros para la conversión) ya no cuenta para ese dato. Antes sumaba como partido de referencia y daba más confianza de la cuenta. Los puntajes casi no cambian.',
+    ],
+  },
+  {
     version: '0.97.0',
     date: '2026-12-12',
     title: 'Referencias progresivas por posición',

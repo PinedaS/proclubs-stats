@@ -28,6 +28,13 @@ export const REVIEW_TOPICS = [
     review: 'Comparar filtrados, pase adelante, decisiones, pase corto, largo y primer toque frente a goles y puntos. Simular cambios de peso antes de recomendarlos.',
   },
   {
+    id: 'volume-cap',
+    title: 'Tope a los datos de cantidad',
+    question: 'Comprobar si conviene limitar cuánto puede alejarse del promedio un dato de cantidad, para que no pese más que un porcentaje con más peso.',
+    review:
+      'Aplicar la regla fijada el 2026-12-14 en el historial de decisiones a todos los datos por 90 min. Comparar con la fórmula actual en dos bloques de 15 partidos nuevos por club y decir cuánto cambia cada puesto.',
+  },
+  {
     id: 'humans',
     title: 'Jugadores en cancha',
     question: 'Revisar cuánto influye el número de humanos propios y rivales en el rendimiento y en el resultado.',
