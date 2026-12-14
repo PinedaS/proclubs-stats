@@ -3726,8 +3726,9 @@ export const CONTRIBUTION_METRICS = ['goal', 'assist', 'rating'];
 /**
  * "Su aporte" (detalle del jugador): resultados del equipo cuando la persona marca o no,
  * asiste o no y califica por encima o no de su propia media en el período filtrado.
- * Devuelve una fila por métrica para el total (`archetypeId: null`) y por cada arquetipo
- * usado. `yes` y `no` son resúmenes; la interfaz atenúa los de menos de OUTCOME_MIN partidos.
+ * Devuelve una fila por métrica para el total (`group: 'total'`), por cada arquetipo usado
+ * (`group: 'archetype'`, `archetypeId`) y por cada posición (`group: 'position'`, `position`).
+ * La media de calificación es la de todos sus partidos del filtro, también en cada grupo. `yes` y `no` son resúmenes; la interfaz atenúa los de menos de OUTCOME_MIN partidos.
  * Los partidos sin el dato (calificación ausente) quedan fuera de ese corte.
  */
 export function playerContributionData(timeline, personId, expected) {
@@ -3760,24 +3761,39 @@ export function playerContributionData(timeline, personId, expected) {
     assist: (g) => (g.assist == null ? null : g.assist > 0),
     rating: (g) => (g.rating == null || meanRating == null ? null : g.rating > meanRating),
   };
+  const byCount = (m) => [...m].sort((a, b) => b[1].length - a[1].length);
+  // 0.100.0 (#243): también por posición (la de más minutos en el partido).
   const groups = [
-    [null, games],
-    ...[
-      ...groupBy(
+    ['total', null, games],
+    ...byCount(
+      groupBy(
         games.filter((g) => g.archetypeId != null),
         (g) => g.archetypeId,
       ),
-    ].sort((a, b) => b[1].length - a[1].length),
+    ).map(([id, list]) => ['archetype', id, list]),
+    ...byCount(
+      groupBy(
+        games.filter((g) => g.row.position),
+        (g) => g.row.position,
+      ),
+    ).map(([position, list]) => ['position', position, list]),
   ];
   const out = [];
-  for (const [archetypeId, list] of groups)
+  for (const [group, key, list] of groups)
     for (const metric of CONTRIBUTION_METRICS) {
       const split = (v) =>
         outcomeOverExpected(
           list.filter((g) => test[metric](g) === v).map((g) => g.row),
           expected,
         );
-      out.push({ archetypeId, metric, yes: split(true), no: split(false) });
+      out.push({
+        group,
+        archetypeId: group === 'archetype' ? key : null,
+        position: group === 'position' ? key : null,
+        metric,
+        yes: split(true),
+        no: split(false),
+      });
     }
   return out;
 }

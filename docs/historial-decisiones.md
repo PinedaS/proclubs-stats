@@ -808,3 +808,9 @@ La referencia se calcula una sola vez sobre la línea de tiempo filtrada del clu
 En la misma versión, el dueño confirmó en el juego que el arquetipo 9 es Creador (`how: 'game'`). Como el 7 y el 9 eran los únicos que podían estar cruzados, el 7 queda como Reciclador por descarte (`how: 'elimination'`). Ya no quedan arquetipos sin confirmar, y "Reciclador" y "Creador" dejan de mostrar el "?". Como consecuencia, la Alineación sugerida los usa en el arquetipo automático igual que a los demás (antes los dejaba fuera por no estar confirmados). Es el efecto esperado de la confirmación, no un cambio de pesos.
 
 En las tres vistas nuevas, lo esperado se acota a 0–3 puntos, porque la recta por nivel del rival puede salirse de ese rango con rivales extremos. El acotamiento solo afecta lo que se muestra: la ubicación de la Alineación sigue usando el cálculo anterior.
+
+## 2026-12-14 · Su aporte por posición (0.100.0, #243)
+
+A pedido del dueño, "Su aporte" también se divide por posición, con los mismos cortes que por arquetipo: marca, asiste y supera su media de calificación. Cada partido cuenta en la posición de la cuenta con más minutos. La media de calificación sigue siendo la de todos sus partidos del filtro, para que los cortes de cada posición sean comparables entre sí. Responde una pregunta que "Con él ahí" no cubre: si el equipo depende de lo que la persona hace en una posición, no solo de que juegue ahí. Es una versión MENOR porque cambia qué datos se muestran.
+
+En la misma versión, a pedido del dueño, vuelve a "Resultados por grupo de compañeros" la columna "Nivel medio del rival", que se había reemplazado en la 0.99.0. La columna ajustada ya descuenta el nivel del rival, pero oculta contra quién jugó cada grupo, y ese dato ayuda a leerla. El texto común de las tres vistas explica con ejemplos qué es "Frente a lo esperado": los puntos por partido menos los que el club suele sacar contra rivales de ese nivel.

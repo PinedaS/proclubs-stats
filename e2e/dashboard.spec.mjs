@@ -253,5 +253,11 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
       .nth(1),
   ).toHaveText('0 PJ—');
   await checkWidth('Su aporte por arquetipo');
+  const byPosition = contribution.locator('details').filter({ has: page.getByText('Por posición', { exact: true }) });
+  await byPosition.getByText('Por posición', { exact: true }).click();
+  const positionTable = byPosition.getByRole('table', { name: /^Su aporte de / }).first();
+  await expect(positionTable.locator('tbody tr')).toHaveCount(3);
+  await expect(positionTable.locator('td').first()).toContainText(/PJ/);
+  await checkWidth('Su aporte por posición');
   expect(errors).toEqual([]);
 });

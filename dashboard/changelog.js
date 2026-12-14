@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.100.0',
+    date: '2026-12-14',
+    title: 'Su aporte por posición',
+    changes: [
+      'En el detalle del jugador, Su aporte se puede ver también por posición: los resultados del equipo cuando marca, asiste o supera su calificación media, separados según dónde jugó.',
+      'En Compañeros vuelve la columna del nivel medio del rival, junto a «Frente a lo esperado». Las tres vistas explican mejor qué significa esa columna.',
+    ],
+  },
+  {
     version: '0.99.1',
     date: '2026-12-14',
     title: 'Más clara la columna de otro arquetipo',

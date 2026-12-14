@@ -120,7 +120,7 @@ test('playerContributionData divide por gol, asistencia, calificación y arqueti
   // Un partido sin calificación queda fuera del corte de calificación.
   tl.push(row(8, 1, 'forward', 'win', { rating: null, archetype_id: 12 }));
   const out = playerContributionData(tl, 1, flat);
-  const get = (a, m) => out.find((x) => x.archetypeId === a && x.metric === m);
+  const get = (a, m) => out.find((x) => (a == null ? x.group === 'total' : x.group === 'archetype' && x.archetypeId === a) && x.metric === m);
   const goal = get(null, 'goal');
   assert.equal(goal.yes.n, 4); // 1, 2, 3 y 7 (sumando las dos cuentas)
   assert.equal(goal.no.n, 4);
@@ -131,7 +131,30 @@ test('playerContributionData divide por gol, asistencia, calificación y arqueti
   // Arquetipo del partido 7: el de la cuenta con más minutos (12).
   assert.equal(get(12, 'goal').yes.n + get(12, 'goal').no.n, 5); // 1, 3, 5, 7 y 8
   assert.equal(get(10, 'goal').yes.n + get(10, 'goal').no.n, 3);
-  assert.equal(out[0].archetypeId, null);
+  assert.equal(out[0].group, 'total');
+});
+
+test('playerContributionData también divide por posición (0.100.0)', () => {
+  const tl = [];
+  // De delantero: marca en 4 de 6 y el equipo gana cuando marca. De medio: nunca marca.
+  for (let m = 1; m <= 6; m++) tl.push(row(m, 1, 'forward', m <= 4 ? 'win' : 'loss', { goals: m <= 4 ? 1 : 0, rating: m <= 4 ? 8 : 6 }));
+  for (let m = 7; m <= 11; m++) tl.push(row(m, 1, 'midfielder', m <= 8 ? 'win' : 'draw', { goals: 0, rating: 7 }));
+  // Dos cuentas en un partido: cuenta la posición de la de más minutos.
+  tl.push(row(12, 1, 'forward', 'win', { goals: 1, rating: 8 }), row(12, 1, 'midfielder', 'win', { goals: 0, seconds_played: 600 }));
+  const out = playerContributionData(tl, 1, flat);
+  const pos = (p, m) => out.find((x) => x.group === 'position' && x.position === p && x.metric === m);
+  assert.deepEqual([...new Set(out.filter((x) => x.group === 'position').map((x) => x.position))], ['forward', 'midfielder']); // ordenadas por partidos (7 y 5)
+  assert.equal(pos('forward', 'goal').yes.n, 5);
+  assert.equal(pos('forward', 'goal').no.n, 2);
+  assert.equal(pos('midfielder', 'goal').yes.n, 0);
+  assert.equal(pos('midfielder', 'goal').no.n, 5);
+  // Las filas por posición no se mezclan con el total ni con los arquetipos.
+  assert.equal(out.filter((x) => x.group === 'total').length, 3);
+  assert.ok(out.filter((x) => x.group === 'position').every((x) => x.archetypeId === null));
+  // Sin posición registrada, el partido solo cuenta en el total.
+  const none = playerContributionData([row(1, 2, null, 'win', { goals: 1 })], 2, flat);
+  assert.equal(none.filter((x) => x.group === 'position').length, 0);
+  assert.equal(none.find((x) => x.group === 'total' && x.metric === 'goal').yes.n, 1);
 });
 
 test('lineupData agrega a cada posición el resultado con margen sin cambiar la ubicación', () => {

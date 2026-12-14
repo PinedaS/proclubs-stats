@@ -2249,7 +2249,8 @@ const outcomePosition = (position) => (position === 'goalkeeper' ? 'POR' : (POS_
 const outcomeMargin = ({ over, se }) => `${fmtSigned2(over)}${se == null ? '' : ` ± ${fmtNum(se, 2)}`}`;
 const outcomeSample = ({ n }) => `${fmtNum(n)} PJ`;
 const outcomeRecord = ({ w, d, l }) => `${fmtNum(w)}-${fmtNum(d)}-${fmtNum(l)}`;
-const OUTCOME_READING = 'Los puntos esperados dependen del nivel del rival. ± indica el error típico. Una asociación por sí sola no demuestra una causa.';
+const OUTCOME_READING =
+  '«Frente a lo esperado» resta a los puntos por partido los que el club suele sacar contra rivales de ese nivel, con los filtros actuales: 0 es rendir lo esperado, +0,50 es medio punto más por partido y −0,50, medio punto menos. Así un grupo que enfrentó rivales difíciles no queda castigado. ± indica el margen (error típico). Es una asociación: no prueba una causa.';
 
 function lineupAnalysis(timeline) {
   // Las tres vistas comparten la expectativa calculada sobre todo el filtro.
@@ -5259,12 +5260,15 @@ function playerRadar(player, ranking) {
 
 function contributionSection(personId) {
   const { expected } = lineupAnalysis(state.timeline).ctx;
-  const groups = new Map();
+  // Map(grupo -> Map(clave -> Map(métrica -> fila))): total, por arquetipo y por posición.
+  const byGroup = { total: new Map(), archetype: new Map(), position: new Map() };
   for (const row of playerContributionData(state.timeline, personId, expected)) {
-    const rows = groups.get(row.archetypeId) ?? new Map();
+    const key = row.group === 'archetype' ? row.archetypeId : row.group === 'position' ? row.position : null;
+    const rows = byGroup[row.group].get(key) ?? new Map();
     rows.set(row.metric, row);
-    groups.set(row.archetypeId, rows);
+    byGroup[row.group].set(key, rows);
   }
+  const groups = byGroup.archetype;
   const sampleCell = (summary) => el('td', { class: summary.n < OUTCOME_MIN ? 'muted' : null }, el('div', { class: 'small' }, outcomeSample(summary)), outcomeMargin(summary));
   const labels = { goal: 'Marca', assist: 'Asiste', rating: 'Supera su media de calificación' };
   const table = (rows, label) =>
@@ -5293,14 +5297,30 @@ function contributionSection(personId) {
         ),
       ),
     );
-  const total = groups.get(null);
-  groups.delete(null);
+  const total = byGroup.total.get(null);
+  const positions = byGroup.position;
   return el(
     'section',
     { class: 'contribution', 'aria-labelledby': 'contribution-title' },
     el('h3', { class: 'section-title', id: 'contribution-title' }, 'Su aporte'),
     el('p', { class: 'small muted' }, 'Puntos del equipo por partido frente a lo esperado. ', OUTCOME_READING, ` Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ.`),
     table(total, 'Su aporte en total'),
+    el(
+      'details',
+      { class: 'fold' },
+      el('summary', {}, 'Por posición'),
+      [...positions].map(([pos, rows]) => {
+        const name = Object.hasOwn(POS_LABEL, pos) ? POS_LABEL[pos] : 'Posición sin identificar';
+        return [el('h4', {}, name), table(rows, `Su aporte de ${name.toLowerCase()}`)];
+      }),
+      positions.size
+        ? el(
+            'p',
+            { class: 'small muted' },
+            'Cada partido cuenta en su posición principal (la de más minutos). Si jugó con dos cuentas, sus goles y asistencias se suman. La calificación se compara con su media de todos los partidos del filtro.',
+          )
+        : el('p', { class: 'small muted' }, 'Sin posiciones registradas con estos filtros.'),
+    ),
     el(
       'details',
       { class: 'fold' },
@@ -8275,7 +8295,7 @@ function findCombos() {
     ),
   );
   const draw = () => {
-    const { rows } = findCombosData(state.timeline, { withPositions, expected });
+    const { rows, meanSk } = findCombosData(state.timeline, { withPositions, expected });
     body.replaceChildren(
       ...(rows.length
         ? rows.map((e) =>
@@ -8293,10 +8313,22 @@ function findCombos() {
               el('td', {}, fmtNum(e.n)),
               el('td', {}, el('strong', {}, fmtNum(e.p / e.n, 2))),
               el('td', {}, `${fmtNum(e.gf / e.n, 1)} – ${fmtNum(e.ga / e.n, 1)}`),
+              // 0.100.0: vuelve el nivel medio del rival, como contexto de la columna ajustada.
+              el(
+                'td',
+                {},
+                fmtNum(e.sk / e.n),
+                ' ',
+                el(
+                  'span',
+                  { class: 'muted small' },
+                  e.sk / e.n < meanSk - 50 ? '(por debajo del promedio de los rivales)' : e.sk / e.n > meanSk + 50 ? '(por encima del promedio de los rivales)' : '',
+                ),
+              ),
               el('td', { class: e.summary.n < OUTCOME_MIN ? 'muted' : null }, outcomeMargin(e.summary)),
             ),
           )
-        : [emptyRow(5, 'Ningún grupo alcanza el mínimo de partidos con estos filtros.')]),
+        : [emptyRow(6, 'Ningún grupo alcanza el mínimo de partidos con estos filtros.')]),
     );
   };
   draw();
@@ -8317,8 +8349,20 @@ function findCombos() {
           el(
             'tr',
             {},
-            ['Jugadores del grupo', 'PJ', 'Pts por partido', 'GF–GC por partido', 'Frente a lo esperado'].map((h) =>
-              el('th', { scope: 'col', title: h === 'Frente a lo esperado' ? 'Diferencia de puntos por partido frente a lo esperado por el nivel del rival' : null }, h),
+            ['Jugadores del grupo', 'PJ', 'Pts por partido', 'GF–GC por partido', 'Nivel medio del rival', 'Frente a lo esperado'].map((h) =>
+              el(
+                'th',
+                {
+                  scope: 'col',
+                  title:
+                    h === 'Frente a lo esperado'
+                      ? 'Puntos por partido del grupo menos los que el club suele sacar contra rivales de ese nivel. 0 = lo esperado.'
+                      : h === 'Nivel medio del rival'
+                        ? 'Puntos de nivel que EA registró para los rivales de esos partidos.'
+                        : null,
+                },
+                h,
+              ),
             ),
           ),
         ),
