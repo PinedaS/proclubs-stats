@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.98.1',
+    date: '2026-12-14',
+    title: 'Tema en evaluación actualizado',
+    changes: [
+      'En Mejor jugador → Valores en evaluación, el tema sobre los datos de cantidad ahora pregunta si medir cada dato en su propia escala predice mejor. La fórmula y los puntajes no cambian.',
+    ],
+  },
+  {
     version: '0.98.0',
     date: '2026-12-14',
     title: 'Porcentajes sin intentos en Mejor jugador',
