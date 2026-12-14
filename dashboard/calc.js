@@ -1808,13 +1808,18 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
   const positions = new Set();
   const value = (t) => (spec.low ? num(t) / t._d : num(t) * t._d);
   const denominator = (t) => (spec.kind === 'p90' ? Number(t.seconds_played) : spec.den(t));
+  // 0.98.0 (corrección de un error): en un porcentaje, una actuación sin intentos no dice nada de
+  // la eficacia. Antes contaba como partido y persona de referencia (subía peerTrust) y sumaba
+  // minutos al jugador. Ahora no cuenta, salvo en el modo histórico (0.90.0).
+  const exposed = (t) => legacy || spec.kind !== 'ratio' || Number(spec.den(t)) > 0;
   // La referencia del encuentro usa las mismas unidades que el histórico.
   // El peso del partido se aplica después, al acumular el dato del jugador.
   // v2.21: el promedio de la posición sale solo de los jugadores del ranking (peers).
   for (const t of peers) {
     if (!t.position || t.person_id === self) continue;
+    // La posición sigue teniendo compañeros aunque ninguno haya tenido intentos.
     positions.add(t.position);
-    if (!valid(t)) continue;
+    if (!valid(t) || !exposed(t)) continue;
     const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Map(), matches: new Map() };
     const mw = t._mw ?? 1; // v2.17: amistoso = ½
     // v2.40 (corrección de un error): el promedio de los demás se ajusta por la dificultad
@@ -1836,7 +1841,8 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
   }
   const mine = new Map();
   for (const t of rows) {
-    if (!valid(t) || !t.position) continue;
+    // Sus minutos sin intentos tampoco pesan al repartir el dato entre sus posiciones.
+    if (!valid(t) || !t.position || !exposed(t)) continue;
     const m = mine.get(t.position) ?? { num: 0, den: 0, sec: 0, expected: 0 };
     const mw = t._mw ?? 1;
     const fr = t._rotated ? rf : 1;

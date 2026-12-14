@@ -761,3 +761,28 @@ Compañeros empieza por defecto en la primera aparición filtrada de cada jugado
 El dueño aprobó que cada compañero habitual aporte al recuento de personas según sus partidos efectivos con datos válidos en la posición, hasta 1 al llegar a 10. El promedio observado, los minutos propios desde el primer partido, la elegibilidad, Impacto y los pesos se conservan. La comparación histórica con 0.90.0 conserva el recuento entero.
 
 En 18 pruebas de reclasificación de 1 a 3 actuaciones, el cambio absoluto medio del compañero más afectado bajó de 0,664 a 0,479 puntos. El del propio jugador subió de 0,245 a 0,268. La validación acumulada de 219 partidos de dos clubes reprodujo los 736 puntajes simulados. Frente a 0.96.0 cambiaron 38 posiciones individuales y cinco líderes de cortes históricos, sin alterar los órdenes finales. La menor sensibilidad de los compañeros en estas pruebas no garantiza una mejora en todas las plantillas.
+
+## 2026-12-14 · Porcentajes sin intentos (0.98.0, #236)
+
+Corrección de un error, aprobada por el dueño. Se detectó en una revisión independiente de Codex y se confirmó en el código. En `roleIndex`, una actuación con denominador 0 en un dato de porcentaje contaba como partido y persona de referencia, lo que subía `peerTrust`, y además sumaba minutos del jugador al reparto entre posiciones. Desde ahora no cuenta en ninguno de los dos lados. La posición sigue constando con compañeros aunque ninguno haya tenido intentos, y el modo histórico (0.90.0) no cambia.
+
+Simulación con la captura pública del 2026-12-14 (238 partidos de dos clubes): ningún puesto cambió y ningún total se movió más de 0,2. Solo cambiaron "Conversión de tiros" y "% de entradas ganadas". La fiabilidad par/impar siguió igual. Se corrige por ser un error, no por su efecto (regla de evidencia, §3).
+
+Contexto: el dueño pidió revisar si la fórmula comprime su distancia con los demás. La medición mostró que el factor principal es la calificación de EA, que no lo separa del 2.º. También se encontró que el cociente de `roleIndex` deja que los datos de cantidad muevan el índice mucho más que los porcentajes. El tope de volumen que se simuló para eso queda como pista (ver la entrada siguiente).
+
+## 2026-12-14 · Tope de volumen: pista con ensayo prefijado (consenso Claude–Codex)
+
+**Qué se simuló.** Recortar a ⅔–1,5 el cociente de `roleIndex` en los datos `p90` de Ataque y Pase (hoy el rango es 0,25–2,5). Con la captura del 2026-12-14, la ventaja del dueño en el Club A pasó de 3,0 a 4,4 puntos, y en el Club B quedó a 0,3 del líder (antes, a 1,9). Casi todo el efecto venía de "Pases filtrados por 90 min*". El tope en Tiros y en G+A por 90 lo perjudicaba. La fiabilidad par/impar quedó prácticamente igual (0,91 → 0,92) y el movimiento diario subió.
+
+**Decisión.** No se aplica. No cumple la regla de evidencia (§3), y ⅔–1,5 no está calibrado. Queda como pista, con un ensayo cuyas reglas se fijan antes de ver los partidos nuevos:
+
+1. Se descarta probar el tope solo en "Pases filtrados por 90 min*", porque sería elegir el dato que mueve el resultado. Los dos brazos usan la misma base, incluida la corrección de #236.
+2. Hay una sola regla para todos los datos `p90` de todos los criterios, incluidos los de "menos es mejor". El cociente es el de `roleIndex` por persona, con la referencia vigente que la excluye.
+3. **Dispersión por dato:** se agrupan los dos clubes y todas las posiciones. Cada combinación persona × posición × club aporta una unidad si tiene al menos 450 minutos efectivos con dato válido y referencia positiva. Se usa `log(r)` después de recortar `r` a [0,25, 2,5]. Si hay menos de seis unidades, se usa el intervalo vigente.
+4. **Límite:** `h = max(log(1,25), 2,5 × 1,4826 × MAD)`. El intervalo es `[exp(−h), exp(h)]` ∩ [0,25, 2,5] y se aplica antes de moderar por confianza (`peerTrust`).
+5. **Evaluabilidad:** antes de comparar, se informa cuántos datos `p90` tienen un intervalo distinto del vigente y cuántos índices recorta. Si menos de tres datos tienen el tope activo, el ensayo es **no evaluable**, no "fallido".
+6. **Plazo:** dos bloques consecutivos de 15 partidos nuevos por club, sin solaparse y sin reajustar constantes. Los puntajes, los límites y el ajuste por rival se congelan antes del primer partido de cada bloque.
+7. **Criterio:** solo se propone si mejora la correlación del puntaje previo con la calificación y con los puntos ajustados por rival (actuaciones de 45+ min en partidos completos, mismas personas en los dos brazos) en cada club, con la misma dirección en los dos bloques, y si no baja la fiabilidad par/impar ni sube el movimiento diario. Además debe cumplir la regla de evidencia. Si es evaluable y falla, se descarta.
+8. **Conflicto de interés:** el dueño también juega. La propuesta debe decir cuánto cambian su puntaje, su puesto y su distancia al líder en los dos clubes. Otro integrante puede revisarla con los nombres ocultos antes de revelar ese efecto.
+
+Aprobado por el dueño: implementar la corrección de los ceros y llegar a un consenso sobre el tope. Este texto es ese consenso.

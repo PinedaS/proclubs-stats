@@ -289,6 +289,26 @@ test('MI-100 conserva minutos sin compañeros como neutros y distingue datos aus
   }
   assert.equal(roleIndex([first], [first, peer], { ...rate, ok: (t) => t.person_id === 1 }), null);
 });
+test('MI-100 no cuenta en un porcentaje las actuaciones sin intentos (0.98.0)', () => {
+  const first = datum(1, 1, 4),
+    peer = datum(2, 1, 2);
+  const blank = (id, match_id, position) => ({ ...datum(id, match_id, 0, position), attempts: 0 });
+  const base = roleIndex([first], [first, peer], rate);
+  // Compañeros sin intentos: no suben la confianza en la referencia.
+  const empty = [3, 4, 5].map((i) => blank(3, 10 + i));
+  close(roleIndex([first], [first, peer, ...empty], rate), base);
+  // Minutos propios sin intentos en otra posición: no diluyen el dato hacia 100.
+  const mine = [first, blank(1, 2, 'defender')];
+  close(roleIndex(mine, [...mine, peer], rate), base);
+  // Una posición con compañeros, pero ninguno con intentos, no es una posición sin pares.
+  assert.equal(roleIndex([first], [first, blank(2, 1)], rate), null);
+  // Los datos por 90 min no cambian, y el modo histórico (0.90.0) conserva el cálculo anterior.
+  const p90 = { kind: 'p90', num: (t) => t.value };
+  const zeroP90 = datum(3, 11, 0);
+  assert.notEqual(roleIndex([first], [first, peer, zeroP90], p90), roleIndex([first], [first, peer], p90));
+  const legacy = (all) => roleIndex([first], all, rate, all, null, new Set(), true);
+  assert.notEqual(legacy([first, peer, ...empty]), legacy([first, peer]));
+});
 test('misma actuación por partido con especialistas y dos jugadores que alternan posiciones', () => {
   const all = Array.from({ length: 20 }, (_, i) => [1, 2, 3, 4].map((id) => datum(id, i, 1 + (i % 3), id === 1 || id === 3 + (i % 2) ? 'forward' : 'midfielder')));
   // Las parejas alternas comparten la misma distribución histórica en cada línea.
