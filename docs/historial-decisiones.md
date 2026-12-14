@@ -770,19 +770,31 @@ Simulación con la captura pública del 2026-12-14 (238 partidos de dos clubes):
 
 Contexto: el dueño pidió revisar si la fórmula comprime su distancia con los demás. La medición mostró que el factor principal es la calificación de EA, que no lo separa del 2.º. También se encontró que el cociente de `roleIndex` deja que los datos de cantidad muevan el índice mucho más que los porcentajes. El tope de volumen que se simuló para eso queda como pista (ver la entrada siguiente).
 
-## 2026-12-14 · Tope de volumen: pista con ensayo prefijado (consenso Claude–Codex)
+## 2026-12-14 · Tope de volumen y variante de escala: seguimiento (consenso Claude–Codex, #238)
 
-**Qué se simuló.** Recortar a ⅔–1,5 el cociente de `roleIndex` en los datos `p90` de Ataque y Pase (hoy el rango es 0,25–2,5). Con la captura del 2026-12-14, la ventaja del dueño en el Club A pasó de 3,0 a 4,4 puntos, y en el Club B quedó a 0,3 del líder (antes, a 1,9). Casi todo el efecto venía de "Pases filtrados por 90 min*". El tope en Tiros y en G+A por 90 lo perjudicaba. La fiabilidad par/impar quedó prácticamente igual (0,91 → 0,92) y el movimiento diario subió.
+**Pregunta.** El dueño pidió revisar si la fórmula comprime su distancia con los demás. Se encontró que el cociente de `roleIndex` deja que los datos de cantidad muevan el índice mucho más que los porcentajes. Por ejemplo, la precisión de pase del dueño (la mejor del club) da índice 105, y los pases filtrados* del 2.º dan 208. Para corregirlo se midieron varias variantes con la captura pública del 2026-12-14 (Club A: 136 partidos; Club B: 103). Ninguna se adopta.
 
-**Decisión.** No se aplica. No cumple la regla de evidencia (§3), y ⅔–1,5 no está calibrado. Queda como pista, con un ensayo cuyas reglas se fijan antes de ver los partidos nuevos:
+**Variantes medidas (puntajes de hoy, historial completo).**
+- Tope fijo ⅔–1,5 en los datos `p90` de Ataque y Pase. La ventaja del dueño en el Club A pasó de 3,0 a 4,4, y en el Club B quedó a 0,3 del líder (antes, a 1,9). Casi todo venía de "Pases filtrados por 90 min*"; el tope en Tiros y en G+A por 90 lo perjudicaba.
+- Tope por dispersión (MAD por dato, `h = max(log 1,25; 2,5 × 1,4826 × MAD)`), registrado aquí antes como ensayo. Hizo 5 recortes en 4 datos y ningún total cambió más de 0,2. Además da más margen a los datos más dispersos, así que deja sin tope justo "Pases filtrados*", el dato que motivó el ensayo. **El ensayo se retira.**
+- Igualar la escala de cada dato (detalle abajo). La ventaja del dueño en el Club A pasó de 3,5 a 6,7, y en el Club B pasó a ser el líder. El movimiento diario del Club A subió de 0,56 a 0,73.
+- Filtrados de 15 a 10, y "Pases fallados por 90 min" (menos es mejor, peso 5). Cambios menores de 0,6.
 
-1. Se descarta probar el tope solo en "Pases filtrados por 90 min*", porque sería elegir el dato que mueve el resultado. Los dos brazos usan la misma base, incluida la corrección de #236.
-2. Hay una sola regla para todos los datos `p90` de todos los criterios, incluidos los de "menos es mejor". El cociente es el de `roleIndex` por persona, con la referencia vigente que la excluye.
-3. **Dispersión por dato:** se agrupan los dos clubes y todas las posiciones. Cada combinación persona × posición × club aporta una unidad si tiene al menos 450 minutos efectivos con dato válido y referencia positiva. Se usa `log(r)` después de recortar `r` a [0,25, 2,5]. Si hay menos de seis unidades, se usa el intervalo vigente.
-4. **Límite:** `h = max(log(1,25), 2,5 × 1,4826 × MAD)`. El intervalo es `[exp(−h), exp(h)]` ∩ [0,25, 2,5] y se aplica antes de moderar por confianza (`peerTrust`).
-5. **Evaluabilidad:** antes de comparar, se informa cuántos datos `p90` tienen un intervalo distinto del vigente y cuántos índices recorta. Si menos de tres datos tienen el tope activo, el ensayo es **no evaluable**, no "fallido".
-6. **Plazo:** dos bloques consecutivos de 15 partidos nuevos por club, sin solaparse y sin reajustar constantes. Los puntajes, los límites y el ajuste por rival se congelan antes del primer partido de cada bloque.
-7. **Criterio:** solo se propone si mejora la correlación del puntaje previo con la calificación y con los puntos ajustados por rival (actuaciones de 45+ min en partidos completos, mismas personas en los dos brazos) en cada club, con la misma dirección en los dos bloques, y si no baja la fiabilidad par/impar ni sube el movimiento diario. Además debe cumplir la regla de evidencia. Si es evaluable y falla, se descarta.
-8. **Conflicto de interés:** el dueño también juega. La propuesta debe decir cuánto cambian su puntaje, su puesto y su distancia al líder en los dos clubes. Otro integrante puede revisarla con los nombres ocultos antes de revelar ese efecto.
+**Prueba hacia atrás.** Cortes cada 15 partidos desde el 45 (Club A: 6 bloques; Club B: 3). En cada corte, las escalas, la fiabilidad, el puntaje y lo esperado por nivel del rival se calcularon solo con el pasado. Se midió Pearson por actuación (45+ min, partidos completos) contra la calificación y los puntos ajustados de los 15 partidos siguientes, con remuestreo emparejado por partido. La variante de escala predijo puntos peor en el Club A (−0,015 ± 0,008, t −2,0, 0 de 6 bloques a favor) y en el Club B (−0,024 ± 0,016), y calificación peor en los dos (t −0,8). Bajar los filtrados también predijo puntos peor en el Club A (t −1,9, 0/6). Agregar los fallados no mejoró nada. Los t son orientativos: hay de 2 a 5 personas por bloque, los cortes comparten historial y los compañeros comparten los puntos.
 
-Aprobado por el dueño: implementar la corrección de los ceros y llegar a un consenso sobre el tope. Este texto es ese consenso.
+**Fiabilidad por dato** (mitades impar/par, log-cociente por persona × posición × club). Pases filtrados* 0,98 · Tiros/90 0,98 · G+A/90 0,88 · Precisión de pase 0,84 · Conversión de tiros 0,16 · % de tiros a puerta* −0,02. Los filtrados son un rasgo estable, no ruido.
+
+**Decisión.**
+1. Se mantiene la fórmula de la 0.98.0.
+2. La variante de escala pasa a **seguimiento prospectivo** en las próximas revisiones de `revision-formula` (punto 3). Sus constantes quedan congeladas desde hoy:
+   - Para cada dato (`ratio` y `p90`, `x = log r` con r recortado a [0,25; 2,5]), `s_d = max(log 1,10; 1,4826 × MAD(x))`. Cuenta cada unidad persona × posición × club con 450+ minutos efectivos y referencia positiva. Hacen falta 6 unidades, 4 personas y 2 unidades por club.
+   - `S` es la mediana de los `s_d`, y `u = S × clamp(x / s_d; −3; 3)`.
+   - Si `|u| ≤ |x|`, se usa `u`. Si no, se avanza hacia `u` en proporción a `R = 2ρ/(1+ρ)`, con `|u|` limitado a 1,5 × |x|. ρ es la correlación impar/par por dato, con 225 min por mitad, 8 pares y 2 por club. Si ρ ≤ 0, no es finita o falta cobertura, R = 0 (no hay aumento).
+   - Se aplica antes de `peerTrust`.
+3. Cada club tiene dos bloques propios: sus 15 partidos siguientes a este registro y los 15 posteriores, sin solaparse. Cada bloque se evalúa en la tarea de revisión de ese club, con los puntajes fijados antes del bloque. La decisión espera a que los dos clubes completen sus dos bloques. La calificación se compara **por persona**, y los puntos ajustados por rival se predicen **una vez por partido** a partir de la alineación y los puntajes previos. La variante se descarta si la mejora no se repite en los dos bloques de cada club. Si se repite, se aplica la regla de evidencia (§3) y otro integrante la revisa con los nombres ocultos antes de proponerla al dueño, porque lo favorece.
+4. **Pistas de pase** en la revisión habitual, con efecto fijo por persona × club × posición, nivel del rival y humanos propios:
+   - "Pases fallados/90" frente a puntos: −0,037 ± 0,019 (t −2,0), pero cambia de signo en la 2.ª mitad del Club B (+0,088).
+   - "Pases filtrados/90": +0,022 ± 0,023 (t 0,9), positivo en las 4 mitades.
+   - En la causalidad inversa no se encontró un indicio fuerte: los fallados frente a los goles en contra dan t −0,6. No se puede descartar del todo sin el marcador minuto a minuto.
+
+**Lectura.** La ventaja del dueño en el Club A (3,5 en el historial; unos 11 en la temporada 3) es la que respaldan los datos. La calificación de EA, el criterio de más peso, casi no lo separa del 2.º.

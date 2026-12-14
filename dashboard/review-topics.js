@@ -29,10 +29,10 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'volume-cap',
-    title: 'Tope a los datos de cantidad',
-    question: 'Comprobar si conviene limitar cuánto puede alejarse del promedio un dato de cantidad, para que no pese más que un porcentaje con más peso.',
+    title: 'Escala de los datos de cantidad y porcentaje',
+    question: 'Comprobar si medir cada dato en su propia escala predice mejor que la fórmula actual. Hoy un dato de cantidad puede mover el puntaje más que un porcentaje con más peso.',
     review:
-      'Aplicar la regla fijada el 2026-12-14 en el historial de decisiones a todos los datos por 90 min. Comparar con la fórmula actual en dos bloques de 15 partidos nuevos por club y decir cuánto cambia cada puesto.',
+      'Comparar la variante congelada el 2026-12-14 con la fórmula actual en el bloque de 15 partidos nuevos del club. Medir la calificación por persona y los puntos por partido. Se descarta si no mejora en los dos bloques de cada club.',
   },
   {
     id: 'humans',
