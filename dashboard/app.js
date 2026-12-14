@@ -1585,6 +1585,8 @@ function renderRotation(table) {
       // 0.63.0: en su posición principal, con otro arquetipo que el habitual ahí.
       const archOff = list.filter((t) => isArchRotated(t, mainPos, mainArch));
       const archHome = list.filter((t) => t.position === main && !isArchRotated(t, mainPos, mainArch));
+      // 0.99.1: arquetipos usados alguna vez en su posición principal (los demás se marcan "(fuera)").
+      const archInMain = new Set(list.filter((t) => t.position === main && t.archetype_id != null).map((t) => String(t.archetype_id)));
       const forTeam = off.filter((t) => byMatch.get(t.match_id).some((o) => o.person_id !== id && o.position === main)).length;
       return {
         id,
@@ -1594,6 +1596,7 @@ function renderRotation(table) {
         acnt,
         main,
         mainArch: mainArch.get(id),
+        archInMain,
         off,
         archOff,
         forTeam,
@@ -1609,11 +1612,19 @@ function renderRotation(table) {
     [
       ['Jugador', 'left'],
       ['Posiciones', 'left'],
-      ['Arquetipos', 'left', 'Partidos con cada arquetipo, del más usado al menos usado'],
+      [
+        'Arquetipos',
+        'left',
+        'Partidos con cada arquetipo en cualquier posición, del más usado al menos usado. En negrita, el habitual en su posición principal; «(fuera)», uno que solo usó fuera de su posición principal. Como toda la tabla, cuenta los partidos completos en los que jugó al menos 30 minutos.',
+      ],
       ['PJ'],
       ['Fuera de su posición', null, 'Partidos jugados fuera de su posición principal (la de más minutos)'],
       ['Con un compañero en su posición principal', null, 'Partidos en los que jugó fuera de su posición principal y otro compañero la ocupó.'],
-      ['Con otro arquetipo', null, 'Partidos en su posición principal, pero con otro arquetipo que el habitual ahí (el de más minutos)'],
+      [
+        'Otro arquetipo en su posición principal',
+        null,
+        'Partidos en su posición principal con un arquetipo distinto del habitual ahí (el de más minutos). Lo que usó en otras posiciones no cuenta aquí: está en «Fuera de su posición».',
+      ],
       ['Calif. habitual', null, 'Calificación media de EA en su posición principal y con su arquetipo habitual'],
       ['Calif. fuera', null, 'Calificación media de EA cuando jugó fuera de su posición principal'],
       ['Calif. otro arquetipo', null, 'Calificación media de EA en su posición principal con otro arquetipo'],
@@ -1637,14 +1648,22 @@ function renderRotation(table) {
             { class: 'left small wrap' },
             Object.entries(r.acnt)
               .sort((a, b) => b[1] - a[1])
-              .map(([a, k], i) => [
-                i ? ' · ' : '',
-                el(
-                  'span',
-                  { title: `${archetypeTitle(a)} · ${k} PJ${String(a) === String(r.mainArch) ? ' · habitual en su posición principal' : ''}` },
-                  `${archetypeName(a)} ${fmtNum((100 * k) / r.n, 0)} %`,
-                ),
-              ]),
+              .map(([a, k], i) => {
+                const habitual = String(a) === String(r.mainArch);
+                const onlyOut = !r.archInMain.has(String(a));
+                const text = `${archetypeName(a)} ${fmtNum((100 * k) / r.n, 0)} %`;
+                return [
+                  i ? ' · ' : '',
+                  el(
+                    'span',
+                    {
+                      title: `${archetypeTitle(a)} · ${k} PJ${habitual ? ' · habitual en su posición principal' : ''}${onlyOut ? ' · solo lo usó fuera de su posición principal' : ''}`,
+                    },
+                    habitual ? el('strong', {}, text) : text,
+                    onlyOut ? el('span', { class: 'muted' }, ' (fuera)') : null,
+                  ),
+                ];
+              }),
           ),
           el('td', {}, fmtNum(r.n)),
           el('td', {}, r.off.length ? `${fmtNum(r.off.length)} (${fmtNum((100 * r.off.length) / r.n, 0)} %)` : 'Nunca'),

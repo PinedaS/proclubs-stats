@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.99.1',
+    date: '2026-12-14',
+    title: 'Más clara la columna de otro arquetipo',
+    changes: [
+      'En Por posición → "Quién rota de posición o de arquetipo", la columna se llama ahora "Otro arquetipo en su posición principal": cuenta solo los partidos en esa posición. Lo que se usó en otras posiciones va en "Fuera de su posición".',
+      'En Arquetipos, el habitual en la posición principal sale en negrita, y "(fuera)" marca los que solo se usaron en otras posiciones.',
+    ],
+  },
+  {
     version: '0.99.0',
     date: '2026-12-14',
     title: 'Resultados por alineación, posición y aporte',
