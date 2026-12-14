@@ -798,3 +798,13 @@ Contexto: el dueño pidió revisar si la fórmula comprime su distancia con los 
    - En la causalidad inversa no se encontró un indicio fuerte: los fallados frente a los goles en contra dan t −0,6. No se puede descartar del todo sin el marcador minuto a minuto.
 
 **Lectura.** La ventaja del dueño en el Club A (3,5 en el historial; unos 11 en la temporada 3) es la que respaldan los datos. La calificación de EA, el criterio de más peso, casi no lo separa del 2.º.
+
+## 2026-12-14 · Resultados según posición, alineación y aporte (0.99.0, #240)
+
+El consenso de alcance de la tarea incorpora tres lecturas en las vistas existentes. Alineación sugerida muestra los partidos con los humanos ubicados y sus posiciones, con parejas como referencia cuando la alineación exacta tiene poca muestra. Compañeros permite agrupar con o sin posiciones y ver los puntos frente a lo esperado. El detalle del jugador compara los resultados según goles, asistencias y calificación frente a su media, en total y por arquetipo. Se conservan los pesos y el reparto de la Alineación y la fórmula de Mejor jugador.
+
+La referencia se calcula una sola vez sobre la línea de tiempo filtrada del club y usa el nivel del rival. Ajustar también por cantidad de humanos reduciría las muestras al cruzar grupos y posiciones. Para esta versión se acordó mostrar asociaciones descriptivas con sus partidos y el error típico, y atenuar las muestras pequeñas. Se omitió «diferencia clara» porque, al revisar muchas comparaciones, una diferencia puede destacar por azar. El error típico describe la precisión de cada resumen y por sí solo no permite atribuirle una causa.
+
+En la misma versión, el dueño confirmó en el juego que el arquetipo 9 es Creador (`how: 'game'`). Como el 7 y el 9 eran los únicos que podían estar cruzados, el 7 queda como Reciclador por descarte (`how: 'elimination'`). Ya no quedan arquetipos sin confirmar, y "Reciclador" y "Creador" dejan de mostrar el "?". Como consecuencia, la Alineación sugerida los usa en el arquetipo automático igual que a los demás (antes los dejaba fuera por no estar confirmados). Es el efecto esperado de la confirmación, no un cambio de pesos.
+
+En las tres vistas nuevas, lo esperado se acota a 0–3 puntos, porque la recta por nivel del rival puede salirse de ese rango con rivales extremos. El acotamiento solo afecta lo que se muestra: la ubicación de la Alineación sigue usando el cálculo anterior.

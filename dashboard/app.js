@@ -66,6 +66,7 @@ import {
   DEFAULT_FORMATION,
   LINEUP_MIN,
   lineupData,
+  lineupResults,
   lineupProfile,
   lineupSlotAlternative,
   lineupArchetypeAllows,
@@ -176,6 +177,9 @@ import {
   FIND_MIN_PJ,
   FIND_FDR,
   FIND_COMBO_MIN,
+  OUTCOME_MIN,
+  CONTRIBUTION_METRICS,
+  playerContributionData,
   findDecideData,
   findWhenMoreData,
   findCombosData,
@@ -2222,6 +2226,17 @@ const lineupSlotChoices = new Map();
 const lineupArchetypeChoices = new Map();
 const lineupArchetypeGroup = (arch) => (['1', '2'].includes(String(arch)) ? 'goalkeeper' : 'field');
 const formationLabel = ({ name, alt }) => (alt ? `${alt} · ${name.slice(name.indexOf(' ') + 1)}` : name);
+const outcomePosition = (position) => (position === 'goalkeeper' ? 'POR' : (POS_SHORT[position] ?? '—'));
+const outcomeMargin = ({ over, se }) => `${fmtSigned2(over)}${se == null ? '' : ` ± ${fmtNum(se, 2)}`}`;
+const outcomeSample = ({ n }) => `${fmtNum(n)} PJ`;
+const outcomeRecord = ({ w, d, l }) => `${fmtNum(w)}-${fmtNum(d)}-${fmtNum(l)}`;
+const OUTCOME_READING = 'Los puntos esperados dependen del nivel del rival. ± indica el error típico. Una asociación por sí sola no demuestra una causa.';
+
+function lineupAnalysis(timeline) {
+  // Las tres vistas comparten la expectativa calculada sobre todo el filtro.
+  if (!lineupCache.has(timeline)) lineupCache.set(timeline, lineupData(timeline));
+  return lineupCache.get(timeline);
+}
 
 function renderLineup(box) {
   if (!box) return;
@@ -2256,7 +2271,8 @@ function renderLineup(box) {
   );
   formationSelect.value = formation.id;
   const controls = el('div', { class: 'lineup-controls' }, el('label', { class: 'muted small', for: 'lineup-formation' }, 'Formación', formationSelect));
-  if (!lineupCache.has(state.timeline)) {
+  const analysis = lineupAnalysis(state.timeline);
+  if (!analysis.archetypeHistory) {
     const rowsByLine = new Map();
     for (const row of state.timeline) {
       if (!row.position || !(Number(row.seconds_played) > 0)) continue;
@@ -2264,10 +2280,9 @@ function renderLineup(box) {
       rows.push(row);
       rowsByLine.set(row.position, rows);
     }
-    const archetypeHistory = new Map([...rowsByLine].map(([line, rows]) => [line, archLevelsByPerson(rows)]));
-    lineupCache.set(state.timeline, { ...lineupData(state.timeline), archetypeHistory });
+    analysis.archetypeHistory = new Map([...rowsByLine].map(([line, rows]) => [line, archLevelsByPerson(rows)]));
   }
-  const { per, peersIn, ctx, evidence, archetypeHistory } = lineupCache.get(state.timeline);
+  const { per, peersIn, ctx, evidence, archetypeHistory } = analysis;
   const clubMatches = new Set(state.timeline.map((t) => t.match_id)).size;
   const eligible = [...per].filter(([, p]) => [...p.lines.values()].some((a) => a.n >= LINEUP_MIN)).sort((a, b) => b[1].ids.size - a[1].ids.size);
   if (!eligible.length) {
@@ -2562,6 +2577,13 @@ function renderLineup(box) {
       el('span', { class: `badge conf-${level.toLowerCase()}`, title }, level),
     );
   const order = [...new Set(formation.slots.toSorted((a, b) => a.y - b.y).map((slot) => slot.profile))];
+  const resultLine = (label, outcome) =>
+    el(
+      'li',
+      { class: (outcome?.n ?? 0) < OUTCOME_MIN ? 'muted' : null },
+      `${label} · ${outcomeSample(outcome ?? { n: 0 })}`,
+      outcome?.n ? ` · ${outcomeRecord(outcome)} (V-E-D) · ${outcomeMargin(outcome)} pts/partido frente a lo esperado.` : '',
+    );
   const cards = picks
     .filter((p) => p.slot)
     .sort((x, y) => order.indexOf(x.slot.id) - order.indexOf(y.slot.id))
@@ -2585,6 +2607,8 @@ function renderLineup(box) {
                 : `Los puestos de ataque están ocupados. ${shortName(p.swappedWith)} puede cubrir otro puesto del mediocampo con un encaje parecido y le deja el puesto de ${p.slot.label.toLowerCase()}.`,
             ),
             el('li', {}, `Tiene ${attack.n} PJ de delantero y ${midfield?.n ?? 0} PJ en el mediocampo con estos filtros.`),
+            resultLine('Con él ahí', midfield?.outcome),
+            resultLine('De delantero', attack.outcome),
           ),
           archetypeChoice(p.id, p.slot.line),
           slotChoiceFor(p.id, p.slot),
@@ -2598,9 +2622,6 @@ function renderLineup(box) {
         ? `Jugó ${a.n} PJ de ${lineName(p.slot.line)} en este rango. La referencia de calificación es insuficiente.`
         : `De ${lineName(p.slot.line)} promedia ${fmtNum(a.rating, 2)} en ${a.n} PJ: índice ${fmtNum(a.idx, 0)} frente a los demás ahí.` +
           (alt && !alt[1].alone ? ` De ${lineName(alt[0])}, ${fmtNum(alt[1].idx, 0)} en ${alt[1].n} PJ.` : '');
-      // Contexto: resultados del equipo con él en esa línea frente a lo esperado por el rival.
-      const rec = (b) => `${b.w}-${b.d}-${b.l} (${fmtSigned2(b.overPpm)} pts por partido sobre lo esperado)`;
-      const ctxWhy = a.overPpm == null ? null : `Con él ahí: ${rec(a)}.` + (alt && alt[1].overPpm != null ? ` De ${lineName(alt[0])}: ${rec(alt[1])}.` : '');
       // Por qué este puesto dentro de la línea: lo más fuerte y lo más flojo.
       const det = (a.detail?.[p.slot.id] ?? []).filter((d) => (d.mt.p90 ? d.v != null : d.raw.den > 0));
       const ranked = det.slice().sort((x, y) => y.mt.w * y.z - x.mt.w * x.z);
@@ -2620,7 +2641,8 @@ function renderLineup(box) {
           'ul',
           {},
           el('li', {}, lineWhy),
-          ctxWhy ? el('li', {}, ctxWhy) : null,
+          resultLine('Con él ahí', a.outcome),
+          alt ? resultLine(`De ${lineName(alt[0])}`, alt[1].outcome) : null,
           good.length ? el('li', {}, el('span', { class: 'why-good' }, 'Destaca en '), good.map((d) => short(d, true)).join(' y '), '.') : null,
           bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
           c.note ? el('li', { class: 'muted' }, c.note) : null,
@@ -2671,12 +2693,13 @@ function renderLineup(box) {
         slotChoiceFor(id, null),
       );
     }),
-    chosen.length >= LINEUP_MIN_HUMANS ? lineupTogether(chosen, picks) : null,
     evNote,
   );
   const { bTs, bSk, slope } = ctx;
   const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
-  box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, pitch, side));
+  const placed = picks.filter(({ slot }) => slot).map(({ id, slot }) => ({ personId: id, position: slot.line }));
+  const results = placed.length ? lineupOutcomeSection(placed, ctx.expected, shortName) : null;
+  box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, el('div', { class: 'lineup-field' }, pitch, results), side));
   method.append(
     el(
       'p',
@@ -2695,24 +2718,49 @@ function renderLineup(box) {
   );
 }
 
-/** Cómo le fue al equipo cuando jugaron juntos exactamente estos humanos, y en estas mismas líneas. */
-function lineupTogether(chosen, picks) {
-  const want = new Set(chosen);
-  const lineOf = new Map(picks.filter((p) => p.slot).map((p) => [p.id, p.slot.line]));
-  const games = new Map();
-  for (const t of state.timeline) {
-    const g = games.get(t.match_id) ?? { outcome: t.outcome, who: new Map() };
-    g.who.set(t.person_id, t.position);
-    games.set(t.match_id, g);
-  }
-  const same = [...games.values()].filter((g) => g.who.size === want.size && [...want].every((id) => g.who.has(id)));
-  const sameLines = same.filter((g) => [...want].every((id) => g.who.get(id) === lineOf.get(id)));
-  const rec = (gs) => {
-    const w = gs.filter((g) => g.outcome === 'win').length,
-      d = gs.filter((g) => g.outcome === 'draw').length;
-    return `${gs.length} PJ, ${w}-${d}-${gs.length - w - d}${gs.length ? `, ${fmtNum((3 * w + d) / gs.length, 1)} pts por partido` : ''}`;
-  };
-  return el('p', { class: 'muted small' }, el('strong', {}, 'Estos humanos juntos: '), `${rec(same)}.`, same.length ? [' ', el('strong', {}, 'En estas líneas: '), `${rec(sameLines)}.`] : '');
+function lineupOutcomeSection(placed, expected, nameOf) {
+  const { exact, pairs } = lineupResults(state.timeline, placed, expected);
+  const few = exact.n < OUTCOME_MIN;
+  return el(
+    'section',
+    { class: 'lineup-outcomes', 'aria-labelledby': 'lineup-outcomes-title' },
+    el('h3', { id: 'lineup-outcomes-title' }, 'Cómo nos fue con esta alineación'),
+    el('p', { class: 'small muted' }, 'Partidos con los mismos humanos en las posiciones de la cancha.'),
+    el(
+      'dl',
+      { class: `lineup-outcomes-stats${few ? ' muted' : ''}` },
+      [
+        ['PJ', fmtNum(exact.n)],
+        ['V-E-D', exact.n ? outcomeRecord(exact) : '—'],
+        ['Pts/partido frente a lo esperado', outcomeMargin(exact)],
+        ['GF–GC por partido', exact.n ? `${fmtNum(exact.gf, 1)} – ${fmtNum(exact.ga, 1)}` : '—'],
+      ].map(([label, value]) => el('div', {}, el('dt', { class: 'small' }, label), el('dd', {}, value))),
+    ),
+    few ? el('p', { class: 'small muted' }, `Hay menos de ${OUTCOME_MIN} PJ con esta alineación exacta.`) : null,
+    few && pairs.length
+      ? el(
+          'div',
+          {},
+          el('h4', {}, 'Parejas en esas posiciones'),
+          el('p', { class: 'small muted' }, 'Pudieron jugar con otros compañeros. La diferencia se expresa en puntos por partido.'),
+          el(
+            'ul',
+            { class: 'small lineup-outcome-pairs' },
+            pairs.map(({ picks, summary }) =>
+              el(
+                'li',
+                {},
+                el('strong', {}, picks.map(({ personId, position }) => `${nameOf(personId)} (${outcomePosition(position)})`).join(' + ')),
+                ` · ${outcomeSample(summary)} · ${outcomeMargin(summary)}`,
+              ),
+            ),
+          ),
+        )
+      : few
+        ? el('p', { class: 'small muted' }, `Ninguna pareja en esas posiciones llega a ${OUTCOME_MIN} PJ.`)
+        : null,
+    el('p', { class: 'small muted' }, OUTCOME_READING, ` Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ.`),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -5190,6 +5238,64 @@ function playerRadar(player, ranking) {
   );
 }
 
+function contributionSection(personId) {
+  const { expected } = lineupAnalysis(state.timeline).ctx;
+  const groups = new Map();
+  for (const row of playerContributionData(state.timeline, personId, expected)) {
+    const rows = groups.get(row.archetypeId) ?? new Map();
+    rows.set(row.metric, row);
+    groups.set(row.archetypeId, rows);
+  }
+  const sampleCell = (summary) => el('td', { class: summary.n < OUTCOME_MIN ? 'muted' : null }, el('div', { class: 'small' }, outcomeSample(summary)), outcomeMargin(summary));
+  const labels = { goal: 'Marca', assist: 'Asiste', rating: 'Supera su media de calificación' };
+  const table = (rows, label) =>
+    el(
+      'div',
+      { class: 'table-wrap' },
+      el(
+        'table',
+        { class: 'data contribution-table', 'aria-label': label },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            ['Qué hizo en el partido', 'Sí', 'No'].map((heading) => el('th', { scope: 'col' }, heading)),
+          ),
+        ),
+        el(
+          'tbody',
+          {},
+          CONTRIBUTION_METRICS.map((metric) => {
+            const { yes, no } = rows.get(metric);
+            return el('tr', {}, el('th', { scope: 'row' }, labels[metric]), sampleCell(yes), sampleCell(no));
+          }),
+        ),
+      ),
+    );
+  const total = groups.get(null);
+  groups.delete(null);
+  return el(
+    'section',
+    { class: 'contribution', 'aria-labelledby': 'contribution-title' },
+    el('h3', { class: 'section-title', id: 'contribution-title' }, 'Su aporte'),
+    el('p', { class: 'small muted' }, 'Puntos del equipo por partido frente a lo esperado. ', OUTCOME_READING, ` Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ.`),
+    table(total, 'Su aporte en total'),
+    el(
+      'details',
+      { class: 'fold' },
+      el('summary', {}, 'Por arquetipo'),
+      [...groups].map(([id, rows]) => {
+        const name = archetypeName(id); // ya agrega "?" si el número no está confirmado
+        return [el('h4', { title: archetypeTitle(id) }, name), table(rows, `Su aporte con ${name}`)];
+      }),
+      groups.size ? null : el('p', { class: 'small muted' }, 'Sin arquetipos registrados con estos filtros.'),
+      [...groups.keys()].some((id) => !ARCHETYPES[id]?.sure) ? el('p', { class: 'small muted' }, '? Identificación sin confirmar.') : null,
+    ),
+  );
+}
+
 async function renderPerson(filters, requestId) {
   const box = $('#person-detail');
   if (state.personId == null) {
@@ -5372,6 +5478,7 @@ async function renderPerson(filters, requestId) {
     resumen: [
       basics,
       el('div', { class: 'person-overview' }, playerRadar(summary, state.ranking), el('div', { class: 'person-strengths' }, sec('Fortalezas y aspectos por mejorar', improveBlock(state.personId)))),
+      contributionSection(state.personId),
       sec('En este club, según EA', careerSection),
       sec('Su Pro', profileSection),
       el('div', { class: 'grid-2' }, chartBox, overallBox),
@@ -8127,58 +8234,76 @@ function findWhenMore() {
   );
 }
 
-/** 3. Combinaciones de humanos. */
 function findCombos() {
-  const { rows, meanSk } = findCombosData();
-  return fcard(
-    'Resultados por grupo de compañeros',
-    `Agrupa compañeros que jugaron al menos 60 min en los mismos partidos. Se muestran los grupos con ${FIND_COMBO_MIN} partidos o más. Mira también el nivel de los rivales.`,
+  let withPositions = prefs.load().combosWithPositions === true;
+  const { expected } = lineupAnalysis(state.timeline).ctx;
+  const body = el('tbody', {});
+  const buttons = [false, true].map((option) =>
     el(
-      'div',
-      { class: 'table-wrap' },
-      el(
-        'table',
-        { class: 'data wrap-head' },
-        el(
-          'thead',
-          {},
-          el(
-            'tr',
-            {},
-            [['Jugadores del grupo', 'left'], ['PJ'], ['Pts/partido'], ['Goles a favor y en contra por partido'], ['Nivel medio del rival']].map(([h, c]) =>
-              el('th', { scope: 'col', class: c ?? null }, h),
-            ),
-          ),
-        ),
-        el(
-          'tbody',
-          {},
-          rows.map((e) =>
+      'button',
+      {
+        type: 'button',
+        'aria-pressed': String(option === withPositions),
+        onclick: () => {
+          if (withPositions === option) return;
+          withPositions = option;
+          prefs.save({ combosWithPositions: withPositions });
+          buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(Boolean(i) === withPositions)));
+          draw();
+        },
+      },
+      option ? 'Con posiciones' : 'Sin posiciones',
+    ),
+  );
+  const draw = () => {
+    const { rows } = findCombosData(state.timeline, { withPositions, expected });
+    body.replaceChildren(
+      ...(rows.length
+        ? rows.map((e) =>
             el(
               'tr',
               {},
               el(
                 'td',
                 { class: 'left wrap' },
-                e.who.map((w, i) => [i ? ' + ' : '', el('span', { class: 'nowrap', style: `border-bottom:3px solid ${personColor(state.timeline.find((t) => t.person_name === w)?.person_id)}` }, w)]),
+                e.members.map(({ personId, name, position }, i) => [
+                  i ? ' + ' : '',
+                  el('span', { class: 'combo-member', style: `border-bottom:3px solid ${personColor(personId)}` }, name, withPositions ? ` (${outcomePosition(position)})` : ''),
+                ]),
               ),
               el('td', {}, fmtNum(e.n)),
               el('td', {}, el('strong', {}, fmtNum(e.p / e.n, 2))),
               el('td', {}, `${fmtNum(e.gf / e.n, 1)} – ${fmtNum(e.ga / e.n, 1)}`),
-              el(
-                'td',
-                {},
-                fmtNum(e.sk / e.n),
-                ' ',
-                el(
-                  'span',
-                  { class: 'muted small' },
-                  e.sk / e.n < meanSk - 50 ? '(por debajo del promedio de los rivales)' : e.sk / e.n > meanSk + 50 ? '(por encima del promedio de los rivales)' : '',
-                ),
-              ),
+              el('td', { class: e.summary.n < OUTCOME_MIN ? 'muted' : null }, outcomeMargin(e.summary)),
+            ),
+          )
+        : [emptyRow(5, 'Ningún grupo alcanza el mínimo de partidos con estos filtros.')]),
+    );
+  };
+  draw();
+  return fcard(
+    'Resultados por grupo de compañeros',
+    `Cada grupo reúne a quienes jugaron al menos 60 min en los mismos partidos. Se muestran los grupos con ${FIND_COMBO_MIN} PJ o más, ordenados por puntos por partido.`,
+    el('div', { class: 'segmented', role: 'group', 'aria-label': 'Cómo agrupar a los compañeros' }, buttons),
+    el('p', { class: 'small muted' }, OUTCOME_READING, ` Al mirar muchas filas, alguna puede destacar por azar. Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ y su margen es poco fiable.`),
+    el(
+      'div',
+      { class: 'table-wrap' },
+      el(
+        'table',
+        { class: 'data wrap-head combo-results' },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            ['Jugadores del grupo', 'PJ', 'Pts por partido', 'GF–GC por partido', 'Frente a lo esperado'].map((h) =>
+              el('th', { scope: 'col', title: h === 'Frente a lo esperado' ? 'Diferencia de puntos por partido frente a lo esperado por el nivel del rival' : null }, h),
             ),
           ),
         ),
+        body,
       ),
     ),
   );

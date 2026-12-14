@@ -32,8 +32,10 @@ export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', g
  * how: 'game' verificado con el juego por nosotros (11 = Mago, PinedaDS, 2026-11-30);
  * 'player' confirmado por jugadores de la comunidad; 'elimination' por descarte (EA confirma
  * 13 arquetipos: 2 arqueros, y el 1 y el 4 son el único nombre que queda para su posición);
- * 'stats' (sure=false) deducido por estadísticas: el 7 y el 9 podrían estar cruzados.
+ * 'stats' (sure=false) deducido por estadísticas.
  * Revisado contra el issue #5 el 2026-11-30. Con nuestros datos: 4, 5, 8 y 12 cuadran.
+ * 2026-12-14: el dueño confirmó en el juego que el 9 es Creador; el 7, el único nombre que
+ * quedaba (podían estar cruzados), es Reciclador por descarte.
  */
 export const ARCHETYPES = {
   1: { name: 'Paragoles', en: 'Shot Stopper', sure: true, how: 'elimination' },
@@ -42,9 +44,9 @@ export const ARCHETYPES = {
   4: { name: 'Jefe', en: 'Boss', sure: true, how: 'elimination' },
   5: { name: 'Disruptor', en: 'Disruptor', sure: true, how: 'player' },
   6: { name: 'Acechador', en: 'Marauder', sure: true, how: 'player' },
-  7: { name: 'Reciclador', en: 'Recycler', sure: false, how: 'stats' },
+  7: { name: 'Reciclador', en: 'Recycler', sure: true, how: 'elimination' },
   8: { name: 'Maestro', en: 'Maestro', sure: true, how: 'player' },
-  9: { name: 'Creador', en: 'Creator', sure: false, how: 'stats' },
+  9: { name: 'Creador', en: 'Creator', sure: true, how: 'game' },
   10: { name: 'Chispa', en: 'Spark', sure: true, how: 'player' },
   11: { name: 'Mago', en: 'Magician', sure: true, how: 'game' },
   12: { name: 'Rematador', en: 'Finisher', sure: true, how: 'player' },
@@ -1077,7 +1079,8 @@ export function lineupData(timeline) {
     if (!t.position || !(Number(t.seconds_played) > 0)) continue;
     const p = per.get(t.person_id) ?? { name: t.person_name, lines: new Map(), ids: new Set() };
     p.ids.add(t.match_id);
-    const a = p.lines.get(t.position) ?? { n: 0, r: 0, r2: 0, rn: 0, raw: 0, metrics: new Map(), matches: new Set(), over: 0 };
+    const a = p.lines.get(t.position) ?? { n: 0, r: 0, r2: 0, rn: 0, raw: 0, metrics: new Map(), matches: new Set(), over: 0, rows: [] };
+    a.rows.push(t);
     if (t.match_id == null || !a.matches.has(t.match_id)) a.n++;
     if (t.match_id != null) a.matches.add(t.match_id);
     if (lineupNumber(t.rating) > 0) {
@@ -1136,6 +1139,9 @@ export function lineupData(timeline) {
       a.ppm = played ? (3 * a.w + a.d) / played : null;
       // 0.72.0: puntos sobre lo esperado por el nivel del rival, no sobre el promedio.
       a.overPpm = played ? a.over / played : null;
+      // 0.99.0 (#240): el mismo dato por partido, con su margen, para mostrarlo. No cambia la ubicación.
+      a.outcome = outcomeOverExpected(a.rows, ctx.expected);
+      delete a.rows;
       a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 15)) : 0;
       a.score = 100 + 0.55 * lineupSampleTrust(a.rn) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
     }
@@ -3592,27 +3598,188 @@ export function findWhenMoreData() {
   return { keep, nearly, tests };
 }
 
-export function findCombosData() {
-  const games = findGames();
-  const meanSk = games.reduce((a, g) => a + (Number.isFinite(g.sk) ? g.sk : 0), 0) / (games.filter((g) => Number.isFinite(g.sk)).length || 1);
+// ---------------------------------------------------------------------------
+// 0.99.0 (#240): resultados del equipo frente a lo esperado por el nivel del rival.
+// Se usan en Alineación sugerida, Compañeros y el detalle del jugador. Es una
+// asociación: quién juega y dónde también depende del día y de quién se conectó.
+// ---------------------------------------------------------------------------
+
+/** Partidos mínimos para mostrar una fila sin atenuarla. */
+export const OUTCOME_MIN = 5;
+
+/**
+ * Resumen de los resultados del equipo en un conjunto de filas de la línea de tiempo.
+ * Cuenta una vez cada partido con resultado válido (aunque haya varias filas del mismo).
+ * `over` es la media de (puntos − esperado) y `se` su error típico (null con menos de 2 PJ).
+ * `expected(t)` es la función de `lineupContext(timeline).expected`.
+ * @returns {{ n: number, w: number, d: number, l: number, ppm: number | null, over: number | null, se: number | null, gf: number | null, ga: number | null }}
+ */
+export function outcomeOverExpected(rows, expected) {
+  const seen = new Map();
+  for (const t of rows) {
+    if (t.match_id == null || seen.has(t.match_id) || !Object.hasOwn(POINTS_OF, t.outcome)) continue;
+    seen.set(t.match_id, t);
+  }
+  const games = [...seen.values()];
+  const n = games.length;
+  const count = (o) => games.filter((t) => t.outcome === o).length;
+  // Lo esperado se acota a 0–3 puntos: la recta por nivel del rival puede salirse con rivales extremos.
+  const res = games.map((t) => POINTS_OF[t.outcome] - Math.min(3, Math.max(0, expected(t))));
+  const over = n ? res.reduce((a, v) => a + v, 0) / n : null;
+  const se = n > 1 ? Math.sqrt(res.reduce((a, v) => a + (v - over) ** 2, 0) / (n - 1) / n) : null;
+  const avg = (k) => {
+    const v = games.map((t) => t[k]).filter((x) => x != null && x !== '' && Number.isFinite(Number(x)));
+    return v.length ? v.reduce((a, x) => a + Number(x), 0) / v.length : null;
+  };
+  return { n, w: count('win'), d: count('draw'), l: count('loss'), ppm: n ? games.reduce((a, t) => a + POINTS_OF[t.outcome], 0) / n : null, over, se, gf: avg('goals_for'), ga: avg('goals_against') };
+}
+
+/**
+ * Por partido, la fila principal de cada persona (la de más minutos si jugó con dos cuentas).
+ * Map match_id -> Map(person_id -> fila).
+ */
+function mainRows(timeline, minSeconds = 1) {
+  const out = new Map();
+  for (const t of timeline) {
+    if (t.match_id == null || !(Number(t.seconds_played) >= minSeconds)) continue;
+    const m = out.get(t.match_id) ?? new Map();
+    const prev = m.get(t.person_id);
+    if (!prev || Number(t.seconds_played) > Number(prev.seconds_played)) m.set(t.person_id, t);
+    out.set(t.match_id, m);
+  }
+  return out;
+}
+
+/**
+ * Alineación sugerida: cómo nos fue con los humanos elegidos en sus posiciones.
+ * `picks`: [{ personId, position }] con la posición de EA (forward, midfielder, defender, goalkeeper).
+ * `exact`: partidos con exactamente esos humanos en esas posiciones (sin otros humanos).
+ * `pairs`: cada pareja de la alineación en sus posiciones (puede haber otros humanos), con
+ * al menos `min` partidos, ordenadas por partidos.
+ */
+export function lineupResults(timeline, picks, expected, min = OUTCOME_MIN) {
+  const byMatch = mainRows(timeline);
+  const at = (m, p) => m.get(p.personId)?.position === p.position;
+  const exactRows = [],
+    pairs = [];
+  for (const m of byMatch.values()) if (m.size === picks.length && picks.every((p) => at(m, p))) exactRows.push(...m.values());
+  for (let i = 0; i < picks.length; i++)
+    for (let j = i + 1; j < picks.length; j++) {
+      const two = [picks[i], picks[j]];
+      const rows = [];
+      for (const m of byMatch.values()) if (two.every((p) => at(m, p))) rows.push(m.get(two[0].personId));
+      const summary = outcomeOverExpected(rows, expected);
+      if (summary.n >= min) pairs.push({ picks: two, summary });
+    }
+  pairs.sort((a, b) => b.summary.n - a.summary.n);
+  return { exact: outcomeOverExpected(exactRows, expected), pairs };
+}
+
+/**
+ * Resultados por grupo de compañeros (antes sin ajustar). Agrupa a los humanos que jugaron
+ * al menos 60 min en el mismo partido; con `withPositions`, también por la posición de cada uno.
+ * Cada fila conserva los campos anteriores (who, n, p, gf, ga, sk) y suma `members` y `summary`.
+ */
+export function findCombosData(timeline = state.timeline, { withPositions = false, expected = lineupContext(timeline).expected } = {}) {
+  const games = new Map();
+  for (const t of timeline) {
+    if (t.incomplete) continue;
+    const e = games.get(t.match_id) ?? { outcome: t.outcome, gf: Number(t.goals_for), ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), first: t, rows: [] };
+    e.rows.push(t);
+    games.set(t.match_id, e);
+  }
+  const list = [...games.values()];
+  const meanSk = list.reduce((a, g) => a + (Number.isFinite(g.sk) ? g.sk : 0), 0) / (list.filter((g) => Number.isFinite(g.sk)).length || 1);
   const by = new Map();
-  for (const g of games) {
-    const who = g.rows
-      .filter((t) => Number(t.seconds_played) >= 3600)
-      .map((t) => t.person_name)
-      .sort();
-    if (!who.length) continue;
-    const k = who.join(' + ');
-    const e = by.get(k) ?? { who, n: 0, p: 0, gf: 0, ga: 0, sk: 0 };
+  for (const g of list) {
+    // Solo partidos con resultado: así el recuento, los puntos y lo ajustado usan la misma muestra.
+    if (!Object.hasOwn(POINTS_OF, g.outcome)) continue;
+    const main = new Map();
+    for (const t of g.rows) {
+      if (!(Number(t.seconds_played) >= 3600)) continue;
+      const prev = main.get(t.person_id);
+      if (!prev || Number(t.seconds_played) > Number(prev.seconds_played)) main.set(t.person_id, t);
+    }
+    const members = [...main.values()]
+      .map((t) => ({ personId: t.person_id, name: t.person_name, position: withPositions ? (t.position ?? null) : null }))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.personId).localeCompare(String(b.personId)) || String(a.position).localeCompare(String(b.position)));
+    if (!members.length) continue;
+    const k = members.map((m) => `${m.personId}:${m.position ?? ''}`).join('|');
+    const e = by.get(k) ?? { who: members.map((m) => m.name), members, n: 0, p: 0, gf: 0, ga: 0, sk: 0, rows: [] };
     e.n++;
-    e.p += POINTS_OF[g.outcome] ?? 0;
+    e.p += POINTS_OF[g.outcome];
     e.gf += g.gf;
     e.ga += g.ga;
     e.sk += Number.isFinite(g.sk) ? g.sk : meanSk;
+    e.rows.push(g.first);
     by.set(k, e);
   }
-  const rows = [...by.values()].filter((e) => e.n >= FIND_COMBO_MIN).sort((a, b) => b.p / b.n - a.p / a.n);
+  const rows = [...by.values()]
+    .filter((e) => e.n >= FIND_COMBO_MIN)
+    .map(({ rows: r, ...e }) => ({ ...e, summary: outcomeOverExpected(r, expected) }))
+    .sort((a, b) => b.p / b.n - a.p / a.n);
   return { rows, meanSk };
+}
+
+export const CONTRIBUTION_METRICS = ['goal', 'assist', 'rating'];
+
+/**
+ * "Su aporte" (detalle del jugador): resultados del equipo cuando la persona marca o no,
+ * asiste o no y califica por encima o no de su propia media en el período filtrado.
+ * Devuelve una fila por métrica para el total (`archetypeId: null`) y por cada arquetipo
+ * usado. `yes` y `no` son resúmenes; la interfaz atenúa los de menos de OUTCOME_MIN partidos.
+ * Los partidos sin el dato (calificación ausente) quedan fuera de ese corte.
+ */
+export function playerContributionData(timeline, personId, expected) {
+  const games = [];
+  const groupBy = (list, key) => {
+    const m = new Map();
+    for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
+    return m;
+  };
+  const mine = groupBy(
+    timeline.filter((t) => t.person_id === personId && Number(t.seconds_played) > 0),
+    (t) => t.match_id,
+  );
+  for (const rows of mine.values()) {
+    const main = rows.reduce((a, t) => (Number(t.seconds_played) > Number(a.seconds_played) ? t : a));
+    const sum = (k) => (rows.some((t) => t[k] != null) ? rows.reduce((a, t) => a + Number(t[k] ?? 0), 0) : null);
+    const ratings = rows.map((t) => t.rating).filter((v) => v != null && Number(v) > 0);
+    games.push({
+      row: main,
+      archetypeId: main.archetype_id ?? null,
+      goal: sum('goals'),
+      assist: sum('assists'),
+      rating: ratings.length ? ratings.reduce((a, v) => a + Number(v), 0) / ratings.length : null,
+    });
+  }
+  const rated = games.filter((g) => g.rating != null);
+  const meanRating = rated.length ? rated.reduce((a, g) => a + g.rating, 0) / rated.length : null;
+  const test = {
+    goal: (g) => (g.goal == null ? null : g.goal > 0),
+    assist: (g) => (g.assist == null ? null : g.assist > 0),
+    rating: (g) => (g.rating == null || meanRating == null ? null : g.rating > meanRating),
+  };
+  const groups = [
+    [null, games],
+    ...[
+      ...groupBy(
+        games.filter((g) => g.archetypeId != null),
+        (g) => g.archetypeId,
+      ),
+    ].sort((a, b) => b[1].length - a[1].length),
+  ];
+  const out = [];
+  for (const [archetypeId, list] of groups)
+    for (const metric of CONTRIBUTION_METRICS) {
+      const split = (v) =>
+        outcomeOverExpected(
+          list.filter((g) => test[metric](g) === v).map((g) => g.row),
+          expected,
+        );
+      out.push({ archetypeId, metric, yes: split(true), no: split(false) });
+    }
+  return out;
 }
 
 export function findTrendsData() {

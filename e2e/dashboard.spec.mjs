@@ -153,3 +153,105 @@ test('Compañeros alterna desde el debut y todo el período en tabla y gráfica'
   await page.getByRole('button', { name: 'Desde su debut' }).click();
   await expect(row).toContainText('10 / 5');
 });
+
+test('resultados por alineación, grupo y aporte con los partidos filtrados', async ({ page, baseURL }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const sample = makeFixture().timeline[0];
+  const timeline = Array.from({ length: 12 }, (_, i) =>
+    (i < 4 ? [1, 2, 3] : [1, 2]).map((id) => ({
+      ...sample,
+      person_id: id,
+      person_name: 'Jugador ' + id,
+      match_id: 'resultado-' + i,
+      played_at: new Date(Date.UTC(2026, 10, i + 1, 20)).toISOString(),
+      position: id === 1 ? (i < 9 ? 'midfielder' : 'forward') : id === 2 ? 'defender' : 'goalkeeper',
+      seconds_played: i === 11 && id === 2 ? 3599 : 5400,
+      archetype_id: id === 1 ? (i < 3 ? 7 : 8) : id === 2 ? 4 : 1,
+      rating: i < 6 ? 8 : 6,
+      goals: i < 2 ? 1 : 0,
+      assists: i % 2,
+      incomplete: false,
+      outcome: i < 6 ? 'win' : 'loss',
+      goals_for: i < 6 ? 2 : 0,
+      goals_against: 1,
+      opponent_skill_rating: 1200 + 50 * i,
+      team_size: i < 4 ? 3 : 2,
+    })),
+  ).flat();
+  const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const endpoint = url.pathname.split('/').pop();
+    const person = url.searchParams.get('person_id');
+    if (endpoint === 'v_player_match_stats' && person) return route.fulfill({ json: timeline.filter((t) => person === 'eq.' + t.person_id) });
+    return route.fulfill({ json: data[endpoint] ?? [] });
+  });
+  const checkWidth = async (section) => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), section).toBeLessThanOrEqual(1);
+  };
+
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await page.locator('[data-view="roles"]').click();
+  const lineup = page.getByRole('region', { name: 'Cómo nos fue con esta alineación' });
+  await expect(lineup.locator('dd')).toHaveText(['4', '4-0-0', /±/, /2.*–.*1/]);
+  await expect(lineup).toContainText('menos de 5 PJ con esta alineación exacta');
+  const pair = lineup.getByRole('listitem');
+  await expect(pair).toHaveCount(1);
+  await expect(pair).toContainText('Jugador 1 (MED)');
+  await expect(pair).toContainText('Jugador 2 (DEF)');
+  await expect(pair).toContainText(/9 PJ.*±/);
+  await expect(page.locator('.lineup-why li.muted').filter({ hasText: /De delantero.*3 PJ.*±/ })).toBeVisible();
+  await checkWidth('Alineación con parejas');
+  await page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 3' }).click();
+  await expect(lineup.locator('dd')).toHaveText(['5', '2-0-3', /±/, /–/]);
+  await expect(pair).toHaveCount(0);
+  await page.getByLabel('Arquetipo de Jugador 1').selectOption('12');
+  await expect(lineup.locator('dd')).toHaveText(['3', '0-0-3', /±/, /–/]);
+
+  await page.locator('[data-view="pairs"]').click();
+  const combos = page.locator('#pairs-combos');
+  const withPositions = combos.getByRole('button', { name: 'Con posiciones' });
+  const withoutPositions = combos.getByRole('button', { name: 'Sin posiciones' });
+  const groups = combos.locator('tbody tr');
+  await expect(withoutPositions).toHaveAttribute('aria-pressed', 'true');
+  await expect(groups.nth(1).locator('td').nth(1)).toHaveText('7');
+  await withPositions.click();
+  await expect(withPositions).toHaveAttribute('aria-pressed', 'true');
+  await expect(withPositions).toBeFocused();
+  await expect(groups.nth(0)).toContainText('Jugador 3 (POR)');
+  await expect(groups.nth(1).locator('td').nth(1)).toHaveText('5');
+  await expect(groups.nth(1).locator('td').last()).toContainText('±');
+  await checkWidth('Compañeros con posiciones');
+  await page.reload();
+  await page.locator('[data-view="pairs"]').click();
+  await expect(withPositions).toHaveAttribute('aria-pressed', 'true');
+
+  await page.locator('[data-view="ranking"]').click();
+  await page
+    .locator('#ranking-table:visible .person, #ranking-cards:visible .person')
+    .filter({ hasText: /^Jugador 1$/ })
+    .click();
+  const contribution = page.getByRole('region', { name: 'Su aporte' });
+  const total = contribution.getByRole('table', { name: 'Su aporte en total' });
+  await expect(total.locator('tbody tr')).toHaveCount(3);
+  const goal = total.getByRole('row', { name: /^Marca/ });
+  await expect(goal.locator('td').nth(0)).toHaveClass('muted');
+  await expect(goal.locator('td').nth(0)).toContainText(/2 PJ.*±/);
+  await expect(goal.locator('td').nth(1)).toContainText(/10 PJ.*±/);
+  await expect(contribution.getByText('Reciclador', { exact: true })).toBeHidden();
+  await contribution.getByText('Por arquetipo', { exact: true }).click();
+  const archetype = contribution.getByRole('table', { name: 'Su aporte con Reciclador' });
+  await expect(archetype.locator('tbody tr')).toHaveCount(3);
+  await expect(
+    archetype
+      .getByRole('row', { name: /^Supera/ })
+      .locator('td')
+      .nth(1),
+  ).toHaveText('0 PJ—');
+  await checkWidth('Su aporte por arquetipo');
+  expect(errors).toEqual([]);
+});
