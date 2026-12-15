@@ -9,11 +9,11 @@ Para consultar los nombres, cálculos y usos de estas métricas en el dashboard,
 - 🧪 = experimental: interpretación de la comunidad, contrastada con nuestros datos.
 - ❓ = sin confirmar.
 
-## 1. Lo que ya capturamos (`clubs/matches`, cada 30 min)
+## 1. Lo que ya capturamos (`clubs/matches`, cada 15 min)
 
 **Por jugador y partido (✅):** posición, calificación, goles, asistencias, tiros, pases (intentos y completados), entradas (intentos y ganadas), MVP, rojas, atajadas (total y 6 tipos), goles recibidos, vallas invictas, segundos jugados y arquetipo.
 
-**Contadores sin documentar (🧪)**, en `player_match_stats.event_counts`. Los códigos vienen de la investigación de la [comunidad](https://github.com/Interactive-63/eafc-pro-clubs-api-research); la coincidencia se midió contra los campos oficiales en 96 registros reales (jugador × partido).
+**Contadores sin documentar (🧪)**, en `player_match_stats.event_counts`. Los códigos vienen de la investigación de la [comunidad](https://github.com/Interactive-63/eafc-pro-clubs-api-research); la tabla recoge el contraste del 2026-11-11 contra campos oficiales en 96 registros reales (jugador × partido). La sección 2c recoge las verificaciones posteriores.
 
 | Dato | Códigos | Contraste con datos oficiales |
 |---|---|---|
@@ -42,7 +42,7 @@ Para consultar los nombres, cálculos y usos de estas métricas en el dashboard,
 | `cleansheetsany`, `vprohackreason` | ❓ | Siempre 0 |
 | Plataforma (`derivedLabels`) | `ps5` / `pc`… | La agrega el SDK. Útil para distinguir las cuentas de una misma persona ✅ |
 
-## 2. Endpoints que NO capturamos todavía
+## 2. Otras rutas de la API que se capturan
 
 ### `members/stats`: totales de temporada por jugador, que mantiene EA ✅
 
@@ -50,13 +50,13 @@ Trae nombre del jugador, partidos, % de victorias, goles, asistencias, vallas in
 - **`proOverall`:** la media del Pro (p. ej. 74). Sirve para ver cómo mejora cada jugador a lo largo de la temporada, guardando una foto diaria.
 - **`proName`:** el nombre del personaje.
 - **Otros:** posición, altura, nacionalidad, `favoritePosition` y `prevGoals1..10` (❓ al parecer, goles en los últimos 10 partidos).
-- **Uso principal:** conciliar contra la suma de nuestros partidos y detectar partidos perdidos, que es el pendiente 5 de [historial-decisiones.md](historial-decisiones.md).
+- **Uso principal:** conciliar los totales de EA con los registros guardados en `v_reconciliation` y mostrar posibles faltantes en el panel de verificación.
 
 ### `members/career/stats` ✅
 
 Totales históricos por jugador: partidos, goles, asistencias, calificación y MVP.
 
-**Verificado el 2026-11-22:** es la carrera **total del jugador en el juego**, de todos sus clubes, no solo de este. PinedaDS: 56 partidos = 34 en 100 D CILANTRO + 22 en FC Aston Huila; goles 40 = 19 + 21; asistencias 33 = 21 + 12; MVP 12 = 8 + 4. Se muestra desde la v0.36.0 (antes v2.34) (vista `v_member_career`, migración 025), con la aclaración de que incluye partidos no capturados.
+**Verificado el 2026-11-22:** es la carrera **total del jugador en el juego**, de todos sus clubes, no solo de este. PinedaDS: 56 partidos = 34 en 100 D CILANTRO + 22 en FC Aston Huila; goles 40 = 19 + 21; asistencias 33 = 21 + 12; MVP 12 = 8 + 4. La vista `v_member_career` (025) expone esos totales. El dashboard actual muestra los totales del club en «En este club, según EA», a partir de `v_member_latest`.
 
 ### `clubs/overallStats`: el club en el tiempo ✅
 
@@ -64,7 +64,7 @@ Totales históricos por jugador: partidos, goles, asistencias, calificación y M
 - División actual y mejor división, ascensos y descensos.
 - Rachas (`wstreak`, `unbeatenstreak`).
 - Resultados y rivales de los últimos 10 partidos.
-- **Valor clave:** consultarlo **para cada rival** al capturar el partido permitiría medir la **fuerza del rival**. Esa era la preocupación original con los amistosos.
+- **Valor clave:** el colector lo consulta para capturar el nivel del rival. Guarda las respuestas complementarias en `ea_snapshots` y `v_opponent_snapshots` expone el contexto del rival.
 
 ### `currentSeasonLeaderboard/search` ✅
 
@@ -76,7 +76,7 @@ Mejor resultado por temporada de play-off, con su división y posición final.
 
 ## 2b. Investigación del 2026-11-16 (pedido: "que no se escape ningún dato")
 
-**Endpoints que conoce `proclubs-sdk` 0.3.4 (9).** Se capturan 6. **Faltan 3**, consultados en vivo con 100 D CILANTRO:
+**Estado al empezar la investigación.** De las nueve rutas conocidas por `proclubs-sdk` 0.3.4 se capturaban seis. Se consultaron en vivo las tres restantes, que se incorporaron ese mismo día como se describe abajo.
 
 | Endpoint | Qué trae | Estado |
 |---|---|---|
@@ -85,7 +85,7 @@ Mejor resultado por temporada de play-off, con su división y posición final.
 | `members/career/stats` | Por miembro: partidos, goles, asistencias, calificación, MVP, `proPos`, `prevGoals`, `favoritePosition`; además `positionCount` del club | ✅ Nuevo. Falta capturarlo a diario. |
 
 - La web oficial de Clubes no cargó los datos del club en el navegador de prueba, así que no se pudieron ver otros endpoints que use. ❓
-- **Datos del rival:** hoy solo se guarda su `skillRating`. Falta guardar su foto completa (`overallStats` y su fila del ranking de la temporada, que trae su **división**).
+- **Datos del rival al empezar la investigación:** solo se guardaba su `skillRating`. Quedaba por guardar su foto completa (`overallStats` y su fila del ranking de la temporada, que trae su **división**).
 
 **Contadores de eventos (`event_counts`).** En 29 registros llegaron **119 códigos distintos**. Se usan 32. Todos se guardan ya en la base, así que no se pierde ninguno.
 - La comunidad mapea casi todos: pases cortos, medios y largos, hacia atrás y hacia los lados, al primer toque y en fuera de juego; entradas perdidas, de pie, limpias y peligrosas; tiros dentro y fuera del área; conducciones; regates superando al rival; goles de pierna mala; centros intentados; "fuera de posición" por gravedad; avisos del juego.
@@ -109,7 +109,7 @@ Mejor resultado por temporada de play-off, con su división y posición final.
 
 **Hecho (2026-11-22, migración 025 y v0.36.0, antes v2.34):** vistas de solo lectura `v_member_career`, `v_member_profile` (nacionalidad desde `member_snapshots.raw`), `v_playoff_achievements` (hoy vacía) y `v_opponent_snapshots` (53 fotos de rivales). Exponen solo esas columnas; `ea_snapshots` y `member_snapshots.raw` siguen cerrados para anon (verificado: 401).
 
-**Pendiente (opcional):** mostrar las atajadas por tipo y algunos contadores nuevos (pases por distancia, entradas de pie y barridas, tiros dentro y fuera del área).
+El detalle de un partido muestra el total de atajadas y datos experimentales como el acierto en pases largos y los tiros desde el área. El desglose de atajadas por tipo queda guardado en el JSON. El Ranking permite añadir contadores como las entradas de pie. [Catálogo de métricas](metricas.md)
 
 **Preguntas del usuario (2026-11-16), verificado contra el mapeo de la comunidad:**
 
@@ -168,6 +168,8 @@ Desde la v0.34.0 (antes v2.32) ninguno de los dos se muestra ni entra en la fór
   - **Repetido con los rivales (migración 033, 2026-12-02; 435 registros de 10+ min):** en los 31 sin pérdidas, 212 = 0; ≤ pérdidas en 429/435 y ≤ conducciones en 434/435; ≈ 46 % de las pérdidas; r 0,81 con las pérdidas, 0,55 con las conducciones, 0,12 con los pases fallados y 0,09 con los pases intentados; regresión: +0,46 ± 0,02 por pérdida y +0,04 ± 0,02 por conducción, nada por pase fallado. Arqueros: 1 en 6 registros (no es "nunca"); defensas 0 en 9. **El patrón se repite: pérdida con el balón en los pies, no por un pase.** El nombre del aviso sigue sin compararse con el juego.
 - **Solo guardados con nombre en la vista** (no se muestran): 1, 123, 125, 203, 46, 157, 151, 96, 99–101, 175, 176, 179, 183, 207, y la dirección de los pases fallidos (33, 35).
 - **Todo** sigue además en `player_match_stats.event_counts` y en el JSON crudo, así que si la comunidad confirma algo después se puede calcular para todos los partidos ya guardados.
+
+Desde el 14 de diciembre de 2026, el arquetipo 9 (Creador) está confirmado en el juego y el 7 (Reciclador), por descarte. La correspondencia está en `ARCHETYPES`. [Código del dashboard](../dashboard/calc.js)
 
 ## 3. Lo que EA no expone (✅ verificado)
 

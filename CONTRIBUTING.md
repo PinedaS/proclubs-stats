@@ -16,7 +16,7 @@ El [tablero público](https://github.com/users/PinedaS/projects/1) tiene las tar
 
 ## 1. Cómo se trabaja
 
-Se usa **GitHub Flow**: una sola rama permanente, `main`, siempre lista para publicar, y una rama corta por cada tarea, que entra por *pull request* y se borra al terminar. No se usa Git Flow (`develop`, `release/*`, `hotfix/*`): aquí hay un solo dashboard, que se publica en cada merge, y las versiones se marcan con etiquetas (`vX.Y.Z`), no con ramas.
+Se usa **GitHub Flow**: una sola rama permanente, `main`, siempre lista para publicar, y una rama corta por cada tarea, que entra por *pull request* y se borra al terminar. No se usa Git Flow (`develop`, `release/*`, `hotfix/*`): aquí hay un solo dashboard, que se publica automáticamente si el cambio llega a `main` y toca `dashboard/` o `pages.yml`, y las versiones se marcan con etiquetas (`vX.Y.Z`), no con ramas.
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 2. **Haz tus cambios** y pruébalos (sección 3).
 3. **Abre un *pull request* (PR)** a `main` y completa la plantilla.
 4. **Espera la revisión.** `main` está protegida: nada entra sin un PR aprobado por el dueño del repo (`CODEOWNERS`), y no se permite borrar `main` ni reescribir su historia (*force push*).
-5. Al hacer *merge* (con la CI en verde, que es obligatoria), el dashboard se publica solo en unos segundos.
+5. Al hacer *merge* (integración del PR), GitHub Pages publica el dashboard si cambia `dashboard/` o `pages.yml`.
 
 **Cómo se hace el merge:** siempre *squash* (GitHub junta todos los commits del PR en uno solo en `main`, con el título del PR); el repo no permite otro tipo. La rama se borra sola después. Así el historial de `main` queda con un commit por PR, fácil de leer y de revertir. Dentro de tu rama puedes hacer los commits que quieras.
 
@@ -61,11 +61,11 @@ cd proclubs-stats/collector && npm ci
 | Base (`supabase/`) | `bash supabase/tests/run_tests.sh` (Postgres desechable en Docker) |
 | Todo junto | `cd collector && npm run test:integration` |
 
-La CI (`ci.yml`) corre todo esto en cada PR. Un PR con la CI en rojo no se revisa.
+La CI (`ci.yml`) corre en los PR y en los envíos a `main`. La comprobación manual del dashboard se complementa con `npm run test:ui` (ver [Pruebas de navegador](#pruebas-de-navegador)). Un PR con la CI en rojo no se revisa.
 
 Para comprobar la sintaxis del JS del dashboard: `node --check dashboard/app.js`.
 
-**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa) y `npm run typecheck` (TypeScript revisa los tipos del JS del dashboard, sin compilarlo; en un caso dudoso, anotar con JSDoc). Las pruebas del colector exigen una **cobertura mínima** (80 % de líneas y de ramas, 90 % de funciones: `npm run test:coverage` en `collector/`); si un cambio baja de ahí, el chequeo "Colector" falla y no se puede mezclar en main. Los cálculos del dashboard (fórmula de Mejor jugador, regresiones, alineación, "Con el balón", temporadas) viven en `dashboard/calc.js`, sin DOM, y se prueban con datos inventados (`dashboard/test/`, `npm run test:dashboard`, cobertura mínima 95 % de líneas y funciones y 75 % de ramas). `golden-best.json` guarda los puntajes de Mejor jugador con esos datos: si la fórmula cambia a propósito (y aprobada), se regenera con `UPDATE_GOLDEN=1 npm run test:dashboard`; si cambia sin querer, la prueba falla. La CI corre además **CodeQL** (seguridad) y `npm audit` (dependencias con vulnerabilidades altas o críticas).
+**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa) y `npm run typecheck` (TypeScript revisa los tipos del JS del dashboard, sin compilarlo; en un caso dudoso, anotar con JSDoc). Las pruebas del colector exigen una **cobertura mínima** (80 % de líneas y de ramas, 90 % de funciones: `npm run test:coverage` en `collector/`); si un cambio baja de ahí, el chequeo "Colector" falla y no se puede mezclar en main. Los cálculos del dashboard (fórmula de Mejor jugador, regresiones, alineación, "Con el balón", temporadas) viven en `dashboard/calc.js`, sin DOM, y se prueban con datos inventados (`dashboard/test/`, `npm run test:dashboard`, cobertura mínima 95 % de líneas y funciones y 75 % de ramas). `golden-best.json` guarda los puntajes de Mejor jugador con esos datos: si la fórmula cambia a propósito (y aprobada), se regenera con `UPDATE_GOLDEN=1 npm run test:dashboard`; si cambia sin querer, la prueba falla. La CI corre además `npm run test:scripts`, `node .github/scripts/check-metricas.mjs` y `npm audit` (dependencias con vulnerabilidades altas o críticas). CodeQL analiza el código en su propio flujo.
 
 ## 4. Reglas del proyecto
 
@@ -85,7 +85,7 @@ Estas reglas salen de decisiones del equipo; el resumen vigente está en `CLAUDE
 - **Colores:** nunca dos colores parecidos en una gráfica. Usa `personColor()` o la paleta validada (`--s1`…`--s5`, `--pa`/`--pb`); no inventes tonos. Siempre texto o leyenda además del color.
 - **Sin dependencias:** HTML, CSS y JS sin compilar ni librerías externas.
 - **CSP:** `index.html` solo deja cargar código propio, conectarse a Supabase y mostrar imágenes de Supabase y de EA. Si necesitas otro origen, agrégalo ahí y explícalo en el PR.
-- **Acciones de GitHub:** el repo solo permite acciones oficiales de GitHub (`actions/*`); una de terceros no va a correr.
+- **Acciones de GitHub:** el repo solo permite acciones oficiales de GitHub (`actions/*` y `github/*`, como `github/codeql-action`); una de terceros no va a correr.
 - **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente (ver "Versiones") y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
 
 ### Versiones

@@ -1,9 +1,6 @@
 # Cambios de club y de temporada
 
-Paso a paso para dos momentos que solo pasan una vez:
-
-- **A.** Pasar del club de prueba ("Aston Huila") al club real, **FC Aston Huila**.
-- **B.** Pasar de FC 27 a FC 28.
+Esta guía reúne los pasos para seguir otro club y para pasar de FC 27 a FC 28. Las temporadas de liga dentro de un mismo juego se siguen por separado.
 
 En cada paso se marca qué está **verificado** y qué es un **supuesto**.
 
@@ -14,53 +11,22 @@ Recordatorios:
 
 ---
 
-## A. Del club de prueba al club real (FC Aston Huila)
+## A. Agregar o cambiar un club
 
-### Antes del primer partido
+El paso del club de prueba al real ya se hizo: el de prueba se borró el 15 de noviembre de 2026. Estos pasos sirven para seguir otro club.
 
-1. Comprobar que la captura funciona.
-   - En el dashboard, la cabecera debe decir "Captura automática · hace X min", **sin** avisos rojos.
-   - Supabase dispara el colector cada 15 min y el cron de GitHub queda de respaldo.
-
-### Justo después del primer partido del club real
-
-2. **Configurar el club.** En GitHub: *Settings → Secrets and variables → Actions → Variables*.
-   - Crear o editar `EA_CLUB_NAMES` con el valor `FC Aston Huila`.
-   - Para seguir también al segundo equipo propio: `FC Aston Huila;Otro Club`, separados por `;`.
-   - Esto no requiere tocar código.
-3. **Ejecutar el colector a mano** para no esperar: *Actions → Colector → Run workflow*.
-   - Si el registro dice `Club "FC Aston Huila" -> clubId ...`, quedó bien.
-   - **Supuesto sin verificar:** EA solo lista en la búsqueda los clubes que ya jugaron algún partido. Si dice "no se encontró", es eso: esperar al primer partido y repetir.
-   - La coincidencia del nombre es **exacta**, así que el colector no confunde "FC Aston Huila" con "Aston Huila".
-4. **Unir las cuentas de una misma persona.** Por ejemplo, Hecodes98 juega en PS5 y en PC. En el SQL Editor de Supabase:
-
-   ```sql
-   -- Ver cuentas y personas
-   select a.player_id, a.last_known_name, a.platform, a.person_id from public.accounts a order by a.last_known_name;
-   -- Unir: la segunda persona se absorbe en la primera
-   select public.merge_persons(<person_id_que_queda>, <person_id_que_se_absorbe>);
-   ```
-
-### Cuando ya se vean partidos del club real en el dashboard
-
-5. **Borrar el club de prueba.** Son datos de terceros y no deben mezclarse.
-
-   ```sql
-   select public.purge_club(1330384);  -- "Aston Huila", el club de prueba
-   ```
-
-   Borra sus partidos, fotos y las cuentas que quedaron sin partidos. Conserva el registro de ejecuciones.
-   Es **irreversible**, salvo con un respaldo (rama `backups`).
-6. Actualizar `CLAUDE.md`, sección "Clubes seguidos", y anotar el cambio en `docs/historial-decisiones.md`.
-
----
+1. **Configurar el nombre antes de que el club juegue.** En GitHub: *Settings → Secrets and variables → Actions → Variables*, editar `EA_CLUB_NAMES`. Los nombres van separados por `;` y deben ser **exactos**. No requiere tocar código.
+2. **Ejecutar el colector a mano** después del primer partido: *Actions → Colector → Run workflow*. Un club aparece en la búsqueda de EA solo después de jugar su primer partido. Hasta entonces, el colector indica que no lo encontró.
+3. **Comprobar la captura** en la campana **Avisos** del dashboard.
+4. **Unir las cuentas de una misma persona**, si juega con varias. La consulta está en [supabase/README.md](../supabase/README.md#tareas-de-administración-sql-editor).
+5. Actualizar `CLAUDE.md`, sección "Clubes seguidos", y anotar el cambio en `docs/historial-decisiones.md`.
 
 ## B. De FC 27 a FC 28
 
 ### Antes de que salga FC 28
 
 1. **Decidir el mejor jugador de FC 27**, que es el objetivo del proyecto, con los datos del dashboard.
-   - La fórmula sigue pendiente.
+   - La fórmula experimental está en **Mejor jugador**, con el desglose de criterios y el estado del título.
 2. **Hacer un respaldo a mano:** *Actions → Respaldo → Run workflow*. Así no depende del domingo siguiente.
 3. **Revisar la fecha de vencimiento del token** de GitHub, si vence pronto. Ver `CLAUDE.md`, sección "Arquitectura" (disparo del colector).
 
@@ -81,6 +47,12 @@ Recordatorios:
 7. **Ejecutar el colector a mano** y revisar el dashboard:
    - **El selector de club** muestra "FC Aston Huila · FC28" y "FC Aston Huila · FC27". Sin `?club` en el enlace se abre el último usado en ese aparato (v0.48.0, antes v2.50) o, si no hay, el más reciente.
    - **El título** dice "EA SPORTS FC 28", porque sale de la temporada.
-   - **Las personas son globales:** las uniones de cuentas del paso A.4 se conservan, y cada temporada se ve por separado con el selector.
-8. **No borrar FC 27.** Es el historial; solo se borró el club de prueba en el paso A.5.
+   - **Las personas son globales:** las uniones de cuentas se conservan y cada juego se ve por separado con el selector.
+8. **No borrar FC 27.** Allí queda el historial del juego.
 9. Anotar en `docs/historial-decisiones.md` lo que se haya verificado de FC 28 (plataforma, SDK, campos nuevos o eliminados) y actualizar `CLAUDE.md` si cambia algo vigente.
+
+## Temporadas de liga dentro de un juego
+
+El colector vigila los contadores de temporada de EA. Un reinicio puede confirmarse si los nuevos contadores concuerdan con los partidos de liga del club. La otra vía exige al menos tres capturas, una hora de persistencia y confirmación por rivales recientes. Dentro de las 48 horas alrededor de la fecha esperada basta un rival. Fuera de esa ventana hacen falta tres. El calendario sirve para interpretar la señal. [`nextWatch` y sus parámetros](../collector/src/seasons.ts)
+
+El dashboard filtra los partidos por las fechas guardadas en `club_seasons`. En Avisos muestra el reinicio confirmado y el primer partido de play-off de la temporada cuando corresponde. [Lecturas de temporada](../dashboard/api.js)

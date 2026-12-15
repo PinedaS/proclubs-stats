@@ -10,7 +10,7 @@ Hay cuatro formas, de la más simple a la más completa. Las dos primeras no nec
 |---|---|---|---|
 | 1. Compararlo con la web de EA | Los últimos partidos, dato por dato | Nadie: EA es la fuente | Un navegador |
 | 2. El panel "Verificar los datos" | Que lo guardado coincide con el JSON original de EA, y los totales de EA de cada jugador | El colector, que guardó ese JSON | Un navegador |
-| 3. El script de auditoría | Los últimos partidos contra EA en vivo, **y** que ningún partido viejo cambió | Nadie | Node.js 22 y git |
+| 3. El script de auditoría | Los últimos partidos contra EA en vivo, **y** las huellas publicadas de los partidos guardados | Nadie | Node.js 22 y git |
 | 4. Leer el código | Cómo se calcula cada número y la fórmula del mejor jugador | Nadie | Un navegador |
 
 ## 1. Compararlo con la web de EA
@@ -23,9 +23,9 @@ Hay cuatro formas, de la más simple a la más completa. Las dos primeras no nec
 
 ## 2. El panel "Verificar los datos"
 
-Al pie de cualquier página del dashboard: **"verificar los datos"**.
+Abre **Verificar los datos** al pie del dashboard.
 
-- **"¿Los datos son confiables?"** vuelve a leer cada dato del JSON original que mandó EA y lo compara con lo que muestra el dashboard. Si alguien hubiera cambiado un número, aparece en una tabla con el valor guardado y el de EA. Lo puedes correr cuando quieras, y también corre solo todos los días.
+- **Registros guardados frente al original de EA** compara los datos normalizados del partido con el JSON guardado. Si alguien hubiera cambiado uno de esos datos, aparece en una tabla con el valor guardado y el de EA. No revisa los datos que EA da aparte del partido: el nivel del rival, las divisiones y la media del Pro. Lo puedes correr cuando quieras, y también corre solo todos los días.
 - **"Verificación EA vs. capturado"** compara los totales que EA lleva de cada jugador (partidos, goles, asistencias, MVP) con los partidos guardados.
 
 **Límite:** el JSON original lo guardó el colector del proyecto. Si alguien con la clave secreta de la base cambiara a la vez el JSON y las tablas, este panel no lo vería. Las formas 1 y 3 sí.
@@ -35,7 +35,7 @@ Al pie de cualquier página del dashboard: **"verificar los datos"**.
 Corre en tu PC, **no necesita ninguna clave** y no depende del colector ni del dueño del repo. Hace dos cosas:
 
 1. **EA en vivo:** pide a EA, directamente, los últimos partidos de cada club y compara cada dato de cada jugador con lo que muestra el dashboard (marcador, resultado, posición, calificación, goles, asistencias, tiros, pases, entradas, MVP, rojas, atajadas, goles recibidos y minutos). Además calcula la huella del contenido del partido que manda EA y la compara con la del JSON guardado: así comprueba el propio JSON guardado, no solo las tablas.
-2. **Huellas:** cada día se publica la **huella** (SHA-256) de cada partido nuevo en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas) del repo. Esa rama no se puede borrar ni reescribir, y una huella publicada no se cambia nunca. Hay dos:
+2. **Huellas:** cada día se publica la **huella** (SHA-256) de cada partido nuevo en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas) del repo. Esa rama no se puede borrar ni reescribir, y una huella publicada no se cambia nunca. Hay tres:
    - la del **contenido** del partido (`huellas-contenido-v1.csv`): si el contenido de un partido viejo cambió después de publicarse esa línea, aunque ya no esté en la web de EA, aparece como error. Solo prueba algo desde su fecha, no antes;
    - la del **JSON original completo** (`huellas.csv`): cambia sola cuando EA actualiza "hace N días" o el perfil de un club. Una diferencia ahí es una nota solo si está demostrado que cambiaron esos campos; si no, es un error. Las discrepancias históricas que no se pudieron demostrar se listan aparte, como "no resueltas";
    - la del **perfil** de los clubes (`huellas-perfil-v1.csv`): solo informativa. Avisa si un club cambió de nombre, equipación o escudo.
@@ -71,7 +71,7 @@ El código de salida indica el resultado:
 
 ### Antes de correrlo
 
-Estás ejecutando código del repo en tu PC. Si quieres estar seguro de qué hace, léelo antes: es un solo archivo, [`collector/scripts/auditar.ts`](../collector/scripts/auditar.ts). Solo lee de EA y de la base (con la misma clave pública del dashboard); no escribe nada en ninguna parte.
+Estás ejecutando código del repo en tu PC. Si quieres estar seguro de qué hace, léelo antes: es un solo archivo, [`collector/scripts/auditar.ts`](../collector/scripts/auditar.ts). Lee de EA, de GitHub y de la base, para la que usa la misma clave pública del dashboard. Muestra el informe en la terminal.
 
 ## 4. Leer el código
 
