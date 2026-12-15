@@ -26,14 +26,15 @@ function setupPanels() {
   for (const panel of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.panel'))) {
     const button = document.querySelector(`.topbar [popovertarget="${panel.id}"]`);
     const move = () => place(panel, button);
-    panel.addEventListener('toggle', (event) => {
-      // Los menús de dentro (details) también emiten toggle, pero no burbujea.
-      const open = /** @type {ToggleEvent} */ (event).newState === 'open';
-      if (open) {
+    const sync = () => {
+      if (panel.matches(':popover-open')) {
         move();
         window.addEventListener('resize', move);
       } else window.removeEventListener('resize', move);
-    });
+    };
+    panel.addEventListener('toggle', sync);
+    // El botón nativo puede abrir el panel mientras llegan los clubes y las temporadas.
+    sync();
   }
   window.addEventListener('hashchange', closePanels);
 }
