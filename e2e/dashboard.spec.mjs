@@ -380,6 +380,8 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await expect(pair).toContainText(/Jugador 2\s*DEF/);
   await expect(pair).toContainText(/9 PJ.*±/);
   await expect(page.locator('.lineup-why li.muted').filter({ hasText: /De delantero.*3 PJ.*±/ })).toBeVisible();
+  const scale = lineup.locator('.pair-scale');
+  expect(await scale.evaluate((el) => el.lastElementChild.getBoundingClientRect().left - el.firstElementChild.getBoundingClientRect().right)).toBeGreaterThanOrEqual(4);
   await checkWidth('Alineación con parejas');
   await page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 3' }).click();
   await expect(lineup.locator('dd')).toHaveText(['5', '2-0-3', /±/, /–/]);

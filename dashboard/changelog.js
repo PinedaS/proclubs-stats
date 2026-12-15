@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.103.1',
+    date: '2026-12-15',
+    title: 'Escala de parejas en el celular',
+    changes: ['En Alineación sugerida, «Peor» y «Mejor» se leen completos sobre la gráfica de cada pareja.'],
+  },
+  {
     version: '0.103.0',
     date: '2026-12-15',
     title: 'Ranking por posición y arquetipo',
