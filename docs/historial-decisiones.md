@@ -818,3 +818,7 @@ En la misma versión, a pedido del dueño, vuelve a "Resultados por grupo de com
 ## 2026-12-14 · Navegación dentro de las vistas (0.101.0)
 
 En escritorio, aumentar el ancho de 1920 a 2560 px no acortaba Por posición ni Hallazgos. Separamos los análisis con botones que conservan la sección durante la navegación y los cambios de filtro. Partidos prioriza el historial. El resumen del club se abre a demanda y los avisos quedan visibles. Cara a cara agrupa las métricas sin cambiar su puntuación. El historial individual empieza con 20 filas y permite verlas todas.
+
+## 2026-12-14 · Menú lateral en el celular (0.101.1, #248)
+
+Hasta 700 px, la barra fija muestra la vista actual y abre las nueve opciones en un diálogo lateral. Así se evita tener dos filas de navegación horizontal. Los botones de escritorio se reutilizan en el diálogo para conservar nombres, orden y selección al girar la pantalla.

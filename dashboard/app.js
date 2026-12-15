@@ -5452,7 +5452,12 @@ async function renderPerson(filters, requestId) {
       onclick: () => {
         state.personId = null;
         box.hidden = true;
-        const origin = profileOrigin?.isConnected && profileOrigin.offsetWidth && profileOrigin !== document.body ? profileOrigin : $('.tab[aria-pressed="true"]');
+        const origin =
+          profileOrigin?.isConnected && profileOrigin.offsetWidth && profileOrigin !== document.body
+            ? profileOrigin
+            : $('#open-views').offsetWidth
+              ? $('#open-views')
+              : ($('.tab[aria-pressed="true"]') ?? $('#close-verification'));
         origin.focus({ preventScroll: true });
         origin.scrollIntoView({ block: 'center' });
       },

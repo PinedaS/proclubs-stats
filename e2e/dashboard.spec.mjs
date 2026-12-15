@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { makeFixture, rankingOf } from '../dashboard/test/fixture.mjs';
 
+async function chooseView(page, view) {
+  const trigger = page.locator('#open-views');
+  if (await trigger.isVisible()) await trigger.click();
+  await page.locator('[data-view=' + view + ']').click();
+  await expect(page.locator('#view-drawer')).toBeHidden();
+}
+
 const clubs = [
   { club_id: 1, name: 'Norte', season: 'FC27' },
   { club_id: 2, name: 'Sur', season: 'FC27' },
@@ -30,12 +37,34 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
   await expect(tabs).toHaveCount(9);
   for (const tab of await tabs.all()) {
     const view = await tab.getAttribute('data-view');
-    await tab.click();
+    await chooseView(page, view);
     await expect(tab).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.view:visible')).toHaveAttribute('id', 'view-' + view);
     await expect(page.locator('#error')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), view).toBeLessThanOrEqual(1);
   }
+  const trigger = page.locator('#open-views');
+  const drawer = page.locator('#view-drawer');
+  await page.setViewportSize({ width: 375, height: 480 });
+  await expect(trigger).toContainText('Hallazgos');
+  await expect(trigger).toContainText('9 / 9');
+  await trigger.click();
+  await expect(drawer).toBeVisible();
+  await expect(tabs.last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.locator('#close-views').click();
+  await expect(drawer).toBeHidden();
+  await trigger.click();
+  await page.mouse.click(370, 180);
+  await expect(drawer).toBeHidden();
+  await trigger.click();
+  await page.setViewportSize({ width: 720, height: 812 });
+  await expect(drawer).toBeHidden();
+  await expect(tabs.last()).toBeInViewport({ ratio: 0.99 });
+  await expect(tabs.last()).toHaveAttribute('aria-pressed', 'true');
+  await expect(trigger).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -102,7 +131,7 @@ test('la comparación solo habilita posiciones compartidas con suficientes parti
   });
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
-  await page.locator('[data-view="best"]').click();
+  await chooseView(page, 'best');
   const box = page
     .locator('details')
     .filter({ has: page.locator('.compare-tools') })
@@ -143,7 +172,7 @@ test('Compañeros alterna desde el debut y todo el período en tabla y gráfica'
   });
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
-  await page.locator('[data-view="pairs"]').click();
+  await chooseView(page, 'pairs');
   const row = page.locator('#impact-table tbody tr').last();
   await expect(row).toContainText('10 / 5');
   await expect(page.locator('#impact-chart .dbar-val')).toHaveText('0 pp');
@@ -195,7 +224,7 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
 
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
-  await page.locator('[data-view="roles"]').click();
+  await chooseView(page, 'roles');
   const lineup = page.getByRole('region', { name: 'Cómo nos fue con esta alineación' });
   await expect(lineup.locator('dd')).toHaveText(['4', '4-0-0', /±/, /2.*–.*1/]);
   await expect(lineup).toContainText('menos de 5 PJ con esta alineación exacta');
@@ -212,7 +241,7 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await page.getByLabel('Arquetipo de Jugador 1').selectOption('12');
   await expect(lineup.locator('dd')).toHaveText(['3', '0-0-3', /±/, /–/]);
 
-  await page.locator('[data-view="pairs"]').click();
+  await chooseView(page, 'pairs');
   await page.locator('#view-pairs .section-nav').getByText('Grupos').click();
   const combos = page.locator('#pairs-combos');
   const withPositions = combos.getByRole('button', { name: 'Con posiciones' });
@@ -228,11 +257,11 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await expect(groups.nth(1).locator('td').last()).toContainText('±');
   await checkWidth('Compañeros con posiciones');
   await page.reload();
-  await page.locator('[data-view="pairs"]').click();
+  await chooseView(page, 'pairs');
   await page.locator('#view-pairs .section-nav').getByText('Grupos').click();
   await expect(withPositions).toHaveAttribute('aria-pressed', 'true');
 
-  await page.locator('[data-view="ranking"]').click();
+  await chooseView(page, 'ranking');
   await page
     .locator('#ranking-table:visible .person, #ranking-cards:visible .person')
     .filter({ hasText: /^Jugador 1$/ })
@@ -279,7 +308,7 @@ test('secciones, enlaces internos y navegación del historial individual', async
   });
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
-  const tab = (view) => page.locator('[data-view=' + view + ']').click();
+  const tab = (view) => chooseView(page, view);
   const nav = page.locator('.view:visible .section-nav');
   for (const view of ['ranking', 'roles', 'pairs', 'matches', 'club', 'findings']) {
     await tab(view);
@@ -310,7 +339,18 @@ test('secciones, enlaces internos y navegación del historial individual', async
   expect(await rows.count()).toBeGreaterThan(40);
   await page.getByLabel('Cerrar detalle del jugador').click();
   await expect(first).toBeFocused();
+  if (await page.locator('#open-views').isVisible()) {
+    await first.click();
+    await expect(page.locator('#person-detail')).toBeVisible();
+    await nav.getByText('Dispersión').click();
+    await page.getByLabel('Cerrar detalle del jugador').click();
+    await expect(page.locator('#open-views')).toBeFocused();
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  }
   await tab('h2h');
+  if (await page.locator('#open-views').isVisible()) {
+    await expect.poll(() => page.locator('main').evaluate((main) => Math.round(main.getBoundingClientRect().top))).toBeCloseTo(56, -1);
+  }
   await page.locator('.duel-jumps').getByText('Ataque', { exact: true }).click();
   await expect(page.locator('[data-group="Ataque"]')).toHaveAttribute('open', '');
   expect(errors).toEqual([]);
