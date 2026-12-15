@@ -515,3 +515,81 @@ test('secciones, enlaces internos y navegación del historial individual', async
   await expect(page.locator('[data-group="Ataque"]')).toHaveAttribute('open', '');
   expect(errors).toEqual([]);
 });
+
+test('Partidos muestra el marcador y los jugadores sin deslizar', async ({ page, baseURL }) => {
+  const played_at = new Date(Date.UTC(2026, 10, 20, 4, 46)).toISOString();
+  const game = {
+    match_id: '900',
+    played_at,
+    match_type: 'friendlyMatch',
+    opponent_club_id: 77,
+    opponent_name: 'Deportivo Rival De Nombre Larguísimo',
+    opponent_skill_rating: 1689,
+    opponent_division: null,
+    outcome: 'win',
+    goals_for: 14,
+    goals_against: 10,
+    winner_by_dnf: false,
+  };
+  const people = ['Jugador_De_Nombre_Largo_1', 'Jugador_De_Nombre_Largo_2'].map((person_name, i) => ({
+    ...makeFixture().timeline[0],
+    ...game,
+    person_id: i + 1,
+    player_id: i + 1,
+    person_name,
+    playername: person_name,
+    position: 'midfielder',
+    rating: 9.4,
+    goals: 7,
+    assists: 5,
+    shots: 12,
+    saves: 2,
+    passes_made: 20,
+    pass_attempts: 25,
+    is_mom: i === 0,
+    incomplete: true,
+    team_size: 2,
+    club_division: 3,
+    dribbles_exp: 8,
+    interceptions_exp: 3,
+  }));
+  const data = { clubs, matches: [game], person_stats: rankingOf(people), v_player_match_stats: people };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await chooseView(page, 'matches');
+  const phone = page.viewportSize().width < 641;
+  const table = page.locator('#matches-table');
+  const extra = () => table.evaluate((node) => node.parentElement.scrollWidth - node.parentElement.clientWidth);
+  const row = table.locator(':scope > tbody > tr').first();
+  await expect(row).toContainText('Abandonado');
+  await expect(row.locator('.score-cell strong')).toHaveText('14 – 10');
+  if (phone) expect(await extra(), 'lista cerrada').toBeLessThanOrEqual(0);
+  await row.click();
+  const open = table.locator('.match-players');
+  const headers = open.locator('th:visible');
+  await expect(headers).toHaveText(
+    phone ? ['Jugador', 'Pos.', 'Calif.', 'G', 'A'] : ['Jugador', 'Pos.', 'Calif.', 'G', 'A', 'Tiros', 'Pases', 'Entradas', 'Atajadas', 'MVP', 'Regates*', 'Intercep.*'],
+  );
+  // Lo que se oculta en la lista se ve al abrir el partido; en el computador ya tiene columna.
+  const hidden = open.getByText('jugadores del club 2');
+  await expect(hidden).toBeVisible({ visible: phone });
+  if (phone) {
+    await expect(hidden).toContainText('división del club');
+    await expect(hidden).toContainText('nivel del rival 1.689');
+    expect(await extra(), 'partido abierto').toBeLessThanOrEqual(0);
+  }
+  await open.locator('tr.clickable').first().click();
+  const detail = open.locator('.match-player-detail');
+  for (const label of ['Tiros', 'Atajadas', 'Regates*', 'Intercepciones*', 'MVP del partido']) await expect(detail.getByText(label, { exact: true })).toBeVisible();
+  if (phone) expect(await extra(), 'jugador abierto').toBeLessThanOrEqual(0);
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(open).toHaveCount(0);
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+});

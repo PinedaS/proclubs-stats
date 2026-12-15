@@ -187,7 +187,7 @@ export function initMatchesView({ state, openPerson, playerCell }) {
         el('td', { class: 'score-cell' }, el('strong', {}, `${m.goals_for} – ${m.goals_against}`), el('span', { class: 'm-only' }, resultBadge(m.outcome, m.winner_by_dnf))),
         el('td', { class: 'm-hide' }, resultBadge(m.outcome, m.winner_by_dnf)),
       );
-      const toggle = () => toggleMatchPlayers(row, m.match_id, cols.length);
+      const toggle = () => toggleMatchPlayers(row, m.match_id, cols.length, f);
       Object.entries(onActivate(toggle)).forEach(([k, v]) => (k.startsWith('on') ? row.addEventListener(k.slice(2), v) : row.setAttribute(k, v)));
       body.append(row);
     }
@@ -409,7 +409,21 @@ export function initMatchesView({ state, openPerson, playerCell }) {
     );
   }
 
-  async function toggleMatchPlayers(row, matchId, colspan) {
+  /** Solo celular: los datos del partido cuyas columnas se ocultan en la lista. */
+  function hiddenMatchData(m, f, hasSnapshot) {
+    const parts = [
+      hasSnapshot || m.opponent_skill_rating == null ? null : `nivel del rival ${fmtNum(m.opponent_skill_rating)}`,
+      hasSnapshot || m.opponent_division == null ? null : `división del rival ${gameDivision(m.opponent_division)}`,
+      f?.club_division == null ? null : `división del club ${gameDivision(f.club_division)}`,
+      f?.team_size == null ? null : `jugadores del club ${fmtNum(f.team_size)}`,
+    ].filter(Boolean);
+    return parts.length ? el('p', { class: 'm-only-block muted small opp-line' }, el('span', { class: 'hl-tag' }, 'Ese día'), ` ${parts.join(' · ')}`) : null;
+  }
+
+  /** Datos del partido abierto que en el celular solo se ven al tocar a cada jugador. */
+  const PLAYER_DETAIL_COLS = new Set(['Tiros', 'Pases', 'Entradas', 'Atajadas', 'MVP']);
+
+  async function toggleMatchPlayers(row, matchId, colspan, flags) {
     const next = row.nextElementSibling;
     if (next?.classList.contains('match-players')) {
       next.remove();
@@ -423,8 +437,10 @@ export function initMatchesView({ state, openPerson, playerCell }) {
       const [players, times] = await Promise.all([api.getMatchPlayers(matchId), api.getPlayerTimes([matchId]).catch(() => [])]);
       const tf = playerTimeFlags(times);
       const m = state.matchById?.get(matchId);
+      const rival = m ? opponentLine(opponentSnapshot(m.opponent_club_id, m.played_at), 'Rival según EA') : null;
       cell.replaceChildren(
-        m ? (opponentLine(opponentSnapshot(m.opponent_club_id, m.played_at), 'Rival según EA') ?? '') : '',
+        rival ?? '',
+        (m && hiddenMatchData(m, flags, Boolean(rival))) ?? '',
         el(
           'table',
           { class: 'data' },
@@ -434,8 +450,10 @@ export function initMatchesView({ state, openPerson, playerCell }) {
             el(
               'tr',
               {},
-              ['Jugador', 'Pos.', 'Calif.', 'G', 'A', 'Tiros', 'Pases', 'Entradas', 'Atajadas', 'MVP'].map((h, i) => el('th', { scope: 'col', class: i < 2 ? 'left' : null }, h)),
-              state.showExp ? ['Regates*', 'Intercep.*'].map((h) => el('th', { scope: 'col', class: 'exp' }, h)) : null,
+              ['Jugador', 'Pos.', 'Calif.', 'G', 'A', 'Tiros', 'Pases', 'Entradas', 'Atajadas', 'MVP'].map((h, i) =>
+                el('th', { scope: 'col', class: i < 2 ? 'left' : PLAYER_DETAIL_COLS.has(h) ? 'm-hide' : null }, h),
+              ),
+              state.showExp ? ['Regates*', 'Intercep.*'].map((h) => el('th', { scope: 'col', class: 'exp m-hide' }, h)) : null,
             ),
           ),
           el(
@@ -455,12 +473,12 @@ export function initMatchesView({ state, openPerson, playerCell }) {
                 el('td', {}, el('strong', {}, fmtNum(p.rating, 1))),
                 el('td', {}, fmtNum(p.goals)),
                 el('td', {}, fmtNum(p.assists)),
-                el('td', {}, fmtNum(p.shots)),
-                el('td', {}, `${p.passes_made}/${p.pass_attempts}`),
-                el('td', {}, fmtNum(p.tackles_made)),
-                el('td', {}, fmtNum(p.saves)),
-                el('td', {}, p.is_mom ? '★' : ''),
-                state.showExp ? [el('td', { class: 'exp' }, fmtNum(p.dribbles_exp)), el('td', { class: 'exp' }, fmtNum(p.interceptions_exp))] : null,
+                el('td', { class: 'm-hide' }, fmtNum(p.shots)),
+                el('td', { class: 'm-hide' }, `${p.passes_made}/${p.pass_attempts}`),
+                el('td', { class: 'm-hide' }, fmtNum(p.tackles_made)),
+                el('td', { class: 'm-hide' }, fmtNum(p.saves)),
+                el('td', { class: 'm-hide' }, p.is_mom ? '★' : ''),
+                state.showExp ? [el('td', { class: 'exp m-hide' }, fmtNum(p.dribbles_exp)), el('td', { class: 'exp m-hide' }, fmtNum(p.interceptions_exp))] : null,
               ),
             ),
           ),
@@ -528,11 +546,18 @@ export function initMatchesView({ state, openPerson, playerCell }) {
         tile('Asistencias', num('assists')),
         tile('MVP del partido', d.is_mom ? '★ Sí' : 'No'),
       ]),
-      isGk ? group('Portería', [tile('Atajadas', num('saves')), tile('Goles recibidos', num('goals_conceded')), tile('Valla invicta', Number(d.clean_sheets_gk) > 0 ? 'Sí' : 'No')]) : null,
+      isGk || v('saves')
+        ? group('Portería', [
+            tile('Atajadas', num('saves')),
+            isGk ? tile('Goles recibidos', num('goals_conceded')) : null,
+            isGk ? tile('Valla invicta', Number(d.clean_sheets_gk) > 0 ? 'Sí' : 'No') : null,
+          ])
+        : null,
       group('Ataque', [
         tile('Tiros', num('shots')),
         exp && shotsZone ? tile('% de tiros a puerta*', ratio(sumK('box_shots_on_exp', 'outside_shots_on_exp'), shotsZone), 'exp') : null,
         exp && shotsZone ? tile('% de tiros desde el área*', ratio(sumK('box_shots_on_exp', 'box_shots_off_exp'), shotsZone), 'exp') : null,
+        has('dribbles_exp') ? xt('Regates', num('dribbles_exp')) : null,
         has('beats_exp') ? xt('Rivales superados', num('beats_exp')) : null,
         has('second_assists_exp') ? xt('2ª asistencias', num('second_assists_exp')) : null,
         has('carries_exp') ? xt('Conducciones', num('carries_exp')) : null,
