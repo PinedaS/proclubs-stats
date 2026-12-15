@@ -16,7 +16,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 ## 0b. Instalar como app y ocultar gráficas
 
 - **Instalar:** en Chrome (celular o computadora), menú ⋮ → "Instalar app" o "Agregar a la pantalla principal". Se abre como una app aparte, siempre con la última versión. Necesita conexión.
-- **Gráficas:** cada una tiene un botón "Ocultar gráfica" / "Mostrar gráfica". En "Filtros" → "Gráficas" se apagan todas a la vez. Se recuerda en ese navegador.
+- **Gráficas.** Las que comparten tarjeta con una tabla tienen un botón «Ocultar gráfica» / «Mostrar gráfica». En «Filtros» → «Gráficas» se apagan todas a la vez. El navegador recuerda estos ajustes.
 
 ## 1. De dónde salen los datos
 

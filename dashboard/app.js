@@ -7587,13 +7587,15 @@ function setupChangelog() {
 }
 
 /**
- * Mostrar/ocultar gráficas (pedido del usuario): cada gráfica ([data-chart]) tiene su
- * botón y se recuerda en este navegador; "Gráficas" en "Vista" apaga o prende todas.
+ * Las gráficas que comparten tarjeta con una tabla tienen un botón con memoria.
+ * El interruptor "Gráficas" en "Filtros" apaga o prende todas.
  * Una gráfica oculta no tiene ancho: al mostrarla se vuelve a dibujar (refresh).
  */
 function setupChartToggles() {
   const hidden = new Set(prefs.load().hiddenCharts ?? []);
   for (const box of document.querySelectorAll('[data-chart]')) {
+    // Las tarjetas de gráfica completa ignoran las preferencias antiguas.
+    if (box.closest('.chart-card')) continue;
     const id = box.id;
     const btn = el('button', { type: 'button', class: 'chart-toggle', 'aria-controls': id });
     const apply = () => {

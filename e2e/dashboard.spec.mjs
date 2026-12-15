@@ -442,6 +442,9 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
 test('secciones, enlaces internos y navegación del historial individual', async ({ page, baseURL }) => {
   const timeline = makeFixture({ matches: 55 }).timeline;
   const data = { clubs, person_stats: rankingOf(timeline).map((row) => ({ ...row, goals_per90: 1, ga_per90: row.person_id })), v_player_match_stats: timeline };
+  await page.addInitScript(() => {
+    localStorage.setItem('proclubs-stats:prefs', JSON.stringify({ hiddenCharts: ['rk-scatter', 'roles-chart'] }));
+  });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', (route) => {
@@ -454,6 +457,17 @@ test('secciones, enlaces internos y navegación del historial individual', async
   });
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
+  const toggles = page.locator('.chart-toggle');
+  await expect(toggles).toHaveCount(5);
+  await expect(page.locator('.chart-card .chart-toggle')).toHaveCount(0);
+  expect(await toggles.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-controls')))).toEqual([
+    'roles-chart',
+    'compare-chart',
+    'impact-chart',
+    'pairs-matrix',
+    'matches-chart',
+  ]);
+  await expect(toggles.and(page.locator('[aria-controls="roles-chart"]'))).toHaveAttribute('aria-expanded', 'false');
   const tab = (view) => chooseView(page, view);
   const nav = page.locator('.view:visible .section-nav');
   for (const view of ['ranking', 'roles', 'pairs', 'matches', 'club', 'findings']) {
@@ -462,6 +476,7 @@ test('secciones, enlaces internos y navegación del historial individual', async
     for (const button of await nav.locator('button').all()) {
       await button.click();
       if ((await button.innerText()) === 'Dispersión') {
+        await expect(page.locator('#rk-scatter svg')).toBeVisible();
         await expect.poll(() => page.locator('#rk-scatter').evaluate((box) => Number(box.querySelector('svg')?.getAttribute('width')) - box.clientWidth)).toBe(0);
       }
       await expect(nav.locator('[aria-pressed=true]')).toHaveCount(1);

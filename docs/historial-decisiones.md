@@ -839,3 +839,7 @@ La página usa `viewport-fit=cover` y suma a la barra inferior y al menú el esp
 ## 2026-12-14 · División y forma en la cabecera (0.102.2, #254)
 
 A pedido del dueño, parte del panel del club vuelve a estar a la vista en escritorio: la división y los últimos 5 resultados, que son lo que más cambia y se lee de un vistazo. El nivel y la temporada siguen en el panel porque necesitan contexto. Van junto al nombre del club, lejos de Filtros, porque no cambian con ellos. Cuando se ven en la cabecera no se repiten en el panel. La guía y Novedades pasan al pie del menú lateral. En el celular la cabecera ya está llena y otra fila les quitaría espacio a las tablas, así que todo sigue en el panel. No hay datos de uso que respalden qué consulta más el equipo.
+
+## 2026-12-15 · Botones para ocultar gráficas (0.102.3, #258)
+
+Se acordó mantener el botón individual cuando la gráfica comparte tarjeta con una tabla. En una tarjeta de gráfica completa, ocultarla dejaba la tarjeta vacía y ya se puede cambiar de sección. Esas tarjetas vuelven a mostrar sus gráficas aunque antes se hubieran ocultado individualmente. El interruptor «Gráficas» de «Filtros» sigue controlando todas a la vez.
