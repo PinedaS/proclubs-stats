@@ -1,7 +1,7 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { setupSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { setupNavigation, showView } from './navigation.js?v=__V__';
+import { revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
@@ -1895,8 +1895,29 @@ function renderProfileScatter(box, data, X, Y, options = {}) {
   return { graph: s, detail };
 }
 
+// Guardar únicamente el último dibujo de cada contenedor fijo. Una sección
+// oculta espera a tener ancho real. Los cambios de altura no disparan el dibujo.
+const chartDrawings = new WeakMap();
+const sectionResize = new ResizeObserver((entries) => {
+  const redraw = new Set();
+  for (const { target } of entries) {
+    const entry = chartDrawings.get(target);
+    if (!entry || !target.clientWidth || target.clientWidth === entry.width) continue;
+    entry.width = target.clientWidth;
+    redraw.add(entry.draw);
+  }
+  for (const draw of redraw) draw();
+});
+
+function measureSection(box, draw) {
+  if (!chartDrawings.has(box)) sectionResize.observe(box);
+  chartDrawings.set(box, { width: box.clientWidth, draw });
+  return box.clientWidth > 0;
+}
+
 function renderBallUse(box) {
   if (!box) return;
+  if (!measureSection(box, () => renderBallUse(box))) return;
   const ref = state.ballRef === 'team' || !state.oppPlayers?.length ? 'team' : 'all';
   const by = state.ballBy === 'archetype' ? 'archetype' : 'position';
   const all = ballUseData(state.timeline, state.oppPlayers ?? [], ref, by);
@@ -2121,6 +2142,7 @@ const DEFENSE_Y = {
 
 function renderDefenseProfile(box) {
   if (!box) return;
+  if (!measureSection(box, () => renderDefenseProfile(box))) return;
   const hasRivals = Boolean(state.oppPlayers?.length);
   const ref = state.defenseProfileRef === 'team' || !hasRivals ? 'team' : 'all';
   const Y = DEFENSE_Y[state.defenseProfileY ?? 'interceptions'];
@@ -2238,6 +2260,7 @@ function renderDefenseProfile(box) {
 
 const LINEUP_MIN_HUMANS = 2;
 const lineupCache = new WeakMap();
+const lineupExplanationByClub = new Map();
 const lineupFormationByClub = new Map();
 /** @type {Map<string, Map<number, string>>} */
 const lineupSlotChoices = new Map();
@@ -2478,6 +2501,7 @@ function renderLineup(box) {
         'data-person': id,
         title: `${shortName(id)}: ${s.label}. Toca para ver por qué.`,
         onclick: () => {
+          showExplanation(id);
           const card = box.querySelector(`.lineup-why[data-person="${id}"]`);
           card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
           card?.classList.add('flash');
@@ -2715,6 +2739,27 @@ function renderLineup(box) {
     }),
     evNote,
   );
+  const explanations = [...side.querySelectorAll('.lineup-why[data-person]')];
+  const pick = el(
+    'select',
+    { 'aria-label': 'Motivos por jugador' },
+    explanations.map((card) => {
+      const id = card.getAttribute('data-person');
+      return el('option', { value: id }, shortName(picks.find((p) => String(p.id) === id).id));
+    }),
+    el('option', { value: 'all' }, 'Ver todos'),
+  );
+  function showExplanation(id) {
+    pick.value = String(id);
+    if (pick.selectedIndex < 0) pick.value = 'all';
+    lineupExplanationByClub.set(state.clubId, pick.value);
+    for (const card of explanations) card.toggleAttribute('hidden', pick.value !== 'all' && card.getAttribute('data-person') !== pick.value);
+  }
+  if (explanations.length > 1) {
+    pick.onchange = () => showExplanation(pick.value);
+    side.prepend(el('label', { class: 'field' }, 'Motivos por jugador', pick));
+    showExplanation(lineupExplanationByClub.get(state.clubId) ?? pick.value);
+  }
   const { bTs, bSk, slope } = ctx;
   const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
   const placed = picks.filter(({ slot }) => slot).map(({ id, slot }) => ({ personId: id, position: slot.line }));
@@ -2814,7 +2859,11 @@ const H2H_GROUPS = [
       { label: '% MVP en sus partidos', key: 'mom_pct', better: 'high', digits: 1, pct: true },
       { label: '% Victorias', value: (r) => (r.matches ? (100 * r.wins) / r.matches : null), better: 'high', digits: 0, pct: true },
       // Experimentales (*) junto a los datos seguros de su mismo tema (pedido del usuario).
-      // Ataque
+    ],
+  },
+  {
+    title: 'Ataque',
+    rows: [
       { label: 'Goles por 90 min', key: 'goals_per90', better: 'high', digits: 2 },
       { label: 'Asistencias por 90 min', key: 'assists_per90', better: 'high', digits: 2 },
       { label: 'Goles + asistencias por 90 min', key: 'ga_per90', better: 'high', digits: 2 },
@@ -2822,14 +2871,22 @@ const H2H_GROUPS = [
       { label: '% de tiros a puerta*', key: 'shot_accuracy_exp_pct', better: 'high', digits: 1, pct: true, exp: true },
       { label: 'Regates por 90 min*', value: (r) => per90(r, 'dribbles_exp'), better: 'high', digits: 2, exp: true },
       { label: 'Participación en goles', key: 'goal_participation_pct', better: 'high', digits: 1, pct: true },
-      // Pase
+    ],
+  },
+  {
+    title: 'Pase',
+    rows: [
       { label: 'Precisión de pase', key: 'pass_accuracy_pct', better: 'high', digits: 1, pct: true },
       { label: '% de acierto en pases hacia adelante*', key: 'forward_pass_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
       { label: 'Pases filtrados por 90 min*', value: (r) => per90(r, 'through_passes_exp'), better: 'high', digits: 2, exp: true },
       { label: 'Centros completados %*', key: 'cross_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
       { label: '% de mejores decisiones de pase*', key: 'best_option_pct_exp', better: 'high', digits: 1, pct: true, exp: true },
       { label: 'Balones perdidos por 90 min*', value: (r) => per90(r, 'possession_lost_exp'), better: 'low', digits: 2, exp: true },
-      // Defensa
+    ],
+  },
+  {
+    title: 'Defensa',
+    rows: [
       { label: '% de entradas ganadas', key: 'tackle_success_pct', better: 'high', digits: 1, pct: true },
       { label: 'Entradas ganadas por 90 min', value: (r) => per90(r, 'tackles_made'), better: 'high', digits: 2 },
       { label: 'Intercepciones por 90 min*', value: (r) => per90(r, 'interceptions_exp'), better: 'high', digits: 2, exp: true },
@@ -2838,7 +2895,11 @@ const H2H_GROUPS = [
       { label: '% de avisos fuera de posición*', key: 'out_of_position_pct_exp', better: 'low', digits: 1, pct: true, exp: true, winLabel: 'Sale menos' },
       { label: 'Avisos del nivel más grave por 90 min*', key: 'oop_sev3_p90_exp', better: 'low', digits: 2, exp: true, winLabel: 'Sale menos' },
       { label: 'Atajadas %', key: 'save_pct', better: 'high', digits: 1, pct: true },
-      // Equipo y disciplina
+    ],
+  },
+  {
+    title: 'Equipo y disciplina',
+    rows: [
       { label: 'Dif. de goles por partido', value: (r) => perMatch(r, 'goal_diff'), better: 'high', digits: 2, signed: true },
       { label: 'Calificación media de los últimos 5 partidos', key: 'form_rating', better: 'high', digits: 2 },
       { label: 'Variación de la calificación', key: 'rating_stddev', better: 'low', digits: 2, hint: 'Más bajo = más regular', winLabel: 'Más regular' },
@@ -2891,6 +2952,7 @@ function renderH2h() {
   const relA = state.relative.get(A.person_id) ?? {};
   const relB = B._team ? teamRelative(people) : (state.relative.get(B.person_id) ?? {});
   const score = { a: 0, b: 0, tie: 0 };
+  const previous = new Map([...box.querySelectorAll('details.h2h-fold')].map((d) => [d.getAttribute('data-group'), d.hasAttribute('open')]));
   const groups = H2H_GROUPS.filter((g) => state.showExp || !g.exp)
     .map((g, gi) => {
       const rows = g.rows
@@ -2933,7 +2995,7 @@ function renderH2h() {
       return rows.length
         ? el(
             'details',
-            { class: 'h2h-fold', open: gi === 0 ? true : null },
+            { class: 'h2h-fold', 'data-group': g.title, open: (previous.get(g.title) ?? gi === 0) ? true : null },
             el('summary', { class: 'section-title' }, g.title, el('span', { class: 'muted small' }, ` · ${rows.length} datos`)),
             el('div', { class: 'h2h-group' }, rows),
           )
@@ -2983,6 +3045,24 @@ function renderH2h() {
       scoreboard,
       differentRoles ? el('p', { class: 'h2h-note' }, 'Juegan en posiciones distintas. Abre «Comparado con su posición» para ver sus índices.') : null,
       lowSample ? el('p', { class: 'h2h-note' }, `Alguno tiene menos de ${MIN_FIT_MATCHES} partidos: las diferencias pueden ser casualidad.`) : null,
+      el(
+        'div',
+        { class: 'duel-jumps', role: 'group', 'aria-label': 'Ir a un grupo de datos' },
+        groups.map((group) =>
+          el(
+            'button',
+            {
+              type: 'button',
+              onclick: () => {
+                group.open = true;
+                group.querySelector('summary').focus({ preventScroll: true });
+                group.scrollIntoView({ block: 'start' });
+              },
+            },
+            group.getAttribute('data-group'),
+          ),
+        ),
+      ),
       ...groups,
     ].filter(Boolean),
   );
@@ -3686,6 +3766,7 @@ function renderClub() {
     to = f.to ? dayOf(f.to) : null;
   const snaps = (state.clubSnaps ?? []).filter((s) => (!from || s.snapshot_date >= from) && (!to || s.snapshot_date < to));
   const chartBox = $('#club-chart');
+  measureSection($('#club-chart'), renderClub);
   chartBox.replaceChildren();
   drawLineChart(
     chartBox,
@@ -3711,6 +3792,7 @@ function renderClub() {
     },
   );
   const weeklyBox = $('#club-weekly');
+  measureSection($('#club-weekly'), renderClub);
   weeklyBox.replaceChildren();
   drawLineChart(weeklyBox, weeklyAverages(state.timeline), {
     label: 'Calificación media del equipo por semana',
@@ -4198,6 +4280,7 @@ function renderTeamImprove(box, games, timeline) {
  * El color del punto es el del resultado, con la letra en la ayuda.
  */
 function renderDivisionPath(box, games, timeline) {
+  if (!measureSection(box, () => renderDivisionPath(box, games, timeline))) return;
   const divOf = new Map(timeline.filter((t) => t.club_division != null).map((t) => [t.match_id, Number(t.club_division)]));
   const list = games.filter((g) => divOf.has(g.id));
   if (list.length < 2) {
@@ -4597,7 +4680,9 @@ function improveSection(personId, ref = 'team') {
   );
 }
 
+let profileOrigin;
 function openPerson(personId) {
+  profileOrigin = document.activeElement?.closest('.clickable, .rank-card, .podium-card, button, [tabindex]') ?? document.activeElement;
   if (state.personId !== personId) state.personTab = 'resumen';
   state.personId = personId;
   withLoading(renderPerson(readFilters(), state.dataRequestId)).catch(showError);
@@ -5367,6 +5452,9 @@ async function renderPerson(filters, requestId) {
       onclick: () => {
         state.personId = null;
         box.hidden = true;
+        const origin = profileOrigin?.isConnected && profileOrigin.offsetWidth && profileOrigin !== document.body ? profileOrigin : $('.tab[aria-pressed="true"]');
+        origin.focus({ preventScroll: true });
+        origin.scrollIntoView({ block: 'center' });
       },
     },
     'Cerrar',
@@ -5513,6 +5601,24 @@ async function renderPerson(filters, requestId) {
   };
   // Pestañas internas: menos desplazamiento, sobre todo en el celular.
   const sec = (title, content) => (content ? [el('p', { class: 'section-title' }, title), content] : null);
+  const historyTools = el('div', { class: 'history-tools' });
+  const historyRows = [...table.querySelectorAll('tbody tr')];
+  if (historyRows.length > 20) {
+    const status = el('span', { role: 'status', class: 'muted small' });
+    const more = el('button', { type: 'button', onclick: () => limit(count + 20) }, 'Ver 20 más');
+    const all = el('button', { type: 'button', onclick: () => limit(historyRows.length) }, 'Ver todos');
+    let count = 0;
+    function limit(n) {
+      count = Math.min(n, historyRows.length);
+      historyRows.forEach((row, i) => {
+        row.hidden = i >= count;
+      });
+      status.textContent = count + ' de ' + historyRows.length + ' partidos';
+      more.disabled = all.disabled = count === historyRows.length;
+    }
+    historyTools.append(status, more, all);
+    limit(20);
+  }
   const panels = {
     resumen: [
       basics,
@@ -5537,7 +5643,7 @@ async function renderPerson(filters, requestId) {
       el('div', { class: 'grid-2' }, chartPositions(byMatch), chartCalendar(byMatch)), // sin escala: no hace falta medir
       sec('Récords y rachas', records),
     ],
-    partidos: [table],
+    partidos: [historyRows.length > 20 ? historyTools : null, table],
   };
   const labels = { resumen: 'Resumen', rendimiento: 'Rendimiento', contexto: 'Contexto', partidos: `Partidos (${matches.length})` };
   if (!panels[state.personTab]) state.personTab = 'resumen';
@@ -5723,6 +5829,7 @@ const numericColumns = () => RANKING_COLUMNS.filter((c) => !c.text && c.key !== 
 /** 1. Dos datos a la vez: dispersión con ejes a elegir; el tamaño es PJ y las líneas punteadas, la mediana. */
 function renderScatter(rows) {
   const box = $('#rk-scatter');
+  if (!measureSection(box, () => renderScatter(rows))) return;
   const cols = numericColumns();
   for (const [sel, key] of [
     ['#sc-x', 'x'],
@@ -5856,6 +5963,7 @@ function renderHeatmap(rows) {
 /** 4. Por posición: cada índice como un punto por jugador alrededor de la línea 100. */
 function renderRoleDots(rows, group) {
   const box = $('#roles-chart');
+  if (!measureSection(box, () => renderRoleDots(rows, group))) return;
   const cols = ROLE_COLUMNS.filter((c) => state.showExp || !c.exp);
   const people = rows.filter((r) => r.matches >= state.minMatches);
   const vals = people.flatMap((r) =>
@@ -8034,6 +8142,7 @@ async function init() {
       await setView('pairs');
       if (location.hash !== '#con-y-sin' || state.view !== 'pairs') return;
       const heading = $('#con-y-sin');
+      revealSection(heading);
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: 'start' });
     }
@@ -8175,7 +8284,8 @@ function renderFindings() {
   // 0.71.0: duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
   const formula = findFormula();
   if (formula) formula.id = 'formula-finding';
-  box.replaceChildren(...[findDecide(), formula].filter(Boolean));
+  box.replaceChildren(...[findDecide()].filter(Boolean));
+  $('#formula-panel').replaceChildren(formula ?? el('p', { class: 'muted' }, 'Faltan partidos para evaluar la fórmula con estos filtros.'));
   const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
   renderUsVsThem($('#club-vs'));
   renderWhereHurt($('#club-hurt'));
@@ -8682,7 +8792,8 @@ function jump(title, view, target) {
       class: 'link-btn',
       onclick: async () => {
         await setView(view);
-        const section = $(target) ?? $('#view-' + view);
+        const section = $(target) ?? (target === '#formula-finding' ? $('#formula-panel') : $('#view-' + view));
+        revealSection(section);
         const fold = section.closest('details');
         if (fold) fold.open = true;
         section.setAttribute('tabindex', '-1');

@@ -88,7 +88,7 @@ function updateAlert(rows) {
     return;
   }
   link.hidden = false;
-  link.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '⚠'), el('span', {}, `Posibles datos sin guardar · ${missing.length} jugador${missing.length === 1 ? '' : 's'}`));
+  link.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, '⚠'), el('span', {}, `Posibles datos sin guardar · ${missing.length} jugador${missing.length === 1 ? '' : 'es'}`));
   link.title = 'EA contó más partidos, goles o asistencias de los que guardamos. Consulta la verificación.';
 }
 

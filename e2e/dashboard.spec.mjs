@@ -213,6 +213,7 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await expect(lineup.locator('dd')).toHaveText(['3', '0-0-3', /±/, /–/]);
 
   await page.locator('[data-view="pairs"]').click();
+  await page.locator('#view-pairs .section-nav').getByText('Grupos').click();
   const combos = page.locator('#pairs-combos');
   const withPositions = combos.getByRole('button', { name: 'Con posiciones' });
   const withoutPositions = combos.getByRole('button', { name: 'Sin posiciones' });
@@ -228,6 +229,7 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await checkWidth('Compañeros con posiciones');
   await page.reload();
   await page.locator('[data-view="pairs"]').click();
+  await page.locator('#view-pairs .section-nav').getByText('Grupos').click();
   await expect(withPositions).toHaveAttribute('aria-pressed', 'true');
 
   await page.locator('[data-view="ranking"]').click();
@@ -259,5 +261,57 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await expect(positionTable.locator('tbody tr')).toHaveCount(3);
   await expect(positionTable.locator('td').first()).toContainText(/PJ/);
   await checkWidth('Su aporte por posición');
+  expect(errors).toEqual([]);
+});
+
+test('secciones, enlaces internos y navegación del historial individual', async ({ page, baseURL }) => {
+  const timeline = makeFixture({ matches: 55 }).timeline;
+  const data = { clubs, person_stats: rankingOf(timeline).map((row) => ({ ...row, goals_per90: 1, ga_per90: row.person_id })), v_player_match_stats: timeline };
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const id = url.searchParams.get('person_id');
+    const rows = data[url.pathname.split('/').pop()] ?? [];
+    return route.fulfill({ json: id && rows === timeline ? rows.filter((t) => id === 'eq.' + t.person_id) : rows });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const tab = (view) => page.locator('[data-view=' + view + ']').click();
+  const nav = page.locator('.view:visible .section-nav');
+  for (const view of ['ranking', 'roles', 'pairs', 'matches', 'club', 'findings']) {
+    await tab(view);
+    if (view === 'matches') await expect(nav.locator('[aria-pressed=true]')).toHaveText('Historial');
+    for (const button of await nav.locator('button').all()) {
+      await button.click();
+      if ((await button.innerText()) === 'Dispersión') {
+        await expect.poll(() => page.locator('#rk-scatter').evaluate((box) => Number(box.querySelector('svg')?.getAttribute('width')) - box.clientWidth)).toBe(0);
+      }
+      await expect(nav.locator('[aria-pressed=true]')).toHaveCount(1);
+      const visible = page.locator('.view:visible > [data-section]:not(.section-hidden)');
+      expect(await visible.evaluateAll((nodes) => [...new Set(nodes.map((n) => n.getAttribute('data-section')))])).toEqual([await button.innerText()]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.evaluate(() => (location.hash = 'con-y-sin'));
+  await expect(page.locator('#con-y-sin')).toBeVisible();
+  await tab('ranking');
+  await nav.getByText('Tabla').click();
+  const first = page.locator('#ranking-table tbody tr.clickable:visible,.rank-card:visible').first();
+  await first.click();
+  await page.locator('#detail-tab-partidos').click();
+  const rows = page.locator('#panel-partidos tbody tr:visible');
+  await expect(rows).toHaveCount(20);
+  await page.getByRole('button', { name: 'Ver 20 más' }).click();
+  await expect(rows).toHaveCount(40);
+  await page.locator('.history-tools').getByText('Ver todos').click();
+  expect(await rows.count()).toBeGreaterThan(40);
+  await page.getByLabel('Cerrar detalle del jugador').click();
+  await expect(first).toBeFocused();
+  await tab('h2h');
+  await page.locator('.duel-jumps').getByText('Ataque', { exact: true }).click();
+  await expect(page.locator('[data-group="Ataque"]')).toHaveAttribute('open', '');
   expect(errors).toEqual([]);
 });
