@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.103.2',
+    date: '2026-12-15',
+    title: 'Los filtros de Ranking en un solo lugar',
+    changes: ['En Ranking, abre «Filtros» y toca la posición y el arquetipo en «Solo Ranking». El contador incluye ambos y puedes quitar cada uno desde la lista de filtros activos.'],
+  },
+  {
     version: '0.103.1',
     date: '2026-12-15',
     title: 'Escala de parejas en el celular',
