@@ -1237,7 +1237,7 @@ circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circ
 .pair-results li { border-top: 1px solid var(--grid); }
 .pair-results-head { padding-bottom: 6px; font-size: var(--fs-xs); color: var(--ink-3); }
 .pair-results-head > :last-child { text-align: right; }
-.pair-scale { display: flex; justify-content: space-between; }
+.pair-scale { display: flex; white-space: nowrap; justify-content: space-between; }
 .pair-people { display: grid; gap: 4px; padding: 8px 0; font-size: var(--fs-sm); }
 .pair-people > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .pair-people strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1619,8 +1619,9 @@ body.first-load .foot { visibility: hidden; }
 }
 
 @media (max-width: 420px) {
-  .pair-result { grid-template-columns: minmax(0, 1fr) 56px 84px; column-gap: 8px; }
+  .pair-result { grid-template-columns: minmax(0, 1fr) 76px 80px; column-gap: 6px; }
   .pair-people .avatar { display: none; }
+  .pair-people strong { white-space: normal; overflow-wrap: anywhere; }
   .role-modes { display: grid; width: 100%; }
   .role-modes button { text-align: left; }
 }
