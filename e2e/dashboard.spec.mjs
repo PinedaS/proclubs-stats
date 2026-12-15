@@ -599,14 +599,20 @@ test('Partidos muestra el marcador y los jugadores sin deslizar', async ({ page,
 test('Ranking se filtra por posición y arquetipo en todas sus secciones', async ({ page, baseURL }) => {
   const { timeline } = makeFixture({ matches: 30 });
   const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
-  await page.route('**/*', (route) => {
+  const ready = Promise.withResolvers();
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === baseURL) return route.continue();
     if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    await ready.promise;
     return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
   });
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
+  // El navegador abre el panel incluso antes de que se inicialice la cabecera.
+  await page.locator('#open-filters').click();
+  await expect(page.locator('#filters-panel .primary-btn')).toBeInViewport({ ratio: 1 });
+  ready.resolve();
   const mobile = page.viewportSize().width <= 700;
   const people = page.locator(mobile ? '#ranking-cards .rank-card' : '#ranking-table tbody tr');
   await expect(people).toHaveCount(6);
@@ -615,7 +621,7 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
 
   const panel = page.locator('#filters-panel');
   const pick = (name) => panel.getByRole('button', { name, exact: true }).click();
-  await page.locator('#open-filters').click();
+  await expect(panel.locator('.primary-btn')).toBeInViewport({ ratio: 1 });
   await pick('Mediocampista');
   await expect(people).toHaveCount(ids(played('midfielder')));
   // C es delantero y a veces juega de medio: solo cuentan esos partidos.

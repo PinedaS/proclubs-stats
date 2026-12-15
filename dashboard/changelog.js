@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.103.3',
+    date: '2026-12-15',
+    title: 'Filtros al abrir el tablero',
+    changes: ['Si abres «Filtros» mientras carga el tablero, el botón «Listo» se mantiene dentro de la pantalla.'],
+  },
+  {
     version: '0.103.2',
     date: '2026-12-15',
     title: 'Los filtros de Ranking en un solo lugar',

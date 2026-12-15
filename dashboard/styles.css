@@ -1024,7 +1024,7 @@ body:has(#changelog[open]) .release-update { opacity: 0; }
 .active-filter span { color: var(--accent); font-size: 1.2em; line-height: 1; }
 .active-filter:hover { background: var(--surface-2); }
 /* Filtros de Ranking por posición y arquetipo */
-#filters-panel { scroll-padding-block: 64px; }
+#filters-panel { max-height: calc(100dvh - 12px); scroll-padding-block: 64px; }
 #filters-panel .panel-head { top: -6px; }
 #rank-role:not([hidden]) { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
 #rank-role strong { color: var(--accent); }
