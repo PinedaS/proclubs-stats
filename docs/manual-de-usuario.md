@@ -40,7 +40,8 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 La cabecera queda fija al desplazarte. Tiene el club, la vista actual y tres botones: Filtros, Buscar y Avisos.
 
-- **Club (escudo o nombre):** cambia de club si sigues más de uno y muestra el resumen, la guía y Novedades. Un punto en el escudo indica que hay novedades sin leer.
+- **Club (escudo o nombre):** cambia de club si sigues más de uno y muestra el resumen. En el celular también tiene la guía y Novedades, y un punto en el escudo indica que hay novedades sin leer.
+- **División y últimos 5 resultados:** en ventanas de más de 1100 px se ven junto al nombre del club, con el resultado más reciente a la derecha. En las demás están en el panel del club. Muestran el estado actual, sin filtros.
 - **Filtros:** el número indica cuántos filtros están activos. Ver la sección 3.
 - **Buscar:** escribe parte del nombre de una vista o sección y elige con las flechas y Enter. En el computador también se abre con Ctrl + K (⌘ + K en Mac).
 - **Avisos (campana):** la última actualización, los posibles datos sin guardar y los avisos de temporada. El número cuenta los que no has marcado como leídos en ese navegador. Un aviso vuelve a contar si cambia.
@@ -52,7 +53,7 @@ En el panel del club:
 - **Temporada:** victorias, empates y derrotas, puntos y goles.
 - **Forma:** los últimos 5 resultados y la racha actual.
 - **Captura automática (en Avisos):** hace cuánto fue la última. Se pone amarilla o roja si se atrasa, y entonces cuenta como aviso.
-- **Cómo leer esto:** la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Un punto junto a la versión señala cambios sin leer en ese navegador. La tarjeta de la esquina inferior aparece cuando hay novedades pendientes, incluso si abres el tablero después de la publicación. Puedes ver los cambios o cerrar la tarjeta y consultar las notas después desde Novedades. «Recargar» solo aparece si tienes abierta una versión anterior. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
+- **Cómo leer esto** (al pie del menú lateral en el computador): la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Un punto junto a la versión señala cambios sin leer en ese navegador. La tarjeta de la esquina inferior aparece cuando hay novedades pendientes, incluso si abres el tablero después de la publicación. Puedes ver los cambios o cerrar la tarjeta y consultar las notas después desde Novedades. «Recargar» solo aparece si tienes abierta una versión anterior. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
 
 ## 3. Filtros
 

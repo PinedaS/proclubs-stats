@@ -77,6 +77,20 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   const bar = await page.locator('.quick-views').boundingBox();
   expect(notice.y + notice.height).toBeLessThanOrEqual(bar.y);
   await page.locator('#dismiss-release-update').click();
+  // La guía y Novedades cambian de lugar, no de función.
+  const extras = page.locator('#nav-extras');
+  for (const size of [375, 1366]) {
+    await page.setViewportSize({ width: size, height: 700 });
+    for (const [button, dialog] of [['#open-guide', '#guide'], ['#open-changelog', '#changelog']]) {
+      if (size === 375) await page.locator('#open-club').click();
+      await expect(extras).toBeVisible();
+      await page.locator(button).click();
+      await expect(page.locator(dialog)).toBeVisible();
+      await page.locator(dialog).getByRole('button', { name: 'Cerrar' }).first().click();
+      await expect(page.locator(dialog)).toBeHidden();
+    }
+  }
+  await page.setViewportSize({ width: 375, height: 700 });
   const nav = page.locator('.tabs');
   const toggle = page.locator('#toggle-nav');
   const trigger = page.locator('#open-views');
@@ -219,7 +233,14 @@ test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de
   await page.locator('#dismiss-release-update').click();
   const toggle = page.locator('#recent-summary summary');
   const rows = page.locator('#recent-games li');
+  const glance = page.locator('#club-glance');
+  const wide = page.viewportSize().width > 1100;
+  await expect(glance).not.toHaveAttribute('hidden', '');
+  await expect(glance.locator('.result')).toHaveText(['V', 'V', 'V', 'V', 'V']);
+  await expect(glance).toBeVisible({ visible: wide });
   await page.locator('#open-club').click();
+  // Cada dato se ve una sola vez: en la cabecera o en el panel.
+  await expect(page.locator('#club-kpis .form-chips')).toBeVisible({ visible: !wide });
   await expect(toggle).toBeVisible();
   await expect(rows).toHaveCount(0);
   await toggle.click();
@@ -236,6 +257,7 @@ test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de
   await toggle.click();
   await expect(page.locator('#recent-games')).toContainText('Todavía no hay partidos');
   await expect(page.locator('#summary-quality')).toContainText('No se pudo consultar');
+  await expect(glance).toBeHidden();
   await expect(page.locator('#recon-alert')).toHaveAttribute('hidden', '');
   await expect(rows).toHaveCount(0);
 });

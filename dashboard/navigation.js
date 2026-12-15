@@ -32,6 +32,8 @@ export function setupNavigation(onSelect) {
     const focused = nav.contains(document.activeElement) || drawer.contains(document.activeElement);
     if (drawer.open) drawer.close();
     (phone.matches ? drawer : nav).append(list);
+    // La guía y Novedades van al pie del menú; en el celular, al panel del club.
+    (phone.matches ? document.querySelector('#club-panel .panel-actions') : nav).append(document.getElementById('nav-extras'));
     expand(false);
     if (focused) (phone.matches ? trigger : wide.matches ? (activeTab() ?? toggle) : toggle).focus({ preventScroll: true });
   }
@@ -49,10 +51,10 @@ export function setupNavigation(onSelect) {
   });
   nav.addEventListener('pointerleave', () => {
     clearTimeout(timer);
-    if (!pinned && !nav.querySelector('.tab:focus-visible')) expand(false);
+    if (!pinned && !nav.querySelector(':is(.tab, .nav-extra):focus-visible')) expand(false);
   });
   nav.addEventListener('focusin', (event) => {
-    if (/** @type {HTMLElement} */ (event.target).matches('.tab:focus-visible')) expand(true);
+    if (/** @type {HTMLElement} */ (event.target).matches(':is(.tab, .nav-extra):focus-visible')) expand(true);
   });
   nav.addEventListener('focusout', (event) => {
     if (!nav.contains(/** @type {Node} */ (event.relatedTarget))) expand(false);

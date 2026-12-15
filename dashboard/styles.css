@@ -189,7 +189,7 @@ body {
 #club-name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 3px 8px; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3); transform: rotate(45deg); }
 #club-season { color: var(--ink-3); font-size: var(--fs-xs); }
 /* Punto en el escudo: hay novedades sin leer dentro del panel. */
-body:has(#open-changelog[data-unread]) .club-btn .crest::after {
+body:has(#club-panel #open-changelog[data-unread]) .club-btn .crest::after {
   content: ""; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%;
   background: var(--accent); border: 2px solid var(--surface); forced-color-adjust: none;
 }
@@ -203,6 +203,30 @@ body:has(#open-changelog[data-unread]) .club-btn .crest::after {
   position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 2px;
   font-weight: 800; font-size: var(--fs-xs); color: var(--accent-ink);
 }
+.club-glance { display: flex; align-items: center; gap: 12px; flex: none; padding-left: 14px; border-left: 1px solid var(--border); }
+.club-glance[hidden] { display: none; }
+.club-glance .form-chips { margin: 0; }
+.club-glance .glance-division, .club-glance .div-value { display: flex; align-items: center; }
+.club-glance .div-icon.lg { display: block; width: 34px; height: 34px; margin: 0; }
+.club-glance .div-value { font-weight: 800; font-size: var(--fs-sm); }
+.nav-foot { display: grid; gap: 4px; margin-top: auto; padding: 12px 0; }
+.tabs .nav-foot { border-top: 1px solid var(--border); }
+.nav-extra {
+  position: relative; display: flex; align-items: center; gap: 18px; width: 100%; height: 44px; flex: none; padding: 0 10px; overflow: hidden;
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; white-space: nowrap; color: var(--ink-3); background: none; border: 0; border-radius: 10px; cursor: pointer;
+}
+.nav-extra:hover { background: var(--surface-2); color: var(--ink); }
+.nav-extra:focus-visible { outline-offset: -2px; }
+.nav-extra-copy { display: grid; line-height: 1.25; }
+.nav-extra small { font-weight: 500; color: var(--ink-3); }
+.nav-extra svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-extra[data-unread]::after { content: ""; position: absolute; top: 9px; left: 25px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); forced-color-adjust: none; }
+.panel-actions:empty { display: none; }
+@media (min-width: 1101px) {
+  /* Ya están en la cabecera. */
+  #club-kpis > .kpi:is(:nth-child(2), :nth-child(4)) { display: none; }
+}
+.panel-actions > .nav-foot { width: 100%; padding: 8px 0 0; border-top: 1px solid var(--border); }
 .view-title { flex: 1; min-width: 0; padding-left: 12px; border-left: 1px solid var(--border); }
 .view-title h1 { margin: 0; font-size: var(--fs-base); font-weight: 750; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #current-club { display: none; }
@@ -246,7 +270,6 @@ body:has(#open-changelog[data-unread]) .club-btn .crest::after {
   font-size: var(--fs-sm); color: var(--ink-2);
 }
 .status .icon { font-weight: 800; }
-#open-changelog { position: relative; }
 .new-matches {
   position: fixed; z-index: 13; top: calc(var(--topbar-h) + 10px); left: 50%; transform: translateX(-50%);
   max-width: calc(100vw - 24px); cursor: pointer; font: inherit; font-size: var(--fs-sm);
@@ -330,12 +353,15 @@ dialog#view-search { width: min(540px, calc(100vw - 24px)); max-height: min(560p
   body { --nav-w: 232px; }
   .tabs { padding: 0 12px; }
   .nav-head { padding-left: 10px; }
-  .tab { gap: 13px; }
+  .tab, .nav-extra { gap: 13px; }
   .tab .tab-tag { margin-left: -7px; }
   #toggle-nav { display: none; }
   /* El menú ya muestra la vista actual: el título queda para lectores de pantalla. */
   .view-title { border-color: transparent; }
   .view-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+@media (max-width: 1100px) {
+  .club-glance { display: none; }
 }
 @media (max-width: 1000px) {
   .club-copy, .tool kbd { display: none; }
@@ -774,12 +800,6 @@ dialog.guide::backdrop {
 .hl-tag.mvp { color: var(--gold-ink); }
 
 /* Versión y novedades */
-.version-btn #version-label { font-weight: 800; color: var(--accent); }
-.version-btn[data-unread]::after {
-  content: ""; position: absolute; inset-block-start: 5px; inset-inline-end: 7px;
-  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
-  forced-color-adjust: none;
-}
 .release-update {
   position: fixed; z-index: 20;
   inset-inline-end: max(12px, env(safe-area-inset-right));
