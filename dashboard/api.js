@@ -402,6 +402,10 @@ const BEST_FIELDS = [
   'is_mom',
   'team_size',
   'opponent_humans',
+  // 0.103.0: Ranking por posición o arquetipo se calcula en el navegador (personStats en calc.js).
+  'platform',
+  'clean_sheets_def',
+  'offsides_exp',
 ];
 
 /** Temporadas del club (migración 020), de la más reciente a la más vieja. */

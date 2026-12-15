@@ -235,7 +235,8 @@ body:has(#club-panel #open-changelog[data-unread]) .club-btn .crest::after {
   font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); cursor: pointer;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
 }
-.tool:hover { border-color: var(--accent); }
+.tool:hover, .tool.on { border-color: var(--accent); }
+.tool.on { background: var(--accent-soft); }
 .tool kbd { margin-left: 4px; font: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); }
 .count {
   display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
@@ -1008,6 +1009,27 @@ body:has(#changelog[open]) .release-update { opacity: 0; }
 /* v2.9 · Gráficas del equipo (colores por jugador: --s1..--s8, siempre con nombre al lado) */
 .viz { padding: 0 18px 16px; position: relative; }
 .viz .pchart-svg { max-width: 100%; }
+/* Filtros activos: franja sobre el contenido, en todas las vistas */
+.active-filters {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 12px;
+  border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); font-size: var(--fs-sm); color: var(--ink);
+}
+.active-filters[hidden] { display: none; }
+#active-filters-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.active-filter {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--accent); background: var(--surface); color: var(--ink);
+  font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.active-filter span { color: var(--accent); font-size: 1.2em; line-height: 1; }
+.active-filter:hover { background: var(--surface-2); }
+/* Filtros de Ranking por posición y arquetipo */
+.rank-role { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 14px; }
+.rank-role .field { min-width: 0; flex: 1 1 110px; max-width: 200px; font-size: var(--fs-sm); color: var(--ink-2); }
+.rank-role select { width: 100%; }
+select.on { border-color: var(--accent); background-color: var(--accent-soft); }
+.rank-role p { margin: 0; flex: 100 1 260px; padding-block: 8px; }
+.rank-role p:empty { display: none; }
 .sc-axes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 /* min-width: 0 deja que el campo se achique en pantallas angostas (si no, toma el ancho del texto más largo y se sale). */
 .sc-axes .field { min-width: 0; max-width: min(280px, 100%); }

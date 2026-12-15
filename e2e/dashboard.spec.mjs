@@ -593,3 +593,43 @@ test('Partidos muestra el marcador y los jugadores sin deslizar', async ({ page,
   await expect(open).toHaveCount(0);
   await expect(row).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('Ranking se filtra por posición y arquetipo en todas sus secciones', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 30 });
+  const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const mobile = page.viewportSize().width <= 700;
+  const people = page.locator(mobile ? '#ranking-cards .rank-card' : '#ranking-table tbody tr');
+  await expect(people).toHaveCount(6);
+  const played = (position, arch) => timeline.filter((t) => t.position === position && (arch == null || t.archetype_id === arch));
+  const ids = (rows) => new Set(rows.map((t) => t.person_id)).size;
+
+  await page.locator('#rank-position').selectOption('midfielder');
+  await expect(people).toHaveCount(ids(played('midfielder')));
+  // C es delantero y a veces juega de medio: solo cuentan esos partidos.
+  const games = played('midfielder').filter((t) => t.person_id === 3).length;
+  const c = people.filter({ hasText: 'Jugador C' });
+  if (mobile) await expect(c.locator('.rank-card-stats > div').last().locator('.v')).toHaveText(String(games));
+  else await expect(c.locator('td').nth(4)).toHaveText(String(games));
+
+  await page.locator('#rank-archetype').selectOption({ label: 'Reciclador' });
+  await expect(people).toHaveCount(1);
+  await expect(page.locator('#rank-role-note')).toContainText(': ' + new Set(played('midfielder', 7).map((t) => t.match_id)).size + '.');
+  // Nadie usó ese arquetipo de delantero: se quita solo en vez de dejar la tabla vacía.
+  await page.locator('#rank-position').selectOption('forward');
+  await expect(page.locator('#rank-archetype')).toHaveValue('');
+  await expect(people).toHaveCount(ids(played('forward')));
+
+  await page.locator('#view-ranking .section-nav').getByRole('button', { name: 'Mapa de calor' }).click();
+  await expect(page.locator('#rk-heat tbody tr')).toHaveCount(ids(played('forward')));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Quitar filtro: Ranking: Delantero', exact: true }).click();
+  await expect(page.locator('#rk-heat tbody tr')).toHaveCount(6);
+});

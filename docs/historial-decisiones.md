@@ -843,3 +843,9 @@ A pedido del dueño, parte del panel del club vuelve a estar a la vista en escri
 ## 2026-12-15 · Botones para ocultar gráficas (0.102.3, #258)
 
 Se acordó mantener el botón individual cuando la gráfica comparte tarjeta con una tabla. En una tarjeta de gráfica completa, ocultarla dejaba la tarjeta vacía y ya se puede cambiar de sección. Esas tarjetas vuelven a mostrar sus gráficas aunque antes se hubieran ocultado individualmente. El interruptor «Gráficas» de «Filtros» sigue controlando todas a la vez.
+
+## 2026-12-15 · Ranking por posición y arquetipo (0.103.0)
+
+A pedido del dueño, Ranking se filtra por posición y por arquetipo, y los dos filtros se pueden combinar. El filtro elige partidos, no jugadores: con «Delantero» solo cuenta lo que cada uno hizo en los partidos que jugó de delantero. La presencia sigue siendo sobre todos los partidos del club. Vale para la tabla, el podio, «Dispersión» y «Mapa de calor»; las demás vistas y el detalle del jugador no cambian, y el filtro no se guarda al recargar.
+
+Se calcula en el navegador (`personStats`) con las filas por partido que el dashboard ya descargaba, más tres columnas. Así no hizo falta una migración ni otra consulta por cada filtro. El costo es tener la misma cuenta en dos sitios, la función SQL `person_stats` y `calc.js`.

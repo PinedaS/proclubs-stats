@@ -134,6 +134,9 @@ import {
   archLevelTitle,
   addExtraCounters,
   deriveRow,
+  filterByRole,
+  archetypeOptions,
+  personStats,
   playerRadarData,
   isAdded,
   metricLabel,
@@ -199,6 +202,7 @@ import {
 const state = {
   view: 'ranking',
   sort: { key: 'avg_rating', dir: -1 },
+  rankRole: { position: '', archetype: '' }, // filtros propios de Ranking ('' = todos)
   minMatches: 1,
   // Experimentales activas por defecto (decisión del usuario); cada navegador
   // recuerda lo que elija (prefs).
@@ -882,7 +886,7 @@ const RANKING_COLUMNS = [
 
 /** Celda "Media (EA)": por arquetipo si hay datos por partido; si no, la única media de EA. */
 function archLevelsCell(r) {
-  const list = state.archLevels?.get(r.person_id);
+  const list = r.arch_levels ?? state.archLevels?.get(r.person_id);
   if (!list?.some((a) => a.ovr != null)) return fmtNum(r.pro_overall);
   return el(
     'span',
@@ -1103,7 +1107,68 @@ function renderPodium(rows) {
   );
 }
 
+/** Posición y arquetipo elegidos en Ranking; null si no hay filtro o no llegaron los datos por partido. */
+function activeRankRole() {
+  const { position, archetype } = state.rankRole;
+  return (position || archetype) && !state.timelineFailed ? state.rankRole : null;
+}
+
+/**
+ * Jugadores de Ranking, ya ordenados y con el mínimo de partidos. Con posición o arquetipo,
+ * los datos se recalculan solo con los partidos jugados así (la base no los separa).
+ */
+function rankingRows() {
+  const role = activeRankRole();
+  let rows = state.ranking;
+  if (role) {
+    const timeline = filterByRole(state.timeline, role);
+    const all = new Map(state.ranking.map((r) => [r.person_id, r]));
+    const levels = archLevelsByPerson(timeline);
+    const trend = trendByPerson(timeline);
+    rows = addExtraCounters(personStats(timeline, state.ranking[0]?.club_matches ?? 0), timeline, api.EXTRA_COUNTERS).map((r) =>
+      deriveRow({ ...r, pro_overall: all.get(r.person_id)?.pro_overall ?? null, arch_levels: levels.get(r.person_id), trend: trend.get(r.person_id) }),
+    );
+  }
+  return sortRows(rows.filter((r) => r.matches >= state.minMatches));
+}
+
+/** Desplegables de posición y arquetipo. Solo se ofrecen los arquetipos jugados en la posición elegida. */
+function renderRankRole() {
+  const role = activeRankRole();
+  const { position, archetype } = state.rankRole;
+  const ids = archetypeOptions(state.timeline, position);
+  // Si otro filtro (fechas, tipo, club) deja sin partidos el arquetipo elegido, sigue a la vista.
+  if (archetype && !ids.includes(archetype)) ids.push(archetype);
+  $('#rank-archetype').replaceChildren(el('option', { value: '' }, 'Todos'), ...ids.map((id) => el('option', { value: id }, archetypeName(id))));
+  for (const [sel, value] of [
+    ['#rank-position', position],
+    ['#rank-archetype', archetype],
+  ]) {
+    $(sel).value = state.timelineFailed ? '' : value;
+    $(sel).disabled = state.timelineFailed;
+    $(sel).classList.toggle('on', Boolean(role && value));
+  }
+  const games = role ? new Set(filterByRole(state.timeline, role).map((t) => t.match_id)).size : 0;
+  $('#rank-role-note').textContent = state.timelineFailed
+    ? 'No se pudieron cargar los datos por partido para filtrar.'
+    : role && !games
+      ? 'Nadie jugó así con los filtros actuales.'
+      : role
+        ? `Solo cuentan los partidos jugados así: ${games}. El detalle de cada jugador incluye todos.`
+        : '';
+}
+
+function setRankRole(patch) {
+  const next = { ...state.rankRole, ...patch };
+  // Al cambiar de posición, un arquetipo que nadie usó en ella dejaría la tabla vacía.
+  if ('position' in patch && next.archetype && !archetypeOptions(state.timeline, next.position).includes(next.archetype)) next.archetype = '';
+  state.rankRole = next;
+  renderRanking();
+}
+
 function renderRanking() {
+  renderRankRole();
+  updateFiltersSummary();
   const table = $('#ranking-table');
   const columns = visibleColumns();
   // Si un filtro ocultó la columna por la que se ordenaba, vuelve al orden por defecto.
@@ -1152,7 +1217,7 @@ function renderRanking() {
   );
   renderColumnPicker();
 
-  const rows = sortRows(state.ranking.filter((r) => r.matches >= state.minMatches));
+  const rows = rankingRows();
   renderPodium(rows);
   // El puesto (#) es siempre de mejor a peor en ese dato, aunque la tabla esté
   // ordenada al revés: así el peor nunca aparece como "1". Sin mérito, sin puesto.
@@ -1172,7 +1237,7 @@ function renderRanking() {
               'td',
               { class: cellClass(c, c.key === state.sort.key && !c.text ? 'sorted' : '') },
               c.render ? c.render(r) : fmtNum(r[c.key], c.digits ?? 0),
-              c.key === 'avg_rating' ? sparkline(state.trend.get(r.person_id)) : null,
+              c.key === 'avg_rating' ? sparkline(r.trend ?? state.trend.get(r.person_id)) : null,
             ),
           ),
         ),
@@ -1223,7 +1288,7 @@ function renderRanking() {
               avatar(r.person_name),
               el('span', { class: 'person' }, r.person_name),
               positionShares(r.person_id, r.main_position, true),
-              sparkline(state.trend.get(r.person_id)),
+              sparkline(r.trend ?? state.trend.get(r.person_id)),
             ),
             el(
               'div',
@@ -7404,6 +7469,7 @@ function startNewMatchesWatch() {
 function setView(view) {
   state.view = view;
   showView(view);
+  updateFiltersSummary();
   if (view !== 'h2h') {
     // Los parámetros a/b solo tienen sentido en Cara a cara.
     const url = new URL(location.href);
@@ -7695,14 +7761,13 @@ function registerServiceWorker() {
   });
 }
 
-const currentDatesLabel = () => datesFilterLabel({ lastN: state.lastN, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value });
-
 /**
  * Los filtros con los que se cargaron los datos que se ven (no los marcados mientras
  * llega una recarga), para que la imagen de Compartir diga con qué datos se hizo.
  */
-function currentShareFilters() {
-  return state.shareFilters ? shareFilterChips(state.shareFilters) : [];
+function currentShareFilters(card) {
+  const role = card.closest('#view-ranking') ? activeRankRole() : null;
+  return state.shareFilters ? shareFilterChips({ ...state.shareFilters, ...role }) : [];
 }
 
 /**
@@ -7710,8 +7775,8 @@ function currentShareFilters() {
  * tipos de partido marcados; los colores se resuelven aquí porque las variables CSS
  * de la página no llegan a la imagen.
  */
-function shareFiltersRow() {
-  const chips = currentShareFilters();
+function shareFiltersRow(card) {
+  const chips = currentShareFilters(card);
   if (!chips.length) return null;
   const root = getComputedStyle(document.documentElement);
   const v = (name) => root.getPropertyValue(name).trim();
@@ -7735,25 +7800,99 @@ function shareFiltersRow() {
   return row;
 }
 
-/** Resume los filtros activos en el panel y los cuenta en el botón de la cabecera. */
-function updateFiltersSummary() {
+function clearPeriod() {
+  for (const id of ['#from', '#to']) {
+    $(id).value = '';
+    $(id).disabled = false;
+  }
+  state.seasonNo = null;
+  $('#season-select').value = '';
+}
+function clearLastN() {
+  state.lastN = null;
+  $('#last-n').value = '';
+}
+function clearTypes() {
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]'))) input.checked = true;
+}
+function clearMinMatches() {
+  $('#min-matches').value = '1';
+  state.minMatches = 1;
+}
+function clearIncomplete() {
+  $('#exclude-incomplete').checked = false;
+}
+
+/** Filtros generales en uso: su texto y cómo se quita cada uno. */
+function activeFilters() {
   const types = /** @type {HTMLInputElement[]} */ ([...document.querySelectorAll('input[name="type"]')]);
   const checked = types.filter((input) => input.checked);
-  const active = [];
-  if (checked.length < types.length) active.push(checked.map((input) => TYPE_LABEL[input.value]).join(' + ') || 'Ningún tipo de partido');
-  const dates = currentDatesLabel();
-  if (dates) active.push(dates);
-  if (state.minMatches > 1) active.push(`mín. ${state.minMatches} PJ`);
-  // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
-  if ($('#exclude-incomplete').checked) active.push('sin partidos abandonados');
-  const text = active.join(' · ') || 'Todos los partidos';
+  const period = datesFilterLabel({ lastN: null, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value });
+  const last = datesFilterLabel({ lastN: state.lastN, seasonNo: null, from: '', to: '' });
+  return [
+    checked.length < types.length && { text: checked.map((input) => TYPE_LABEL[input.value]).join(' + ') || 'Ningún tipo de partido', clear: clearTypes },
+    last && { text: last, clear: clearLastN },
+    period && { text: period, clear: clearPeriod },
+    state.minMatches > 1 && { text: `Mín. ${state.minMatches} PJ`, clear: clearMinMatches },
+    // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
+    $('#exclude-incomplete').checked && { text: 'Sin partidos abandonados', clear: clearIncomplete },
+  ].filter(Boolean);
+}
+
+function resetFilters() {
+  clearPeriod();
+  clearLastN();
+  clearTypes();
+  clearMinMatches();
+  clearIncomplete();
+  state.rankRole = { position: '', archetype: '' };
+  updateFiltersSummary();
+  refresh();
+}
+
+/** Resume los filtros en el panel, los cuenta en el botón de la cabecera y los muestra sobre el contenido. */
+function updateFiltersSummary() {
+  const active = activeFilters();
+  const text = active.map((f) => f.text).join(' · ') || 'Todos los partidos';
   $('#filters-summary').textContent = text;
   const count = $('#filters-count');
   count.textContent = String(active.length);
   count.hidden = !active.length;
   const button = $('#open-filters');
+  button.classList.toggle('on', active.length > 0);
   button.title = text;
   button.setAttribute('aria-label', `Filtros: ${text}`);
+  renderActiveFilters(active);
+}
+
+/** Franja "Filtros activos": una pastilla por filtro, que se quita al tocarla. Sin filtros no aparece. */
+function renderActiveFilters(general) {
+  const role = state.view === 'ranking' ? activeRankRole() : null;
+  const chips = [
+    ...general.map(({ text, clear }) => ({
+      text,
+      remove: () => {
+        clear();
+        updateFiltersSummary();
+        refresh();
+      },
+    })),
+    // Llevan "Ranking" porque solo valen en esa vista.
+    role?.position && { text: `Ranking: ${POS_LABEL[role.position]}`, remove: () => setRankRole({ position: '' }) },
+    role?.archetype && { text: `Ranking: ${archetypeName(role.archetype)}`, remove: () => setRankRole({ archetype: '' }) },
+  ].filter(Boolean);
+  const box = $('#active-filters');
+  const list = $('#active-filters-list');
+  const focused = [...list.children].indexOf(document.activeElement);
+  box.hidden = !chips.length;
+  list.replaceChildren(
+    ...chips.map(({ text, remove }) =>
+      el('button', { type: 'button', class: 'active-filter', title: 'Quitar este filtro', 'aria-label': `Quitar filtro: ${text}`, onclick: remove }, text, el('span', { 'aria-hidden': 'true' }, '×')),
+    ),
+  );
+  $('#clear-all-filters').hidden = chips.length < 2;
+  // Al quitar una pastilla con el teclado, el foco pasa a la siguiente o al botón Filtros.
+  if (focused >= 0) /** @type {HTMLElement} */ (list.children[Math.min(focused, chips.length - 1)] ?? $('#open-filters')).focus({ preventScroll: true });
 }
 
 /** Aviso de pocos datos: con menos de 10 partidos, las diferencias suelen ser casualidad. */
@@ -7959,7 +8098,7 @@ async function cardToPng(card, clubName) {
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
     `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
   );
-  const filters = shareFiltersRow();
+  const filters = shareFiltersRow(card);
   if (filters) wrap.append(filters);
   wrap.append(clone, foot);
 
@@ -8168,28 +8307,16 @@ async function init() {
     updateFiltersSummary();
     refresh();
   });
-  const clearDates = () => {
-    $('#from').value = '';
-    $('#to').value = '';
-    state.seasonNo = null;
-    $('#season-select').value = '';
-    state.lastN = null;
-    $('#last-n').value = '';
-    for (const id of ['#from', '#to']) $(id).disabled = false;
-  };
   $('#clear-dates').addEventListener('click', () => {
-    clearDates();
+    clearPeriod();
+    clearLastN();
     updateFiltersSummary();
     refresh();
   });
-  $('#reset-filters').addEventListener('click', () => {
-    clearDates();
-    for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]'))) input.checked = true;
-    $('#exclude-incomplete').checked = false;
-    $('#min-matches').value = '1';
-    state.minMatches = 1;
-    updateFiltersSummary();
-    refresh();
+  $('#reset-filters').addEventListener('click', resetFilters);
+  $('#clear-all-filters').addEventListener('click', () => {
+    resetFilters();
+    $('#open-filters').focus({ preventScroll: true });
   });
   const pops = /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll('details.pop'));
   for (const pop of pops) {
@@ -8280,9 +8407,12 @@ async function init() {
     $(sel).addEventListener('change', (e) => {
       state.scatter = { ...state.scatter, [key]: e.target.value };
       prefs.save({ scatter: state.scatter });
-      renderScatter(sortRows(state.ranking.filter((r) => r.matches >= state.minMatches)));
+      renderScatter(rankingRows());
     });
   }
+  $('#rank-position').append(...Object.entries(POS_LABEL).map(([value, label]) => el('option', { value }, label)));
+  $('#rank-position').addEventListener('change', (e) => setRankRole({ position: e.target.value }));
+  $('#rank-archetype').addEventListener('change', (e) => setRankRole({ archetype: e.target.value }));
   $('#show-exp').checked = state.showExp;
   updateFiltersSummary();
   const syncKinds = bindDataKinds();

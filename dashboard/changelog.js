@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.103.0',
+    date: '2026-12-15',
+    title: 'Ranking por posición y arquetipo',
+    changes: ['Ranking se puede filtrar por posición, por arquetipo o por los dos a la vez. La tabla, el podio, «Dispersión» y «Mapa de calor» cuentan solo los partidos que cada jugador jugó así.'],
+  },
+  {
     version: '0.102.5',
     date: '2026-12-15',
     title: 'Parejas de la alineación más fáciles de comparar',
