@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.102.3',
+    date: '2026-12-15',
+    title: 'Menos botones en las gráficas',
+    changes: ['El botón «Ocultar gráfica» queda en las gráficas que comparten tarjeta con una tabla. En «Filtros» puedes ocultarlas todas.'],
+  },
+  {
     version: '0.102.2',
     date: '2026-12-14',
     title: 'División y últimos resultados a la vista',
