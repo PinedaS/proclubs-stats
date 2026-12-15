@@ -57,9 +57,9 @@
         </div>
       </div>
     </div>
-    <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
     <details class="recent-summary" id="recent-summary" hidden>
-      <summary>Resultados recientes y estado de los datos</summary>
+      <summary>Resumen y estado del club</summary>
+      <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
       <div id="recent-games"></div>
       <p id="summary-quality">Consultando los registros…</p>
     </details>
@@ -106,7 +106,7 @@
         </div>
       </details>
       <details class="pop" id="view-pop">
-        <summary><span>Opciones de vista</span><span class="pop-value" id="view-value"></span></summary>
+        <summary><span>Opciones</span><span class="pop-value" id="view-value"></span></summary>
         <div class="pop-panel">
           <label class="field" title="Mínimo de partidos para aparecer en las tablas">Mín. partidos
             <input type="number" id="min-matches" min="1" value="1" inputmode="numeric">
@@ -137,8 +137,8 @@
     </div>
 
     <section id="view-ranking" class="view">
-      <div id="podium" class="podium" aria-label="Los tres primeros según la columna ordenada"></div>
-      <div class="card table-card">
+      <div id="podium" data-section="Tabla" class="podium" aria-label="Los tres primeros según la columna ordenada"></div>
+      <div data-section="Tabla" class="card table-card">
         <div class="card-head"><h2>Estadísticas de jugadores <span class="tag">partidos capturados</span></h2><p class="muted small">Ordena por columna. Toca un jugador para ver su detalle.</p>
           <div class="data-toolbar">
             <div class="chips-btn" role="group" aria-label="Qué datos mostrar" id="data-kinds">
@@ -160,12 +160,12 @@
         <div class="table-wrap ranking-table-wrap"><table id="ranking-table" class="data"></table></div>
         <div id="ranking-cards" class="ranking-cards"></div>
       </div>
-      <div class="card chart-card">
+      <div data-section="Dispersión" class="card chart-card">
         <div class="card-head"><h2>Comparar dos estadísticas</h2><p class="muted small">Elige qué comparar en cada eje. Toca un punto para ver al jugador.</p>
           <div class="sc-axes"><label class="field">Eje horizontal <select id="sc-x"></select></label><label class="field">Eje vertical <select id="sc-y"></select></label></div></div>
         <div id="rk-scatter" data-chart class="viz"></div>
       </div>
-      <div class="card table-card chart-card">
+      <div data-section="Mapa de calor" class="card table-card chart-card">
         <div class="card-head"><h2>Mapa de calor</h2><p class="muted small">El color indica el puesto de cada jugador en cada dato.</p></div>
         <div id="rk-heat" data-chart class="viz"></div>
       </div>
@@ -203,7 +203,7 @@
     </section>
 
     <section id="view-roles" class="view" hidden>
-      <div class="card" id="lineup-card">
+      <div data-section="Alineación" class="card" id="lineup-card">
         <div class="card-head">
           <h2><span>Alineación sugerida<span id="lineup-formation-title"></span></span> <span class="tag tag-exp">Experimental*</span></h2>
           <p class="muted small">Ustedes eligen la formación y quién juega. Los datos ayudan a ubicar a los humanos y la IA cubre los puestos libres.</p>
@@ -224,7 +224,7 @@
         </div>
         <div id="lineup"></div>
       </div>
-      <div class="card chart-card">
+      <div data-section="Con el balón" class="card chart-card">
         <div class="card-head">
           <h2>Con el balón <span class="tag tag-exp">experimental*</span></h2>
           <p class="muted small">Compara el uso del balón por posición o arquetipo. Elige el dato del eje vertical. Más arriba indica mejor resultado en ese dato.</p>
@@ -244,7 +244,7 @@
         </div>
         <div id="ball-use" data-chart class="chart"></div>
       </div>
-      <div class="card chart-card">
+      <div data-section="Sin balón" class="card chart-card">
         <div class="card-head">
           <h2>Defensa sin balón</h2>
           <p class="muted small">Compara con su posición. A la derecha, más entradas intentadas por 90 min. Arriba, más intercepciones* o un mayor porcentaje de entradas ganadas.</p>
@@ -259,7 +259,7 @@
         </div>
         <div id="defense-profile" data-chart class="chart"></div>
       </div>
-      <section class="card table-card" aria-labelledby="role-stats-title">
+      <section data-section="Rendimiento" class="card table-card" aria-labelledby="role-stats-title">
         <div class="card-head">
           <h2 id="role-stats-title">Rendimiento por posición</h2>
           <div class="segmented role-modes" role="group" aria-label="Cómo ver el rendimiento" id="role-mode-buttons">
@@ -292,7 +292,7 @@
           <div class="table-wrap"><table id="positions-table" class="data"></table></div>
         </div>
       </section>
-      <div class="card table-card" id="rotation-card">
+      <div data-section="Rotación" class="card table-card" id="rotation-card">
         <div class="card-head">
           <h2>Quién rota de posición o de arquetipo</h2>
           <p class="muted small">Ve quién cambió de posición o arquetipo. En la posición principal, cambiar de arquetipo puede ajustar la calificación.</p>
@@ -341,7 +341,7 @@
     </section>
 
     <section id="view-pairs" class="view" hidden>
-      <div class="card table-card">
+      <div data-section="Impacto individual" class="card table-card">
         <div class="card-head">
           <h2 id="con-y-sin" tabindex="-1">El equipo con y sin cada jugador</h2>
           <p class="muted small">Victorias y goles por partido con y sin cada jugador. La diferencia de victorias se expresa en puntos porcentuales (pp). El rival y la alineación también influyen.</p>
@@ -355,7 +355,7 @@
         <div id="impact-chart" data-chart class="impact-chart"></div>
         <div class="table-wrap"><table id="impact-table" class="data"></table></div>
       </div>
-      <div class="card table-card">
+      <div data-section="Parejas" class="card table-card">
         <div class="card-head">
           <h2>Compañeros que juegan juntos</h2>
           <p class="muted small">Cada casilla es el % de victorias cuando esos dos juegan juntos.</p>
@@ -370,16 +370,16 @@
           <div><p class="section-title" id="pairs-without-title">Sin él</p><div class="table-wrap"><table id="pairs-without" class="data"></table></div></div>
         </div>
       </div>
-      <div id="pairs-combos" class="find-grid"></div>
+      <div id="pairs-combos" data-section="Grupos" class="find-grid"></div>
     </section>
 
     <section id="view-matches" class="view" hidden>
-      <div class="card"><div class="card-head"><h2>Rivales repetidos</h2><p class="muted small">Rivales que enfrentamos al menos dos veces con estos filtros. Abre uno para ver los partidos y cómo rindió cada jugador frente a su promedio.</p></div><div id="rivals-repeat" class="rivals-repeat"></div></div>
-      <div class="card table-card">
+      <div data-section="Historial" class="card table-card">
         <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Toca un partido para ver a los jugadores.</p></div>
         <div id="matches-chart" data-chart class="viz"></div>
         <div class="table-wrap"><table id="matches-table" class="data"></table></div>
       </div>
+      <div data-section="Rivales repetidos" class="card"><div class="card-head"><h2>Rivales repetidos</h2><p class="muted small">Rivales que enfrentamos al menos dos veces con estos filtros. Abre uno para ver los partidos y cómo rindió cada jugador frente a su promedio.</p></div><div id="rivals-repeat" class="rivals-repeat"></div></div>
     </section>
 
     <!-- Vista oculta: solo se abre con el enlace …/#verificacion (no está en las pestañas). -->
@@ -420,27 +420,28 @@
 
     <section id="view-findings" class="view" hidden>
       <div class="card"><div class="card-head"><h2>Hallazgos<span class="tag tag-exp">*</span></h2><p class="muted small">Qué cambia cuando ganamos, empatamos o perdemos con los filtros actuales.</p></div></div>
-      <div id="findings" class="find-grid"></div>
-      <div class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
-      <div class="card"><div class="card-head"><h2>Goles y tiros que recibimos <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde rematan cuando ganamos o perdemos.</p></div><div id="club-hurt"></div></div>
-      <div class="card"><div class="card-head"><h2>Resultados según el contexto del partido</h2><p class="muted small">Qué cambia entre victorias y derrotas, y en qué situaciones nos va mejor y peor.</p></div><div id="club-improve"></div></div>
-      <div id="findings-when" class="find-grid"></div>
+      <div id="findings" data-section="Resultados" class="find-grid"></div>
+      <div data-section="Rivales" class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
+      <div data-section="Tiros recibidos" class="card"><div class="card-head"><h2>Goles y tiros que recibimos <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde rematan cuando ganamos o perdemos.</p></div><div id="club-hurt"></div></div>
+      <div data-section="Contexto" class="card"><div class="card-head"><h2>Resultados según el contexto del partido</h2><p class="muted small">Qué cambia entre victorias y derrotas, y en qué situaciones nos va mejor y peor.</p></div><div id="club-improve"></div></div>
+      <div id="findings-when" data-section="Contexto" class="find-grid"></div>
+      <div id="formula-panel" data-section="Fórmula" class="find-grid"></div>
     </section>
     <section id="view-club" class="view" hidden>
-      <div class="grid-2">
+      <div data-section="Temporada" class="grid-2">
         <div class="card"><div class="card-head"><h2>Temporada actual</h2></div><div id="club-season-card"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Nivel del club</h2><p class="muted small">Puntos de nivel del club. Se guarda un registro diario de EA.</p></div><div id="club-chart" data-chart class="chart"></div></div>
       </div>
-      <div class="grid-2">
+      <div data-section="Evolución" class="grid-2">
         <div class="card chart-card"><div class="card-head"><h2>Resultados por semana</h2><p class="muted small">Victorias, empates y derrotas de cada semana (lunes a domingo), con los filtros actuales.</p></div><div id="club-results" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Goles por partido</h2><p class="muted small">Goles a favor y en contra de hasta 20 partidos recientes con estos filtros. Los partidos marcados como «Abandonado» se ven atenuados.</p></div><div id="club-goals" data-chart class="chart"></div></div>
       </div>
-      <div class="grid-2">
+      <div data-section="Contexto" class="grid-2">
         <div class="card chart-card"><div class="card-head"><h2>División partido a partido</h2><p class="muted small">División del club en cada partido con estos filtros. Más arriba indica una división más alta. El color muestra el resultado.</p></div><div id="club-division" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Resultados según los jugadores humanos del rival</h2><p class="muted small">Compara puntos y goles por partido según cuántos jugadores humanos tenía el rival. Lee con cautela los grupos con pocos partidos.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
       </div>
-      <div class="card chart-card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart class="chart"></div><div id="club-trends"></div></div>
-      <div class="card"><div class="card-head"><h2>Temporada a temporada</h2><p class="muted small">El equipo y cada jugador en cada temporada, con los filtros actuales.</p></div><div id="club-seasons"></div></div>
+      <div data-section="Evolución" class="card chart-card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart class="chart"></div><div id="club-trends"></div></div>
+      <div data-section="Temporada" class="card"><div class="card-head"><h2>Temporada a temporada</h2><p class="muted small">El equipo y cada jugador en cada temporada, con los filtros actuales.</p></div><div id="club-seasons"></div></div>
     </section>
 
     <section id="person-detail" class="detail card" hidden aria-live="polite"></section>
@@ -456,7 +457,7 @@
       <p>La versión beta sigue en ajustes. Pueden cambiar las vistas y los cálculos. Los <strong>datos de EA</strong> se conservan completos y tal como llegan. Deja de ser beta cuando la detección de temporadas funcione en un cambio de temporada real, haya al menos 50 partidos y pasen dos semanas sin cambios de pestañas ni de la fórmula.</p>
 
       <h3>Gráficas e instalación</h3>
-      <p>En «Opciones de vista» puedes ocultar todas las gráficas. Cada gráfica tiene su propio botón. La página recuerda tus ajustes en este navegador. En Chrome, usa el menú ⋮ para instalarla. Necesita conexión.</p>
+      <p>En «Opciones» puedes ocultar todas las gráficas. Cada gráfica tiene su propio botón. La página recuerda tus ajustes en este navegador. En Chrome, usa el menú ⋮ para instalarla. Necesita conexión.</p>
 
       <h3>Mejor jugador*</h3>
       <p>El puntaje va de 0 a 100 y sigue en revisión. Abre «¿Cómo se calcula?» para ver los criterios y el mínimo de participación. Abre un jugador para ver qué aporta cada criterio.</p>
@@ -467,7 +468,8 @@
       <h3>Ranking</h3>
       <p>Toca un encabezado para ordenar y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, tasas y promedios, y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> y <strong>×</strong> para ajustar las columnas.</p>
       <p>En <strong>Su aporte</strong> puedes comparar los puntos del equipo cuando marca, asiste o supera su calificación media y cuando no. Abre «Por posición» o «Por arquetipo» para ver los mismos cortes según dónde jugó o con qué arquetipo. La calificación se compara siempre con su media de todos los partidos del filtro.</p>
-      <p><strong>Gráficas del ranking.</strong> En «Comparar dos estadísticas» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
+      <p><strong>Secciones.</strong> Usa los botones bajo los filtros para cambiar de análisis sin perder la selección de fechas. En Partidos, abre «Rivales repetidos» para consultar los enfrentamientos anteriores. En la cabecera, «Resumen y estado del club» reúne nivel, división y resultados recientes.</p>
+      <p><strong>Gráficas del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (las de menos del 10 % se ven al pasar el cursor).</p>
 
       <h3>Índice 100 (Por posición)</h3>
@@ -477,7 +479,7 @@
       <p>Usamos los <strong>nombres oficiales de EA</strong>. La comunidad identificó qué arquetipo corresponde a cada registro. <strong>?</strong> indica que la correspondencia está sin confirmar. Pasa el cursor para ver el nombre en inglés.</p>
 
       <h3>Cara a cara</h3>
-      <p>Elige dos jugadores o usa <strong>Promedio del equipo</strong> como segundo. La barra más intensa señala el mejor resultado de cada dato. Los empates se basan en los valores que ves. Comparte el enlace para conservar la selección.</p>
+      <p>Elige dos jugadores o usa <strong>Promedio del equipo</strong> como segundo. Puedes abrir varios grupos a la vez. El marcador incluye también los datos de los grupos cerrados que puntúan. La barra más intensa señala el mejor resultado de cada dato. Los empates se basan en los valores que ves. Comparte el enlace para conservar la selección.</p>
 
       <h3>Posición recomendada (detalle del jugador)</h3>
       <p>El <strong>índice</strong> compara su calificación con la de otros en esa posición. El <strong>perfil</strong> muestra a qué posiciones se parecen sus estadísticas. Consulta los requisitos en el detalle.</p>
@@ -502,7 +504,7 @@
       <p>Los datos con * son aproximaciones a partir de contadores que EA no explica. «Sin confirmar» indica que su interpretación sigue pendiente.</p>
 
       <h3>Partidos abandonados</h3>
-      <p><strong>Abandonado</strong> indica que EA registró una victoria por abandono o que nadie del club jugó al menos el 90 % del tiempo. Se muestra el marcador de EA. Puedes omitir estos partidos en «Opciones de vista» con «Excluir partidos abandonados».</p>
+      <p><strong>Abandonado</strong> indica que EA registró una victoria por abandono o que nadie del club jugó al menos el 90 % del tiempo. Se muestra el marcador de EA. Puedes omitir estos partidos en «Opciones» con «Excluir partidos abandonados».</p>
 
       <h3>Banca y salidas</h3>
       <p><strong>↑</strong> marca una entrada desde la banca y <strong>↓</strong> una salida antes del final. Las marcas y los minutos se deducen de los tiempos que da EA.</p>

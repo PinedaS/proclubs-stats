@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.101.0',
+    date: '2026-12-14',
+    title: 'Acceso directo a cada análisis',
+    changes: [
+      'Ranking, Por posición, Compañeros, Partidos, Club y Hallazgos tienen botones para cambiar de sección sin perder los filtros. Partidos abre en el historial.',
+      'Abre Resumen y estado del club para ver el nivel, la división, la temporada y los resultados recientes. En la alineación, toca a un jugador para ver los motivos de su puesto o elige Ver todos.',
+      'En Cara a cara puedes saltar a cada grupo de datos. El perfil muestra primero los 20 partidos más recientes y permite ampliar el historial.',
+    ],
+  },
+  {
     version: '0.100.0',
     date: '2026-12-14',
     title: 'Su aporte por posición',

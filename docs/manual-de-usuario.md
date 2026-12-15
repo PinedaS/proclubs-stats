@@ -22,7 +22,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 - Cada 15 minutos un proceso automático consulta la web pública de Clubes de EA y guarda los partidos nuevos.
 - Con la página abierta no hace falta recargarla: cada minuto revisa si llegaron partidos y actualiza los datos sola, sin cambiar el club, la pestaña ni los filtros. Si hay una ventana abierta (la guía, Novedades), muestra "Hay partidos nuevos · Actualizar" y espera a que lo toques. Con la pestaña en segundo plano no consulta; revisa al volver. La cabecera también avisa si se confirma una temporada nueva o si se registra el primer partido de play-off de esa temporada. Puedes cerrar el aviso y seguir usando el tablero.
-- Abre **Resultados recientes y estado de los datos** para ver los últimos cinco marcadores sin filtros. V indica victorias, E empates y D derrotas. Si hay diez partidos, también verás el balance de los cinco anteriores. La comparación con EA cuenta registros por jugador, no partidos. Un posible faltante requiere revisar el detalle.
+- Abre **Resumen y estado del club** para ver el nivel, la división, la temporada y los últimos cinco marcadores sin filtros. V indica victorias, E empates y D derrotas. Si hay diez partidos, también verás el balance de los cinco anteriores. La comparación con EA cuenta registros por jugador, no partidos. Un posible faltante requiere revisar el detalle.
 - EA solo deja ver los **últimos 10 partidos** de cada tipo. Por eso se captura seguido: un partido que sale de esa ventana sin guardarse se pierde.
 - Se guardan liga, play-off y amistosos.
 - Los números se muestran **tal cual los da EA**. Los casos especiales se marcan con etiquetas, sin cambiar ningún número:
@@ -61,7 +61,9 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 ## 4. Pestañas
 
-En el celular, abre **Vistas** para elegir cualquier pestaña o desliza la barra. En **Por posición** y **Hallazgos**, toca un título con **+** para ver los detalles y con **−** para plegarlos.
+En el celular, abre **Vistas** para elegir cualquier pestaña o desliza la barra. Los botones bajo los filtros cambian de sección sin perder las fechas ni el tipo de partido. En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Por posición**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Para consultar los índices, abre **Rendimiento**. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos, Contexto o Fórmula.
+
+En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa Temporada, Evolución y Contexto. **Partidos** abre en Historial y permite pasar a Rivales repetidos. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 
 ### Ranking
 
@@ -93,7 +95,7 @@ En el celular, abre **Vistas** para elegir cualquier pestaña o desliza la barra
 
 ### Quién rota de posición o de arquetipo
 
-Al final de "Por posición": por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo), cuántos jugó en su posición principal **con otro arquetipo** que el habitual ahí, y su calificación en cada caso. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar la calificación.
+En **Por posición → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo), cuántos jugó en su posición principal **con otro arquetipo** que el habitual ahí, y su calificación en cada caso. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar la calificación.
 
 Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error. "Mejora" o "Empeora" = efecto claro; "Parece que mejora / empeora" = va en esa dirección, pero faltan partidos para confirmarlo; "Sin efecto claro" = todavía no se sabe. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador.
 
@@ -195,7 +197,7 @@ Toca un punto para ver las tasas del jugador y de la referencia con sus recuento
 ### Cara a cara
 
 - Dos jugadores, o un jugador contra el **promedio del equipo**, dato por dato, con barras enfrentadas. La barra fuerte es la de quien gana ese dato.
-- Arriba, un marcador cuenta cuántos datos gana cada uno.
+- Arriba, un marcador cuenta cuántos datos gana cada uno, incluidos los de grupos cerrados que puntúan. Usa los botones para saltar a un grupo y abrirlo.
 - Solo se comparan tasas (por partido, por 90 min, %), nunca totales.
 - Primero va el rendimiento y después los índices relativos a la posición.
 - El enlace de la página sirve para compartir la comparación.
