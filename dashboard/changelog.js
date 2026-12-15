@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.102.4',
+    date: '2026-12-15',
+    title: 'Partidos completos en el celular',
+    changes: [
+      'En el celular, el rival, el marcador y el resultado de cada partido se ven sin deslizar hacia los lados.',
+      'Al abrir un partido ves la posición, la calificación, los goles y las asistencias de cada jugador. Toca a uno para ver el resto de sus datos, que ahora incluyen los regates.',
+      'En el celular, el partido abierto también muestra la división del club y cuántos jugadores del club había en cancha.',
+    ],
+  },
+  {
     version: '0.102.3',
     date: '2026-12-15',
     title: 'Menos botones en las gráficas',

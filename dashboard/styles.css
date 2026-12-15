@@ -1553,6 +1553,19 @@ body.first-load .foot { visibility: hidden; }
   .score-cell { white-space: nowrap; }
   .score-cell .m-only { display: block !important; margin-top: 4px; text-align: right; }
   .score-cell .m-only .result { margin-left: auto; }
+
+  /* Partidos: cada fila es una cuadrícula al ancho visible, para que el marcador no se salga. */
+  #matches-table, #matches-table > thead, #matches-table > tbody { display: block; }
+  #matches-table > thead > tr, #matches-table > tbody > tr:not([hidden]) { display: grid; grid-template-columns: 86px minmax(0, 1fr) 86px; }
+  #matches-table > thead th { min-width: 0; letter-spacing: normal; }
+  #matches-table > tbody > tr > td { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  #matches-table > tbody > tr > :is(.date-cell, .score-cell) { white-space: nowrap; }
+  #matches-table > tbody > tr > td[colspan] { grid-column: 1 / -1; }
+  #matches-table .hl-move { white-space: normal; }
+  #matches-table .match-players td { white-space: normal; }
+  #matches-table .match-players th { min-width: 0; }
+  #matches-table .match-players :is(th, td):not([colspan]) { padding-inline: 6px; }
+  #matches-table .mpd { position: static; width: auto; }
   .chart-toggle { margin-right: 8px; }
 
   /* Nombre, barra y valor uno debajo del otro. */
