@@ -2,6 +2,8 @@
 import { setupSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
+// @ts-ignore -- Pages reemplaza __V__ por el commit.
+import { closePanels, setupTopbar } from './topbar.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
@@ -352,7 +354,7 @@ function readBaseFilters() {
 }
 
 let seasonsRequestId = 0;
-/** Temporadas del club (dentro del juego): llena el selector del menú "Fechas". */
+/** Temporadas del club (dentro del juego): llena el selector de los filtros. */
 async function loadSeasons() {
   const requestId = ++seasonsRequestId;
   const seasons = await api.getSeasons(state.clubId).catch(() => []);
@@ -360,7 +362,7 @@ async function loadSeasons() {
   state.seasons = seasons;
   if (!state.seasons.some((s) => s.season_no === state.seasonNo)) state.seasonNo = null;
   const sel = $('#season-select');
-  sel.replaceChildren(el('option', { value: '' }, 'Todas las temporadas'), ...state.seasons.map((s) => el('option', { value: s.season_no }, seasonLabel(s))));
+  sel.replaceChildren(el('option', { value: '' }, 'Todas'), ...state.seasons.map((s) => el('option', { value: s.season_no }, seasonLabel(s))));
   sel.value = state.seasonNo == null ? '' : String(state.seasonNo);
   for (const id of ['#from', '#to']) $(id).disabled = state.seasonNo != null;
   return true;
@@ -489,9 +491,9 @@ async function renderHeader(requestId) {
   );
   if (club) {
     $('#club-name').textContent = club.name;
+    $('#current-club').textContent = club.name;
     $('#crest-initials').textContent = initials(club.name);
     renderCrest(club);
-    $('#game-label').textContent = `EA SPORTS ${game} · Clubes`;
     document.title = `${club.name} · Estadísticas de ${game}`;
   }
   const first = snaps[0];
@@ -7356,8 +7358,8 @@ function positionPop(pop) {
   panel.style.maxWidth = `${width - 2 * margin}px`;
   const left = Math.max(margin, Math.min(anchor.left, width - panel.offsetWidth - margin));
   const below = height - anchor.bottom - margin - 6;
-  const tabs = document.querySelector('.tabs').getBoundingClientRect();
-  const above = anchor.top - Math.max(margin, tabs.bottom) - 6;
+  const topbar = document.querySelector('.topbar').getBoundingClientRect();
+  const above = anchor.top - Math.max(margin, topbar.bottom) - 6;
   const openUp = below < Math.min(panel.scrollHeight, 320) && above > below;
   pop.toggleAttribute('data-open-up', openUp);
   pop.style.setProperty('--panel-left', `${left - anchor.left}px`);
@@ -7490,6 +7492,7 @@ function setupChangelog() {
       const unread = seen ? isNewerRelease(releases[index].version, seen) : index === 0;
       if (unread) entry.setAttribute('open', '');
     });
+    closePanels();
     dialog.showModal();
     if (isNewerRelease(latest.version, seen)) {
       seenInSession = latest.version;
@@ -7510,14 +7513,14 @@ function setupChangelog() {
     prefs.save({ dismissedRelease: dismissedVersion });
     const hadFocus = notice.contains(document.activeElement);
     updateNotice();
-    if (hadFocus) button.focus({ preventScroll: true });
+    if (hadFocus) $('#open-club').focus({ preventScroll: true });
   });
   $('#close-changelog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener('close', () => {
-    if (openedFromNotice && notice.hidden && document.activeElement === document.body) button.focus({ preventScroll: true });
+    if (openedFromNotice && notice.hidden && document.activeElement === document.body) $('#open-club').focus({ preventScroll: true });
   });
   window.addEventListener('storage', (event) => {
     if (event.key === PREFS_KEY || event.key === null) updateNotice();
@@ -7663,15 +7666,25 @@ function shareFiltersRow() {
   return row;
 }
 
-/** Lo elegido en los menús "Fechas" y "Vista", a la vista sin abrirlos. */
+/** Resume los filtros activos en el panel y los cuenta en el botón de la cabecera. */
 function updateFiltersSummary() {
-  $('#dates-value').textContent = currentDatesLabel() || 'Todas';
-  const opts = [];
-  if (state.minMatches > 1) opts.push(`mín. ${state.minMatches} PJ`);
+  const types = /** @type {HTMLInputElement[]} */ ([...document.querySelectorAll('input[name="type"]')]);
+  const checked = types.filter((input) => input.checked);
+  const active = [];
+  if (checked.length < types.length) active.push(checked.map((input) => TYPE_LABEL[input.value]).join(' + ') || 'Ningún tipo de partido');
+  const dates = currentDatesLabel();
+  if (dates) active.push(dates);
+  if (state.minMatches > 1) active.push(`mín. ${state.minMatches} PJ`);
   // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
-  if ($('#exclude-incomplete').checked) opts.push('sin partidos abandonados');
-  if (!$('#show-charts').checked) opts.push('sin gráficas');
-  $('#view-value').textContent = opts.join(' · ');
+  if ($('#exclude-incomplete').checked) active.push('sin partidos abandonados');
+  const text = active.join(' · ') || 'Todos los partidos';
+  $('#filters-summary').textContent = text;
+  const count = $('#filters-count');
+  count.textContent = String(active.length);
+  count.hidden = !active.length;
+  const button = $('#open-filters');
+  button.title = text;
+  button.setAttribute('aria-label', `Filtros: ${text}`);
 }
 
 /** Aviso de pocos datos: con menos de 10 partidos, las diferencias suelen ser casualidad. */
@@ -8086,7 +8099,7 @@ async function init() {
     updateFiltersSummary();
     refresh();
   });
-  $('#clear-dates').addEventListener('click', () => {
+  const clearDates = () => {
     $('#from').value = '';
     $('#to').value = '';
     state.seasonNo = null;
@@ -8094,7 +8107,18 @@ async function init() {
     state.lastN = null;
     $('#last-n').value = '';
     for (const id of ['#from', '#to']) $(id).disabled = false;
-    $('#dates-pop').open = false;
+  };
+  $('#clear-dates').addEventListener('click', () => {
+    clearDates();
+    updateFiltersSummary();
+    refresh();
+  });
+  $('#reset-filters').addEventListener('click', () => {
+    clearDates();
+    for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]'))) input.checked = true;
+    $('#exclude-incomplete').checked = false;
+    $('#min-matches').value = '1';
+    state.minMatches = 1;
     updateFiltersSummary();
     refresh();
   });
@@ -8135,10 +8159,14 @@ async function init() {
     state.minMatches = Math.max(1, Number(e.target.value) || 1);
     refresh();
   });
-  setupNavigation((view) => {
+  const selectView = (view) => {
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     setView(view);
-  });
+    // La cabecera queda fija: cada vista empieza desde arriba.
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  setupNavigation(selectView);
+  setupTopbar({ prefs, onSelect: selectView });
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     if (!location.hash && event?.oldURL.endsWith('#con-y-sin')) await setView('best');
@@ -8162,7 +8190,10 @@ async function init() {
     if (RANKING_COLUMNS.find((c) => c.key === state.sort.key)?.[flag]) state.sort = { key: 'avg_rating', dir: -1 };
   };
   const guide = $('#guide');
-  $('#open-guide').addEventListener('click', () => guide.showModal());
+  $('#open-guide').addEventListener('click', () => {
+    closePanels();
+    guide.showModal();
+  });
   $('#close-guide').addEventListener('click', () => guide.close());
   guide.addEventListener('click', (event) => {
     if (event.target === guide) guide.close();

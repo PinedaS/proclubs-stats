@@ -15,6 +15,18 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.102.0',
+    date: '2026-12-14',
+    title: 'Navegación nueva en el computador y el celular',
+    changes: [
+      'En el computador, las nueve vistas están en un menú a la izquierda. En pantallas anchas ves los nombres. En las demás ves los iconos, y los nombres aparecen al pasar el cursor o tocar ☰.',
+      'En el celular, Ranking, Mejor jugador y Partidos quedan a un toque en la barra de abajo. Las otras seis vistas están en Más.',
+      'Los filtros están en el botón Filtros, que indica cuántos tienes activos. Restablecer filtros vuelve a todos los partidos.',
+      'Con Buscar (Ctrl + K) vas directo a una vista o sección, por ejemplo Rotación.',
+      'La campana reúne los avisos del club y la última actualización. Toca el escudo para cambiar de club y ver su nivel, división, resultados recientes, la guía y Novedades.',
+    ],
+  },
+  {
     version: '0.101.1',
     date: '2026-12-14',
     title: 'Menú de vistas en el celular',
