@@ -4,6 +4,9 @@ const PHONE = '(max-width: 700px)';
 const WIDE = '(min-width: 1488px)';
 const HOVER_DELAY_MS = 120;
 
+/** Nombre de la vista sin la marca de experimental. */
+export const tabLabel = (tab) => tab.textContent.replaceAll('*', '').trim();
+
 export function setupNavigation(onSelect) {
   const nav = /** @type {HTMLElement} */ (document.querySelector('.tabs'));
   const list = document.getElementById('nav-views');
@@ -134,7 +137,7 @@ export function showView(view) {
     const active = tab.getAttribute('data-view') === view;
     tab.setAttribute('aria-pressed', String(active));
     if (!active) continue;
-    label = tab.textContent.replace('*', '').trim();
+    label = tabLabel(tab);
     more = !document.querySelector(`[data-quick="${view}"]`);
   }
   for (const button of document.querySelectorAll('[data-quick]')) {

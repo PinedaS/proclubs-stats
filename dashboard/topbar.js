@@ -2,6 +2,8 @@
 // Los paneles usan la API popover del navegador: se cierran con Escape o al tocar fuera.
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { $, el } from './ui.js?v=__V__';
+// @ts-ignore -- Pages reemplaza __V__ por el commit.
+import { tabLabel } from './navigation.js?v=__V__';
 
 const MARGIN = 12;
 
@@ -99,7 +101,7 @@ function setupSearch(onSelect) {
     const options = [];
     for (const tab of document.querySelectorAll('.tab[data-view]')) {
       const view = tab.getAttribute('data-view');
-      const name = tab.textContent.replace('*', '').trim();
+      const name = tabLabel(tab);
       for (const section of [null, .../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#view-${view} > .section-nav button`))]) {
         const label = section ? `${name} › ${section.textContent}` : name;
         if (!words.every((word) => plain(label).includes(word))) continue;
