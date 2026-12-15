@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { roleIndex, peerTrust, bestIndices, compareBestScales, computeBest, scaleEvidence, scaleReviewMatches } from '../calc.js';
+import { roleIndex, peerTrust, bestIndices, compareBestScales, computeBest, reviewBestFormula, scaleEvidence, scaleReviewMatches } from '../calc.js';
 import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -124,9 +124,22 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
   assert.match(output, /dispersión mínima vigente: 10/);
   assert.match(output, /Correlación: escala 5 r=0\.51 .* \| A \(10\) r=0\.77/);
-  assert.match(output, /Cambio absoluto medio diario del club: escala 5 0\.15 .* \| A \(10\) 0\.13/);
+  const movementLine = output.split('\n').find((line) => line.includes('Cambio absoluto medio diario del club'));
+  assert.ok(movementLine.includes(`escala 5 ${stability.movement.mean.toFixed(2)} ±`));
+  assert.ok(movementLine.includes(`A (10) ${scaleA.stability.movement.mean.toFixed(2)} ±`));
   assert.match(output, /Cambios de líder entre días con líder único: escala 5 1\/\d+ \| A \(10\) 1\/\d+/);
-  assert.match(output, /Puestos y puntajes al último día: escala 5 1\. Jugador 1 \(50\.69\).* \| A \(10\) 1\. Jugador 1 \(50\.93\)/);
+  const rankingLine = output.split('\n').find((line) => line.includes('Puestos y puntajes al último día'));
+  assert.ok(rankingLine.includes(`escala 5 1. Jugador 1 (${finalScores(5)[0].total.toFixed(2)})`));
+  assert.ok(rankingLine.includes(`A (10) 1. Jugador 1 (${finalScores(10)[0].total.toFixed(2)})`));
+  assert.match(output, /Notas de criterio en los extremos al último día: escala 5 0 en 0 y 0 en 100 de 21 \| A \(10\) 0 en 0 y 0 en 100 de 21/);
+});
+
+test('cuenta las notas de criterio en 0 y 100 al último cierre y excluye las ausentes', () => {
+  const matches = Array.from({ length: 24 }, (_, i) => match(i + 1, i + 1));
+  const ratings = [1, 10, ...Array(10).fill(5.5)];
+  const rows = matches.flatMap((m) => ratings.map((rating, i) => player(m, i + 1, rating, { team_size: ratings.length })));
+  const { stability } = reviewBestFormula(scaleReviewMatches(rows), { notePerSd: 30 });
+  assert.deepEqual(stability.noteLimits, { low: 1, high: 1, total: 72 });
 });
 
 test('calcula el ranking real en impares y pares cronológicos del club y compara el orden', () => {

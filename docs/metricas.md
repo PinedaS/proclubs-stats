@@ -238,7 +238,7 @@ El desglose de Mejor jugador muestra «Índice», «Índice ajustado por partido
 | --- | --- | --- | --- | --- | --- |
 | Índice | `idx` | Índice de cada criterio, con referencia 100. | — | M | Entrada de la nota |
 | Índice ajustado por partidos | `adj` | Índice acercado a 100 según los partidos ponderados o los grupos comparables de Impacto. | — | M | Entrada de la nota |
-| Nota | `score` | Conversión del índice ajustado según la escala y dispersión vigentes, acotada entre 0 y 100. | — | M | Se multiplica por el peso efectivo |
+| Nota | `score` | 50 + `BEST_NOTE_PER_SD` × (índice ajustado − 100) ÷ dispersión del criterio, acotada entre 0 y 100. El multiplicador incluye `BEST_NOTE_STRETCH` y la dispersión tiene el mínimo de la escala A. | — | M | Se multiplica por el peso efectivo |
 | Peso efectivo | `share` | Peso del criterio como porcentaje tras repartir Ataque y Defensa según arquetipos y distribuir el peso de los criterios sin dato. | — | M | Multiplicador de la nota |
 | Puntos que aporta | `points` | Nota × proporción de peso efectivo. | — | M | Sumando del puntaje |
 | Puntaje<br>Puntaje de mejor jugador por día | `total` | Suma de los aportes de los criterios disponibles. La serie histórica aplica la fórmula a cortes acumulados por fecha. | — | M, E, D | Resultado de la fórmula |

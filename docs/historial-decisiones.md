@@ -849,3 +849,9 @@ Se acordó mantener el botón individual cuando la gráfica comparte tarjeta con
 A pedido del dueño, Ranking se filtra por posición y por arquetipo, y los dos filtros se pueden combinar. El filtro elige partidos, no jugadores: con «Delantero» solo cuenta lo que cada uno hizo en los partidos que jugó de delantero. La presencia sigue siendo sobre todos los partidos del club. Vale para la tabla, el podio, «Dispersión» y «Mapa de calor»; las demás vistas y el detalle del jugador no cambian, y el filtro no se guarda al recargar.
 
 Se calcula en el navegador (`personStats`) con las filas por partido que el dashboard ya descargaba, más tres columnas. Así no hizo falta una migración ni otra consulta por cada filtro. El costo es tener la misma cuenta en dos sitios, la función SQL `person_stats` y `calc.js`.
+
+## 2026-12-15 · Escala de las notas de Mejor jugador (0.104.0, #274)
+
+Se amplía la escala de las notas × 1,5 para que las diferencias se lean mejor. Es un cambio de presentación: no altera el orden de la temporada ni mejora la predicción, y aumenta el movimiento diario cerca de un 50 %. No responde a la regla de evidencia. Se vigila en la revisión periódica, dentro del tema «Escala de las notas».
+
+Al 2026-12-15, el Club A tenía 153 partidos y su movimiento diario pasó de 0,499 a 0,748 puntos. El Club B tenía 110 partidos y pasó de 0,374 a 0,561 puntos. Las correlaciones hacia adelante se mantuvieron sin cambios en ambos clubes.

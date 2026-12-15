@@ -85,6 +85,7 @@ import {
   BEST_PEER_MIN,
   BEST_PEER_FULL,
   BEST_NOTE_PER_SD,
+  BEST_NOTE_STRETCH,
   BEST_MIN_SPREAD,
   BEST_REFERENCE_SPREAD,
   BEST_SCALE_A_SPREAD,
@@ -6359,7 +6360,8 @@ function teamPlaceSection(personId) {
 }
 
 const bestScaleName = BEST_MIN_SPREAD === BEST_SCALE_A_SPREAD ? 'Escala A' : 'Escala vigente';
-const bestNoteFormula = `50 + ${BEST_NOTE_PER_SD} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}).`;
+const bestNotePerSdText = new Intl.NumberFormat('es-CO', { maximumSignificantDigits: 15 }).format(BEST_NOTE_PER_SD);
+const bestNoteFormula = `50 + ${bestNotePerSdText} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}).`;
 
 // Encabezados de la tabla de criterios del mejor jugador, con la explicación
 // que se ve al pasar el cursor (title).
@@ -6495,6 +6497,8 @@ function bestTable(headers, rows) {
 function bestDelta(v) {
   return (v >= 0.005 ? '+' : '') + fmtNum(Math.abs(v) < 0.005 ? 0 : v, 2);
 }
+const BEST_PROFILE_MIN_POINTS = 0.005 * BEST_NOTE_STRETCH;
+
 function bestProfile(r) {
   const groups = new Map(),
     positions = new Map();
@@ -6554,11 +6558,11 @@ function bestProfile(r) {
       { class: 'best-profile small' },
       summary(
         'Fortalezas',
-        parts.filter((x) => x.v >= 0.005),
+        parts.filter((x) => x.v >= BEST_PROFILE_MIN_POINTS),
       ),
       summary(
         'Por mejorar',
-        parts.reverse().filter((x) => x.v <= -0.005),
+        parts.reverse().filter((x) => x.v <= -BEST_PROFILE_MIN_POINTS),
       ),
       el('p', { class: 'muted' }, 'Puntos por encima o por debajo de una nota de 50 con sus pesos efectivos.'),
       el(
@@ -8295,8 +8299,7 @@ function setupShareButtons() {
 }
 
 async function init() {
-  $('#best-note-rule').textContent =
-    `Un índice de 100 da una nota de 50. La escala vigente usa una dispersión mínima de ${BEST_MIN_SPREAD} para reducir el efecto de diferencias pequeñas entre jugadores.`;
+  $('#best-note-rule').textContent = `${bestNoteFormula} Un índice de 100 da una nota de 50. El mínimo de dispersión reduce el efecto de diferencias pequeñas entre jugadores.`;
   $('#best-level-rule').textContent = LEVEL_FACTOR_ON
     ? 'La fórmula ajusta el rendimiento según la media del Pro.'
     : 'La media del Pro queda fuera del puntaje por ahora. Seguimos evaluando el ajuste.';
@@ -8958,7 +8961,7 @@ function renderScaleEvaluation(topic, timeline, open) {
     el(
       'p',
       { class: 'muted small eval-ev' },
-      'Esta ficha ordena por puntaje. Para el título también cuenta el empate técnico. La revisión comprueba si la escala A da puntajes más estables y conserva el orden.',
+      'Esta ficha ordena por puntaje. Para el título también cuenta el empate técnico. La revisión sigue los cambios diarios, el orden de los primeros y cuántas notas llegan a 0 o 100.',
     ),
   );
   details.addEventListener('toggle', () => {
@@ -8987,6 +8990,7 @@ function renderScaleEvaluation(topic, timeline, open) {
       const { changes, compared } = result.stability;
       return evidence.get(result).changes ? `${changes} de ${compared}` : missing;
     };
+    const noteLimits = ({ stability: { noteLimits: { low, high, total } } }) => (total ? `${low} en 0 y ${high} en 100 de ${total}` : missing);
     const lastRanking = ({ stability }) =>
       stability.days
         .at(-1)
@@ -9004,6 +9008,7 @@ function renderScaleEvaluation(topic, timeline, open) {
       line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
       line('Cambios de líder entre días con un único líder', changes),
       line('Orden y puntajes al último día', lastRanking),
+      line('Notas de criterio en los extremos al último día', noteLimits),
     );
   });
   return details;

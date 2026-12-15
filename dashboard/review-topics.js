@@ -5,9 +5,9 @@ export const REVIEW_TOPICS = [
     id: 'scale',
     title: 'Escala de las notas',
     question:
-      'Comparar las escalas 5 y 10 con los mismos partidos. Revisar la fiabilidad entre impares y pares, la estabilidad diaria, los cambios de líder, los puestos y los puntajes. La escala de regla fija se mantiene como alternativa para simular.',
+      'Comparar los mínimos de dispersión de 5 y 10 con los mismos partidos y la misma escala de notas. Revisar la fiabilidad entre impares y pares, el movimiento diario, los cambios de líder y los puntajes.',
     review:
-      'Con los partidos nuevos, comprobar si la A sigue reduciendo el movimiento diario del puntaje y si el orden de los primeros se sostiene frente a la escala anterior. Mostrar puestos, tamaños de muestra y márgenes de error antes de proponer cambios.',
+      'Con los partidos nuevos, vigilar el movimiento diario del puntaje, si se sostiene el orden de los primeros y cuántas notas de criterio llegan a 0 o 100. Mostrar puestos, tamaños de muestra y márgenes de error antes de proponer cambios.',
   },
   {
     id: 'defense',

@@ -1586,7 +1586,8 @@ export const BEST_PEER_SHARE = 0.15;
 export const BEST_PEER_MIN = 5;
 // Nota (v2.16): 50 + BEST_NOTE_PER_SD × (índice corregido − 100) / dispersión del criterio.
 // La dispersión mínima evita que diferencias mínimas se agranden con pocos jugadores.
-export const BEST_NOTE_PER_SD = 15;
+export const BEST_NOTE_STRETCH = 1.5;
+export const BEST_NOTE_PER_SD = 15 * BEST_NOTE_STRETCH;
 export const BEST_REFERENCE_SPREAD = 5;
 export const BEST_SCALE_A_SPREAD = 10;
 export const BEST_MIN_SPREAD = BEST_SCALE_A_SPREAD;
@@ -2293,7 +2294,11 @@ export function matchesInPosition(timeline, position) {
 }
 
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false, position = null, previousImpact = legacy } = {}) {
+export function computeBest(
+  ranking = state.ranking,
+  timeline = state.timeline,
+  { minSpread = BEST_MIN_SPREAD, notePerSd = BEST_NOTE_PER_SD, legacy = false, position = null, previousImpact = legacy } = {},
+) {
   if (position) {
     const matches = matchesInPosition(timeline, position);
     // Mismo mínimo sobre los partidos del club, contando solo los PJ en la posición.
@@ -2343,9 +2348,9 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
           x.score = null;
           continue;
         }
-        // Absoluto (ningún criterio hoy; Ubicación lo fue hasta la 0.65.0): la nota es el valor tal cual. El resto: 50 + 15 por cada
-        // desviación típica sobre 100 (el promedio), recortada a 0–100.
-        x.score = Math.max(0, Math.min(100, x.c.absolute ? x.adj : 50 + (BEST_NOTE_PER_SD * (x.adj - 100)) / spread.get(x.c.key)));
+        // Los criterios absolutos usan su valor directo. Los demás comparten la escala,
+        // también en modo histórico. Todas las notas se recortan a 0–100.
+        x.score = Math.max(0, Math.min(100, x.c.absolute ? x.adj : 50 + (notePerSd * (x.adj - 100)) / spread.get(x.c.key)));
       }
       const used = parts.filter((x) => x.score != null);
       const wsum = used.reduce((a, x) => a + x.weight, 0);
@@ -2416,7 +2421,7 @@ export function reviewCorrelation(pairs) {
   return { n, r, ci95 };
 }
 
-export function scoreReviewMatches(matches, options) {
+function reviewMatchRows(matches, options) {
   const timeline = matches.flatMap((m) => m.rows);
   const roster = matchRoster(timeline);
   const people = new Map();
@@ -2427,9 +2432,15 @@ export function scoreReviewMatches(matches, options) {
       people.set(id, p);
     }
   }
-  return computeBest([...people.values()], timeline, options)
-    .rows.filter(({ total }) => Number.isFinite(total))
-    .map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+  return computeBest([...people.values()], timeline, options).rows;
+}
+
+function reviewRanking(rows) {
+  return rows.filter(({ total }) => Number.isFinite(total)).map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+}
+
+export function scoreReviewMatches(matches, options) {
+  return reviewRanking(reviewMatchRows(matches, options));
 }
 
 export function reviewLeaders(ranking, limit = ranking.length) {
@@ -2471,8 +2482,10 @@ function reliability(matches, options) {
 function stability(matches, options) {
   const dayEnds = new Map();
   for (const [i, m] of matches.entries()) dayEnds.set(scaleReviewDay.format(new Date(m.played_at)), i + 1);
+  const finalRows = reviewMatchRows(matches, options);
+  const finalNotes = finalRows.flatMap(({ parts }) => parts.map(({ score }) => score).filter((score) => score != null));
   const days = [...dayEnds.entries()].slice(-SCALE_REVIEW_DAYS).map(([day, end]) => {
-    const ranking = scoreReviewMatches(matches.slice(0, end), options);
+    const ranking = end === matches.length ? reviewRanking(finalRows) : scoreReviewMatches(matches.slice(0, end), options);
     return { day, ranking, leaders: reviewLeaders(ranking, 1)[0] ?? [] };
   });
   const players = new Map();
@@ -2499,6 +2512,7 @@ function stability(matches, options) {
   }
   return {
     days,
+    noteLimits: { low: finalNotes.filter((score) => score === 0).length, high: finalNotes.filter((score) => score === 100).length, total: finalNotes.length },
     changes,
     compared,
     movementDays,

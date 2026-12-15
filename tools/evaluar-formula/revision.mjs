@@ -1,6 +1,7 @@
 import { REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
 import {
   BEST_MIN_SPREAD,
+  BEST_NOTE_PER_SD,
   BEST_REFERENCE_SPREAD,
   BEST_SCALE_A_SPREAD,
   compareBestScales,
@@ -172,6 +173,7 @@ const decimal = (value) => (value == null ? '—' : value.toFixed(2));
 const estimateText = ({ n, mean: average, se }) => `${decimal(average)} ± ${decimal(se)} (n=${n})`;
 const correlationText = ({ n, r, ci95 }) => `r=${decimal(r)} (n=${n}; IC 95 % ${ci95 ? ci95.map(decimal).join(' a ') : '—'})`;
 const sameOrderText = (sameOrder) => (sameOrder == null ? '—' : sameOrder ? 'sí' : 'no');
+const noteLimitsText = ({ low, high, total }) => `${low} en 0 y ${high} en 100 de ${total}`;
 const leaderText = (players) => players.map(({ name }) => name).join(' = ') || '—';
 const comparisonText = ({ actual, matchedActual, expected, difference }) =>
   `observado ${estimateText(actual)}; con nivel ${decimal(matchedActual.mean)} frente a esperado ${decimal(expected.mean)}; diferencia ${estimateText(difference)}`;
@@ -194,7 +196,7 @@ export function printReview(capture) {
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
   for (const { name, predictive, previous, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
-    console.log('  Comparación de fórmulas con la misma escala y los mismos partidos');
+    console.log(`  Comparación de fórmulas con la misma escala (${BEST_NOTE_PER_SD} puntos por desviación, dispersión mínima ${BEST_MIN_SPREAD}) y los mismos partidos`);
     for (const [label, metrics, forecast] of [
       ['0.90.0', previous, previous.predictive],
       ['MI-100', scaleA, predictive],
@@ -241,6 +243,7 @@ export function printReview(capture) {
     const changesA = new Map(recentA.players.map(({ id, change }) => [id, change]));
     for (const { id, name: playerName, change } of recent.players) compareScales(`${playerName}, cambio absoluto medio`, estimateText(change), estimateText(changesA.get(id)));
     compareScales('Puestos y puntajes al último día', rankingText(reviewLeaders(recent.days.at(-1)?.ranking ?? [])), rankingText(reviewLeaders(recentA.days.at(-1)?.ranking ?? [])));
+    compareScales('Notas de criterio en los extremos al último día', noteLimitsText(recent.noteLimits), noteLimitsText(recentA.noteLimits));
     console.log(`  Validez predictiva de la escala vigente (${predictive.firstMatches} → ${predictive.nextMatches} partidos, ${predictive.completeNext} completos en el segundo tramo)`);
     console.log(`    Calificación ajustada: ${correlationText(predictive.rating)} · puntos ajustados: ${correlationText(predictive.points)}`);
     for (const p of predictive.players) console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);

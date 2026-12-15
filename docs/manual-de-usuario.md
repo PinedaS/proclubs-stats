@@ -169,7 +169,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Dificultad:** MVP, juego limpio e impacto también tienen en cuenta el nivel del rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
 - **Impacto en el equipo** compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Solo compara equipos con el mismo número de humanos dentro de ventanas móviles de 20 partidos. Al elegir una posición, jugar en otra ocupa un lugar en la ventana y se excluye de ambos recuentos. En cada ventana y tamaño de equipo se toma el menor recuento ponderado con y sin el jugador. La suma se divide entre 20, incluidas las ventanas parciales de los extremos. Con 7,5 partidos equivalentes se usa la mitad del peso base y con 15 se usa todo. El peso sobrante se reparte. Es una asociación, no una medida causal.
-- **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Un índice de 100 da una nota de 50. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
+- **Pesos reales:** la nota parte de 50 y se aleja según la diferencia entre el índice ajustado y 100, dividida por la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). «¿Cómo se calcula?» muestra el multiplicador vigente. Las notas se limitan a 0–100 y el historial usa la misma escala que el puntaje actual. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.
 - **Para entrar:** jugar al menos el 15 % de los partidos del club con los filtros elegidos y nunca menos de cinco. El porcentaje se redondea hacia arriba.
 - **No cambia ningún dato de EA:** es un cálculo encima.
@@ -178,11 +178,11 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 El corte muestra la última tarea registrada para el club al publicar la versión y el siguiente umbral sin filtros. El estado de la tarea puede cambiar después. El gráfico de asociación con los puntos del equipo se consulta en **Hallazgos**.
 
-Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación entre la escala anterior (5) y la vigente (A, 10), defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar.
+Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación de los mínimos de dispersión de 5 y 10 (escala A), con el mismo multiplicador de notas, defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar.
 
 La ficha de escalas se calcula al abrirla. Para comparar las dos mitades hacen falta 10 partidos en cada una y 4 jugadores que califiquen en ambas. Para comparar cómo cambia el puntaje entre días hacen falta dos pares de días con al menos un jugador en común. Si faltan datos, la ficha indica «Muestra insuficiente». Los puestos que cambian al filtrar sirven como pista. La ficha compara el orden por puntaje y el ranking comprueba por separado las condiciones para otorgar el título.
 
-La **revisión periódica** cubre todos los temas de la lista cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se comprueba si la escala A mantiene la estabilidad de los puntajes y la consistencia del orden antes de proponer cambios.
+La **revisión periódica** cubre todos los temas de la lista cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se vigilan el movimiento diario del puntaje, el orden de los primeros y cuántas notas de criterio llegan a 0 o 100.
 
 ### Por posición
 
