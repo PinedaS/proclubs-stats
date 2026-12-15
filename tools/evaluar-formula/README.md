@@ -8,7 +8,7 @@ Todo usa solo la **clave pública** del dashboard. La salida lleva nombres de ju
 
 ## 1. Medir
 
-El informe local reserva también los últimos 15 partidos de cada club como tramo de validación. Calcula ambos puntajes solo con el historial anterior al corte. Este bloque complementa la comparación histórica por mitades.
+El informe local reserva también los últimos 15 partidos de cada club como tramo de validación. Calcula los puntajes solo con el historial anterior al corte. Este bloque complementa la comparación histórica por mitades.
 
 La salida compara la fórmula vigente con el modo histórico de la 0.90.0, con el mismo multiplicador de notas y el mismo mínimo de dispersión para cada club. La comparación incluye las diferencias vigentes de referencia, exposición a porcentajes e Impacto. Revisa la correlación por mitades, el movimiento diario, cambios de líder, clasificación y predicción ajustada. La comparación de escalas que sigue usa solo la fórmula vigente. En cada corte de 15 partidos contrasta también a quienes rotan con los especialistas, los minutos sin pares, el cuidado del balón y la progresión de la media. Distingue los resultados del histórico de la evidencia que aportan encuentros nuevos.
 
@@ -31,9 +31,25 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 
 ### Comparación de fórmulas en cada revisión
 
-Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara la fórmula vigente con 0.103.3 club por club sobre los mismos partidos. La opción `formula1033` recupera los pesos de Ataque y Pase de esa versión y omite el suministro al delantero*, con el multiplicador de notas y el mínimo de dispersión vigentes. Así se comparan los pesos y el suministro con la misma escala. El informe mantiene 0.90.0 como referencia de MI-100.
+Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara los mismos partidos de cada club en un 2×2.
 
-Para cada fórmula se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y en 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. Se repiten las correlaciones usando los últimos 15 partidos como tramo de validación y los partidos anteriores para el puntaje. Revisa los resultados junto con los temas de escala, tiro, pase y suministro al delantero*.
+| Escala | Sin suministro* | Con suministro* |
+|---|---|---|
+| 15 puntos por desviación | 0.103.3 | Solo suministro* |
+| 22,5 puntos por desviación | Solo escala | Fórmula vigente |
+
+Para cada variante se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. El informe repite las correlaciones reservando los últimos 15 partidos como validación y conserva 0.90.0 como referencia histórica. Para suministro*, informa por posición cuántas filas, partidos y personas alcanzan los mínimos, la pendiente limitada, el ajuste medio y cuántas posiciones se activan. Al omitir los balones recibidos (estimados)\* se vuelve a estimar el ajuste con los dos componentes del pase sobre las mismas filas.
+
+Para la revisión de daños ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev --desde FECHA_ISO`. Usa como corte la fecha y hora de cierre de la captura de referencia. El informe toma los primeros 30 partidos posteriores de cada club y los divide en dos bloques de 15. Al cierre de cada bloque compara el puntaje por posición entre las personas que jugaron en esa posición durante el bloque, usando el historial acumulado. Para cada componente compara la fórmula vigente con la que conserva solamente el otro componente. La predicción de cada bloque usa exclusivamente los partidos anteriores para calcular el puntaje, lo esperado por nivel rival y la relación entre puntaje y rendimiento. El error cuadrático se compara sobre las mismas actuaciones, con una diferencia media por partido. El estadístico t divide el cambio medio por su error típico entre partidos.
+
+A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de 15, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar en otra revisión la señal de suministro* y contrastar si el desmarque propio explica que llegue el pase y que el jugador reciba el balón.
+
+Candidatas fijadas el 2026-12-15 para simular en la revisión:
+
+- Filtrados* con peso 25 dentro de Pase.
+- Conversión con peso 20 y tiros con peso 10. La conversión se calcula como (goles + 20 × referencia) ÷ (tiros + 20).
+- Pase con peso base 15.
+- Referencia por arquetipo.
 
 ### Fiabilidad, validez predictiva, estabilidad, rivales y escala de las notas
 

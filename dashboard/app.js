@@ -9016,7 +9016,7 @@ function renderScaleEvaluation(topic, timeline, open) {
 
 function renderPendingEvaluations(topics) {
   const current = {
-    supply: 'Se aplica solo al criterio de Calificación en partidos completos de al menos 45 minutos como delantero, con los datos necesarios.',
+    supply: 'Se aplica a la Calificación del puntaje en cada posición que reúne suficientes actuaciones válidas.',
     rivals: `El nivel del rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
     mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
     impact: `peso base ${evalWeight('impact')}`,

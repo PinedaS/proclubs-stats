@@ -294,7 +294,7 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.deepEqual(failed.members, []);
 });
 
-test('la carga normal entrega juntos los datos del suministro al delantero', async (t) => {
+test('la carga normal entrega juntos los datos del suministro', async (t) => {
   const supply = {
     match_id: 'inventado',
     person_id: 1,
@@ -309,7 +309,6 @@ test('la carga normal entrega juntos los datos del suministro al delantero', asy
     interceptions_exp: 1,
     forward_passes_ok_exp: 7,
     forward_passes_failed_exp: 2,
-    bad_passes_exp: 0,
     should_have_passed_exp: 1,
   };
   const fetch = mockFetch(t, (url) => {

@@ -27,11 +27,9 @@ Cada fila agrupa una métrica y sus nombres visibles. Las claves separadas en un
 | Mejor calificación | `best_rating` | Mayor `rating` disponible. | O | D | — |
 | Racha de MVP | `longest_mom_streak` | Mayor número de partidos jugados consecutivos con `is_mom`, en PJ. | O | D | — |
 | Calif. media<br>Partidos como MVP | `rating_avg` `man_of_the_match` | Foto de `members/stats`. EA `ratingAve` y `manOfTheMatch`. Al juntar cuentas, la nota se pondera por `games_played` y se suman los MVP. Puede incluir partidos fuera de la captura. | O | D | — |
-| Calificación frente a su posición | `rating` | Índice de `rating` frente a sus pares habituales, con los ajustes por rival, humanos, cambio de arquetipo y suministro al delantero*. | ES | M, E | Criterio propio |
+| Calificación frente a su posición | `rating` | Índice de `rating` frente a sus pares habituales, con los ajustes de la fórmula por rival, humanos y cambio de arquetipo dentro de la posición principal y suministro*. | ES | M, E | Criterio propio |
 
 ## Ataque
-
-En Ataque, la conversión tiene peso 25 y los tiros por 90 minutos, 5.
 
 | Nombre visible | Clave interna | Origen, cálculo, unidad y límites | Verif. | Vistas | Mejor jugador |
 | --- | --- | --- | --- | --- | --- |
@@ -71,8 +69,6 @@ En Ataque, la conversión tiene peso 25 y los tiros por 90 minutos, 5.
 | Ataque frente a su posición | `attack` | Índice compuesto de los datos de Ataque enumerados aquí y en Cuidar el balón y Disciplina. | ES | M, E, H, D | Criterio propio |
 
 ## Pase
-
-El peso base de Pase es 15. Sus pesos internos son 25 para precisión, 10 para pases completados, 10 para filtrados*, 15 para acierto hacia adelante*, 5 para largos*, 5 para primer toque*, 10 para mejores decisiones* y 5 para pases a fuera de juego*.
 
 EA incluye los centros en sus pases oficiales. Las categorías experimentales de dirección y distancia usan sus propios contadores y pueden discrepar de ese total.
 
@@ -236,7 +232,7 @@ Para B y M, «toque» aproxima la exposición como pase completado + conducción
 
 ## Cómo se presenta el puntaje
 
-El desglose de Mejor jugador muestra «Índice», «Índice ajustado por partidos», «Nota», «Peso efectivo» y «Puntos que aporta». El índice toma 100 como referencia. Los datos por posición combinan la referencia del encuentro y del historial a partes iguales cuando ambas están disponibles. La calificación usa la referencia histórica y el suministro al delantero* solo se aplica en la actuación propia. El ajuste estima el balón recibido por 90 minutos con pases intentados + tiros + pérdidas* − recuperaciones* − intercepciones*. También usa la proporción de pases hacia adelante que acertaron sus compañeros* y el negativo de sus malos pases* más avisos «debió pasar a otro»*, por 90 minutos de compañero. Se requieren los tres componentes observados. La calificación de EA se muestra como llegó en las demás vistas. En cada porcentaje se excluyen las actuaciones sin intentos al calcular el dato del jugador y su referencia, incluidos los minutos y recuentos de esas actuaciones para ese porcentaje. La fórmula acerca a 100 las estimaciones con poca muestra, transforma el índice ajustado en una nota entre 0 y 100 y multiplica por el peso efectivo para cada criterio. La suma es el «Puntaje». [Implementación de `computeBest` y `bestIndices`](../dashboard/calc.js)
+El desglose de Mejor jugador muestra «Índice», «Índice ajustado por partidos», «Nota», «Peso efectivo» y «Puntos que aporta». El índice toma 100 como referencia. Los datos por posición combinan la referencia del encuentro y del historial a partes iguales cuando ambas están disponibles. La calificación usa la referencia histórica y el suministro* solo se aplica en la actuación propia. Los balones recibidos (estimados)\* por 90 minutos se obtienen de pases intentados + tiros + pérdidas* − recuperaciones* − intercepciones*. Los otros dos componentes son la proporción de pases hacia adelante acertados* entre los compañeros humanos con minutos y el negativo de sus avisos «debió pasar a otro»* por 90 minutos. Los tres componentes se estandarizan dentro de cada posición. Se requieren partidos completos, 45 minutos o más, calificación y los tres componentes observados. Cada posición se activa con 30 filas, 20 partidos y dos personas con 8 filas o más cada una. La calificación, las referencias y los factores conservan el dato de EA. En cada porcentaje se excluyen las actuaciones sin intentos al calcular el dato del jugador y su referencia, incluidos los minutos y recuentos de esas actuaciones para ese porcentaje. La fórmula acerca a 100 las estimaciones con poca muestra, transforma el índice ajustado en una nota entre 0 y 100 y multiplica por el peso efectivo para cada criterio. La suma es el «Puntaje». [Implementación de `computeBest` y `bestIndices`](../dashboard/calc.js)
 
 | Nombre visible | Clave interna | Origen, cálculo, unidad y límites | Verif. | Vistas | Mejor jugador |
 | --- | --- | --- | --- | --- | --- |

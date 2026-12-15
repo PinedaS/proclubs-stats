@@ -20,10 +20,8 @@ export const CHANGELOG = [
     title: 'Diferencias más visibles en Mejor jugador',
     changes: [
       'Ampliamos la escala de las notas para que las diferencias se vean mejor.',
-      'En Ataque, acertar el tiro pesa más que tirar mucho.',
-      'Pase pesa más y premia el acierto hacia adelante* y elegir la mejor opción de pase*.',
-      'Para el puntaje, la calificación del delantero tiene en cuenta cuánto balón recibió y cómo pasaron sus compañeros*.',
-      'Recalculamos el historial. Si ves un puntaje distinto, es por la nueva fórmula aplicada a los mismos partidos.',
+      'Para el puntaje, la calificación tiene en cuenta cuánto balón recibió cada uno y cómo pasaron sus compañeros*, en cualquier posición con suficientes partidos.',
+      'Recalculamos el historial con los mismos partidos. Un puntaje distinto refleja ese recálculo, no un cambio en cómo jugó alguien.',
     ],
   },
   {

@@ -852,15 +852,21 @@ Se calcula en el navegador (`personStats`) con las filas por partido que el dash
 
 ## 2026-12-15 · Mejor jugador (0.104.0, #274)
 
-Se amplía la escala de las notas × 1,5 para que las diferencias se lean mejor. En Ataque, la conversión de tiros pasa de 15 a 25 y los tiros por 90 minutos de 15 a 5 para valorar más el acierto que la cantidad. Pase pasa de 10 a 15. Dentro de Pase, los completados y los filtrados* bajan de 15 a 10 cada uno, el acierto hacia adelante* sube de 10 a 15 y las mejores decisiones* de 5 a 10. Se incorpora el suministro al delantero* en su criterio de Calificación para tener en cuenta cuánto balón recibe y cómo pasan sus compañeros.
+La escala de las notas se amplía × 1,5 para que las diferencias se lean mejor. El suministro* ajusta la calificación propia dentro del puntaje, en cualquiera de las cuatro posiciones con suficiente muestra. Busca evitar cargarle a cada uno lo que depende de cuánto balón recibió y de cómo pasaron sus compañeros. Los balones recibidos (estimados)\* se calculan con pases intentados + tiros + pérdidas* − recuperaciones* − intercepciones*, por 90 minutos propios. El ajuste usa también el acierto hacia adelante* y los avisos «debió pasar a otro»* de los demás humanos con minutos. Se conservan los pesos de Ataque y Pase de 0.103.3 y la calificación original de EA.
 
-Mediciones de la combinación al 2026-12-15. El orden de la temporada se mantuvo en ambos clubes.
+Mediciones al 2026-12-15. El orden de la temporada se mantuvo en ambos clubes.
 
 | Medida | Club A (153 partidos) | Club B (110 partidos) |
 |---|---:|---:|
 | Notas en el tope | 0/45 | 0/27 |
-| Movimiento diario | 0,499 → 0,733 | 0,374 → 0,491 |
-| Correlación con la calificación siguiente | 0,224 → 0,218 ± 0,002 | 0,190 → 0,168 ± 0,015 |
-| Correlación con los puntos siguientes | 0,023 → 0,025 ± 0,001 | 0,010 → 0,009 ± 0,015 |
+| Movimiento diario | 0,499 → 0,748 | 0,374 → 0,547 |
+| Correlación con la calificación siguiente | 0,224 → 0,222 ± 0,001 | 0,190 → 0,190 ± 0,001 |
+| Correlación con los puntos siguientes | 0,023 → 0,022 ± 0,001 | 0,010 → 0,010 ± 0,001 |
 
-Los cuatro ajustes siguen en la revisión periódica.
+La predicción no mejora. Queda pendiente comprobar si el resultado se repite en una segunda revisión y descartar la explicación inversa. El desmarque propio puede facilitar tanto que llegue el pase como recibirlo.
+
+Se descartó ajustar las asistencias según la conversión de los compañeros. Esa conversión incluye el gol asistido. En medios, el cambio fue +0,36 ± 0,05 con todos los goles y −0,11 ± 0,06 al excluir los que asistió el jugador.
+
+La revisión compara 0.103.3, solo escala, solo suministro* y los dos ajustes juntos sobre los mismos partidos. Para suministro*, revisa las cuatro posiciones con y sin balones recibidos (estimados)\* y cuenta cuántas se activan. A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de 15 o si el error de predicción aumenta con |t| ≥ 2 en cada club.
+
+Candidatas fijadas el 2026-12-15. Dar peso 25 a los filtrados* dentro de Pase. Dar peso 20 a la conversión y 10 a los tiros, con conversión calculada como (goles + 20 × referencia) ÷ (tiros + 20). Dar peso base 15 a Pase. Usar una referencia por arquetipo.

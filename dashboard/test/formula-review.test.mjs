@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEST_CRITERIA, BEST_NOTE_PER_SD, SUB, roleIndex, peerTrust, bestIndices, compareBestScales, computeBest, reviewBestFormula, scaleEvidence, scaleReviewMatches } from '../calc.js';
+import {
+  BEST_CRITERIA,
+  BEST_NOTE_PER_SD,
+  BEST_NOTE_PER_SD_1033,
+  SUB,
+  bestSupply,
+  roleIndex,
+  peerTrust,
+  bestIndices,
+  compareBestScales,
+  computeBest,
+  reviewBestFormula,
+  scaleEvidence,
+  scaleReviewMatches,
+} from '../calc.js';
 import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 import { makeFixture } from './fixture.mjs';
 
@@ -102,7 +116,7 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   ];
   const pms = matches.flatMap((m, i) => grades[i % grades.length].map((rating, j) => player(m, j + 1, rating, { is_mom: i === 5 && j === 0 })));
   const capture = { clubs: [club], matches, pms };
-  const { scale5, scaleA, baseline1033 } = analyzeReview(capture).clubs[0];
+  const { scale5, scaleA, matrix } = analyzeReview(capture).clubs[0];
   const { reliability, stability } = scale5;
   assert.equal(reliability.correlation.n, 3);
   assert.equal(scaleA.reliability.correlation.n, 3);
@@ -125,10 +139,10 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
   assert.match(output, /dispersión mínima vigente: 10/);
   assert.deepEqual(
-    baseline1033.stability.days.at(-1).ranking,
+    matrix.baseline1033.stability.days.at(-1).ranking,
     computeBest(ranking, pms, { formula1033: true }).rows.map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total })),
   );
-  assert.match(output, /0\.103\.3 con la escala vigente · fiabilidad .* · cambio diario/);
+  assert.match(output, /0\.103\.3 · fiabilidad .* · cambio diario/);
   assert.match(output, /Calificación futura ajustada .* · puntos futuros ajustados/);
   assert.match(output, /Notas en los extremos: 0 en 0 y 0 en 100 de 21/);
   assert.match(output, /Correlación: escala 5 r=0\.51 .* \| A \(10\) r=0\.77/);
@@ -198,7 +212,7 @@ test('calibra lo esperado solo en el primer tramo y mide la aportación posterio
   ];
   const matches = [...early.map(([m]) => m), ...next];
   const pms = [...early.flatMap(([m, one, two]) => [player(m, 1, one), player(m, 2, two)]), player(next[0], 1, 10), player(next[1], 1, 10), player(next[2], 2, 10)];
-  const { predictive } = analyzeReview({ clubs: [club], matches, pms }).clubs[0];
+  const { predictive } = analyzeReview({ clubs: [club], matches, pms }).clubs[0].matrix.current;
   assert.deepEqual([predictive.firstMatches, predictive.nextMatches, predictive.completeNext], [6, 6, 2]);
   assert.equal(predictive.rating.n, 1);
   assert.equal(predictive.rating.r, null);
@@ -367,12 +381,12 @@ test('la revisión compara la fórmula anterior con la oficial sin mezclar clube
   assert.deepEqual(joined.clubs[0], result);
 });
 
-test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en las dos fórmulas', () => {
+test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en las cuatro fórmulas', () => {
   const matches = Array.from({ length: 25 }, (_, i) => match(i + 1, i + 1));
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['current', 'previous']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'current']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -393,60 +407,56 @@ test('MI-100 suma referencias por posición con peso parcial y tope por compañe
   }
 });
 
-function supplyFixture({ extreme = 1, effect = 1 } = {}) {
+function supplyFixture({ extreme = 1, effect = 1, training = 12, position = 'forward' } = {}) {
   const rows = [];
   const append = (id, rating, signal) => {
-    const game = match(rows.length + 1, 1, { opponent_skill_rating: 400 });
+    const game = match(rows.length + 1, 1 + Math.floor(rows.length / 6), { opponent_skill_rating: 400 });
     rows.push(
-      player(game, id, rating, { pass_attempts: 20 + 4 * signal, shots: 4, possession_lost_exp: 3, possession_won_exp: 2, interceptions_exp: 1 }),
+      player(game, id, rating, { position, pass_attempts: 20 + 4 * signal, shots: 4, possession_lost_exp: 3, possession_won_exp: 2, interceptions_exp: 1 }),
       player(game, 8, 8, {
         position: 'midfielder',
         seconds_played: 3600,
         forward_passes_ok_exp: 6 + 2 * signal,
         forward_passes_failed_exp: 6 - 2 * signal,
-        bad_passes_exp: 4 - 2 * signal,
-        should_have_passed_exp: 2,
+        should_have_passed_exp: 4 - 2 * signal,
       }),
-      player(game, 9, 8, { position: 'defender', seconds_played: 1800, forward_passes_ok_exp: 4, forward_passes_failed_exp: 4, bad_passes_exp: 2, should_have_passed_exp: 2 }),
+      player(game, 9, 8, { position: 'defender', seconds_played: 1800, forward_passes_ok_exp: 4, forward_passes_failed_exp: 4, should_have_passed_exp: 2 }),
     );
   };
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < training; i++) {
     const signal = i % 2 ? 1 : -1;
     append(4, 8 + effect * signal, signal);
+    append(5, 8 + effect * signal, signal);
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 7; i++) {
     append(1, 8, extreme);
     append(2, 8, -extreme);
-    rows.push(player(match(rows.length + 1, 1, { opponent_skill_rating: 400 }), 3, 7));
+    rows.push(player(match(rows.length + 1, 1, { opponent_skill_rating: 400 }), 3, 7, { position }));
   }
-  const ranking = [1, 2, 3].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 5, club_matches: 23 }));
+  const ranking = [1, 2, 3].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 7, club_matches: 2 * training + 21 }));
   return { rows, ranking };
 }
 
 const criterion = ({ rows }, id, key) => rows.find(({ p }) => p.person_id === id).parts.find(({ c }) => c.key === key);
 
-test('conserva los pesos históricos y usa la escala ampliada en el modo 0.103.3', () => {
-  assert.equal(BEST_CRITERIA.find(({ key }) => key === 'passing').weight, 15);
-  assert.deepEqual(SUB.attack.map(({ w }) => w), [30, 25, 5, 5, 10, 5, 5, 5, 5, 5]);
-  assert.deepEqual(SUB.passing.map(({ w }) => w), [25, 10, 10, 15, 5, 5, 10, 5]);
+test('conserva los pesos de 0.103.3 y omite el suministro* en ambos modos históricos', () => {
+  assert.equal(BEST_CRITERIA.find(({ key }) => key === 'passing').weight, 10);
+  assert.deepEqual(SUB.attack.map(({ w }) => w), [30, 15, 5, 5, 10, 15, 5, 5, 5, 5]);
+  assert.deepEqual(SUB.passing.map(({ w }) => w), [25, 15, 15, 10, 5, 5, 5, 5]);
   const { rows, ranking } = supplyFixture();
-  const current = computeBest(ranking, rows);
-  assert.equal(criterion(current, 1, 'passing').weight, 15);
-  const oldScale = computeBest(ranking, rows, { formula1033: true, notePerSd: 15 });
-  for (const options of [{ legacy: true }, { formula1033: true }]) {
+  const missing = rows.map((row) => ({ ...row, should_have_passed_exp: null }));
+  for (const options of [{}, { legacy: true }, { formula1033: true }]) {
     const result = computeBest(ranking, rows, options);
+    const rated = criterion(result, 1, 'rating');
     assert.equal(criterion(result, 1, 'passing').weight, 10);
-    assert.deepEqual(criterion(result, 1, 'attack').sub.map(({ w }) => w), [30, 15, 5, 5, 10, 15, 5, 5, 5, 5]);
-    assert.deepEqual(criterion(result, 1, 'passing').sub.map(({ w }) => w), [25, 15, 15, 10, 5, 5, 5, 5]);
+    assert.deepEqual(criterion(result, 1, 'attack').sub.map(({ w }) => w), SUB.attack.map(({ w }) => w));
+    assert.deepEqual(criterion(result, 1, 'passing').sub.map(({ w }) => w), SUB.passing.map(({ w }) => w));
+    const multiplier = options.formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD;
+    assert.equal(rated.score, 50 + (multiplier * (rated.adj - 100)) / 10);
+    if (options.legacy || options.formula1033) assert.equal(rated.idx, criterion(computeBest(ranking, missing, options), 1, 'rating').idx);
   }
-  const baseline = computeBest(ranking, rows, { formula1033: true });
-  const rated = criterion(baseline, 1, 'rating');
-  assert.equal(rated.score, 50 + (BEST_NOTE_PER_SD * (rated.adj - 100)) / 10);
-  assert.ok(rated.score > criterion(oldScale, 1, 'rating').score);
-  const legacy = computeBest(ranking, rows, { legacy: true });
-  const noSupply = rows.map((row) => ({ ...row, bad_passes_exp: null }));
-  assert.deepEqual(legacy, computeBest(ranking, noSupply, { legacy: true }));
-  assert.equal(rated.idx, criterion(computeBest(ranking, noSupply), 1, 'rating').idx);
+  const unconfirmed = rows.map((row) => ({ ...row, bad_passes_exp: row.person_id * 100 }));
+  assert.deepEqual(computeBest(ranking, rows), computeBest(ranking, unconfirmed));
 });
 
 test('legacy aplica la corrección por rotar a los subcriterios con los pesos históricos', () => {
@@ -459,24 +469,111 @@ test('legacy aplica la corrección por rotar a los subcriterios con los pesos hi
 
 test('suministro*: el ajuste va en ambos sentidos, limita la pendiente y el delta y conserva la referencia', () => {
   const cases = [
-    [1, 1, 0.5],
-    [2, 1, 0.5],
-    [2, 0.2, 0.4],
-    [1, -1, 0],
-    [0, 1, 0],
+    [1, 1],
+    [2, 1],
+    [2, 0.2],
+    [1, -1],
+    [0, 1],
   ];
-  for (const [extreme, effect, delta] of cases) {
-    const { rows, ranking } = supplyFixture({ extreme, effect });
-    const baseline = computeBest(ranking, rows, { formula1033: true });
-    const result = computeBest(ranking, rows);
-    const rating = (r, id) => criterion(r, id, 'rating').idx;
-    const expected = (100 * peerTrust(10, 1) * delta) / 7.5;
-    assert.ok(Math.abs(rating(result, 1) - rating(baseline, 1) + expected) < 1e-10, JSON.stringify({ extreme, effect, id: 1 }));
-    assert.ok(Math.abs(rating(result, 2) - rating(baseline, 2) - expected) < 1e-10, JSON.stringify({ extreme, effect, id: 2 }));
-    assert.equal(rating(result, 3), rating(baseline, 3));
-    const filtered = computeBest(ranking, rows, { position: 'forward' });
-    assert.equal(rating(filtered, 1), rating(result, 1));
-    assert.equal(rating(filtered, 2), rating(result, 2));
+  for (const position of ['forward', 'defender']) {
+    for (const [extreme, effect] of cases) {
+      const { rows, ranking } = supplyFixture({ extreme, effect, position });
+      const baseline = computeBest(ranking, rows, { formula1033: true });
+      const result = computeBest(ranking, rows);
+      const rating = (r, id) => criterion(r, id, 'rating').idx;
+      // Los extremos se estandarizan con todas las filas propias válidas.
+      const sd = Math.sqrt((24 + 14 * extreme ** 2) / 38);
+      const expectedDelta = effect <= 0 ? 0 : Math.min(0.5, Math.min(0.5, effect * sd) * extreme / sd);
+      const expected = (100 * peerTrust(14, 1.4) * expectedDelta) / 7.5;
+      close(rating(result, 1), rating(baseline, 1) - expected);
+      close(rating(result, 2), rating(baseline, 2) + expected);
+      assert.equal(rating(result, 3), rating(baseline, 3));
+      const filtered = computeBest(ranking, rows, { position });
+      assert.equal(rating(filtered, 1), rating(result, 1));
+      assert.equal(rating(filtered, 2), rating(result, 2));
+    }
+  }
+});
+
+test('suministro*: los mínimos incluyen 30 filas, 20 partidos y dos personas con 8 filas', () => {
+  const { rows } = supplyFixture({ training: 8 });
+  const eligible = rows.filter((row) => row.pass_attempts != null);
+  const changes = (timeline) => bestSupply(timeline).positions.get('forward');
+  assert.equal(changes(rows).rows, 30);
+  assert.equal(changes(rows).people, 2);
+  assert.equal(changes(rows).active, true);
+  assert.equal(changes(rows.filter((row) => row !== eligible.at(-1))).active, false);
+  assert.equal(changes(rows.map((row) => row === eligible[0] ? { ...row, person_id: 10 } : row)).active, false);
+  for (const matches of [19, 20]) {
+    const index = new Map(eligible.map((row, i) => [row.match_id, i % matches]));
+    const timeline = rows.map((row) =>
+      index.has(row.match_id)
+        ? { ...row, match_id: `agrupado-${index.get(row.match_id)}`, forward_passes_ok_exp: 4, forward_passes_failed_exp: 4, should_have_passed_exp: 2 }
+        : row,
+    );
+    const result = changes(timeline);
+    assert.equal(result.rows, 30);
+    assert.equal(result.matches, matches);
+    assert.equal(result.active, matches === 20);
+  }
+  assert.equal(bestSupply(rows).positions.get('midfielder').active, false);
+});
+
+test('informe 2×2: cruza escalas y suministro con los mismos partidos', () => {
+  const { rows } = supplyFixture();
+  const matches = scaleReviewMatches(rows).map(({ rows: matchRows }) => matchRows[0]);
+  const report = analyzeReview({ clubs: [club], matches, pms: rows }).clubs[0];
+  assert.equal(report.supply.withReceipts.active, 1);
+  assert.equal(report.supply.withoutReceipts.active, 1);
+  assert.deepEqual(Object.keys(report.supply.withReceipts.positions), ['forward', 'midfielder', 'defender', 'goalkeeper']);
+  const ordered = scaleReviewMatches(rows);
+  const expected = {
+    baseline1033: { formula1033: true },
+    scaleOnly: { supply: false },
+    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033 },
+    current: {},
+  };
+  for (const [key, options] of Object.entries(expected)) {
+    const { predictive, ...metrics } = report.matrix[key];
+    assert.deepEqual(metrics, reviewBestFormula(ordered, options));
+    assert.equal(predictive.firstMatches + predictive.nextMatches, matches.length);
+  }
+  const lastScores = (key) => report.matrix[key].stability.days.at(-1).ranking;
+  assert.notDeepEqual(lastScores('baseline1033'), lastScores('scaleOnly'));
+  assert.notDeepEqual(lastScores('baseline1033'), lastScores('supplyOnly'));
+  assert.notDeepEqual(lastScores('current'), lastScores('scaleOnly'));
+});
+
+test('revisión de daños: espera los dos bloques nuevos y empareja el error por partido', () => {
+  const matches = Array.from({ length: 45 }, (_, i) =>
+    match(i + 1, 1, {
+      played_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(),
+      outcome: ['win', 'draw', 'loss'][i % 3],
+    }),
+  );
+  const pms = matches.flatMap((m, i) =>
+    [1, 2, 3].map((id) =>
+      player(m, id, 6 + id / 2 + (i % 3) / 4, {
+        pass_attempts: 14 + id * (i % 3),
+        shots: id,
+        possession_lost_exp: 3,
+        possession_won_exp: 2,
+        interceptions_exp: 0,
+        forward_passes_ok_exp: 10 - id,
+        forward_passes_failed_exp: i % 3,
+        should_have_passed_exp: id,
+      }),
+    ),
+  );
+  const since = Date.parse(matches[14].played_at);
+  const capture = { clubs: [club], matches, pms };
+  assert.equal(analyzeReview({ ...capture, matches: matches.slice(0, 44) }, { since }).clubs[0].damage, null);
+  const { damage } = analyzeReview(capture, { since }).clubs[0];
+  for (const { positions, forecast } of damage) {
+    assert.deepEqual(positions.map((block) => block.forward.n), [3, 3]);
+    assert.deepEqual(positions.map((block) => block.goalkeeper.n), [0, 0]);
+    assert.equal(forecast.rating.n, 30);
+    assert.equal(forecast.points.n, 30);
   }
 });
 
@@ -485,7 +582,7 @@ test('suministro*: omite la fila sin minutos, calificación, compañeros o compo
     (row) => (row.person_id === 1 ? { ...row, shots: null } : row),
     (row) => (row.person_id === 1 ? { ...row, seconds_played: 2699 } : row),
     (row) => (row.person_id === 1 ? { ...row, rating: null } : row),
-    (row) => (row.person_id === 8 ? { ...row, bad_passes_exp: null } : row),
+    (row) => (row.person_id === 8 ? { ...row, should_have_passed_exp: null } : row),
     (row) => (row.person_id === 8 ? { ...row, incomplete: true } : row),
     (row) => (row.person_id !== 1 ? { ...row, seconds_played: 0 } : row),
     (row) => (row.person_id !== 1 ? { ...row, forward_passes_ok_exp: 0, forward_passes_failed_exp: 0 } : row),
@@ -508,7 +605,7 @@ test('suministro*: aplica el delta en la escala del factor por humanos sin recal
   const current = computeBest(ranking, timeline);
   const baseline = computeBest(ranking, timeline, { formula1033: true });
   const highRating = criterion(baseline, 1, 'rating').idx;
-  const trust = peerTrust(10, 1);
+  const trust = peerTrust(14, 1.4);
   // Con dificultad constante y una calificación propia de 8, el delta de −0,5
   // debe reducir en 1/16 la razón frente a la referencia, incluso con el factor por humanos.
   const ownRatio = 1 + (highRating / 100 - 1) / trust;
@@ -521,11 +618,11 @@ test('suministro*: una componente constante aporta cero al promedio de los tres 
   const timeline = rows.map((row) => ({
     ...row,
     pass_attempts: 20,
-    bad_passes_exp: 3,
+    should_have_passed_exp: 3,
   }));
   const current = computeBest(ranking, timeline);
   const baseline = computeBest(ranking, timeline, { formula1033: true });
   const difference = criterion(baseline, 1, 'rating').idx - criterion(current, 1, 'rating').idx;
-  const expected = (100 * peerTrust(10, 1) * (0.5 / 3)) / 7.5;
+  const expected = (100 * peerTrust(14, 1.4) * (0.5 / 3)) / 7.5;
   assert.ok(Math.abs(difference - expected) < 1e-10);
 });
