@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.102.5',
+    date: '2026-12-15',
+    title: 'Parejas de la alineación más fáciles de comparar',
+    changes: [
+      'En «Cómo nos fue con esta alineación», cada pareja tiene su fila y una gráfica que muestra si rinde mejor o peor de lo esperado, con su margen. En verde o rojo quedan las diferencias que superan dos veces el margen.',
+      'Si esa alineación exacta aún no ha jugado, se dice en una línea en lugar de mostrar casillas vacías. La explicación pasó a «¿Cómo se lee?».',
+    ],
+  },
+  {
     version: '0.102.4',
     date: '2026-12-15',
     title: 'Partidos completos en el celular',

@@ -376,8 +376,8 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await expect(lineup).toContainText('menos de 5 PJ con esta alineación exacta');
   const pair = lineup.getByRole('listitem');
   await expect(pair).toHaveCount(1);
-  await expect(pair).toContainText('Jugador 1 (MED)');
-  await expect(pair).toContainText('Jugador 2 (DEF)');
+  await expect(pair).toContainText(/Jugador 1\s*MED/);
+  await expect(pair).toContainText(/Jugador 2\s*DEF/);
   await expect(pair).toContainText(/9 PJ.*±/);
   await expect(page.locator('.lineup-why li.muted').filter({ hasText: /De delantero.*3 PJ.*±/ })).toBeVisible();
   await checkWidth('Alineación con parejas');
