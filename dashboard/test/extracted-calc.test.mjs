@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { EXTRA_COUNTERS } from '../api.js';
 import * as C from '../calc.js';
@@ -8,16 +8,22 @@ import { makeFixture, RATING_PER_HUMAN, rng } from './fixture.mjs';
 const fixture = makeFixture();
 const first = fixture.timeline[0];
 const at = '2026-10-28T15:00:00Z';
-const golden = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+function assertGolden(file, actual) {
+  const url = new URL(file, import.meta.url);
+  const previous = readFileSync(url, 'utf8');
+  const next = JSON.stringify(actual, null, 2) + '\n';
+  if (process.env.UPDATE_GOLDEN && previous !== next) writeFileSync(url, next);
+  assert.deepEqual(actual, JSON.parse(readFileSync(url, 'utf8')));
+}
 
 test('el historial acumulado y el remuestreo reproducen las referencias del cálculo original', async () => {
   C.setState({ ...fixture, levels: new Map(), members: [] });
   const rows = C.computeBest().rows;
   const order = rows.map((r) => r.p.person_id);
   const history = C.bestHistory(order[0]);
-  assert.deepEqual(
+  assertGolden(
+    './golden-best-history.json',
     history.map(({ score, ...point }) => ({ ...point, score: Number(score.toFixed(6)) })),
-    golden('./golden-best-history.json'),
   );
   assert.equal(history.at(-1).score, rows[0].total);
   assert.deepEqual(C.bestHistory(null), []);
@@ -28,7 +34,7 @@ test('el historial acumulado y el remuestreo reproducen las referencias del cál
 
   C.setState({ ...fixture, levels: new Map(), members: [] });
   const u = await C.bestUncertainty(order, fixture.timeline, fixture.ranking, () => true);
-  assert.deepEqual({ runs: u.runs, place: [...u.place], pairs: u.pairs, excluded: [...u.excluded] }, golden('./golden-best-uncertainty.json'));
+  assertGolden('./golden-best-uncertainty.json', { runs: u.runs, place: [...u.place], pairs: u.pairs, excluded: [...u.excluded] });
 });
 
 test('los contadores solo usan los minutos y los goles con datos observados', () => {

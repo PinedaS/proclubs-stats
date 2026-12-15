@@ -293,3 +293,26 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.equal(failed.oppPlayers, null);
   assert.deepEqual(failed.members, []);
 });
+
+test('la carga normal entrega los datos del ajuste por el pase de sus compañeros', async (t) => {
+  const passing = {
+    match_id: 'inventado',
+    person_id: 1,
+    seconds_played: 5400,
+    position: 'forward',
+    incomplete: false,
+    rating: 8,
+    pass_attempts: 20,
+    passes_made: 16,
+  };
+  const fetch = mockFetch(t, (url) => {
+    if (!url.pathname.endsWith('/v_player_match_stats')) return Response.json([]);
+    const columns = url.searchParams.get('select').split(',');
+    for (const key of Object.keys(passing)) assert.equal(columns.filter((column) => column === key).length, 1, key);
+    return Response.json([Object.fromEntries(columns.filter((key) => Object.hasOwn(passing, key)).map((key) => [key, passing[key]]))]);
+  });
+  const result = await loadRefreshData(api, previous, () => true);
+  assert.equal(result.timelineFailed, false);
+  assert.deepEqual(result.timeline, [passing]);
+  assert.equal(fetch.mock.calls.filter(({ arguments: [url] }) => new URL(url).pathname.endsWith('/v_player_match_stats')).length, 1);
+});

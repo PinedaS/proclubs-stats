@@ -8,9 +8,9 @@ Todo usa solo la **clave pública** del dashboard. La salida lleva nombres de ju
 
 ## 1. Medir
 
-El informe local reserva también los últimos 15 partidos de cada club como tramo de validación. Calcula ambos puntajes solo con el historial anterior al corte. Este bloque complementa la comparación histórica por mitades.
+El informe local reserva también los últimos 15 partidos de cada club como tramo de validación. Calcula los puntajes solo con el historial anterior al corte. Este bloque complementa la comparación histórica por mitades.
 
-La salida compara la fórmula vigente con el modo histórico de la 0.90.0, a igual escala y para cada club. La comparación incluye las diferencias vigentes de referencia, exposición a porcentajes e Impacto. Revisa la correlación por mitades, el movimiento diario, cambios de líder, clasificación y predicción ajustada. La comparación de escalas que sigue usa solo la fórmula vigente. En cada corte de 15 partidos contrasta también a quienes rotan con los especialistas, los minutos sin pares, el cuidado del balón y la progresión de la media. Distingue los resultados del histórico de la evidencia que aportan encuentros nuevos.
+La salida compara la fórmula vigente con el modo histórico de la 0.90.0, con el mismo multiplicador de notas y el mismo mínimo de dispersión para cada club. La comparación incluye las diferencias vigentes de referencia, exposición a porcentajes e Impacto. Revisa la correlación por mitades, el movimiento diario, cambios de líder, clasificación y predicción ajustada. La comparación de escalas que sigue usa solo la fórmula vigente. En cada corte de 15 partidos contrasta también a quienes rotan con los especialistas, los minutos sin pares, el cuidado del balón y la progresión de la media. Distingue los resultados del histórico de la evidencia que aportan encuentros nuevos.
 
 ```bash
 node tools/evaluar-formula/datos.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.json
@@ -29,6 +29,38 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 - ¿Amarrar el balón perjudica al equipo?, por jugador.
 - "Defensa invisible" de cada medio.
 
+### Comparación de fórmulas en cada revisión
+
+Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara los mismos partidos de cada club en un 2×2.
+
+| Escala | Sin ajuste por el pase de sus compañeros | Con ajuste por el pase de sus compañeros |
+|---|---|---|
+| 15 puntos por desviación | 0.103.3 | Solo ajuste por el pase de sus compañeros |
+| 22,5 puntos por desviación | Solo escala | Fórmula vigente |
+
+Para cada variante se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. El informe repite las correlaciones reservando los últimos 15 partidos como validación y conserva 0.90.0 como referencia histórica.
+
+El tema «El pase de sus compañeros» calcula tres variantes. Para cada una informa cuántas posiciones se activan y, por posición, las actuaciones válidas, los partidos, las personas con muestra, la pendiente limitada y el ajuste medio.
+
+| Variante | Datos |
+|---|---|
+| Precisión oficial (vigente) | Pases completados ÷ intentados, usando los totales de los demás compañeros humanos que jugaron. |
+| Precisión + filtrados/90* (primera candidata) | Añade 5400 × filtrados* de los compañeros ÷ sus segundos jugados, usando los totales. |
+| Precisión + balones recibidos (estimados)* | Añade pases intentados + tiros + pérdidas* − recuperaciones* − intercepciones*, por 90 minutos propios. |
+
+Las variantes de dos datos promedian sus valores estandarizados por posición y requieren ambos datos en cada actuación. Se requieren actuaciones de 45 minutos o más con calificación en partidos completos y los datos oficiales de pase de todos los compañeros con tiempo jugado. El total de intentos debe ser positivo. Cada posición requiere al menos 30 actuaciones válidas en 20 partidos distintos y dos personas con 8 actuaciones válidas cada una. Las variantes se calculan localmente. El ranking del dashboard emplea la precisión oficial.
+
+Para la revisión de daños ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev --desde FECHA_ISO`. Usa como corte la fecha y hora de cierre de la captura de referencia, con su zona (por ejemplo `2026-12-15T18:52:35Z`). El informe toma los primeros 30 partidos posteriores de cada club y los divide en dos bloques de 15. Al cierre de cada bloque compara el puntaje por posición entre las personas que jugaron en esa posición durante el bloque, usando el historial acumulado. Para cada componente compara la fórmula vigente con la que conserva solamente el otro componente. La predicción de cada bloque usa exclusivamente los partidos anteriores para calcular el puntaje, lo esperado por nivel rival y la relación entre puntaje y rendimiento. El error cuadrático se compara sobre las mismas actuaciones, con una diferencia media por partido. El estadístico t divide el cambio medio por su error típico entre partidos.
+
+A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de 15, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar la relación en otra muestra. Los filtrados* surgieron al comparar 14 datos en una misma muestra y el desmarque propio puede facilitar que lleguen. Los balones recibidos (estimados)* también dependen del propio jugador. [Mediciones de la tarea 274](../../docs/historial-decisiones.md#2026-12-15--mejor-jugador-01040-274).
+
+Candidatas fijadas el 2026-12-15 para simular en la revisión:
+
+- Filtrados* con peso 25 dentro de Pase.
+- Conversión con peso 20 y tiros con peso 10. La conversión se calcula como (goles + 20 × referencia) ÷ (tiros + 20).
+- Pase con peso base 15.
+- Referencia por arquetipo.
+
 ### Fiabilidad, validez predictiva, estabilidad, rivales y escala de las notas
 
 `medir.mjs` empieza con seis medidas de la revisión periódica. La fiabilidad, la validez predictiva, la estabilidad y la comparación de escalas se calculan club por club. Cada puntaje llama a `computeBest` con la línea de tiempo del corte y sus propios conteos de partidos por persona y club, como el historial del dashboard. La fórmula aplica sus pesos de amistosos y abandonos. La captura incluye los contadores de `club_snapshots` para interpretar la división propia con la misma regla del dashboard.
@@ -38,7 +70,7 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 3. **Estabilidad.** En los últimos 12 días con partidos, en hora de Colombia, recalcula el puntaje acumulado hasta el cierre de cada día. Mide el cambio absoluto medio entre días consecutivos con puntaje para cada persona. Cuenta cambios de líder entre días consecutivos con un líder único en ambos.
 4. **Rivales por partidos jugados.** Usa `games_played` de `v_opponent_snapshots` (`clubs/overallStats`), con el club observado, el rival y el día UTC del partido. La foto es diaria y puede incluir partidos jugados después del cruce. Se informa cuántos partidos completos quedan fuera por falta de contador del día. Por grupo se muestran puntos por partido y calificación media propia frente a lo esperado por nivel. Referencia del 2026-12-07 (153 partidos sin abandonos): **<10** → 2,28; **10–29** → 2,40; **30–99** → 1,09; **100+** → 1,02 puntos por partido.
 5. **Goles de la IA rival.** En los mismos grupos, resta los goles de todos los humanos rivales a los goles en contra. Usa club observado, fecha con hora y tipo para unir la vista anónima. Exige un solo partido para esa clave, tantos registros como humanos indique el marcador y goles humanos conocidos que no superen el total. El tamaño de muestra indica cuántos partidos cumplen esas condiciones.
-6. **Escala de las notas.** Compara lado a lado la escala anterior (dispersión mínima 5) y la escala A vigente (10). Muestra la correlación y los primeros puestos con puntajes por mitad, el cambio absoluto medio diario por club y por jugador, los cambios de líder y la clasificación completa al último cierre. La media del club pondera por igual cada cambio observado de un jugador entre dos días consecutivos con partidos.
+6. **Escala de las notas.** Compara lado a lado el mínimo de dispersión anterior (5) y el de la escala A vigente (10), con el mismo multiplicador de notas. Muestra la correlación y los primeros puestos con puntajes por mitad, el cambio absoluto medio diario por club y por jugador, los cambios de líder y la clasificación completa al último cierre. La media del club pondera por igual cada cambio observado de un jugador entre dos días consecutivos con partidos. Para cada club y mínimo de dispersión, muestra cuántas notas de criterio al último cierre llegan a 0 y a 100 sobre el total de notas disponibles de quienes clasifican. El recuento usa las notas antes de redondear y excluye los criterios sin nota.
 
 Para lo esperado se ajusta una recta por club al nivel rival (`opponent_skill_rating`), con una observación por partido completo, puntos de 3/1/0 y calificación media de las personas del club en ese partido. Si todos los niveles conocidos coinciden, se usa la media de referencia. La revisión de rivales ajusta la recta con toda la captura y combina las diferencias por partido de los clubes. Un partido completo requiere que el marcador y la vista de actuaciones propias lo indiquen. Las diferencias incluyen solo pares con observado y esperado disponibles.
 

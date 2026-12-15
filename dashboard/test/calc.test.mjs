@@ -358,9 +358,33 @@ describe('Mejor jugador (computeBest)', () => {
     assert.equal(C.matchWeight({ match_type: 'friendlyMatch' }), C.BEST_FRIENDLY_WEIGHT);
     assert.equal(C.matchWeight({ match_type: 'leagueMatch' }), 1);
   });
-  test('el comparador conserva la clasificación de la versión 0.90.0', () => {
-    const scores = C.computeBest(fx.ranking, fx.timeline, { legacy: true }).rows.map((r) => Number(r.total.toFixed(1)));
+  test('sin alcanzar los extremos, se amplían las distancias a 50 y se conserva el orden', () => {
+    const previous = C.computeBest(fx.ranking, fx.timeline, { notePerSd: C.BEST_NOTE_PER_SD / C.BEST_NOTE_STRETCH }).rows;
+    const current = C.computeBest(fx.ranking, fx.timeline).rows;
+    assert.ok(previous.length > 1 && previous[0].total > 50);
+    assert.deepEqual(
+      current.map(({ p }) => p.person_id),
+      previous.map(({ p }) => p.person_id),
+    );
+    for (const [i, row] of current.entries()) {
+      for (const { score } of row.parts) assert.ok(score == null || (score > 0 && score < 100));
+      near(row.total, 50 + C.BEST_NOTE_STRETCH * (previous[i].total - 50), 1e-10, row.p.person_name);
+    }
+  });
+  test('el comparador reproduce la versión 0.90.0 en su escala original y aplica la vigente por defecto', () => {
+    const options = { legacy: true, notePerSd: C.BEST_NOTE_PER_SD / C.BEST_NOTE_STRETCH };
+    const previous = C.computeBest(fx.ranking, fx.timeline, options).rows;
+    const scores = previous.map((r) => Number(r.total.toFixed(1)));
     assert.deepEqual(scores, [67.6, 49.8, 48.7, 48.3, 44.1]);
+    const current = C.computeBest(fx.ranking, fx.timeline, { legacy: true }).rows;
+    for (const { p, parts } of current) {
+      const original = previous.find((r) => r.p.person_id === p.person_id);
+      for (const [i, { score }] of parts.entries()) {
+        const oldScore = original.parts[i].score;
+        if (oldScore == null) assert.equal(score, null);
+        else near(score, Math.max(0, Math.min(100, 50 + C.BEST_NOTE_STRETCH * (oldScore - 50))), 1e-10, parts[i].c.label);
+      }
+    }
   });
   test('mismo resultado que el guardado (cambiar la fórmula exige actualizar golden-best.json)', () => {
     const got = Object.fromEntries(C.computeBest(fx.ranking, fx.timeline).rows.map((r) => [r.p.person_name, Math.round(r.total * 10) / 10]));

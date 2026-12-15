@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { roleIndex, peerTrust, bestIndices, compareBestScales, computeBest, scaleEvidence, scaleReviewMatches } from '../calc.js';
-import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
+import {
+  BEST_CRITERIA,
+  BEST_NOTE_PER_SD,
+  BEST_NOTE_PER_SD_1033,
+  SUB,
+  bestSupply,
+  roleIndex,
+  peerTrust,
+  bestIndices,
+  compareBestScales,
+  computeBest,
+  reviewBestFormula,
+  scaleEvidence,
+  scaleReviewMatches,
+} from '../calc.js';
+import { pairedErrors, parseSince, analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
+import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
 const match = (id, day, extra = {}) => ({
@@ -101,7 +116,7 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   ];
   const pms = matches.flatMap((m, i) => grades[i % grades.length].map((rating, j) => player(m, j + 1, rating, { is_mom: i === 5 && j === 0 })));
   const capture = { clubs: [club], matches, pms };
-  const { scale5, scaleA } = analyzeReview(capture).clubs[0];
+  const { scale5, scaleA, matrix } = analyzeReview(capture).clubs[0];
   const { reliability, stability } = scale5;
   assert.equal(reliability.correlation.n, 3);
   assert.equal(scaleA.reliability.correlation.n, 3);
@@ -123,10 +138,33 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   printReview(capture);
   const output = log.mock.calls.map(({ arguments: args }) => args.join(' ')).join('\n');
   assert.match(output, /dispersión mínima vigente: 10/);
+  assert.deepEqual(
+    matrix.baseline1033.stability.days.at(-1).ranking,
+    computeBest(ranking, pms, { formula1033: true }).rows.map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total })),
+  );
+  assert.match(output, /0\.103\.3 · fiabilidad .* · cambio diario/);
+  assert.match(output, /Precisión oficial \(vigente\) · 0 de 4 posiciones activas/);
+  assert.match(output, /Precisión \+ filtrados\/90\* de los compañeros · 0 de 4 posiciones activas/);
+  assert.match(output, /Precisión \+ balones recibidos \(estimados\)\* · 0 de 4 posiciones activas/);
+  assert.match(output, /Calificación futura ajustada .* · puntos futuros ajustados/);
+  assert.match(output, /Notas en los extremos: 0 en 0 y 0 en 100 de 21/);
   assert.match(output, /Correlación: escala 5 r=0\.51 .* \| A \(10\) r=0\.77/);
-  assert.match(output, /Cambio absoluto medio diario del club: escala 5 0\.15 .* \| A \(10\) 0\.13/);
+  const movementLine = output.split('\n').find((line) => line.includes('Cambio absoluto medio diario del club'));
+  assert.ok(movementLine.includes(`escala 5 ${stability.movement.mean.toFixed(2)} ±`));
+  assert.ok(movementLine.includes(`A (10) ${scaleA.stability.movement.mean.toFixed(2)} ±`));
   assert.match(output, /Cambios de líder entre días con líder único: escala 5 1\/\d+ \| A \(10\) 1\/\d+/);
-  assert.match(output, /Puestos y puntajes al último día: escala 5 1\. Jugador 1 \(50\.69\).* \| A \(10\) 1\. Jugador 1 \(50\.93\)/);
+  const rankingLine = output.split('\n').find((line) => line.includes('Puestos y puntajes al último día'));
+  assert.ok(rankingLine.includes(`escala 5 1. Jugador 1 (${finalScores(5)[0].total.toFixed(2)})`));
+  assert.ok(rankingLine.includes(`A (10) 1. Jugador 1 (${finalScores(10)[0].total.toFixed(2)})`));
+  assert.match(output, /Notas de criterio en los extremos al último día: escala 5 0 en 0 y 0 en 100 de 21 \| A \(10\) 0 en 0 y 0 en 100 de 21/);
+});
+
+test('cuenta las notas de criterio en 0 y 100 al último cierre y excluye las ausentes', () => {
+  const matches = Array.from({ length: 24 }, (_, i) => match(i + 1, i + 1));
+  const ratings = [1, 10, ...Array(10).fill(5.5)];
+  const rows = matches.flatMap((m) => ratings.map((rating, i) => player(m, i + 1, rating, { team_size: ratings.length })));
+  const { stability } = reviewBestFormula(scaleReviewMatches(rows), { notePerSd: 30 });
+  assert.deepEqual(stability.noteLimits, { low: 1, high: 1, total: 72 });
 });
 
 test('calcula el ranking real en impares y pares cronológicos del club y compara el orden', () => {
@@ -177,7 +215,7 @@ test('calibra lo esperado solo en el primer tramo y mide la aportación posterio
   ];
   const matches = [...early.map(([m]) => m), ...next];
   const pms = [...early.flatMap(([m, one, two]) => [player(m, 1, one), player(m, 2, two)]), player(next[0], 1, 10), player(next[1], 1, 10), player(next[2], 2, 10)];
-  const { predictive } = analyzeReview({ clubs: [club], matches, pms }).clubs[0];
+  const { predictive } = analyzeReview({ clubs: [club], matches, pms }).clubs[0].matrix.current;
   assert.deepEqual([predictive.firstMatches, predictive.nextMatches, predictive.completeNext], [6, 6, 2]);
   assert.equal(predictive.rating.n, 1);
   assert.equal(predictive.rating.r, null);
@@ -346,12 +384,12 @@ test('la revisión compara la fórmula anterior con la oficial sin mezclar clube
   assert.deepEqual(joined.clubs[0], result);
 });
 
-test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en las dos fórmulas', () => {
+test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en las cuatro fórmulas', () => {
   const matches = Array.from({ length: 25 }, (_, i) => match(i + 1, i + 1));
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['current', 'previous']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'current']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -370,4 +408,300 @@ test('MI-100 suma referencias por posición con peso parcial y tope por compañe
     const all = [...mine, ...peers.slice(0, n), { ...datum(3, 20, 1), _mw: 0.5 }, datum(3, 21, 1, 'midfielder')];
     close(roleIndex(mine, all, rate), 100 * (1 + peerTrust(n + 0.5, Math.min(1, n / 10) + 0.05)));
   }
+});
+
+function supplyFixture({ extreme = 1, effect = 1, training = 12, position = 'forward' } = {}) {
+  const rows = [];
+  const append = (id, rating, signal) => {
+    const game = match(rows.length + 1, 1 + Math.floor(rows.length / 6), { opponent_skill_rating: 400 });
+    rows.push(
+      player(game, id, rating, { position, passes_made: 15, pass_attempts: 20 + 4 * signal, shots: 4, possession_lost_exp: 3, possession_won_exp: 2, interceptions_exp: 1 }),
+      player(game, 8, 8, {
+        position: 'midfielder',
+        seconds_played: 3600,
+        passes_made: 12 + 2 * signal,
+        pass_attempts: 20,
+        through_passes_exp: 5 + signal,
+      }),
+      player(game, 9, 8, { position: 'defender', seconds_played: 1800, passes_made: 4, pass_attempts: 5, through_passes_exp: 1 }),
+    );
+  };
+  for (let i = 0; i < training; i++) {
+    const signal = i % 2 ? 1 : -1;
+    append(4, 8 + effect * signal, signal);
+    append(5, 8 + effect * signal, signal);
+  }
+  for (let i = 0; i < 7; i++) {
+    append(1, 8, extreme);
+    append(2, 8, -extreme);
+    rows.push(player(match(rows.length + 1, 1, { opponent_skill_rating: 400 }), 3, 7, { position }));
+  }
+  const ranking = [1, 2, 3].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 7, club_matches: 2 * training + 21 }));
+  return { rows, ranking };
+}
+
+const criterion = ({ rows }, id, key) => rows.find(({ p }) => p.person_id === id).parts.find(({ c }) => c.key === key);
+
+test('conserva los pesos de 0.103.3 y omite el ajuste por el pase de sus compañeros en ambos modos históricos', () => {
+  assert.equal(BEST_CRITERIA.find(({ key }) => key === 'passing').weight, 10);
+  assert.deepEqual(
+    SUB.attack.map(({ w }) => w),
+    [30, 15, 5, 5, 10, 15, 5, 5, 5, 5],
+  );
+  assert.deepEqual(
+    SUB.passing.map(({ w }) => w),
+    [25, 15, 15, 10, 5, 5, 5, 5],
+  );
+  const { rows, ranking } = supplyFixture();
+  const missing = rows.map((row) => ({ ...row, passes_made: null }));
+  for (const options of [{}, { legacy: true }, { formula1033: true }]) {
+    const result = computeBest(ranking, rows, options);
+    const rated = criterion(result, 1, 'rating');
+    assert.equal(criterion(result, 1, 'passing').weight, 10);
+    assert.deepEqual(
+      criterion(result, 1, 'attack').sub.map(({ w }) => w),
+      SUB.attack.map(({ w }) => w),
+    );
+    assert.deepEqual(
+      criterion(result, 1, 'passing').sub.map(({ w }) => w),
+      SUB.passing.map(({ w }) => w),
+    );
+    const multiplier = options.formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD;
+    assert.equal(rated.score, 50 + (multiplier * (rated.adj - 100)) / 10);
+    if (options.legacy || options.formula1033) assert.equal(rated.idx, criterion(computeBest(ranking, missing, options), 1, 'rating').idx);
+  }
+  const unconfirmed = rows.map((row) => ({ ...row, bad_passes_exp: row.person_id * 100 }));
+  assert.deepEqual(computeBest(ranking, rows), computeBest(ranking, unconfirmed));
+});
+
+test('legacy aplica la corrección por rotar a los subcriterios con los pesos históricos', () => {
+  const { ranking, timeline } = makeFixture({ matches: 153 });
+  const result = computeBest(ranking, timeline, { legacy: true });
+  const conversion = criterion(result, 1, 'attack').sub.find(({ label }) => label === 'Conversión de tiros');
+  assert.equal(conversion.w, 15);
+  assert.ok(Math.abs(conversion.v - 200.4147034106592) < 1e-9);
+});
+
+test('El pase de sus compañeros: el ajuste va en ambos sentidos, limita la pendiente y el delta y conserva la referencia', () => {
+  const cases = [
+    [1, 1],
+    [2, 1],
+    [2, 0.2],
+    [1, -1],
+    [0, 1],
+  ];
+  for (const position of ['forward', 'defender']) {
+    for (const [extreme, effect] of cases) {
+      const { rows, ranking } = supplyFixture({ extreme, effect, position });
+      const baseline = computeBest(ranking, rows, { formula1033: true });
+      const result = computeBest(ranking, rows);
+      const rating = (r, id) => criterion(r, id, 'rating').idx;
+      // Los extremos se estandarizan con todas las filas propias válidas.
+      const sd = Math.sqrt((24 + 14 * extreme ** 2) / 38);
+      const expectedDelta = effect <= 0 ? 0 : Math.min(0.5, (Math.min(0.5, effect * sd) * extreme) / sd);
+      const expected = (100 * peerTrust(14, 1.4) * expectedDelta) / 7.5;
+      close(rating(result, 1), rating(baseline, 1) - expected);
+      close(rating(result, 2), rating(baseline, 2) + expected);
+      assert.equal(rating(result, 3), rating(baseline, 3));
+      const filtered = computeBest(ranking, rows, { position });
+      assert.equal(rating(filtered, 1), rating(result, 1));
+      assert.equal(rating(filtered, 2), rating(result, 2));
+    }
+  }
+});
+
+test('El pase de sus compañeros: los mínimos incluyen 30 filas, 20 partidos y dos personas con 8 filas', () => {
+  const { rows } = supplyFixture({ training: 8 });
+  const eligible = rows.filter((row) => row.position === 'forward' && row.pass_attempts != null);
+  const changes = (timeline) => bestSupply(timeline).positions.get('forward');
+  assert.equal(changes(rows).rows, 30);
+  assert.equal(changes(rows).people, 2);
+  assert.equal(changes(rows).active, true);
+  assert.equal(changes(rows.filter((row) => row !== eligible.at(-1))).active, false);
+  assert.equal(changes(rows.map((row) => (row === eligible[0] ? { ...row, person_id: 10 } : row))).active, false);
+  for (const matches of [19, 20]) {
+    const index = new Map(eligible.map((row, i) => [row.match_id, i % matches]));
+    const timeline = rows.map((row) => (index.has(row.match_id) ? { ...row, match_id: `agrupado-${index.get(row.match_id)}` } : row));
+    const result = changes(timeline);
+    assert.equal(result.rows, 30);
+    assert.equal(result.matches, matches);
+    assert.equal(result.active, matches === 20);
+  }
+  assert.equal(bestSupply(rows).positions.get('midfielder').active, false);
+});
+
+test('El pase de sus compañeros: las actuaciones únicas no anulan la pendiente de quienes sí aportan', () => {
+  const { rows } = supplyFixture({ training: 8 });
+  const extremes = rows.filter((row) => row.position === 'forward' && [1, 2].includes(row.person_id));
+  const ids = new Map(extremes.map((row, i) => [row, 100 + i]));
+  const { active, people, slope } = bestSupply(rows.map((row) => (ids.has(row) ? { ...row, person_id: ids.get(row) } : row))).positions.get('forward');
+  assert.equal(extremes.length, 14);
+  assert.equal(active, true);
+  assert.equal(people, 2);
+  assert.ok(slope > 0);
+});
+
+test('revisión de daños: el redondeo no cuenta como empeoramiento', () => {
+  const errors = (extra) => new Map(Array.from({ length: 12 }, (_, i) => [i, new Map([[1, 0.3 + i / 10 + extra(i)]])]));
+  const rounding = pairedErrors(
+    errors((i) => (i % 4 ? 2e-16 : 0)),
+    errors(() => 0),
+  );
+  assert.equal(rounding.mean, 0);
+  assert.equal(rounding.worsens, false);
+  const real = pairedErrors(
+    errors((i) => 0.1 + i / 1000),
+    errors(() => 0),
+  );
+  assert.equal(real.worsens, true);
+});
+
+test('el corte de la revisión exige una fecha real con zona', () => {
+  assert.equal(parseSince('2026-12-15T13:52:35-05:00'), Date.parse('2026-12-15T18:52:35Z'));
+  for (const value of [undefined, '2026-12-15', '2026-12-15T18:52:35', '2026-02-30T00:00:00Z', '2026-13-01T00:00:00Z', '2026-12-15T25:00:00Z']) assert.throws(() => parseSince(value), /--desde/);
+});
+
+test('informe 2×2: cruza escalas y ajuste por precisión con los mismos partidos', () => {
+  const { rows } = supplyFixture();
+  const matches = scaleReviewMatches(rows).map(({ rows: matchRows }) => matchRows[0]);
+  const report = analyzeReview({ clubs: [club], matches, pms: rows }).clubs[0];
+  assert.deepEqual(Object.keys(report.supply), ['accuracy', 'withThroughPasses', 'withReceipts']);
+  for (const { active, positions } of Object.values(report.supply)) {
+    assert.equal(active, 1);
+    assert.deepEqual(Object.keys(positions), ['forward', 'midfielder', 'defender', 'goalkeeper']);
+  }
+  const officialOnly = rows.map((row) => ({ ...row, through_passes_exp: null, shots: null }));
+  const { supply } = analyzeReview({ clubs: [club], matches, pms: officialOnly }).clubs[0];
+  assert.deepEqual(supply.accuracy, report.supply.accuracy);
+  assert.equal(supply.withThroughPasses.active, 0);
+  assert.equal(supply.withReceipts.active, 0);
+  const ordered = scaleReviewMatches(rows);
+  const expected = {
+    baseline1033: { formula1033: true },
+    scaleOnly: { supply: false },
+    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033 },
+    current: {},
+  };
+  for (const [key, options] of Object.entries(expected)) {
+    const { predictive, ...metrics } = report.matrix[key];
+    assert.deepEqual(metrics, reviewBestFormula(ordered, options));
+    assert.equal(predictive.firstMatches + predictive.nextMatches, matches.length);
+  }
+  const lastScores = (key) => report.matrix[key].stability.days.at(-1).ranking;
+  assert.notDeepEqual(lastScores('baseline1033'), lastScores('scaleOnly'));
+  assert.notDeepEqual(lastScores('baseline1033'), lastScores('supplyOnly'));
+  assert.notDeepEqual(lastScores('current'), lastScores('scaleOnly'));
+});
+
+test('revisión de daños: espera los dos bloques nuevos y empareja el error por partido', () => {
+  const matches = Array.from({ length: 45 }, (_, i) =>
+    match(i + 1, 1, {
+      played_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(),
+      outcome: ['win', 'draw', 'loss'][i % 3],
+    }),
+  );
+  const pms = matches.flatMap((m, i) =>
+    [1, 2, 3].map((id) =>
+      player(m, id, 6 + id / 2 + (i % 3) / 4, {
+        pass_attempts: 14 + id * (i % 3),
+        shots: id,
+        possession_lost_exp: 3,
+        possession_won_exp: 2,
+        interceptions_exp: 0,
+        forward_passes_ok_exp: 10 - id,
+        forward_passes_failed_exp: i % 3,
+        should_have_passed_exp: id,
+      }),
+    ),
+  );
+  const since = Date.parse(matches[14].played_at);
+  const capture = { clubs: [club], matches, pms };
+  assert.equal(analyzeReview({ ...capture, matches: matches.slice(0, 44) }, { since }).clubs[0].damage, null);
+  const { damage } = analyzeReview(capture, { since }).clubs[0];
+  for (const { positions, forecast } of damage) {
+    assert.deepEqual(
+      positions.map((block) => block.forward.n),
+      [3, 3],
+    );
+    assert.deepEqual(
+      positions.map((block) => block.goalkeeper.n),
+      [0, 0],
+    );
+    assert.equal(forecast.rating.n, 30);
+    assert.equal(forecast.points.n, 30);
+  }
+});
+
+test('El pase de sus compañeros: omite la fila sin minutos, calificación, compañeros o componentes completos', () => {
+  const cases = [
+    (row) => (row.person_id === 1 ? { ...row, seconds_played: 2699 } : row),
+    (row) => (row.person_id === 1 ? { ...row, rating: null } : row),
+    (row) => (row.person_id === 8 ? { ...row, passes_made: null } : row),
+    (row) => (row.person_id === 9 ? { ...row, pass_attempts: null } : row),
+    (row) => (row.person_id === 8 ? { ...row, incomplete: true } : row),
+    (row) => (row.person_id === 8 ? { ...row, winner_by_dnf: true } : row),
+    (row) => (row.person_id !== 1 ? { ...row, seconds_played: 0 } : row),
+    (row) => (row.person_id !== 1 ? { ...row, passes_made: 0, pass_attempts: 0 } : row),
+  ];
+  const { rows, ranking } = supplyFixture();
+  const ownMatches = new Set(rows.filter(({ person_id }) => person_id === 1).map(({ match_id }) => match_id));
+  for (const modify of cases) {
+    const timeline = rows.map((row) => (ownMatches.has(row.match_id) ? modify(row) : row));
+    const current = computeBest(ranking, timeline);
+    const baseline = computeBest(ranking, timeline, { formula1033: true });
+    assert.equal(criterion(current, 1, 'rating').idx, criterion(baseline, 1, 'rating').idx);
+    assert.ok(criterion(current, 2, 'rating').idx > criterion(baseline, 2, 'rating').idx);
+  }
+});
+
+test('El pase de sus compañeros: aplica el delta en la escala del factor por humanos sin recalibrar ese factor', () => {
+  const { rows, ranking } = supplyFixture();
+  const highSupply = new Set(rows.filter(({ person_id }) => person_id === 1).map(({ match_id }) => match_id));
+  const timeline = rows.map((row) => (highSupply.has(row.match_id) ? { ...row, team_size: 4 } : row));
+  const current = computeBest(ranking, timeline);
+  const baseline = computeBest(ranking, timeline, { formula1033: true });
+  const highRating = criterion(baseline, 1, 'rating').idx;
+  const trust = peerTrust(14, 1.4);
+  // Con dificultad constante y una calificación propia de 8, el delta de −0,5
+  // debe reducir en 1/16 la razón frente a la referencia, incluso con el factor por humanos.
+  const ownRatio = 1 + (highRating / 100 - 1) / trust;
+  assert.ok(Math.abs(criterion(current, 1, 'rating').idx - (highRating - 100 * (ownRatio / 16) * trust)) < 1e-10);
+  assert.equal(criterion(current, 3, 'rating').idx, criterion(baseline, 3, 'rating').idx);
+});
+
+test('El pase de sus compañeros: usa los totales por intento y excluye al propio jugador, a la IA y a quienes no jugaron', () => {
+  const { rows } = supplyFixture({ effect: 0.2 });
+  const own = rows.find((row) => row.person_id === 1);
+  const histories = rows.map((row, i) => {
+    if (row.position === 'forward') {
+      return { ...row, seconds_played: 2700, pass_attempts: null, passes_made: null, shots: null };
+    }
+    // En algunos partidos un compañero tiene todos los intentos y el otro ninguno.
+    if (row.person_id === 8 && i % 2) return { ...row, passes_made: row.passes_made + 4, pass_attempts: 25 };
+    if (row.person_id === 9 && i % 2 === 0) return { ...row, passes_made: 0, pass_attempts: 0 };
+    return row;
+  });
+  for (const matchId of new Set(rows.map((row) => row.match_id))) {
+    histories.push({ match_id: matchId, person_id: null, seconds_played: 5400, passes_made: null }, { match_id: matchId, person_id: 10, seconds_played: 0, pass_attempts: null });
+  }
+  // Los totales siguen siendo los mismos aunque cambie su reparto entre compañeros.
+  const actual = bestSupply(histories);
+  const expected = bestSupply(rows);
+  assert.ok(expected.deltas.get(own) < 0);
+  close(actual.deltas.get(histories[rows.indexOf(own)]), expected.deltas.get(own));
+  assert.equal(actual.positions.get('forward').rows, expected.positions.get('forward').rows);
+});
+
+test('El pase de sus compañeros: un segundo componente constante aporta cero a la media de los dos z', () => {
+  const { rows, ranking } = supplyFixture();
+  const current = computeBest(ranking, rows, { supply: () => 3 });
+  const baseline = computeBest(ranking, rows, { formula1033: true });
+  const difference = criterion(baseline, 1, 'rating').idx - criterion(current, 1, 'rating').idx;
+  close(difference, (100 * peerTrust(14, 1.4) * 0.25) / 7.5);
+  assert.deepEqual(computeBest(ranking, rows, { formula1033: true, supply: () => 3 }), baseline);
+  const noVariation = rows.map((row) => ({ ...row, passes_made: row.pass_attempts }));
+  const { positions, deltas } = bestSupply(noVariation);
+  assert.equal(positions.get('forward').active, true);
+  assert.equal(positions.get('forward').slope, 0);
+  assert.equal(deltas.size, 0);
 });

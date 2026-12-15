@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.104.0',
+    date: '2026-12-15',
+    title: 'Diferencias más visibles en Mejor jugador',
+    changes: [
+      'Ampliamos la escala de las notas para que las diferencias se vean mejor.',
+      'Para el puntaje, la calificación tiene en cuenta qué tan bien pasaron sus compañeros en cada partido, en cualquier posición con suficientes partidos.',
+      'Recalculamos el historial con los mismos partidos. Un puntaje distinto refleja ese recálculo, no un cambio en cómo jugó alguien.',
+    ],
+  },
+  {
     version: '0.103.3',
     date: '2026-12-15',
     title: 'Filtros al abrir el tablero',

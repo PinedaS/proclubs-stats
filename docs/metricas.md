@@ -27,7 +27,7 @@ Cada fila agrupa una métrica y sus nombres visibles. Las claves separadas en un
 | Mejor calificación | `best_rating` | Mayor `rating` disponible. | O | D | — |
 | Racha de MVP | `longest_mom_streak` | Mayor número de partidos jugados consecutivos con `is_mom`, en PJ. | O | D | — |
 | Calif. media<br>Partidos como MVP | `rating_avg` `man_of_the_match` | Foto de `members/stats`. EA `ratingAve` y `manOfTheMatch`. Al juntar cuentas, la nota se pondera por `games_played` y se suman los MVP. Puede incluir partidos fuera de la captura. | O | D | — |
-| Calificación frente a su posición | `rating` | Índice de `rating` frente a sus pares habituales, con los ajustes de la fórmula por rival, humanos y cambio de arquetipo dentro de la posición principal. | O | M, E | Criterio propio |
+| Calificación frente a su posición | `rating` | Índice de `rating` frente a sus pares habituales, con los ajustes de la fórmula por rival, humanos y cambio de arquetipo dentro de la posición principal y por la precisión de pase de sus compañeros. | ES | M, E | Criterio propio |
 
 ## Ataque
 
@@ -232,13 +232,13 @@ Para B y M, «toque» aproxima la exposición como pase completado + conducción
 
 ## Cómo se presenta el puntaje
 
-El desglose de Mejor jugador muestra «Índice», «Índice ajustado por partidos», «Nota», «Peso efectivo» y «Puntos que aporta». El índice toma 100 como referencia. Los datos por posición combinan la referencia del encuentro y del historial a partes iguales cuando ambas están disponibles. La calificación usa la referencia histórica. En cada porcentaje se excluyen las actuaciones sin intentos al calcular el dato del jugador y su referencia, incluidos los minutos y recuentos de esas actuaciones para ese porcentaje. La fórmula acerca a 100 las estimaciones con poca muestra, transforma el índice ajustado en una nota entre 0 y 100 y multiplica por el peso efectivo para cada criterio. La suma es el «Puntaje». [Implementación de `computeBest` y `bestIndices`](../dashboard/calc.js)
+El desglose de Mejor jugador muestra «Índice», «Índice ajustado por partidos», «Nota», «Peso efectivo» y «Puntos que aporta». El índice toma 100 como referencia. Los datos por posición combinan la referencia del encuentro y del historial a partes iguales cuando ambas están disponibles. La calificación usa la referencia histórica. El ajuste por el pase de sus compañeros solo se aplica en la actuación propia. Usa la suma de pases completados dividida por la suma de pases intentados de los demás humanos con tiempo jugado. Se requieren partidos completos, actuaciones de 45 minutos o más con calificación, ambos datos oficiales de todos los compañeros y un total de intentos mayor que cero. La precisión se estandariza dentro de cada posición. Cada posición se activa con 30 filas, 20 partidos y dos personas con 8 filas o más cada una. La pendiente estimada con efecto fijo de persona se limita a entre 0 y 0,5, con un ajuste máximo de ±0,5 puntos de calificación. La calificación de EA, las referencias y los factores conservan el dato original. En cada porcentaje se excluyen las actuaciones sin intentos al calcular el dato del jugador y su referencia, incluidos los minutos y recuentos de esas actuaciones para ese porcentaje. La fórmula acerca a 100 las estimaciones con poca muestra, transforma el índice ajustado en una nota entre 0 y 100 y multiplica por el peso efectivo para cada criterio. La suma es el «Puntaje». [Implementación de `computeBest` y `bestIndices`](../dashboard/calc.js)
 
 | Nombre visible | Clave interna | Origen, cálculo, unidad y límites | Verif. | Vistas | Mejor jugador |
 | --- | --- | --- | --- | --- | --- |
 | Índice | `idx` | Índice de cada criterio, con referencia 100. | — | M | Entrada de la nota |
 | Índice ajustado por partidos | `adj` | Índice acercado a 100 según los partidos ponderados o los grupos comparables de Impacto. | — | M | Entrada de la nota |
-| Nota | `score` | Conversión del índice ajustado según la escala y dispersión vigentes, acotada entre 0 y 100. | — | M | Se multiplica por el peso efectivo |
+| Nota | `score` | 50 + `BEST_NOTE_PER_SD` × (índice ajustado − 100) ÷ dispersión del criterio, acotada entre 0 y 100. El multiplicador incluye `BEST_NOTE_STRETCH` y la dispersión tiene el mínimo de la escala A. | — | M | Se multiplica por el peso efectivo |
 | Peso efectivo | `share` | Peso del criterio como porcentaje tras repartir Ataque y Defensa según arquetipos y distribuir el peso de los criterios sin dato. | — | M | Multiplicador de la nota |
 | Puntos que aporta | `points` | Nota × proporción de peso efectivo. | — | M | Sumando del puntaje |
 | Puntaje<br>Puntaje de mejor jugador por día | `total` | Suma de los aportes de los criterios disponibles. La serie histórica aplica la fórmula a cortes acumulados por fecha. | — | M, E, D | Resultado de la fórmula |

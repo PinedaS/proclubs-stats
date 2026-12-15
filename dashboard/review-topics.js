@@ -1,13 +1,23 @@
 export const REVIEW_EVERY_MATCHES = 15;
 
+export const REVIEW_DAMAGE_MATCHES = 2 * REVIEW_EVERY_MATCHES;
+export const REVIEW_DAMAGE_T = 2;
+export const REVIEW_CANDIDATES_DATE = '2026-12-15';
+export const REVIEW_CANDIDATES = [
+  'Filtrados* con peso 25 dentro de Pase.',
+  'Conversión con peso 20 y tiros con peso 10. Conversión = (goles + 20 × referencia) ÷ (tiros + 20).',
+  'Pase con peso base 15.',
+  'Referencia por arquetipo.',
+];
+export const REVIEW_DAMAGE_RULE = `A los ${REVIEW_DAMAGE_MATCHES} partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de ${REVIEW_EVERY_MATCHES} o si empeora el error de predicción con |t| ≥ ${REVIEW_DAMAGE_T} en cada club.`;
+
 export const REVIEW_TOPICS = [
   {
     id: 'scale',
     title: 'Escala de las notas',
-    question:
-      'Comparar las escalas 5 y 10 con los mismos partidos. Revisar la fiabilidad entre impares y pares, la estabilidad diaria, los cambios de líder, los puestos y los puntajes. La escala de regla fija se mantiene como alternativa para simular.',
+    question: 'Vigilar cuánto se separan las notas con el multiplicador × 1,5. La ficha compara los mínimos de dispersión de 5 y 10 con los mismos partidos.',
     review:
-      'Con los partidos nuevos, comprobar si la A sigue reduciendo el movimiento diario del puntaje y si el orden de los primeros se sostiene frente a la escala anterior. Mostrar puestos, tamaños de muestra y márgenes de error antes de proponer cambios.',
+      'Comparar 0.103.3, solo escala, solo el ajuste por el pase de sus compañeros y los dos ajustes en los mismos partidos. Mostrar orden, movimiento diario, notas en 0 y 100, fiabilidad y predicción hacia adelante.',
   },
   {
     id: 'defense',
@@ -18,14 +28,20 @@ export const REVIEW_TOPICS = [
   {
     id: 'attack',
     title: 'Ataque · tiros, acierto y conducciones*',
-    question: 'Revisar el aporte de tiros, definición, regates y conducciones a los resultados y si se sostiene en dos tramos.',
-    review: 'Separar tiros y conversión de regates, rivales superados, conducciones y faltas recibidas*. Comparar con puntos y comprobar que la señal se mantenga.',
+    question: 'Revisar el aporte de tiros, definición, regates y conducciones a los resultados.',
+    review: REVIEW_CANDIDATES[1],
   },
   {
     id: 'passing',
     title: 'Pase · precisión, cantidad y avance',
     question: 'Comparar la precisión y el volumen con los pases que progresan el balón y crean ocasiones.',
-    review: 'Comparar filtrados, pase adelante, decisiones, pase corto, largo y primer toque frente a goles y puntos. Simular cambios de peso antes de recomendarlos.',
+    review: `${REVIEW_CANDIDATES[0]} ${REVIEW_CANDIDATES[2]}`,
+  },
+  {
+    id: 'supply',
+    title: 'El pase de sus compañeros',
+    question: 'Comprobar si se repite la relación entre la precisión de pase de los compañeros y la calificación.',
+    review: `Comparar la precisión oficial, la precisión más filtrados/90* (primera candidata) y la precisión más balones recibidos (estimados)*. Contar cuántas posiciones se activan en cada variante. ${REVIEW_DAMAGE_RULE}`,
   },
   {
     id: 'volume-cap',
@@ -86,7 +102,7 @@ export const REVIEW_TOPICS = [
     title: 'Rotación y referencias por posición',
     question: '¿Cómo cambian los puntajes de quienes alternan posiciones y quienes se especializan? Revisamos los minutos sin referencia y el efecto del arquetipo.',
     review:
-      'Comparar MI-100 con 0.90.0 en medir.mjs por club. Revisar fiabilidad, estabilidad, predicción, cuidado del balón, media del Pro y posiciones sin pares. Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción.',
+      'Comparar MI-100 con 0.90.0 en medir.mjs por club. Revisar fiabilidad, estabilidad, predicción, cuidado del balón, media del Pro y posiciones sin pares. Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción. Candidata: referencia por arquetipo.',
   },
   {
     id: 'mvp',

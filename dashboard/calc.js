@@ -1586,7 +1586,9 @@ export const BEST_PEER_SHARE = 0.15;
 export const BEST_PEER_MIN = 5;
 // Nota (v2.16): 50 + BEST_NOTE_PER_SD × (índice corregido − 100) / dispersión del criterio.
 // La dispersión mínima evita que diferencias mínimas se agranden con pocos jugadores.
-export const BEST_NOTE_PER_SD = 15;
+export const BEST_NOTE_PER_SD_1033 = 15;
+export const BEST_NOTE_STRETCH = 1.5;
+export const BEST_NOTE_PER_SD = BEST_NOTE_PER_SD_1033 * BEST_NOTE_STRETCH;
 export const BEST_REFERENCE_SPREAD = 5;
 export const BEST_SCALE_A_SPREAD = 10;
 export const BEST_MIN_SPREAD = BEST_SCALE_A_SPREAD;
@@ -1637,7 +1639,7 @@ export const BEST_CRITERIA = [
     key: 'rating',
     label: 'Calificación frente a su posición',
     weight: 25,
-    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival y por cuántos jugadores del club estuvieron en cancha.',
+    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival, por cuántos jugadores del club estuvieron en cancha y por la precisión de pase de sus compañeros en ese partido, en los dos sentidos. Este último ajuste se activa en cada posición cuando hay suficientes partidos. La calificación de EA sigue igual.',
   },
   {
     key: 'attack',
@@ -1979,8 +1981,89 @@ export function compositeIndex(rows, all, specs, peers = all, rotF = null, compa
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
 }
 
-/** Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos. */
-export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy) {
+export const BEST_SUPPLY_MIN_MINUTES = 45;
+export const BEST_SUPPLY_MIN_ROWS = 30;
+export const BEST_SUPPLY_MIN_MATCHES = 20;
+export const BEST_SUPPLY_MIN_PEOPLE = 2;
+export const BEST_SUPPLY_MIN_ROWS_PER_PERSON = 8;
+const BEST_SUPPLY_SLOPE_CAP = 0.5;
+const BEST_SUPPLY_DELTA_CAP = 0.5;
+const hasSupplyValue = (value) => value != null && value !== '' && Number.isFinite(Number(value));
+
+/** @typedef {(row: any, peers: any[]) => number | null} BestSupplyComponent */
+
+/**
+ * La revisión local puede añadir un segundo dato que se estandariza por separado.
+ * @param {BestSupplyComponent} [extraComponent]
+ */
+export function bestSupply(rows, extraComponent) {
+  const matches = new Map();
+  for (const row of rows) {
+    if (!matches.has(row.match_id)) matches.set(row.match_id, []);
+    matches.get(row.match_id).push(row);
+  }
+  const samples = new Map(Object.keys(POS_SHORT).map((position) => [position, []]));
+  for (const match of matches.values()) {
+    if (match.length < 2 || match.some((row) => row.incomplete || row.winner_by_dnf)) continue;
+    const humans = match.filter((row) => row.person_id != null && Number(row.seconds_played) > 0);
+    for (const row of humans) {
+      if (!samples.has(row.position) || Number(row.seconds_played) < BEST_SUPPLY_MIN_MINUTES * 60 || !hasSupplyValue(row.rating)) continue;
+      const peers = humans.filter((peer) => peer.person_id !== row.person_id);
+      if (!peers.every((peer) => hasSupplyValue(peer.passes_made) && hasSupplyValue(peer.pass_attempts))) continue;
+      const attempts = peers.reduce((sum, peer) => sum + Number(peer.pass_attempts), 0);
+      if (attempts <= 0) continue;
+      const completed = peers.reduce((sum, peer) => sum + Number(peer.passes_made), 0);
+      const x = [completed / attempts];
+      if (extraComponent) {
+        const extra = extraComponent(row, peers);
+        if (extra == null) continue;
+        x.push(extra);
+      }
+      samples.get(row.position).push({ row, rating: Number(row.rating), x });
+    }
+  }
+  const deltas = new Map();
+  const positions = new Map();
+  for (const [position, sample] of samples) {
+    const matches = new Set(sample.map(({ row }) => row.match_id)).size;
+    const counts = new Map();
+    for (const { row } of sample) counts.set(row.person_id, (counts.get(row.person_id) ?? 0) + 1);
+    const people = [...counts.values()].filter((count) => count >= BEST_SUPPLY_MIN_ROWS_PER_PERSON).length;
+    const active = sample.length >= BEST_SUPPLY_MIN_ROWS && matches >= BEST_SUPPLY_MIN_MATCHES && people >= BEST_SUPPLY_MIN_PEOPLE;
+    const summary = { rows: sample.length, matches, people, active, slope: 0, delta: 0 };
+    positions.set(position, summary);
+    if (!active) continue;
+
+    // Centrar la suma en el primer valor conserva una desviación de cero para datos constantes.
+    const means = sample[0].x.map((first, i) => first + sample.reduce((sum, { x }) => sum + (x[i] - first), 0) / sample.length);
+    const deviations = means.map((mean, i) => Math.sqrt(sample.reduce((sum, { x }) => sum + (x[i] - mean) ** 2, 0) / sample.length));
+    const standardized = sample.map(({ row, rating, x }) => ({
+      row,
+      rating,
+      S: x.reduce((sum, value, i) => sum + (deviations[i] ? (value - means[i]) / deviations[i] : 0), 0) / x.length,
+    }));
+    // Quien tiene una sola actuación no aporta a la pendiente. Incluirlo restaría grados de libertad.
+    const repeated = standardized.filter(({ row }) => counts.get(row.person_id) > 1);
+    const fit = olsFE(repeated, 'rating', ['S'], ({ row }) => row.person_id);
+    const slope = Math.max(0, Math.min(BEST_SUPPLY_SLOPE_CAP, fit?.b ?? 0));
+    summary.slope = slope;
+    if (!slope) continue;
+    let deltaSum = 0;
+    for (const { row, S } of standardized) {
+      const delta = -Math.max(-BEST_SUPPLY_DELTA_CAP, Math.min(BEST_SUPPLY_DELTA_CAP, slope * S));
+      deltas.set(row, delta);
+      deltaSum += delta;
+    }
+    summary.delta = deltaSum / sample.length;
+  }
+  return { deltas, positions };
+}
+
+/**
+ * Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos.
+ * @param {boolean | BestSupplyComponent} supply
+ */
+export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy, supply = true) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
@@ -2037,6 +2120,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       t._rat = t.rating == null ? null : Number(t.rating) / t._sizeF;
     }
   }
+  const supplyDeltas = !legacy && supply ? bestSupply(rows, typeof supply === 'function' ? supply : undefined).deltas : new Map();
   const mwOf = new Map(rows.map((t) => [t.match_id, t._mw]));
   const diffOf = new Map(rows.map((t) => [t.match_id, t._diff])); // división × rival del partido
   // El contexto del encuentro conserva la plantilla real y la duración completa.
@@ -2103,7 +2187,10 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
         }
         continue;
       }
-      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
+      // El delta solo entra en la actuación propia. Si se incorpora al factor por humanos o
+      // al promedio de la posición, se mueve la referencia y el efecto puede invertirse.
+      const ownRating = (Number(t.rating) + (supplyDeltas.get(t) ?? 0)) / t._sizeF;
+      const r = (ownRating * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, referenceCount(pa.people, legacy, p.person_id)));
       den += w;
@@ -2293,7 +2380,19 @@ export function matchesInPosition(timeline, position) {
 }
 
 /** Ranking del mejor jugador con el desglose de cada criterio. */
-export function computeBest(ranking = state.ranking, timeline = state.timeline, { minSpread = BEST_MIN_SPREAD, legacy = false, position = null, previousImpact = legacy } = {}) {
+export function computeBest(
+  ranking = state.ranking,
+  timeline = state.timeline,
+  {
+    minSpread = BEST_MIN_SPREAD,
+    legacy = false,
+    position = null,
+    previousImpact = legacy,
+    formula1033 = false,
+    notePerSd = formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD,
+    supply = /** @type {boolean | BestSupplyComponent} */ (true),
+  } = {},
+) {
   if (position) {
     const matches = matchesInPosition(timeline, position);
     // Mismo mínimo sobre los partidos del club, contando solo los PJ en la posición.
@@ -2306,7 +2405,7 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
@@ -2343,9 +2442,9 @@ export function computeBest(ranking = state.ranking, timeline = state.timeline, 
           x.score = null;
           continue;
         }
-        // Absoluto (ningún criterio hoy; Ubicación lo fue hasta la 0.65.0): la nota es el valor tal cual. El resto: 50 + 15 por cada
-        // desviación típica sobre 100 (el promedio), recortada a 0–100.
-        x.score = Math.max(0, Math.min(100, x.c.absolute ? x.adj : 50 + (BEST_NOTE_PER_SD * (x.adj - 100)) / spread.get(x.c.key)));
+        // Los criterios absolutos usan su valor directo. Los demás comparten la escala,
+        // también en modo histórico. Todas las notas se recortan a 0–100.
+        x.score = Math.max(0, Math.min(100, x.c.absolute ? x.adj : 50 + (notePerSd * (x.adj - 100)) / spread.get(x.c.key)));
       }
       const used = parts.filter((x) => x.score != null);
       const wsum = used.reduce((a, x) => a + x.weight, 0);
@@ -2416,7 +2515,7 @@ export function reviewCorrelation(pairs) {
   return { n, r, ci95 };
 }
 
-export function scoreReviewMatches(matches, options) {
+function reviewMatchRows(matches, options) {
   const timeline = matches.flatMap((m) => m.rows);
   const roster = matchRoster(timeline);
   const people = new Map();
@@ -2427,9 +2526,15 @@ export function scoreReviewMatches(matches, options) {
       people.set(id, p);
     }
   }
-  return computeBest([...people.values()], timeline, options)
-    .rows.filter(({ total }) => Number.isFinite(total))
-    .map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+  return computeBest([...people.values()], timeline, options).rows;
+}
+
+function reviewRanking(rows) {
+  return rows.filter(({ total }) => Number.isFinite(total)).map(({ p, total }) => ({ id: p.person_id, name: p.person_name, total }));
+}
+
+export function scoreReviewMatches(matches, options) {
+  return reviewRanking(reviewMatchRows(matches, options));
 }
 
 export function reviewLeaders(ranking, limit = ranking.length) {
@@ -2471,8 +2576,10 @@ function reliability(matches, options) {
 function stability(matches, options) {
   const dayEnds = new Map();
   for (const [i, m] of matches.entries()) dayEnds.set(scaleReviewDay.format(new Date(m.played_at)), i + 1);
+  const finalRows = reviewMatchRows(matches, options);
+  const finalNotes = finalRows.flatMap(({ parts }) => parts.map(({ score }) => score).filter((score) => score != null));
   const days = [...dayEnds.entries()].slice(-SCALE_REVIEW_DAYS).map(([day, end]) => {
-    const ranking = scoreReviewMatches(matches.slice(0, end), options);
+    const ranking = end === matches.length ? reviewRanking(finalRows) : scoreReviewMatches(matches.slice(0, end), options);
     return { day, ranking, leaders: reviewLeaders(ranking, 1)[0] ?? [] };
   });
   const players = new Map();
@@ -2499,6 +2606,7 @@ function stability(matches, options) {
   }
   return {
     days,
+    noteLimits: { low: finalNotes.filter((score) => score === 0).length, high: finalNotes.filter((score) => score === 100).length, total: finalNotes.length },
     changes,
     compared,
     movementDays,

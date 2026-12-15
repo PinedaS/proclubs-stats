@@ -1,12 +1,15 @@
-import { REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
+import { REVIEW_CANDIDATES, REVIEW_CANDIDATES_DATE, REVIEW_DAMAGE_MATCHES, REVIEW_DAMAGE_RULE, REVIEW_DAMAGE_T, REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
 import {
   BEST_MIN_SPREAD,
+  BEST_NOTE_PER_SD_1033,
   BEST_REFERENCE_SPREAD,
   BEST_SCALE_A_SPREAD,
+  bestSupply,
   compareBestScales,
   fitReviewLine,
   matchRoster,
   POINTS_OF,
+  POS_LABEL,
   reviewBestFormula,
   reviewCorrelation,
   reviewLeaders,
@@ -14,6 +17,17 @@ import {
   summarizeReview,
 } from '../../dashboard/calc.js';
 
+const FORMULAS = {
+  baseline1033: { label: '0.103.3', options: { formula1033: true } },
+  scaleOnly: { label: 'Solo escala', options: { supply: false } },
+  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033 } },
+  current: { label: 'Escala y ajuste por el pase de sus compañeros', options: {} },
+};
+const formulaEntries = Object.entries(FORMULAS);
+const COMPONENTS = [
+  { label: 'Escala', withComponent: 'current', withoutComponent: 'supplyOnly' },
+  { label: 'El pase de sus compañeros', withComponent: 'current', withoutComponent: 'scaleOnly' },
+];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
 const DIVISION_X2_FROM = Date.parse('2026-11-26T17:47:00Z');
@@ -79,6 +93,140 @@ function predictiveValidity(matches, options = {}, middle = Math.floor(matches.l
   return { firstMatches: first.length, nextMatches: matches.length - middle, completeNext: next.length, players, points: association('points'), rating: association('rating') };
 }
 
+function peerThroughPassesPer90(_row, peers) {
+  const passes = peers.map((peer) => number(peer.through_passes_exp));
+  if (passes.some((value) => value == null)) return null;
+  const seconds = peers.reduce((sum, peer) => sum + Number(peer.seconds_played), 0);
+  return (5400 * passes.reduce((sum, value) => sum + value, 0)) / seconds;
+}
+
+function estimatedReceiptsPer90(row) {
+  const fields = ['pass_attempts', 'shots', 'possession_lost_exp', 'possession_won_exp', 'interceptions_exp'];
+  const values = fields.map((key) => number(row[key]));
+  if (values.some((value) => value == null)) return null;
+  const [attempts, shots, lost, won, interceptions] = values;
+  return (5400 * (attempts + shots + lost - won - interceptions)) / Number(row.seconds_played);
+}
+
+const SUPPLY_VARIANTS = [
+  { key: 'accuracy', label: 'Precisión oficial (vigente)' },
+  { key: 'withThroughPasses', label: 'Precisión + filtrados/90* de los compañeros', component: peerThroughPassesPer90 },
+  { key: 'withReceipts', label: 'Precisión + balones recibidos (estimados)*', component: estimatedReceiptsPer90 },
+];
+
+function reviewSupply(matches) {
+  const rows = matches.flatMap((m) => m.rows);
+  return Object.fromEntries(
+    SUPPLY_VARIANTS.map(({ key, component }) => {
+      const { positions } = bestSupply(rows, component);
+      return [key, { active: [...positions.values()].filter(({ active }) => active).length, positions: Object.fromEntries(positions) }];
+    }),
+  );
+}
+
+const targetModels = { rating: ratingAgainstLevel, points: pointsAgainstLevel };
+
+function forecastErrors(history, next, key, metric) {
+  const options = FORMULAS[key].options;
+  const expected = targetModels[metric](history);
+  const residual = (game, id) => {
+    const actual = metric === 'rating' ? number(game.people.get(id)?.rating) : game.points;
+    const context = expected(game.skill);
+    return actual == null || context == null ? null : actual - context;
+  };
+  const scores = scoreReviewMatches(history, options);
+  const complete = history.filter((game) => game.complete);
+  const calibration = scores.flatMap(({ id, total }) => {
+    const values = complete
+      .filter((game) => game.people.has(id))
+      .map((game) => residual(game, id))
+      .filter((value) => value != null);
+    return values.length ? [[total, mean(values)]] : [];
+  });
+  const fit = fitReviewLine(calibration);
+  if (!fit) return new Map();
+  const slope = fit.xx ? fit.xy / fit.xx : 0;
+
+  const errors = new Map();
+  for (const game of next.filter((match) => match.complete)) {
+    const playerErrors = new Map();
+    for (const { id, total } of scores) {
+      if (!game.people.has(id)) continue;
+      const observed = residual(game, id);
+      if (observed == null) continue;
+      const predicted = fit.yMean + slope * (total - fit.xMean);
+      playerErrors.set(id, (predicted - observed) ** 2);
+    }
+    if (playerErrors.size) errors.set(game.match_id, playerErrors);
+  }
+  return errors;
+}
+
+// Diferencias menores son redondeo: dos escalas equivalentes no deben figurar como un cambio.
+const ERROR_TOLERANCE = 1e-12;
+
+export function pairedErrors(withComponent, withoutComponent) {
+  const differences = [];
+  for (const [match, playerErrors] of withComponent) {
+    const comparison = withoutComponent.get(match);
+    const paired = [...playerErrors].filter(([id]) => comparison?.has(id)).map(([id, error]) => error - comparison.get(id));
+    if (!paired.length) continue;
+    const difference = mean(paired);
+    differences.push(Math.abs(difference) < ERROR_TOLERANCE ? 0 : difference);
+  }
+  const stats = summarizeReview(differences);
+  const t = stats.se ? stats.mean / stats.se : stats.se === 0 && stats.mean ? Math.sign(stats.mean) * Infinity : null;
+  return { ...stats, t, worsens: stats.mean > 0 && t >= REVIEW_DAMAGE_T };
+}
+
+function positionChanges(history, block, withComponent, withoutComponent) {
+  const matches = [...history, ...block];
+  const byPosition = Map.groupBy(
+    block.flatMap((m) => m.rows).filter((row) => Number(row.seconds_played) > 0),
+    (row) => row.position,
+  );
+  return Object.fromEntries(
+    Object.keys(POS_LABEL).map((position) => {
+      const people = new Set(byPosition.get(position)?.map(({ person_id }) => person_id));
+      const scores = (key) => scoreReviewMatches(matches, { ...FORMULAS[key].options, position });
+      const comparison = new Map(scores(withoutComponent).map(({ id, total }) => [id, total]));
+      const differences = scores(withComponent)
+        .filter(({ id }) => people.has(id) && comparison.has(id))
+        .map(({ id, total }) => total - comparison.get(id));
+      return [position, summarizeReview(differences)];
+    }),
+  );
+}
+
+/** Fecha y hora ISO con zona explícita. Sin zona, el corte cambiaría según el equipo que la ejecute. */
+export function parseSince(text) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.exec(text ?? '');
+  const [year, month, day] = (parts ?? []).slice(1).map(Number);
+  const time = parts && new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day ? Date.parse(text) : NaN;
+  if (!Number.isFinite(time)) throw new Error('Usa --desde con una fecha y hora ISO válida y su zona, por ejemplo 2026-12-15T18:52:35Z.');
+  return time;
+}
+
+function damageReview(matches, since) {
+  if (since == null) return null;
+  const start = matches.findIndex((m) => Date.parse(m.played_at) > since);
+  if (start <= 0 || matches.length - start < REVIEW_DAMAGE_MATCHES) return null;
+  const blocks = [0, REVIEW_EVERY_MATCHES].map((offset) => {
+    const cut = start + offset;
+    return { history: matches.slice(0, cut), next: matches.slice(cut, cut + REVIEW_EVERY_MATCHES) };
+  });
+  return COMPONENTS.map(({ label, withComponent, withoutComponent }) => {
+    const positions = blocks.map(({ history, next }) => positionChanges(history, next, withComponent, withoutComponent));
+    const forecast = Object.fromEntries(
+      Object.keys(targetModels).map((metric) => {
+        const errors = (key) => new Map(blocks.flatMap(({ history, next }) => [...forecastErrors(history, next, key, metric)]));
+        return [metric, pairedErrors(errors(withComponent), errors(withoutComponent))];
+      }),
+    );
+    return { label, positions, repeatedFalls: Object.keys(POS_LABEL).filter((position) => positions.every((block) => block[position].mean < 0)), forecast };
+  });
+}
+
 function aiGoals(match, matchesByPublicKey, opponentRows) {
   const key = publicRivalKey(match);
   if (matchesByPublicKey.get(key).length !== 1) return null;
@@ -90,7 +238,7 @@ function aiGoals(match, matchesByPublicKey, opponentRows) {
   return humanGoals <= against ? against - humanGoals : null;
 }
 
-export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots = [], clubSnapshots = [] }) {
+export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots = [], clubSnapshots = [] }, { since = null } = {}) {
   const byMatch = Map.groupBy(pms, matchKey);
   const matchesByPublicKey = Map.groupBy(matches, publicRivalKey);
   const opponentRows = Map.groupBy(opp, publicRivalKey);
@@ -138,19 +286,18 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       });
     }
     const cut = chronological.length - REVIEW_EVERY_MATCHES;
-    const recentForecast =
-      cut > 0
-        ? {
-            current: predictiveValidity(chronological, {}, cut),
-            previous: predictiveValidity(chronological, { legacy: true }, cut),
-          }
-        : null;
+    const scales = compareBestScales(chronological);
+    const matrix = Object.fromEntries(
+      formulaEntries.map(([key, { options }]) => [key, { ...(key === 'current' ? scales.scaleA : reviewBestFormula(chronological, options)), predictive: predictiveValidity(chronological, options) }]),
+    );
     return {
-      recentForecast,
       name: club.name,
-      predictive: predictiveValidity(chronological),
+      matrix,
+      supply: reviewSupply(chronological),
+      damage: damageReview(chronological, since),
+      recentForecast: cut > 0 ? Object.fromEntries(formulaEntries.map(([key, { options }]) => [key, predictiveValidity(chronological, options, cut)])) : null,
       previous: { ...reviewBestFormula(chronological, { legacy: true }), predictive: predictiveValidity(chronological, { legacy: true }) },
-      ...compareBestScales(chronological),
+      ...scales,
     };
   });
   return {
@@ -172,6 +319,7 @@ const decimal = (value) => (value == null ? '—' : value.toFixed(2));
 const estimateText = ({ n, mean: average, se }) => `${decimal(average)} ± ${decimal(se)} (n=${n})`;
 const correlationText = ({ n, r, ci95 }) => `r=${decimal(r)} (n=${n}; IC 95 % ${ci95 ? ci95.map(decimal).join(' a ') : '—'})`;
 const sameOrderText = (sameOrder) => (sameOrder == null ? '—' : sameOrder ? 'sí' : 'no');
+const noteLimitsText = ({ low, high, total }) => `${low} en 0 y ${high} en 100 de ${total}`;
 const leaderText = (players) => players.map(({ name }) => name).join(' = ') || '—';
 const comparisonText = ({ actual, matchedActual, expected, difference }) =>
   `observado ${estimateText(actual)}; con nivel ${decimal(matchedActual.mean)} frente a esperado ${decimal(expected.mean)}; diferencia ${estimateText(difference)}`;
@@ -189,16 +337,14 @@ function rankingText(groups) {
   );
 }
 
-export function printReview(capture) {
-  const review = analyzeReview(capture);
+export function printReview(capture, options) {
+  const review = analyzeReview(capture, options);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, predictive, previous, scale5, scaleA, recentForecast } of review.clubs) {
+  for (const { name, matrix, previous, supply, damage, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
-    console.log('  Comparación de fórmulas con la misma escala y los mismos partidos');
-    for (const [label, metrics, forecast] of [
-      ['0.90.0', previous, previous.predictive],
-      ['MI-100', scaleA, predictive],
-    ]) {
+    console.log(`  Comparación 2×2 sobre los mismos partidos (dispersión mínima ${BEST_MIN_SPREAD})`);
+    for (const [label, metrics] of [...formulaEntries.map(([key, { label }]) => [label, matrix[key]]), ['0.90.0 (referencia histórica)', previous]]) {
+      const forecast = metrics.predictive;
       const { stability, reliability } = metrics;
       console.log(
         '    ' +
@@ -214,15 +360,36 @@ export function printReview(capture) {
       );
       console.log('      Calificación futura ajustada ' + correlationText(forecast.rating) + ' · puntos futuros ajustados ' + correlationText(forecast.points));
       console.log('      Clasificación ' + rankingText(reviewLeaders(stability.days.at(-1)?.ranking ?? [])));
+      console.log('      Notas en los extremos: ' + noteLimitsText(stability.noteLimits));
     }
     if (recentForecast) {
       const { firstMatches, nextMatches, completeNext } = recentForecast.current;
       console.log('  Validación sobre los últimos ' + nextMatches + ' partidos (' + completeNext + ' completos), con puntajes de los primeros ' + firstMatches);
-      for (const [label, forecast] of [
-        ['0.90.0', recentForecast.previous],
-        ['MI-100', recentForecast.current],
-      ]) {
+      for (const [key, { label }] of formulaEntries) {
+        const forecast = recentForecast[key];
         console.log('    ' + label + ' · calificación ajustada ' + correlationText(forecast.rating) + ' · puntos ajustados ' + correlationText(forecast.points));
+      }
+    }
+    for (const { key, label } of SUPPLY_VARIANTS) {
+      const report = supply[key];
+      console.log(`  ${label} · ${report.active} de ${Object.keys(report.positions).length} posiciones activas`);
+      for (const [position, stats] of Object.entries(report.positions)) {
+        console.log(
+          `    ${POS_LABEL[position]} · ${stats.rows} filas, ${stats.matches} partidos, ${stats.people} personas con muestra · pendiente ${decimal(stats.slope)} · ajuste medio ${decimal(stats.delta)}`,
+        );
+      }
+    }
+    if (damage) {
+      for (const { label, positions, repeatedFalls, forecast } of damage) {
+        console.log(`  ${label} · daños en los dos bloques nuevos`);
+        for (const position of Object.keys(POS_LABEL)) console.log(`    ${POS_LABEL[position]} · cambio medio de puntaje ${positions.map((block) => estimateText(block[position])).join(' | ')}`);
+        console.log(`    Caída repetida: ${repeatedFalls.map((position) => POS_LABEL[position]).join(', ') || '—'}`);
+        for (const [metric, title] of [
+          ['rating', 'Calificación'],
+          ['points', 'Puntos'],
+        ]) {
+          console.log(`    ${title} · cambio de error cuadrático por partido ${estimateText(forecast[metric])} · t=${decimal(forecast[metric].t)}`);
+        }
       }
     }
     const compareScales = (label, reference, variant) => console.log(`    ${label}: escala ${BEST_REFERENCE_SPREAD} ${reference} | A (${BEST_SCALE_A_SPREAD}) ${variant}`);
@@ -241,10 +408,26 @@ export function printReview(capture) {
     const changesA = new Map(recentA.players.map(({ id, change }) => [id, change]));
     for (const { id, name: playerName, change } of recent.players) compareScales(`${playerName}, cambio absoluto medio`, estimateText(change), estimateText(changesA.get(id)));
     compareScales('Puestos y puntajes al último día', rankingText(reviewLeaders(recent.days.at(-1)?.ranking ?? [])), rankingText(reviewLeaders(recentA.days.at(-1)?.ranking ?? [])));
+    compareScales('Notas de criterio en los extremos al último día', noteLimitsText(recent.noteLimits), noteLimitsText(recentA.noteLimits));
+    const { predictive } = matrix.current;
     console.log(`  Validez predictiva de la escala vigente (${predictive.firstMatches} → ${predictive.nextMatches} partidos, ${predictive.completeNext} completos en el segundo tramo)`);
     console.log(`    Calificación ajustada: ${correlationText(predictive.rating)} · puntos ajustados: ${correlationText(predictive.points)}`);
     for (const p of predictive.players) console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);
   }
+  console.log(`\n  ${REVIEW_DAMAGE_RULE}`);
+  if (review.clubs.length >= 2 && review.clubs.every((club) => club.damage)) {
+    for (const [i, { label }] of COMPONENTS.entries()) {
+      const positionalFall = review.clubs.some((club) => club.damage[i].repeatedFalls.length > 0);
+      const metrics = Object.keys(targetModels).filter((metric) => review.clubs.every((club) => club.damage[i].forecast[metric].worsens));
+      console.log(
+        `    ${label} · caída repetida ${sameOrderText(positionalFall)} · mayor error en todos los clubes ${metrics.map((metric) => (metric === 'rating' ? 'calificación' : 'puntos')).join(', ') || '—'}`,
+      );
+    }
+  } else {
+    console.log('    Revisión de daños pendiente hasta reunir los dos bloques nuevos de cada club y señalar el corte de referencia.');
+  }
+  console.log(`  Candidatas del ${REVIEW_CANDIDATES_DATE}`);
+  for (const candidate of REVIEW_CANDIDATES) console.log(`    ${candidate}`);
   console.log(`\n  Rivales por partidos jugados: ${review.completeMatches} partidos completos, ${review.missingSnapshot} sin contador del día`);
   console.log('  Referencia de puntos por partido del 2026-12-07 (153 partidos sin abandonos)');
   for (const g of review.rivals) {
