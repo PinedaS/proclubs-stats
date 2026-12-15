@@ -1,44 +1,93 @@
-// Los botones siguen siendo la fuente de las vistas y sus nombres.
+// Una sola lista de botones sirve para el menú lateral y para la hoja «Más» del celular.
+// Los anchos coinciden con las reglas de «Navegación» en styles.css.
+const PHONE = '(max-width: 700px)';
+const WIDE = '(min-width: 1488px)';
+const HOVER_DELAY_MS = 120;
+
 export function setupNavigation(onSelect) {
-  const tabs = document.querySelectorAll('.tabs .tab');
-  const nav = document.querySelector('.tabs');
-  const list = nav.querySelector('.tabs-inner');
+  const nav = /** @type {HTMLElement} */ (document.querySelector('.tabs'));
+  const list = document.getElementById('nav-views');
+  const toggle = document.getElementById('toggle-nav');
   const drawer = /** @type {HTMLDialogElement} */ (document.getElementById('view-drawer'));
   const trigger = document.getElementById('open-views');
-  const mobile = matchMedia('(max-width: 700px)');
-  function layout() {
-    const focused = nav.contains(document.activeElement);
-    if (drawer.open) drawer.close();
-    (mobile.matches ? drawer : nav).append(list);
-    const active = /** @type {HTMLElement} */ (list.querySelector('[aria-pressed="true"]'));
-    if (!mobile.matches && active) {
-      list.scrollLeft += active.getBoundingClientRect().left - list.getBoundingClientRect().left + (active.offsetWidth - list.clientWidth) / 2;
-    }
-    if (focused) (mobile.matches ? trigger : active)?.focus({ preventScroll: true });
+  const phone = matchMedia(PHONE);
+  const wide = matchMedia(WIDE);
+  const activeTab = () => /** @type {HTMLElement} */ (list.querySelector('[aria-pressed="true"]'));
+  let pinned = false;
+  let timer = 0;
+
+  // En ventanas medianas el menú muestra iconos y se abre encima del contenido.
+  function expand(open) {
+    clearTimeout(timer);
+    const show = open && !wide.matches && !phone.matches;
+    if (!show) pinned = false;
+    nav.classList.toggle('expanded', show);
+    toggle.setAttribute('aria-expanded', String(show));
+    toggle.setAttribute('aria-label', show ? 'Ocultar nombres de las vistas' : 'Mostrar nombres de las vistas');
   }
-  mobile.addEventListener('change', layout);
+  function layout() {
+    const focused = nav.contains(document.activeElement) || drawer.contains(document.activeElement);
+    if (drawer.open) drawer.close();
+    (phone.matches ? drawer : nav).append(list);
+    expand(false);
+    if (focused) (phone.matches ? trigger : wide.matches ? (activeTab() ?? toggle) : toggle).focus({ preventScroll: true });
+  }
+  phone.addEventListener('change', layout);
+  wide.addEventListener('change', layout);
   layout();
-  updateTrigger();
+
+  toggle.onclick = () => {
+    const open = !pinned;
+    expand(open);
+    pinned = open;
+  };
+  nav.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') timer = window.setTimeout(() => expand(true), HOVER_DELAY_MS);
+  });
+  nav.addEventListener('pointerleave', () => {
+    clearTimeout(timer);
+    if (!pinned && !nav.querySelector('.tab:focus-visible')) expand(false);
+  });
+  nav.addEventListener('focusin', (event) => {
+    if (/** @type {HTMLElement} */ (event.target).matches('.tab:focus-visible')) expand(true);
+  });
+  nav.addEventListener('focusout', (event) => {
+    if (!nav.contains(/** @type {Node} */ (event.relatedTarget))) expand(false);
+  });
+  nav.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !nav.classList.contains('expanded')) return;
+    event.stopPropagation();
+    expand(false);
+    toggle.focus({ preventScroll: true });
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!nav.contains(/** @type {Node} */ (event.target))) expand(false);
+  });
+
   trigger.onclick = () => {
     drawer.showModal();
     trigger.setAttribute('aria-expanded', 'true');
-    const active = /** @type {HTMLElement} */ (list.querySelector('[aria-pressed="true"]'));
-    active?.focus();
+    const active = activeTab();
+    if (active?.offsetWidth) active.focus();
   };
   drawer.onclose = () => trigger.setAttribute('aria-expanded', 'false');
   document.getElementById('close-views').onclick = () => drawer.close();
   drawer.onclick = (event) => {
-    if (event.target === drawer && event.clientX >= drawer.getBoundingClientRect().right) drawer.close();
+    if (event.target === drawer && event.clientY < drawer.getBoundingClientRect().top) drawer.close();
   };
-  for (const tab of tabs) {
+
+  for (const tab of list.querySelectorAll('.tab')) {
     tab.addEventListener('click', () => {
       if (drawer.open) {
         drawer.close();
         trigger.focus({ preventScroll: true });
-        if (nav.getBoundingClientRect().top <= 0) document.querySelector('main').scrollIntoView({ block: 'start', behavior: 'instant' });
       }
+      expand(false);
       onSelect(tab.getAttribute('data-view'));
     });
+  }
+  for (const button of document.querySelectorAll('[data-quick]')) {
+    button.addEventListener('click', () => onSelect(button.getAttribute('data-quick')));
   }
 
   for (const view of document.querySelectorAll('main > .view')) {
@@ -50,7 +99,7 @@ export function setupNavigation(onSelect) {
     nav.setAttribute('aria-label', 'Secciones de la vista');
     const notice = document.createElement('p');
     notice.className = 'charts-off muted';
-    notice.textContent = 'Las gráficas están ocultas. Activa «Gráficas» en Opciones para ver esta sección.';
+    notice.textContent = 'Las gráficas están ocultas. Activa «Gráficas» en Filtros para ver esta sección.';
     view.prepend(nav, notice);
     const labels = new Set(panels.map((panel) => panel.getAttribute('data-section')));
     function select(label) {
@@ -78,22 +127,23 @@ export function revealSection(target) {
   for (const button of buttons) if (button.textContent === panel.getAttribute('data-section')) button.click();
 }
 
-function updateTrigger() {
-  const tabs = [...document.querySelectorAll('.tabs .tab')];
-  const index = tabs.findIndex((tab) => tab.getAttribute('aria-pressed') === 'true');
-  const label = tabs[index]?.textContent.trim() ?? 'Verificación';
-  document.getElementById('current-view').textContent = label;
-  document.getElementById('view-count').textContent = index < 0 ? '' : index + 1 + ' / ' + tabs.length;
-  document.getElementById('open-views').setAttribute('aria-label', 'Abrir menú de vistas. Vista actual: ' + label);
-}
-
 export function showView(view) {
-  for (const tab of document.querySelectorAll('.tabs .tab')) {
+  let label = 'Verificación';
+  let more = false;
+  for (const tab of document.querySelectorAll('.tab[data-view]')) {
     const active = tab.getAttribute('data-view') === view;
     tab.setAttribute('aria-pressed', String(active));
-    if (active && !tab.closest('dialog')) tab.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    if (!active) continue;
+    label = tab.textContent.replace('*', '').trim();
+    more = !document.querySelector(`[data-quick="${view}"]`);
   }
-  updateTrigger();
+  for (const button of document.querySelectorAll('[data-quick]')) {
+    button.setAttribute('aria-pressed', String(button.getAttribute('data-quick') === view));
+  }
+  const trigger = document.getElementById('open-views');
+  trigger.classList.toggle('active', more);
+  trigger.setAttribute('aria-label', more ? 'Más vistas. Vista actual: ' + label : 'Más vistas');
+  document.getElementById('current-view').textContent = label;
   for (const panel of document.querySelectorAll('main > .view')) {
     panel.toggleAttribute('hidden', panel.id !== 'view-' + view);
   }

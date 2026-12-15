@@ -22,61 +22,112 @@
 </head>
 <body class="first-load">
   <div id="loading-bar" aria-hidden="true"><span></span></div>
-  <header class="hero">
-    <div class="hero-inner">
-      <div class="club">
-        <div class="crest" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="64" height="64"><path d="M16 2l12 5v8c0 8-5.5 13-12 15C9.5 28 4 23 4 15V7z"/></svg>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" id="open-club" class="club-btn" popovertarget="club-panel" aria-haspopup="dialog" title="Club, resumen, guía y novedades">
+        <span class="crest" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M16 2l12 5v8c0 8-5.5 13-12 15C9.5 28 4 23 4 15V7z"/></svg>
           <span id="crest-initials">FC</span>
-        </div>
-        <div>
-          <p class="eyebrow" id="game-label">EA SPORTS FC · Clubes</p>
-          <h1 id="club-name">Estadísticas del club</h1>
-          <p class="subtitle" id="club-season">FC 27</p>
-        </div>
-      </div>
-      <div class="hero-side">
-        <label class="club-select" id="club-select-wrap" hidden>
-          <span class="visually-hidden">Club</span>
-          <select id="club-select" aria-label="Cambiar de club"></select>
-        </label>
-        <div id="collector-status" class="status" role="status" aria-live="polite">Consultando la última captura…</div>
-        <button type="button" class="status guide-btn" id="open-guide" aria-haspopup="dialog">
-          <span class="icon" aria-hidden="true">?</span><span>Cómo leer esto</span>
-        </button>
-        <button type="button" class="status guide-btn version-btn" id="open-changelog" aria-haspopup="dialog" title="Ver qué cambió en cada versión">
-          <span id="version-label">v—</span><span class="beta-tag" title="La página sigue en prueba. Pueden cambiar las pestañas, las gráficas y los cálculos. Los datos de EA se guardan completos.">Beta</span><span class="muted">Novedades</span>
-        </button>
-        <a id="recon-alert" class="status warning" href="#verificacion" hidden></a>
-        <div id="dispatch-alert" class="status warning" role="status" hidden></div>
-        <button type="button" id="new-matches" class="status good new-matches" aria-live="polite" hidden></button>
-        <span id="club-notice-announcement" class="visually-hidden" role="status"></span>
-        <div id="club-notice" class="status club-notice" hidden>
-          <span id="club-notice-text"></span>
-          <button type="button" id="dismiss-club-notice" class="link-btn" aria-label="Cerrar aviso del club">Cerrar</button>
-        </div>
-      </div>
+        </span>
+        <span class="club-copy"><span id="club-name">Estadísticas del club</span><span id="club-season">FC 27</span></span>
+      </button>
+      <div class="view-title"><h1 id="current-view">Ranking</h1><span id="current-club" aria-hidden="true"></span></div>
+      <button type="button" id="open-filters" class="tool" popovertarget="filters-panel" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z"/></svg><span class="tool-text">Filtros</span><span id="filters-count" class="count" hidden></span></button>
+      <button type="button" id="open-search" class="tool" aria-haspopup="dialog" aria-label="Buscar vistas y secciones" aria-keyshortcuts="Control+K"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M15 15l6 6"/></svg><span class="tool-text">Buscar <kbd>Ctrl K</kbd></span></button>
+      <button type="button" id="open-notices" class="tool" popovertarget="notices-panel" aria-haspopup="dialog" aria-label="Avisos"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2 2 0 0 0 4 0"/></svg><span id="notices-count" class="count" hidden></span></button>
     </div>
+  </header>
+  <button type="button" id="new-matches" class="status good new-matches" aria-live="polite" hidden></button>
+  <span id="club-notice-announcement" class="visually-hidden" role="status"></span>
+
+  <div id="club-panel" class="panel" popover role="dialog" aria-label="Club">
+    <div class="panel-head"><strong>Club</strong><button type="button" class="icon-btn" popovertarget="club-panel" popovertargetaction="hide" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <label class="club-select" id="club-select-wrap" hidden>
+      <span class="visually-hidden">Club</span>
+      <select id="club-select" aria-label="Cambiar de club"></select>
+    </label>
+    <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
     <details class="recent-summary" id="recent-summary" hidden>
-      <summary>Resumen y estado del club</summary>
-      <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
+      <summary>Resultados recientes y registros</summary>
       <div id="recent-games"></div>
       <p id="summary-quality">Consultando los registros…</p>
     </details>
-  </header>
+    <div class="panel-actions">
+      <button type="button" class="status guide-btn" id="open-guide" aria-haspopup="dialog">
+        <span class="icon" aria-hidden="true">?</span><span>Cómo leer esto</span>
+      </button>
+      <button type="button" class="status guide-btn version-btn" id="open-changelog" aria-haspopup="dialog" title="Ver qué cambió en cada versión">
+        <span id="version-label">v—</span><span class="beta-tag" title="La página sigue en prueba. Pueden cambiar las pestañas, las gráficas y los cálculos. Los datos de EA se guardan completos.">Beta</span><span class="muted">Novedades</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="filters-panel" class="panel" popover role="dialog" aria-label="Filtros">
+    <div class="panel-head"><strong>Filtros</strong><button type="button" class="icon-btn" popovertarget="filters-panel" popovertargetaction="hide" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <section class="filters" aria-label="Filtros">
+      <div class="chips" role="group" aria-label="Tipo de partido">
+        <label class="chip"><input type="checkbox" name="type" value="leagueMatch" checked><span>Liga</span></label>
+        <label class="chip"><input type="checkbox" name="type" value="playoffMatch" checked><span>Play-off</span></label>
+        <label class="chip"><input type="checkbox" name="type" value="friendlyMatch" checked><span>Amistoso</span></label>
+      </div>
+      <div class="filter-grid" role="group" aria-label="Fechas">
+        <label class="field" title="Elige una temporada del juego. El cambio se confirma con los datos de EA.">Temporada <select id="season-select"></select></label>
+        <label class="field" title="Toma los últimos partidos que coinciden con los tipos y las fechas elegidos.">Últimos partidos
+          <select id="last-n">
+            <option value="">Todos</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+          </select>
+        </label>
+        <label class="field">Desde <input type="date" id="from"></label>
+        <label class="field">Hasta <input type="date" id="to"></label>
+      </div>
+      <button type="button" class="link-btn" id="clear-dates">Quitar filtros de fechas</button>
+      <label class="filter-line" title="Mínimo de partidos para aparecer en las tablas">Mínimo de partidos por jugador
+        <input type="number" id="min-matches" min="1" value="1" inputmode="numeric">
+      </label>
+      <label class="switch" title="Omite victorias por abandono y partidos en los que nadie del club jugó al menos el 90 % del tiempo.">
+        <input type="checkbox" id="exclude-incomplete"><span class="track" aria-hidden="true"></span>Excluir partidos abandonados
+      </label>
+      <div class="filter-show" role="group" aria-label="Qué mostrar">
+        <label class="switch" title="Muestra u oculta todas las gráficas.">
+          <input type="checkbox" id="show-charts" checked><span class="track" aria-hidden="true"></span>Gráficas
+        </label>
+        <label class="switch" title="Muestra datos aproximados que EA no documenta. Llevan un asterisco.">
+          <input type="checkbox" id="show-exp" checked><span class="track" aria-hidden="true"></span>Experimentales*
+        </label>
+      </div>
+      <p id="filters-summary" class="filters-summary" role="status">Todos los partidos</p>
+      <div class="filter-actions">
+        <button type="button" class="link-btn" id="reset-filters">Restablecer filtros</button>
+        <button type="button" class="primary-btn" popovertarget="filters-panel" popovertargetaction="hide">Listo</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="notices-panel" class="panel" popover role="dialog" aria-label="Avisos">
+    <div class="panel-head"><strong>Avisos</strong><button type="button" class="icon-btn" popovertarget="notices-panel" popovertargetaction="hide" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <div class="notice-list">
+      <div id="collector-status" class="status" role="status" aria-live="polite">Consultando la última captura…</div>
+      <a id="recon-alert" class="status warning" href="#verificacion" data-notice hidden></a>
+      <div id="dispatch-alert" class="status warning" role="status" data-notice hidden></div>
+      <div id="club-notice" class="status club-notice" data-notice hidden>
+        <span id="club-notice-text"></span>
+        <button type="button" id="dismiss-club-notice" class="link-btn" aria-label="Cerrar aviso del club">Cerrar</button>
+      </div>
+    </div>
+    <p id="no-notices" class="muted small">No hay avisos pendientes.</p>
+    <button type="button" id="read-notices" class="link-btn" hidden>Marcar como leídos</button>
+  </div>
 
   <nav class="tabs" aria-label="Vistas">
-    <button type="button" id="open-views" aria-haspopup="dialog" aria-controls="view-drawer" aria-expanded="false">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
-      <span id="current-view">Ranking</span><span id="view-count" aria-hidden="true"></span>
-    </button>
-    <dialog id="view-drawer" aria-labelledby="views-title">
-      <div class="drawer-head">
-        <strong id="views-title">Vistas</strong>
-        <button type="button" id="close-views" aria-label="Cerrar menú"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
-      </div>
-    </dialog>
-    <div class="tabs-inner">
+    <div class="nav-head">
+      <button type="button" id="toggle-nav" class="icon-btn" aria-controls="nav-views" aria-expanded="false" aria-label="Mostrar nombres de las vistas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <span aria-hidden="true">Vistas</span>
+    </div>
+    <div class="tabs-inner" id="nav-views">
       <button type="button" class="tab" data-view="ranking" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-7h4v7M10 20V5h4v15M15 20V9h4v11M3 20h18"/></svg>Ranking</button>
       <button type="button" class="tab" data-view="best" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor jugador <span class="tab-tag">*</span></button>
       <button type="button" class="tab" data-view="roles" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Por posición</button>
@@ -88,52 +139,29 @@
       <button type="button" class="tab" data-view="findings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l6 6"/></svg>Hallazgos <span class="tab-tag">*</span></button>
     </div>
   </nav>
+  <nav class="quick-views" aria-label="Accesos directos">
+    <button type="button" data-quick="ranking" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-7h4v7M10 20V5h4v15M15 20V9h4v11M3 20h18"/></svg>Ranking</button>
+    <button type="button" data-quick="best" aria-pressed="false" aria-label="Mejor jugador"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor</button>
+    <button type="button" data-quick="matches" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M8 16h3"/></svg>Partidos</button>
+    <button type="button" id="open-views" aria-haspopup="dialog" aria-controls="view-drawer" aria-expanded="false" aria-label="Más vistas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Más</button>
+  </nav>
+  <dialog id="view-drawer" aria-labelledby="views-title">
+    <div class="panel-head">
+      <strong id="views-title">Más vistas</strong>
+      <button type="button" id="close-views" class="icon-btn" aria-label="Cerrar menú"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+  </dialog>
+  <dialog id="view-search" class="guide" aria-labelledby="view-search-title">
+    <div class="panel-head">
+      <strong id="view-search-title">Ir a una vista o sección</strong>
+      <button type="button" id="close-search" class="icon-btn" aria-label="Cerrar buscador"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <input type="search" id="view-search-input" role="combobox" aria-labelledby="view-search-title" aria-autocomplete="list" aria-expanded="true" aria-controls="view-search-results" placeholder="Por ejemplo, rotación" autocomplete="off">
+    <div id="view-search-results" role="listbox" aria-labelledby="view-search-title"></div>
+    <p id="view-search-empty" class="muted small" role="status" hidden>No hay vistas con ese nombre.</p>
+  </dialog>
 
   <main>
-    <!-- Filtros en una sola franja: tipos a la vista; fechas y opciones de vista en menús desplegables. -->
-    <section class="filters filters-bar card" aria-label="Filtros">
-      <div class="chips" role="group" aria-label="Tipo de partido">
-        <label class="chip"><input type="checkbox" name="type" value="leagueMatch" checked><span>Liga</span></label>
-        <label class="chip"><input type="checkbox" name="type" value="playoffMatch" checked><span>Play-off</span></label>
-        <label class="chip"><input type="checkbox" name="type" value="friendlyMatch" checked><span>Amistoso</span></label>
-      </div>
-      <details class="pop" id="dates-pop">
-        <summary><span>Fechas</span><span class="pop-value" id="dates-value">Todas</span></summary>
-        <div class="pop-panel">
-          <label class="field" title="Elige una temporada del juego. El cambio se confirma con los datos de EA.">Temporada <select id="season-select"></select></label>
-          <label class="field" title="Toma los últimos partidos que coinciden con los tipos y las fechas elegidos.">Últimos
-            <select id="last-n">
-              <option value="">Todos los partidos</option>
-              <option value="5">5 partidos</option>
-              <option value="10">10 partidos</option>
-              <option value="20">20 partidos</option>
-              <option value="30">30 partidos</option>
-            </select>
-          </label>
-          <label class="field">Desde <input type="date" id="from"></label>
-          <label class="field">Hasta <input type="date" id="to"></label>
-          <button type="button" class="link-btn" id="clear-dates">Quitar filtros de fechas</button>
-        </div>
-      </details>
-      <details class="pop" id="view-pop">
-        <summary><span>Opciones</span><span class="pop-value" id="view-value"></span></summary>
-        <div class="pop-panel">
-          <label class="field" title="Mínimo de partidos para aparecer en las tablas">Mín. partidos
-            <input type="number" id="min-matches" min="1" value="1" inputmode="numeric">
-          </label>
-          <label class="switch" title="Omite victorias por abandono y partidos en los que nadie del club jugó al menos el 90 % del tiempo.">
-            <input type="checkbox" id="exclude-incomplete"><span class="track" aria-hidden="true"></span>Excluir partidos abandonados
-          </label>
-          <label class="switch" title="Muestra u oculta todas las gráficas.">
-            <input type="checkbox" id="show-charts" checked><span class="track" aria-hidden="true"></span>Gráficas
-          </label>
-          <label class="switch" title="Muestra datos aproximados que EA no documenta. Llevan un asterisco.">
-            <input type="checkbox" id="show-exp" checked><span class="track" aria-hidden="true"></span>Experimentales*
-          </label>
-        </div>
-      </details>
-    </section>
-
     <!-- Aviso mientras el club tenga pocos partidos (las diferencias aún son casualidad). -->
     <p id="few-data" class="few-data" hidden></p>
 
@@ -467,7 +495,7 @@
       <p>La versión beta sigue en ajustes. Pueden cambiar las vistas y los cálculos. Los <strong>datos de EA</strong> se conservan completos y tal como llegan. Deja de ser beta cuando la detección de temporadas funcione en un cambio de temporada real, haya al menos 50 partidos y pasen dos semanas sin cambios de pestañas ni de la fórmula.</p>
 
       <h3>Gráficas e instalación</h3>
-      <p>En «Opciones» puedes ocultar todas las gráficas. Cada gráfica tiene su propio botón. La página recuerda tus ajustes en este navegador. En Chrome, usa el menú ⋮ para instalarla. Necesita conexión.</p>
+      <p>En «Filtros» puedes ocultar todas las gráficas. Cada gráfica tiene su propio botón. La página recuerda tus ajustes en este navegador. En Chrome, usa el menú ⋮ para instalarla. Necesita conexión.</p>
 
       <h3>Mejor jugador*</h3>
       <p>El puntaje va de 0 a 100 y sigue en revisión. Abre «¿Cómo se calcula?» para ver los criterios y el mínimo de participación. Abre un jugador para ver qué aporta cada criterio.</p>
@@ -478,7 +506,7 @@
       <h3>Ranking</h3>
       <p>Toca un encabezado para ordenar y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, tasas y promedios, y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> y <strong>×</strong> para ajustar las columnas.</p>
       <p>En <strong>Su aporte</strong> puedes comparar los puntos del equipo cuando marca, asiste o supera su calificación media y cuando no. Abre «Por posición» o «Por arquetipo» para ver los mismos cortes según dónde jugó o con qué arquetipo. La calificación se compara siempre con su media de todos los partidos del filtro.</p>
-      <p><strong>Secciones.</strong> Usa los botones bajo los filtros para cambiar de análisis sin perder la selección de fechas. En Partidos, abre «Rivales repetidos» para consultar los enfrentamientos anteriores. En la cabecera, «Resumen y estado del club» reúne nivel, división y resultados recientes.</p>
+      <p><strong>Secciones.</strong> Usa los botones al comienzo de cada vista para cambiar de análisis sin perder los filtros. Con <strong>Buscar</strong> vas directo a cualquier vista o sección. En Partidos, abre «Rivales repetidos» para consultar los enfrentamientos anteriores. Toca el escudo o el nombre del club para ver su nivel, división y resultados recientes.</p>
       <p><strong>Gráficas del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (las de menos del 10 % se ven al pasar el cursor).</p>
 
@@ -505,7 +533,7 @@
       <p><strong>Cómo nos fue con esta alineación</strong> busca partidos con los mismos humanos en las posiciones de la cancha. Si hay pocos, muestra también parejas que jugaron en esas posiciones, aunque hubiera otros compañeros. Los puntos se comparan con lo esperado por el nivel del rival. Una asociación por sí sola no demuestra una causa.</p>
 
       <h3>Juego y temporadas</h3>
-      <p>Cada juego tiene varias temporadas. En «Fechas» puedes elegir una temporada o limitar la vista a los últimos partidos. La cabecera identifica la temporada en curso cuando está disponible.</p>
+      <p>Cada juego tiene varias temporadas. En «Filtros» puedes elegir una temporada o limitar la vista a los últimos partidos. La cabecera identifica la temporada en curso cuando está disponible.</p>
 
       <h3>Datos parciales</h3>
       <p>En las tablas de partidos, <strong>Parcial</strong> indica que el dato existe solo en algunos partidos. La ayuda indica la cobertura. Si el dato está disponible en menos de la mitad, se oculta la columna.</p>
@@ -514,7 +542,7 @@
       <p>Los datos con * son aproximaciones a partir de contadores que EA no explica. «Sin confirmar» indica que su interpretación sigue pendiente.</p>
 
       <h3>Partidos abandonados</h3>
-      <p><strong>Abandonado</strong> indica que EA registró una victoria por abandono o que nadie del club jugó al menos el 90 % del tiempo. Se muestra el marcador de EA. Puedes omitir estos partidos en «Opciones» con «Excluir partidos abandonados».</p>
+      <p><strong>Abandonado</strong> indica que EA registró una victoria por abandono o que nadie del club jugó al menos el 90 % del tiempo. Se muestra el marcador de EA. Puedes omitir estos partidos en «Filtros» con «Excluir partidos abandonados».</p>
 
       <h3>Banca y salidas</h3>
       <p><strong>↑</strong> marca una entrada desde la banca y <strong>↓</strong> una salida antes del final. Las marcas y los minutos se deducen de los tiempos que da EA.</p>

@@ -21,8 +21,8 @@ Deja de ser beta cuando se cumplan tres condiciones:
 ## 1. De dónde salen los datos
 
 - Cada 15 minutos un proceso automático consulta la web pública de Clubes de EA y guarda los partidos nuevos.
-- Con la página abierta no hace falta recargarla: cada minuto revisa si llegaron partidos y actualiza los datos sola, sin cambiar el club, la pestaña ni los filtros. Si hay una ventana abierta (la guía, Novedades), muestra "Hay partidos nuevos · Actualizar" y espera a que lo toques. Con la pestaña en segundo plano no consulta; revisa al volver. La cabecera también avisa si se confirma una temporada nueva o si se registra el primer partido de play-off de esa temporada. Puedes cerrar el aviso y seguir usando el tablero.
-- Abre **Resumen y estado del club** para ver el nivel, la división, la temporada y los últimos cinco marcadores sin filtros. V indica victorias, E empates y D derrotas. Si hay diez partidos, también verás el balance de los cinco anteriores. La comparación con EA cuenta registros por jugador, no partidos. Un posible faltante requiere revisar el detalle.
+- Con la página abierta no hace falta recargarla: cada minuto revisa si llegaron partidos y actualiza los datos sola, sin cambiar el club, la pestaña ni los filtros. Si hay una ventana abierta (la guía, Novedades), muestra "Hay partidos nuevos · Actualizar" y espera a que lo toques. Con la pestaña en segundo plano no consulta; revisa al volver. La campana de la cabecera también avisa si se confirma una temporada nueva o si se registra el primer partido de play-off de esa temporada. Puedes cerrar el aviso y seguir usando el tablero.
+- Toca el escudo o el nombre del club para ver el nivel, la división y la temporada. Abre **Resultados recientes y registros** para ver los últimos cinco marcadores sin filtros. V indica victorias, E empates y D derrotas. Si hay diez partidos, también verás el balance de los cinco anteriores. La comparación con EA cuenta registros por jugador, no partidos. Un posible faltante requiere revisar el detalle.
 - EA solo deja ver los **últimos 10 partidos** de cada tipo. Por eso se captura seguido: un partido que sale de esa ventana sin guardarse se pierde.
 - Se guardan liga, play-off y amistosos.
 - Los números se muestran **tal cual los da EA**. Los casos especiales se marcan con etiquetas, sin cambiar ningún número:
@@ -38,21 +38,32 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 ## 2. Cabecera
 
+La cabecera queda fija al desplazarte. Tiene el club, la vista actual y tres botones: Filtros, Buscar y Avisos.
+
+- **Club (escudo o nombre):** cambia de club si sigues más de uno y muestra el resumen, la guía y Novedades. Un punto en el escudo indica que hay novedades sin leer.
+- **Filtros:** el número indica cuántos filtros están activos. Ver la sección 3.
+- **Buscar:** escribe parte del nombre de una vista o sección y elige con las flechas y Enter. En el computador también se abre con Ctrl + K (⌘ + K en Mac).
+- **Avisos (campana):** la última actualización, los posibles datos sin guardar y los avisos de temporada. El número cuenta los que no has marcado como leídos en ese navegador. Un aviso vuelve a contar si cambia.
+
+En el panel del club:
+
 - **Nivel del club** (skillRating de EA) y cuánto cambió desde la primera foto.
 - **División**, tal como la muestra el juego (de la 5ª a la 1ª, y por encima la División Élite).
 - **Temporada:** victorias, empates y derrotas, puntos y goles.
 - **Forma:** los últimos 5 resultados y la racha actual.
-- **Captura automática:** hace cuánto fue la última. Se pone amarilla o roja si se atrasa.
+- **Captura automática (en Avisos):** hace cuánto fue la última. Se pone amarilla o roja si se atrasa, y entonces cuenta como aviso.
 - **Cómo leer esto:** la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Un punto junto a la versión señala cambios sin leer en ese navegador. La tarjeta de la esquina inferior aparece cuando hay novedades pendientes, incluso si abres el tablero después de la publicación. Puedes ver los cambios o cerrar la tarjeta y consultar las notas después desde Novedades. «Recargar» solo aparece si tienes abierta una versión anterior. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
 
-## 3. Filtros (franja de arriba)
+## 3. Filtros
+
+Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en todas las vistas. Abajo del panel se resumen los activos. **Restablecer filtros** vuelve a todos los partidos.
 
 - **Liga, Play-off, Amistoso:** qué tipos de partido cuentan. En los amistosos el rival puede ser más débil.
-- **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. Las fichas de la cabecera (nivel, división, temporada y forma) siempre muestran el estado actual.
+- **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. Las fichas del panel del club (nivel, división, temporada y forma) siempre muestran el estado actual.
   - Cada juego (FC 27) tiene varias temporadas de liga, que terminan con una semana de Play-offs.
   - Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22-oct al 3-dic-2026), porque EA no da el número en sus datos.
   - Una temporada nueva se detecta sola cuando EA reinicia los partidos y puntos de la temporada.
-- **Vista:**
+- **Mínimos y qué mostrar:**
   - mínimo de partidos para aparecer;
   - excluir partidos abandonados;
   - mostrar u ocultar los datos experimentales.
@@ -61,7 +72,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 ## 4. Pestañas
 
-En el celular, toca **☰** o el nombre de la vista actual. El menú lateral marca la vista abierta con ✓. Elige otra o cierra el menú con la X o tocando fuera. En escritorio usa las pestañas. Los botones bajo los filtros cambian de sección sin perder las fechas ni el tipo de partido. En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Por posición**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Para consultar los índices, abre **Rendimiento**. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos, Contexto o Fórmula.
+En el computador, las vistas están en el menú de la izquierda. En ventanas anchas muestra iconos y nombres. En las más angostas muestra solo iconos, y se abre encima del contenido al pasar el cursor, con el teclado o con **☰**. En el celular, la barra de abajo tiene **Ranking**, **Mejor** (Mejor jugador), **Partidos** y **Más**, que abre las otras seis. Los botones al comienzo de cada vista cambian de sección sin perder los filtros. En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Por posición**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Para consultar los índices, abre **Rendimiento**. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos, Contexto o Fórmula.
 
 En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa Temporada, Evolución y Contexto. **Partidos** abre en Historial y permite pasar a Rivales repetidos. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 

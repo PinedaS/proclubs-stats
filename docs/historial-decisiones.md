@@ -822,3 +822,12 @@ En escritorio, aumentar el ancho de 1920 a 2560 px no acortaba Por posición ni 
 ## 2026-12-14 · Menú lateral en el celular (0.101.1, #248)
 
 Hasta 700 px, la barra fija muestra la vista actual y abre las nueve opciones en un diálogo lateral. Así se evita tener dos filas de navegación horizontal. Los botones de escritorio se reutilizan en el diálogo para conservar nombres, orden y selección al girar la pantalla.
+
+## 2026-12-14 · Menú lateral adaptable y barra inferior (0.102.0, #250)
+
+El dueño eligió la navegación después de comparar ocho prototipos para escritorio y seis para el celular.
+
+- **Escritorio.** Menú lateral abierto (232 px) en ventanas anchas y de iconos (52 px) en las demás. El menú de iconos se abre encima del contenido, así las tablas no se mueven. Abierto siempre le quitaba ancho a las tablas en portátiles (de 1240 a 1134 px a 1366 px de ventana), y de iconos siempre escondía los nombres cuando sobra espacio. El cambio ocurre a 1488 px: 232 del menú, 1240 del contenido y 16 de la barra de desplazamiento.
+- **Celular (hasta 700 px).** Barra inferior con Ranking, Mejor jugador, Partidos y Más. Reemplaza el menú de la 0.101.1, que pedía dos toques para cualquier vista. Se descartó una fila de accesos arriba porque, con los controles nuevos, la cabecera necesitaba dos filas. Los tres accesos directos son una propuesta de diseño: no hay datos de uso.
+- **Cabecera.** Filtros, avisos y datos del club pasan a paneles. Los filtros se aplican al cambiarlos, como antes, y el botón cuenta los activos para que no pasen inadvertidos. Los avisos se pueden marcar como leídos por club y vuelven a contar si cambia su texto.
+- **Descartado.** Pestañas superiores, menú plegado manual, selector compacto, grupos, cuadrícula y personalización por usuario.

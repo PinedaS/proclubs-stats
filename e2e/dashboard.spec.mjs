@@ -2,10 +2,19 @@ import { expect, test } from '@playwright/test';
 import { makeFixture, rankingOf } from '../dashboard/test/fixture.mjs';
 
 async function chooseView(page, view) {
-  const trigger = page.locator('#open-views');
-  if (await trigger.isVisible()) await trigger.click();
-  await page.locator('[data-view=' + view + ']').click();
+  const quick = page.locator('[data-quick=' + view + ']');
+  if (await quick.isVisible()) return quick.click();
+  const more = page.locator('#open-views');
+  if (await more.isVisible()) await more.click();
+  await page.locator('.tab[data-view=' + view + ']').click();
   await expect(page.locator('#view-drawer')).toBeHidden();
+}
+
+async function chooseClub(page, id) {
+  await page.locator('#open-club').click();
+  await page.locator('#club-select').selectOption(id);
+  await page.locator('#club-panel').getByRole('button', { name: 'Cerrar' }).click();
+  await expect(page.locator('#club-panel')).toBeHidden();
 }
 
 const clubs = [
@@ -26,14 +35,22 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
   await page.locator('#dismiss-release-update').click();
   await expect(page.locator('#club-name')).toContainText('Norte');
   console.log('Cabecera visible (ms)', await page.evaluate(() => Math.round(performance.now())));
-  await page.locator('#dates-pop summary').click();
+  await page.locator('#open-filters').click();
   await page.locator('#last-n').selectOption('5');
-  await expect(page.locator('#dates-value')).toContainText('5');
+  await page.locator('.chip').getByText('Amistoso').click();
+  await expect(page.locator('#filters-summary')).toContainText('5');
+  await expect(page.locator('#filters-count')).toHaveText('2');
   await page.locator('#clear-dates').click();
   await expect(page.locator('#last-n')).toHaveValue('');
-  await page.locator('#club-select').selectOption('2');
+  await expect(page.locator('#filters-count')).toHaveText('1');
+  await page.locator('#reset-filters').click();
+  await expect(page.locator('#filters-count')).toBeHidden();
+  await expect(page.locator('#filters-summary')).toHaveText('Todos los partidos');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#filters-panel')).toBeHidden();
+  await chooseClub(page, '2');
   await expect(page.locator('#club-name')).toContainText('Sur');
-  const tabs = page.locator('.tabs .tab');
+  const tabs = page.locator('.tab');
   await expect(tabs).toHaveCount(9);
   for (const tab of await tabs.all()) {
     const view = await tab.getAttribute('data-view');
@@ -43,29 +60,130 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
     await expect(page.locator('#error')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), view).toBeLessThanOrEqual(1);
   }
+  expect(errors).toEqual([]);
+});
+
+test('el menú se adapta al ancho y conserva la vista y la sección', async ({ page, baseURL }) => {
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    return route.fulfill({ json: url.pathname === '/rest/v1/clubs' ? clubs : [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const nav = page.locator('.tabs');
+  const toggle = page.locator('#toggle-nav');
   const trigger = page.locator('#open-views');
   const drawer = page.locator('#view-drawer');
-  await page.setViewportSize({ width: 375, height: 480 });
-  await expect(trigger).toContainText('Hallazgos');
-  await expect(trigger).toContainText('9 / 9');
+  const width = () => nav.evaluate((node) => node.getBoundingClientRect().width);
+  const section = page.locator('.view:visible .section-nav [aria-pressed=true]');
+
+  // Celular: barra inferior y hoja «Más».
+  await page.setViewportSize({ width: 375, height: 700 });
+  await expect(nav).toBeHidden();
   await trigger.click();
-  await expect(drawer).toBeVisible();
-  await expect(tabs.last()).toBeFocused();
+  await expect(drawer.locator('.tab:visible')).toHaveCount(6);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await trigger.click();
   await page.locator('#close-views').click();
   await expect(drawer).toBeHidden();
   await trigger.click();
-  await page.mouse.click(370, 180);
+  await page.mouse.click(180, 40);
   await expect(drawer).toBeHidden();
+  await chooseView(page, 'findings');
+  await page.locator('#view-findings .section-nav').getByText('Contexto').click();
+  await expect(trigger).toHaveAttribute('aria-label', 'Más vistas. Vista actual: Hallazgos');
   await trigger.click();
-  await page.setViewportSize({ width: 720, height: 812 });
+  await expect(page.locator('.tab[data-view=findings]')).toBeFocused();
+
+  // Portátil: iconos; se abre encima del contenido, sin moverlo.
+  await page.setViewportSize({ width: 1366, height: 700 });
   await expect(drawer).toBeHidden();
-  await expect(tabs.last()).toBeInViewport({ ratio: 0.99 });
-  await expect(tabs.last()).toHaveAttribute('aria-pressed', 'true');
   await expect(trigger).toBeHidden();
-  expect(errors).toEqual([]);
+  await expect(page.locator('#current-view')).toHaveText('Hallazgos');
+  await expect(section).toHaveText('Contexto');
+  await expect.poll(width).toBe(52);
+  const left = await page.locator('main').evaluate((node) => node.getBoundingClientRect().left);
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(width).toBe(232);
+  expect(await page.locator('main').evaluate((node) => node.getBoundingClientRect().left)).toBe(left);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect.poll(width).toBe(52);
+  await page.locator('.tab[data-view=club]').hover();
+  await expect.poll(width).toBe(232);
+  await page.locator('.tab[data-view=findings]').click();
+  await expect.poll(width).toBe(52);
+
+  // Monitor: abierto y con el ancho completo para el contenido.
+  for (const size of [1488, 1920, 2560]) {
+    await page.setViewportSize({ width: size, height: 900 });
+    await expect(toggle).toBeHidden();
+    await expect.poll(width).toBe(232);
+    await expect(section).toHaveText('Contexto');
+    expect(await page.locator('main').evaluate((node) => node.offsetWidth)).toBeGreaterThanOrEqual(1223);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('buscador de vistas y avisos por club', async ({ page, baseURL }) => {
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs });
+    if (url.pathname.endsWith('/v_reconciliation')) return route.fulfill({ json: url.searchParams.get('club_id') === 'eq.1' ? [{ status: 'faltan' }] : [] });
+    if (url.pathname.endsWith('/rpc/collector_status')) return route.fulfill({ json: [{ last_success_at: new Date().toISOString(), consecutive_failures: 0 }] });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const search = page.locator('#view-search');
+  const input = page.locator('#view-search-input');
+  await page.keyboard.press('Control+k');
+  await expect(input).toBeFocused();
+  await input.fill('rotacion');
+  await expect(search.getByRole('option')).toHaveText(['Por posición › Rotación']);
+  await page.keyboard.press('Enter');
+  await expect(search).toBeHidden();
+  await expect(page.locator('#current-view')).toHaveText('Por posición');
+  await expect(page.locator('.view:visible .section-nav [aria-pressed=true]')).toHaveText('Rotación');
+  await page.locator('#open-search').click();
+  await input.fill('club');
+  await page.keyboard.press('ArrowDown');
+  await expect(search.getByRole('option', { selected: true })).toHaveText('Club › Temporada');
+  await input.fill('zzz');
+  await expect(page.locator('#view-search-empty')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(search).toBeVisible();
+  await page.locator('#close-search').click();
+
+  const count = page.locator('#notices-count');
+  const bell = page.locator('#open-notices');
+  const pending = Number(await count.textContent());
+  await expect(count).toBeVisible();
+  await bell.click();
+  await expect(page.locator('#recon-alert')).toContainText('Posibles datos sin guardar');
+  await page.locator('#read-notices').click();
+  await expect(count).toBeHidden();
+  await expect(page.locator('#recon-alert')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#club-name')).toContainText('Norte');
+  await expect(page.locator('#recon-alert')).not.toHaveAttribute('hidden', '');
+  await expect(count).toBeHidden();
+  expect(pending).toBeGreaterThan(0);
+  await chooseClub(page, '2');
+  await expect(page.locator('#recon-alert')).toHaveAttribute('hidden', '');
+  await chooseClub(page, '1');
+  await bell.click();
+  await page.locator('#recon-alert').click();
+  await expect(page.locator('#notices-panel')).toBeHidden();
+  await expect(page.locator('#current-view')).toHaveText('Verificación');
 });
 
 test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de club', async ({ page, baseURL }) => {
@@ -97,6 +215,7 @@ test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de
   await page.locator('#dismiss-release-update').click();
   const toggle = page.locator('#recent-summary summary');
   const rows = page.locator('#recent-games li');
+  await page.locator('#open-club').click();
   await expect(toggle).toBeVisible();
   await expect(rows).toHaveCount(0);
   await toggle.click();
@@ -108,11 +227,12 @@ test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de
   await expect(page.locator('#summary-quality')).toContainText('Coinciden (1) · Posibles faltantes (1) · Más datos guardados (1) · Sin comparar (1)');
   expect(requests).toBe(1);
   await page.locator('#club-select').selectOption('2');
+  await expect(page.locator('#club-panel')).toBeVisible();
   await expect(page.locator('#club-name')).toContainText('Sur');
   await toggle.click();
   await expect(page.locator('#recent-games')).toContainText('Todavía no hay partidos');
   await expect(page.locator('#summary-quality')).toContainText('No se pudo consultar');
-  await expect(page.locator('#recon-alert')).toBeHidden();
+  await expect(page.locator('#recon-alert')).toHaveAttribute('hidden', '');
   await expect(rows).toHaveCount(0);
 });
 
@@ -348,9 +468,8 @@ test('secciones, enlaces internos y navegación del historial individual', async
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
   }
   await tab('h2h');
-  if (await page.locator('#open-views').isVisible()) {
-    await expect.poll(() => page.locator('main').evaluate((main) => Math.round(main.getBoundingClientRect().top))).toBeCloseTo(56, -1);
-  }
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await page.locator('main').evaluate((main) => main.getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom)).toBe(0);
   await page.locator('.duel-jumps').getByText('Ataque', { exact: true }).click();
   await expect(page.locator('[data-group="Ataque"]')).toHaveAttribute('open', '');
   expect(errors).toEqual([]);

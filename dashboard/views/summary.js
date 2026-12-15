@@ -45,6 +45,7 @@ export function setupSummary() {
       panel.hidden = true;
       games = undefined;
       body.replaceChildren();
+      $('#club-kpis').replaceChildren();
       $('#recon-alert').hidden = true;
       $('#summary-quality').textContent = 'Consultando los registros…';
     },
