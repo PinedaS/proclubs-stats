@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.102.2',
+    date: '2026-12-14',
+    title: 'División y últimos resultados a la vista',
+    changes: [
+      'En el computador, la división del club y sus últimos 5 resultados se ven siempre en la cabecera. El más reciente está a la derecha. No cambian con los filtros.',
+      'Cómo leer esto y Novedades están al pie del menú lateral. En el celular siguen en el panel del club, al tocar el escudo.',
+    ],
+  },
+  {
     version: '0.102.1',
     date: '2026-12-14',
     title: 'Ajustes de la barra inferior en el celular',

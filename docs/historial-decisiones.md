@@ -835,3 +835,7 @@ El dueño eligió la navegación después de comparar ocho prototipos para escri
 ## 2026-12-14 · Zonas reservadas del teléfono (0.102.1, #252)
 
 La página usa `viewport-fit=cover` y suma a la barra inferior y al menú el espacio que informa cada teléfono (`env(safe-area-inset-*)`). Si informa cero, las medidas no cambian. Se probó con la franja simulada en Chromium y los recorridos táctiles en WebKit; falta verlo en un iPhone real con la app instalada. La tarjeta de Novedades queda encima de la barra.
+
+## 2026-12-14 · División y forma en la cabecera (0.102.2, #254)
+
+A pedido del dueño, parte del panel del club vuelve a estar a la vista en escritorio: la división y los últimos 5 resultados, que son lo que más cambia y se lee de un vistazo. El nivel y la temporada siguen en el panel porque necesitan contexto. Van junto al nombre del club, lejos de Filtros, porque no cambian con ellos. Cuando se ven en la cabecera no se repiten en el panel. La guía y Novedades pasan al pie del menú lateral. En el celular la cabecera ya está llena y otra fila les quitaría espacio a las tablas, así que todo sigue en el panel. No hay datos de uso que respalden qué consulta más el equipo.

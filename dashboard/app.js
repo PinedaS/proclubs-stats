@@ -504,6 +504,15 @@ async function renderHeader(requestId) {
     $('#club-season').title = 'Juego, temporada y partidos con los filtros actuales.';
   }
   const form = recentForm(recent);
+  // Lo que más cambia queda a la vista junto al club; el resto, en su panel.
+  const glance = $('#club-glance');
+  glance.hidden = last?.current_division == null && !recent?.length;
+  glance.replaceChildren(
+    ...[
+      last?.current_division != null ? el('span', { class: 'glance-division', title: divisionTitle(last.current_division) ?? '' }, divisionBadge(last.current_division)) : null,
+      recent?.length ? recentForm(recent) : null,
+    ].filter(Boolean),
+  );
   $('#club-kpis').replaceChildren(
     kpi(
       'Nivel del club',
@@ -7513,7 +7522,7 @@ function setupChangelog() {
     prefs.save({ dismissedRelease: dismissedVersion });
     const hadFocus = notice.contains(document.activeElement);
     updateNotice();
-    if (hadFocus) $('#open-club').focus({ preventScroll: true });
+    if (hadFocus) (button.offsetWidth ? button : $('#open-club')).focus({ preventScroll: true });
   });
   $('#close-changelog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => {
