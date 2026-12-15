@@ -161,15 +161,19 @@ h2, h3 { letter-spacing: -.01em; }
 
 /* ---------- Cabecera ---------- */
 /* --nav-w: ancho del menú lateral. --nav-balance: margen opuesto que mantiene el contenido
-   centrado en la ventana cuando sobra espacio. */
+   centrado en la ventana cuando sobra espacio. --safe-*: zonas que el celular reserva para la
+   cámara y la franja del sistema (viewport-fit=cover en index.html). */
 body {
-  --nav-w: 52px;
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --nav-w: calc(52px + var(--safe-l));
+  --side-r: calc(var(--nav-balance) + var(--safe-r));
   --topbar-h: 64px;
   --nav-balance: clamp(0px, calc(100vw - 1257px - var(--nav-w)), var(--nav-w));
-  padding-left: var(--nav-w); padding-right: var(--nav-balance);
+  padding-left: var(--nav-w); padding-right: var(--side-r);
 }
 .topbar {
-  position: sticky; top: 0; z-index: 12; margin-right: calc(-1 * var(--nav-balance)); padding-right: var(--nav-balance);
+  position: sticky; top: 0; z-index: 12; margin-right: calc(-1 * var(--side-r)); padding-right: var(--side-r);
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .topbar-inner { display: flex; align-items: center; gap: 10px; max-width: 1240px; height: var(--topbar-h); margin: 0 auto; padding: 0 16px; }
@@ -280,11 +284,11 @@ a.status:hover { border-color: var(--warning); }
    contenido. Desde 1488 px (232 del menú + 1240 del contenido + barra de desplazamiento): menú
    abierto. navigation.js usa los mismos anchos. */
 .tabs {
-  position: fixed; inset: 0 auto 0 0; z-index: 14; width: var(--nav-w); padding: 0 5px;
+  position: fixed; inset: 0 auto 0 0; z-index: 14; width: var(--nav-w); padding: 0 5px 0 calc(5px + var(--safe-l));
   display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
   background: var(--surface); border-right: 1px solid var(--border); transition: width .14s ease, box-shadow .14s ease;
 }
-.tabs.expanded { width: 232px; box-shadow: var(--shadow); }
+.tabs.expanded { width: calc(232px + var(--safe-l)); box-shadow: var(--shadow); }
 .nav-head {
   display: flex; align-items: center; gap: 12px; flex: none; height: var(--topbar-h); margin-bottom: 12px; overflow: hidden; white-space: nowrap;
   border-bottom: 1px solid var(--border); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
@@ -339,7 +343,7 @@ dialog#view-search { width: min(540px, calc(100vw - 24px)); max-height: min(560p
   #current-club { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.3; }
 }
 @media (max-width: 700px) {
-  body { --nav-w: 0px; --topbar-h: 56px; --bar-h: calc(60px + env(safe-area-inset-bottom)); padding-bottom: var(--bar-h); }
+  body { --nav-w: var(--safe-l); --topbar-h: 56px; --bar-h: calc(60px + env(safe-area-inset-bottom)); padding-bottom: var(--bar-h); }
   .tabs { display: none; }
   .topbar-inner { gap: 6px; padding: 0 12px; }
   .club-btn { padding: 4px; margin-left: -4px; min-height: 44px; }
@@ -348,7 +352,7 @@ dialog#view-search { width: min(540px, calc(100vw - 24px)); max-height: min(560p
   #filters-count { position: absolute; top: -5px; right: -6px; box-shadow: 0 0 0 2px var(--surface); }
   .icon-btn { width: 44px; height: 44px; }
   .quick-views {
-    position: fixed; inset: auto 0 0; z-index: 12; display: flex; height: var(--bar-h); padding-bottom: env(safe-area-inset-bottom);
+    position: fixed; inset: auto 0 0; z-index: 12; display: flex; height: var(--bar-h); padding: 0 var(--safe-r) env(safe-area-inset-bottom) var(--safe-l);
     background: var(--surface); border-top: 1px solid var(--border);
   }
   .quick-views button {
@@ -356,7 +360,6 @@ dialog#view-search { width: min(540px, calc(100vw - 24px)); max-height: min(560p
     font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; color: var(--ink-2); background: none; border: 0; cursor: pointer;
   }
   .quick-views :is([aria-pressed="true"], .active) { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
-  .release-update { inset-block-end: calc(var(--bar-h) + 12px); }
 }
 
 
@@ -785,6 +788,10 @@ dialog.guide::backdrop {
   box-sizing: border-box; padding: 10px 14px 14px;
   border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+@media (max-width: 700px) {
+  /* Por encima de la barra inferior. */
+  .release-update { inset-block-end: calc(var(--bar-h) + 12px); }
 }
 body:has(#changelog[open]) .release-update { opacity: 0; }
 .release-update-head,
