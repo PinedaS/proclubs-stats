@@ -2794,6 +2794,61 @@ function renderLineup(box) {
   );
 }
 
+/** Color solo si la diferencia supera dos veces su margen; el signo siempre va escrito. */
+const outcomeTone = ({ over, se }) => (over == null || se == null || Math.abs(over) < 2 * se ? '' : over > 0 ? ' up' : over < 0 ? ' down' : '');
+
+/**
+ * Parejas de la alineación: una fila por pareja, con su diferencia (punto) y su margen (línea)
+ * sobre una escala común centrada en lo esperado. El ancho de la escala sale de los datos.
+ */
+function lineupPairList(pairs, nameOf) {
+  const limit = Math.max(...pairs.map(({ summary: { over, se } }) => Math.abs(over) + (se ?? 0))) || 1;
+  const at = (v) => 50 + (50 * v) / limit;
+  return el(
+    'div',
+    { class: 'pair-results' },
+    el(
+      'div',
+      { class: 'pair-result pair-results-head', 'aria-hidden': 'true' },
+      el('span', {}, 'Pareja'),
+      el('span', { class: 'pair-scale' }, el('span', {}, 'Peor'), el('span', {}, 'Mejor')),
+      el('span', {}, 'Pts/partido'),
+    ),
+    el(
+      'ul',
+      { role: 'list', 'aria-label': 'Parejas en esas posiciones' },
+      pairs.map(({ picks, summary }) => {
+        const { over, se } = summary;
+        const tone = outcomeTone(summary);
+        return el(
+          'li',
+          { class: 'pair-result' },
+          el(
+            'div',
+            { class: 'pair-people' },
+            picks.map(({ personId, position }) =>
+              el('div', {}, avatar(nameOf(personId)), el('strong', { title: nameOf(personId) }, nameOf(personId)), ' ', el('span', { class: `badge pos-${position}` }, outcomePosition(position))),
+            ),
+          ),
+          el(
+            'div',
+            { class: `pair-track${tone}`, 'aria-hidden': 'true' },
+            se ? el('i', { class: 'pair-margin', style: `left:${at(over - se)}%;width:${(100 * se) / limit}%` }) : null,
+            el('i', { class: 'pair-dot', style: `left:${at(over)}%` }),
+          ),
+          el(
+            'div',
+            { class: 'pair-value' },
+            el('strong', { class: `idx${tone}` }, fmtSigned2(over)),
+            ' ',
+            el('span', { class: 'muted' }, `${outcomeSample(summary)}${se == null ? '' : ` · ± ${fmtNum(se, 2)}`}`),
+          ),
+        );
+      }),
+    ),
+  );
+}
+
 function lineupOutcomeSection(placed, expected, nameOf) {
   const { exact, pairs } = lineupResults(state.timeline, placed, expected);
   const few = exact.n < OUTCOME_MIN;
@@ -2801,41 +2856,44 @@ function lineupOutcomeSection(placed, expected, nameOf) {
     'section',
     { class: 'lineup-outcomes', 'aria-labelledby': 'lineup-outcomes-title' },
     el('h3', { id: 'lineup-outcomes-title' }, 'Cómo nos fue con esta alineación'),
-    el('p', { class: 'small muted' }, 'Partidos con los mismos humanos en las posiciones de la cancha.'),
-    el(
-      'dl',
-      { class: `lineup-outcomes-stats${few ? ' muted' : ''}` },
-      [
-        ['PJ', fmtNum(exact.n)],
-        ['V-E-D', exact.n ? outcomeRecord(exact) : '—'],
-        ['Pts/partido frente a lo esperado', outcomeMargin(exact)],
-        ['GF–GC por partido', exact.n ? `${fmtNum(exact.gf, 1)} – ${fmtNum(exact.ga, 1)}` : '—'],
-      ].map(([label, value]) => el('div', {}, el('dt', { class: 'small' }, label), el('dd', {}, value))),
-    ),
-    few ? el('p', { class: 'small muted' }, `Hay menos de ${OUTCOME_MIN} PJ con esta alineación exacta.`) : null,
+    el('p', { class: 'small muted' }, exact.n ? 'Partidos con los mismos humanos en las posiciones de la cancha.' : 'Con estos filtros, los mismos humanos aún no han jugado en esas posiciones.'),
+    exact.n
+      ? el(
+          'dl',
+          { class: `lineup-outcomes-stats${few ? ' muted' : ''}` },
+          [
+            ['PJ', fmtNum(exact.n)],
+            ['V-E-D', outcomeRecord(exact)],
+            ['Pts/partido frente a lo esperado', outcomeMargin(exact)],
+            ['GF–GC por partido', `${fmtNum(exact.gf, 1)} – ${fmtNum(exact.ga, 1)}`],
+          ].map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))),
+        )
+      : null,
+    few && exact.n ? el('p', { class: 'small muted' }, `Hay menos de ${OUTCOME_MIN} PJ con esta alineación exacta: toma estas cifras con cuidado.`) : null,
     few && pairs.length
       ? el(
           'div',
-          {},
+          { class: 'lineup-pairs' },
           el('h4', {}, 'Parejas en esas posiciones'),
-          el('p', { class: 'small muted' }, 'Pudieron jugar con otros compañeros. La diferencia se expresa en puntos por partido.'),
-          el(
-            'ul',
-            { class: 'small lineup-outcome-pairs' },
-            pairs.map(({ picks, summary }) =>
-              el(
-                'li',
-                {},
-                el('strong', {}, picks.map(({ personId, position }) => `${nameOf(personId)} (${outcomePosition(position)})`).join(' + ')),
-                ` · ${outcomeSample(summary)} · ${outcomeMargin(summary)}`,
-              ),
-            ),
-          ),
+          el('p', { class: 'small muted' }, 'Puntos por partido frente a lo esperado. Pudieron jugar con otros compañeros.'),
+          lineupPairList(pairs, nameOf),
         )
       : few
         ? el('p', { class: 'small muted' }, `Ninguna pareja en esas posiciones llega a ${OUTCOME_MIN} PJ.`)
         : null,
-    el('p', { class: 'small muted' }, OUTCOME_READING, ` Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ.`),
+    el(
+      'details',
+      { class: 'small muted lineup-reading' },
+      el('summary', {}, '¿Cómo se lee?'),
+      el('p', {}, OUTCOME_READING),
+      few && pairs.length
+        ? el(
+            'p',
+            {},
+            'En cada pareja, la línea vertical es lo esperado, el punto es la diferencia y la barra es su margen. Verde o rojo: la diferencia supera dos veces el margen. Gris: todavía no se distingue de lo esperado.',
+          )
+        : null,
+    ),
   );
 }
 
