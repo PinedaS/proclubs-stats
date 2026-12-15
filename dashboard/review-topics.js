@@ -9,15 +9,15 @@ export const REVIEW_CANDIDATES = [
   'Pase con peso base 15.',
   'Referencia por arquetipo.',
 ];
-export const REVIEW_DAMAGE_RULE =
-  `A los ${REVIEW_DAMAGE_MATCHES} partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de ${REVIEW_EVERY_MATCHES} o si empeora el error de predicción con |t| ≥ ${REVIEW_DAMAGE_T} en cada club.`;
+export const REVIEW_DAMAGE_RULE = `A los ${REVIEW_DAMAGE_MATCHES} partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de ${REVIEW_EVERY_MATCHES} o si empeora el error de predicción con |t| ≥ ${REVIEW_DAMAGE_T} en cada club.`;
 
 export const REVIEW_TOPICS = [
   {
     id: 'scale',
     title: 'Escala de las notas',
     question: 'Vigilar cuánto se separan las notas con el multiplicador × 1,5. La ficha compara los mínimos de dispersión de 5 y 10 con los mismos partidos.',
-    review: 'Comparar 0.103.3, solo escala, solo suministro* y los dos ajustes en los mismos partidos. Mostrar orden, movimiento diario, notas en 0 y 100, fiabilidad y predicción hacia adelante.',
+    review:
+      'Comparar 0.103.3, solo escala, solo el ajuste por el pase de sus compañeros y los dos ajustes en los mismos partidos. Mostrar orden, movimiento diario, notas en 0 y 100, fiabilidad y predicción hacia adelante.',
   },
   {
     id: 'defense',
@@ -39,9 +39,9 @@ export const REVIEW_TOPICS = [
   },
   {
     id: 'supply',
-    title: 'Suministro*',
-    question: 'Comprobar si la relación se repite y si el desmarque propio explica que se reciba el balón y llegue el pase.',
-    review: `Medir las cuatro posiciones con y sin balones recibidos (estimados)* y contar cuántas se activan. ${REVIEW_DAMAGE_RULE}`,
+    title: 'El pase de sus compañeros',
+    question: 'Comprobar si se repite la relación entre la precisión de pase de los compañeros y la calificación.',
+    review: `Comparar la precisión oficial, la precisión más filtrados/90* (primera candidata) y la precisión más balones recibidos (estimados)*. Contar cuántas posiciones se activan en cada variante. ${REVIEW_DAMAGE_RULE}`,
   },
   {
     id: 'volume-cap',

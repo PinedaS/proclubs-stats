@@ -86,6 +86,11 @@ import {
   BEST_PEER_FULL,
   BEST_NOTE_PER_SD,
   BEST_NOTE_STRETCH,
+  BEST_SUPPLY_MIN_MINUTES,
+  BEST_SUPPLY_MIN_ROWS,
+  BEST_SUPPLY_MIN_MATCHES,
+  BEST_SUPPLY_MIN_PEOPLE,
+  BEST_SUPPLY_MIN_ROWS_PER_PERSON,
   BEST_MIN_SPREAD,
   BEST_REFERENCE_SPREAD,
   BEST_SCALE_A_SPREAD,
@@ -8299,6 +8304,8 @@ function setupShareButtons() {
 }
 
 async function init() {
+  $('#best-supply-rule').textContent =
+    `El ajuste se activa en cada posición con al menos ${BEST_SUPPLY_MIN_ROWS} actuaciones válidas en ${BEST_SUPPLY_MIN_MATCHES} partidos distintos y ${BEST_SUPPLY_MIN_PEOPLE} personas con ${BEST_SUPPLY_MIN_ROWS_PER_PERSON} actuaciones válidas cada una. Para que una actuación cuente, el partido debe estar completo, la persona debe jugar al menos ${BEST_SUPPLY_MIN_MINUTES} minutos y tener calificación, y los compañeros humanos que jugaron deben tener datos de pase y sumar al menos un intento.`;
   $('#best-note-rule').textContent = `${bestNoteFormula} Un índice de 100 da una nota de 50. El mínimo de dispersión reduce el efecto de diferencias pequeñas entre jugadores.`;
   $('#best-level-rule').textContent = LEVEL_FACTOR_ON
     ? 'La fórmula ajusta el rendimiento según la media del Pro.'
@@ -8990,7 +8997,11 @@ function renderScaleEvaluation(topic, timeline, open) {
       const { changes, compared } = result.stability;
       return evidence.get(result).changes ? `${changes} de ${compared}` : missing;
     };
-    const noteLimits = ({ stability: { noteLimits: { low, high, total } } }) => (total ? `${low} en 0 y ${high} en 100 de ${total}` : missing);
+    const noteLimits = ({
+      stability: {
+        noteLimits: { low, high, total },
+      },
+    }) => (total ? `${low} en 0 y ${high} en 100 de ${total}` : missing);
     const lastRanking = ({ stability }) =>
       stability.days
         .at(-1)
@@ -9016,7 +9027,7 @@ function renderScaleEvaluation(topic, timeline, open) {
 
 function renderPendingEvaluations(topics) {
   const current = {
-    supply: 'Se aplica a la Calificación del puntaje en cada posición que reúne suficientes actuaciones válidas.',
+    supply: 'La precisión oficial de pase de los compañeros ajusta la Calificación del puntaje en cada posición con suficientes actuaciones válidas.',
     rivals: `El nivel del rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
     mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
     impact: `peso base ${evalWeight('impact')}`,

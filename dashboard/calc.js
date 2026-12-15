@@ -1639,7 +1639,7 @@ export const BEST_CRITERIA = [
     key: 'rating',
     label: 'Calificación frente a su posición',
     weight: 25,
-    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival, los jugadores del club en cancha y el suministro*. El suministro combina los balones recibidos (estimados)* y cómo pasaron tus compañeros. Recibir también depende de tu desmarque. Se activa por posición al reunir al menos 30 actuaciones válidas en 20 partidos distintos y dos personas con 8 actuaciones válidas cada una. Usa actuaciones de 45 minutos o más en partidos completos con los datos necesarios. La calificación de EA sigue igual.',
+    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival, por cuántos jugadores del club estuvieron en cancha y por la precisión de pase de sus compañeros en ese partido, en los dos sentidos. Este último ajuste se activa en cada posición cuando hay suficientes partidos. La calificación de EA sigue igual.',
   },
   {
     key: 'attack',
@@ -1981,20 +1981,22 @@ export function compositeIndex(rows, all, specs, peers = all, rotF = null, compa
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
 }
 
-const BEST_SUPPLY_MIN_MINUTES = 45;
-const BEST_SUPPLY_MIN_ROWS = 30;
-const BEST_SUPPLY_MIN_MATCHES = 20;
-const BEST_SUPPLY_MIN_PEOPLE = 2;
-const BEST_SUPPLY_MIN_ROWS_PER_PERSON = 8;
+export const BEST_SUPPLY_MIN_MINUTES = 45;
+export const BEST_SUPPLY_MIN_ROWS = 30;
+export const BEST_SUPPLY_MIN_MATCHES = 20;
+export const BEST_SUPPLY_MIN_PEOPLE = 2;
+export const BEST_SUPPLY_MIN_ROWS_PER_PERSON = 8;
 const BEST_SUPPLY_SLOPE_CAP = 0.5;
 const BEST_SUPPLY_DELTA_CAP = 0.5;
-const supplyOwnFields = ['pass_attempts', 'shots', 'possession_lost_exp', 'possession_won_exp', 'interceptions_exp'];
-const supplyRatingFields = ['rating', ...supplyOwnFields];
-const supplyPeerFields = ['forward_passes_ok_exp', 'forward_passes_failed_exp', 'should_have_passed_exp'];
-const hasSupplyFields = (row, fields) => fields.every((key) => row[key] != null && row[key] !== '' && Number.isFinite(Number(row[key])));
+const hasSupplyValue = (value) => value != null && value !== '' && Number.isFinite(Number(value));
 
-// La revisión puede omitir los balones recibidos (estimados)* conservando las mismas filas.
-export function bestSupply(rows, includeReceipts = true) {
+/** @typedef {(row: any, peers: any[]) => number | null} BestSupplyComponent */
+
+/**
+ * La revisión local puede añadir un segundo dato que se estandariza por separado.
+ * @param {BestSupplyComponent} [extraComponent]
+ */
+export function bestSupply(rows, extraComponent) {
   const matches = new Map();
   for (const row of rows) {
     if (!matches.has(row.match_id)) matches.set(row.match_id, []);
@@ -2003,26 +2005,21 @@ export function bestSupply(rows, includeReceipts = true) {
   const samples = new Map(Object.keys(POS_SHORT).map((position) => [position, []]));
   for (const match of matches.values()) {
     if (match.length < 2 || match.some((row) => row.incomplete || row.winner_by_dnf)) continue;
-    const active = match.filter((row) => row.person_id != null && Number(row.seconds_played) > 0);
-    for (const row of active) {
-      if (!samples.has(row.position) || Number(row.seconds_played) < BEST_SUPPLY_MIN_MINUTES * 60 || !hasSupplyFields(row, supplyRatingFields)) continue;
-      const peers = active.filter((peer) => peer.person_id !== row.person_id);
-      if (!peers.length || !peers.every((peer) => hasSupplyFields(peer, supplyPeerFields))) continue;
-      let seconds = 0;
-      let ok = 0;
-      let failed = 0;
-      let badDecisions = 0;
-      for (const peer of peers) {
-        seconds += Number(peer.seconds_played);
-        ok += Number(peer.forward_passes_ok_exp);
-        failed += Number(peer.forward_passes_failed_exp);
-        badDecisions += Number(peer.should_have_passed_exp);
+    const humans = match.filter((row) => row.person_id != null && Number(row.seconds_played) > 0);
+    for (const row of humans) {
+      if (!samples.has(row.position) || Number(row.seconds_played) < BEST_SUPPLY_MIN_MINUTES * 60 || !hasSupplyValue(row.rating)) continue;
+      const peers = humans.filter((peer) => peer.person_id !== row.person_id);
+      if (!peers.every((peer) => hasSupplyValue(peer.passes_made) && hasSupplyValue(peer.pass_attempts))) continue;
+      const attempts = peers.reduce((sum, peer) => sum + Number(peer.pass_attempts), 0);
+      if (attempts <= 0) continue;
+      const completed = peers.reduce((sum, peer) => sum + Number(peer.passes_made), 0);
+      const x = [completed / attempts];
+      if (extraComponent) {
+        const extra = extraComponent(row, peers);
+        if (extra == null) continue;
+        x.push(extra);
       }
-      if (!(ok + failed > 0)) continue;
-      const [attempts, shots, lost, won, interceptions] = supplyOwnFields.map((key) => Number(row[key]));
-      const received = ((attempts + shots + lost - won - interceptions) * 5400) / Number(row.seconds_played);
-      const passing = [ok / (ok + failed), (-5400 * badDecisions) / seconds];
-      samples.get(row.position).push({ row, rating: Number(row.rating), x: includeReceipts ? [received, ...passing] : passing });
+      samples.get(row.position).push({ row, rating: Number(row.rating), x });
     }
   }
   const deltas = new Map();
@@ -2060,7 +2057,10 @@ export function bestSupply(rows, includeReceipts = true) {
   return { deltas, positions };
 }
 
-/** Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos. */
+/**
+ * Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos.
+ * @param {boolean | BestSupplyComponent} supply
+ */
 export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy, supply = true) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -2118,7 +2118,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       t._rat = t.rating == null ? null : Number(t.rating) / t._sizeF;
     }
   }
-  const supplyDeltas = !legacy && supply ? bestSupply(rows).deltas : new Map();
+  const supplyDeltas = !legacy && supply ? bestSupply(rows, typeof supply === 'function' ? supply : undefined).deltas : new Map();
   const mwOf = new Map(rows.map((t) => [t.match_id, t._mw]));
   const diffOf = new Map(rows.map((t) => [t.match_id, t._diff])); // división × rival del partido
   // El contexto del encuentro conserva la plantilla real y la duración completa.
@@ -2388,7 +2388,7 @@ export function computeBest(
     previousImpact = legacy,
     formula1033 = false,
     notePerSd = formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD,
-    supply = true,
+    supply = /** @type {boolean | BestSupplyComponent} */ (true),
   } = {},
 ) {
   if (position) {
@@ -2403,7 +2403,7 @@ export function computeBest(
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, supply && !formula1033);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);

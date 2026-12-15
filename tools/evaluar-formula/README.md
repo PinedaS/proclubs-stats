@@ -33,16 +33,26 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 
 Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara los mismos partidos de cada club en un 2×2.
 
-| Escala | Sin suministro* | Con suministro* |
+| Escala | Sin ajuste por el pase de sus compañeros | Con ajuste por el pase de sus compañeros |
 |---|---|---|
-| 15 puntos por desviación | 0.103.3 | Solo suministro* |
+| 15 puntos por desviación | 0.103.3 | Solo ajuste por el pase de sus compañeros |
 | 22,5 puntos por desviación | Solo escala | Fórmula vigente |
 
-Para cada variante se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. El informe repite las correlaciones reservando los últimos 15 partidos como validación y conserva 0.90.0 como referencia histórica. Para suministro*, informa por posición cuántas filas, partidos y personas alcanzan los mínimos, la pendiente limitada, el ajuste medio y cuántas posiciones se activan. Al omitir los balones recibidos (estimados)\* se vuelve a estimar el ajuste con los dos componentes del pase sobre las mismas filas.
+Para cada variante se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. El informe repite las correlaciones reservando los últimos 15 partidos como validación y conserva 0.90.0 como referencia histórica.
+
+El tema «El pase de sus compañeros» calcula tres variantes. Para cada una informa cuántas posiciones se activan y, por posición, las actuaciones válidas, los partidos, las personas con muestra, la pendiente limitada y el ajuste medio.
+
+| Variante | Datos |
+|---|---|
+| Precisión oficial (vigente) | Pases completados ÷ intentados, usando los totales de los demás compañeros humanos que jugaron. |
+| Precisión + filtrados/90* (primera candidata) | Añade 5400 × filtrados* de los compañeros ÷ sus segundos jugados, usando los totales. |
+| Precisión + balones recibidos (estimados)* | Añade pases intentados + tiros + pérdidas* − recuperaciones* − intercepciones*, por 90 minutos propios. |
+
+Las variantes de dos datos promedian sus valores estandarizados por posición y requieren ambos datos en cada actuación. Se requieren actuaciones de 45 minutos o más con calificación en partidos completos y los datos oficiales de pase de todos los compañeros con tiempo jugado. El total de intentos debe ser positivo. Cada posición requiere al menos 30 actuaciones válidas en 20 partidos distintos y dos personas con 8 actuaciones válidas cada una. Las variantes se calculan localmente. El ranking del dashboard emplea la precisión oficial.
 
 Para la revisión de daños ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev --desde FECHA_ISO`. Usa como corte la fecha y hora de cierre de la captura de referencia. El informe toma los primeros 30 partidos posteriores de cada club y los divide en dos bloques de 15. Al cierre de cada bloque compara el puntaje por posición entre las personas que jugaron en esa posición durante el bloque, usando el historial acumulado. Para cada componente compara la fórmula vigente con la que conserva solamente el otro componente. La predicción de cada bloque usa exclusivamente los partidos anteriores para calcular el puntaje, lo esperado por nivel rival y la relación entre puntaje y rendimiento. El error cuadrático se compara sobre las mismas actuaciones, con una diferencia media por partido. El estadístico t divide el cambio medio por su error típico entre partidos.
 
-A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de 15, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar en otra revisión la señal de suministro* y contrastar si el desmarque propio explica que llegue el pase y que el jugador reciba el balón.
+A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de 15, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar la relación en otra muestra. Los filtrados* surgieron al comparar 14 datos en una misma muestra y el desmarque propio puede facilitar que lleguen. Los balones recibidos (estimados)* también dependen del propio jugador. [Mediciones de la tarea 274](../../docs/historial-decisiones.md#2026-12-15--mejor-jugador-01040-274).
 
 Candidatas fijadas el 2026-12-15 para simular en la revisión:
 

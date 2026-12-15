@@ -20,13 +20,13 @@ import {
 const FORMULAS = {
   baseline1033: { label: '0.103.3', options: { formula1033: true } },
   scaleOnly: { label: 'Solo escala', options: { supply: false } },
-  supplyOnly: { label: 'Solo suministro*', options: { notePerSd: BEST_NOTE_PER_SD_1033 } },
-  current: { label: 'Escala y suministro*', options: {} },
+  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033 } },
+  current: { label: 'Escala y ajuste por el pase de sus compañeros', options: {} },
 };
 const formulaEntries = Object.entries(FORMULAS);
 const COMPONENTS = [
   { label: 'Escala', withComponent: 'current', withoutComponent: 'supplyOnly' },
-  { label: 'Suministro*', withComponent: 'current', withoutComponent: 'scaleOnly' },
+  { label: 'El pase de sus compañeros', withComponent: 'current', withoutComponent: 'scaleOnly' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
@@ -93,13 +93,35 @@ function predictiveValidity(matches, options = {}, middle = Math.floor(matches.l
   return { firstMatches: first.length, nextMatches: matches.length - middle, completeNext: next.length, players, points: association('points'), rating: association('rating') };
 }
 
+function peerThroughPassesPer90(_row, peers) {
+  const passes = peers.map((peer) => number(peer.through_passes_exp));
+  if (passes.some((value) => value == null)) return null;
+  const seconds = peers.reduce((sum, peer) => sum + Number(peer.seconds_played), 0);
+  return (5400 * passes.reduce((sum, value) => sum + value, 0)) / seconds;
+}
+
+function estimatedReceiptsPer90(row) {
+  const fields = ['pass_attempts', 'shots', 'possession_lost_exp', 'possession_won_exp', 'interceptions_exp'];
+  const values = fields.map((key) => number(row[key]));
+  if (values.some((value) => value == null)) return null;
+  const [attempts, shots, lost, won, interceptions] = values;
+  return (5400 * (attempts + shots + lost - won - interceptions)) / Number(row.seconds_played);
+}
+
+const SUPPLY_VARIANTS = [
+  { key: 'accuracy', label: 'Precisión oficial (vigente)' },
+  { key: 'withThroughPasses', label: 'Precisión + filtrados/90* de los compañeros', component: peerThroughPassesPer90 },
+  { key: 'withReceipts', label: 'Precisión + balones recibidos (estimados)*', component: estimatedReceiptsPer90 },
+];
+
 function reviewSupply(matches) {
   const rows = matches.flatMap((m) => m.rows);
-  const summarize = (includeReceipts) => {
-    const { positions } = bestSupply(rows, includeReceipts);
-    return { active: [...positions.values()].filter(({ active }) => active).length, positions: Object.fromEntries(positions) };
-  };
-  return { withReceipts: summarize(true), withoutReceipts: summarize(false) };
+  return Object.fromEntries(
+    SUPPLY_VARIANTS.map(({ key, component }) => {
+      const { positions } = bestSupply(rows, component);
+      return [key, { active: [...positions.values()].filter(({ active }) => active).length, positions: Object.fromEntries(positions) }];
+    }),
+  );
 }
 
 const targetModels = { rating: ratingAgainstLevel, points: pointsAgainstLevel };
@@ -154,7 +176,10 @@ function pairedErrors(withComponent, withoutComponent) {
 
 function positionChanges(history, block, withComponent, withoutComponent) {
   const matches = [...history, ...block];
-  const byPosition = Map.groupBy(block.flatMap((m) => m.rows).filter((row) => Number(row.seconds_played) > 0), (row) => row.position);
+  const byPosition = Map.groupBy(
+    block.flatMap((m) => m.rows).filter((row) => Number(row.seconds_played) > 0),
+    (row) => row.position,
+  );
   return Object.fromEntries(
     Object.keys(POS_LABEL).map((position) => {
       const people = new Set(byPosition.get(position)?.map(({ person_id }) => person_id));
@@ -249,10 +274,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
     const cut = chronological.length - REVIEW_EVERY_MATCHES;
     const scales = compareBestScales(chronological);
     const matrix = Object.fromEntries(
-      formulaEntries.map(([key, { options }]) => [
-        key,
-        { ...(key === 'current' ? scales.scaleA : reviewBestFormula(chronological, options)), predictive: predictiveValidity(chronological, options) },
-      ]),
+      formulaEntries.map(([key, { options }]) => [key, { ...(key === 'current' ? scales.scaleA : reviewBestFormula(chronological, options)), predictive: predictiveValidity(chronological, options) }]),
     );
     return {
       name: club.name,
@@ -334,13 +356,13 @@ export function printReview(capture, options) {
         console.log('    ' + label + ' · calificación ajustada ' + correlationText(forecast.rating) + ' · puntos ajustados ' + correlationText(forecast.points));
       }
     }
-    for (const [label, report] of [
-      ['Con', supply.withReceipts],
-      ['Sin', supply.withoutReceipts],
-    ]) {
-      console.log(`  ${label} balones recibidos (estimados)* · ${report.active} de 4 posiciones activas`);
+    for (const { key, label } of SUPPLY_VARIANTS) {
+      const report = supply[key];
+      console.log(`  ${label} · ${report.active} de ${Object.keys(report.positions).length} posiciones activas`);
       for (const [position, stats] of Object.entries(report.positions)) {
-        console.log(`    ${POS_LABEL[position]} · ${stats.rows} filas, ${stats.matches} partidos, ${stats.people} personas con muestra · pendiente ${decimal(stats.slope)} · ajuste medio ${decimal(stats.delta)}`);
+        console.log(
+          `    ${POS_LABEL[position]} · ${stats.rows} filas, ${stats.matches} partidos, ${stats.people} personas con muestra · pendiente ${decimal(stats.slope)} · ajuste medio ${decimal(stats.delta)}`,
+        );
       }
     }
     if (damage) {
@@ -383,7 +405,9 @@ export function printReview(capture, options) {
     for (const [i, { label }] of COMPONENTS.entries()) {
       const positionalFall = review.clubs.some((club) => club.damage[i].repeatedFalls.length > 0);
       const metrics = Object.keys(targetModels).filter((metric) => review.clubs.every((club) => club.damage[i].forecast[metric].worsens));
-      console.log(`    ${label} · caída repetida ${sameOrderText(positionalFall)} · mayor error en todos los clubes ${metrics.map((metric) => (metric === 'rating' ? 'calificación' : 'puntos')).join(', ') || '—'}`);
+      console.log(
+        `    ${label} · caída repetida ${sameOrderText(positionalFall)} · mayor error en todos los clubes ${metrics.map((metric) => (metric === 'rating' ? 'calificación' : 'puntos')).join(', ') || '—'}`,
+      );
     }
   } else {
     console.log('    Revisión de daños pendiente hasta reunir los dos bloques nuevos de cada club y señalar el corte de referencia.');

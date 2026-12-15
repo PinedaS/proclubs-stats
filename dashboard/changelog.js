@@ -20,7 +20,7 @@ export const CHANGELOG = [
     title: 'Diferencias más visibles en Mejor jugador',
     changes: [
       'Ampliamos la escala de las notas para que las diferencias se vean mejor.',
-      'Para el puntaje, la calificación tiene en cuenta cuánto balón recibió cada uno y cómo pasaron sus compañeros*, en cualquier posición con suficientes partidos.',
+      'Para el puntaje, la calificación tiene en cuenta qué tan bien pasaron sus compañeros en cada partido, en cualquier posición con suficientes partidos.',
       'Recalculamos el historial con los mismos partidos. Un puntaje distinto refleja ese recálculo, no un cambio en cómo jugó alguien.',
     ],
   },

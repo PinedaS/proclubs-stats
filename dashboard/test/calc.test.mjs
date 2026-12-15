@@ -362,7 +362,10 @@ describe('Mejor jugador (computeBest)', () => {
     const previous = C.computeBest(fx.ranking, fx.timeline, { notePerSd: C.BEST_NOTE_PER_SD / C.BEST_NOTE_STRETCH }).rows;
     const current = C.computeBest(fx.ranking, fx.timeline).rows;
     assert.ok(previous.length > 1 && previous[0].total > 50);
-    assert.deepEqual(current.map(({ p }) => p.person_id), previous.map(({ p }) => p.person_id));
+    assert.deepEqual(
+      current.map(({ p }) => p.person_id),
+      previous.map(({ p }) => p.person_id),
+    );
     for (const [i, row] of current.entries()) {
       for (const { score } of row.parts) assert.ok(score == null || (score > 0 && score < 100));
       near(row.total, 50 + C.BEST_NOTE_STRETCH * (previous[i].total - 50), 1e-10, row.p.person_name);
