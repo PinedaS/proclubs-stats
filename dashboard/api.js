@@ -339,7 +339,7 @@ export const EXTRA_COUNTERS = [
   // que el usuario quiere ver igual: malos pases, penales y goles de cabeza.
   'backward_passes_failed_exp',
   'sideways_passes_failed_exp',
-  'bad_passes_exp',
+  'bad_passes_exp', // También lo usa Mejor jugador para el suministro al delantero*.
   'penalties_taken_exp',
   'penalty_goals_exp',
   'headed_goals_exp',

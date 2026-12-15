@@ -104,6 +104,7 @@ export function makeFixture({ matches = 70, seed = 7 } = {}) {
         is_mom: false,
         shots,
         pass_attempts: passAtt,
+        bad_passes_exp: Math.floor((passAtt - passOk) / 2),
         passes_made: passOk,
         tackle_attempts: tklAtt,
         tackles_made: Math.min(tklAtt, pois(tklAtt * 0.5)),

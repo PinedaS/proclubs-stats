@@ -29,6 +29,12 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 - ¿Amarrar el balón perjudica al equipo?, por jugador.
 - "Defensa invisible" de cada medio.
 
+### Comparación de fórmulas en cada revisión
+
+Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara la fórmula vigente con 0.103.3 club por club sobre los mismos partidos. La opción `formula1033` recupera los pesos de Ataque y Pase de esa versión y omite el suministro al delantero*, con el multiplicador de notas y el mínimo de dispersión vigentes. Así se comparan los pesos y el suministro con la misma escala. El informe mantiene 0.90.0 como referencia de MI-100.
+
+Para cada fórmula se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y en 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. Se repiten las correlaciones usando los últimos 15 partidos como tramo de validación y los partidos anteriores para el puntaje. Revisa los resultados junto con los temas de escala, tiro, pase y suministro al delantero*.
+
 ### Fiabilidad, validez predictiva, estabilidad, rivales y escala de las notas
 
 `medir.mjs` empieza con seis medidas de la revisión periódica. La fiabilidad, la validez predictiva, la estabilidad y la comparación de escalas se calculan club por club. Cada puntaje llama a `computeBest` con la línea de tiempo del corte y sus propios conteos de partidos por persona y club, como el historial del dashboard. La fórmula aplica sus pesos de amistosos y abandonos. La captura incluye los contadores de `club_snapshots` para interpretar la división propia con la misma regla del dashboard.

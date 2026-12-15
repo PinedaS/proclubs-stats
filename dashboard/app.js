@@ -8954,7 +8954,7 @@ function renderScaleEvaluation(topic, timeline, open) {
       el(
         'div',
         { class: 'muted small' },
-        `En uso: ${bestScaleName} (dispersión mínima de ${BEST_MIN_SPREAD}). Comparamos mínimos de ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD} para ver cuánto cambian las notas.`,
+        `En uso: ${bestScaleName} (dispersión mínima de ${BEST_MIN_SPREAD}). Las notas usan ${bestNotePerSdText} puntos por desviación. Comparamos mínimos de ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD} para ver cuánto cambian las notas.`,
       ),
     ),
     list,
@@ -9016,6 +9016,7 @@ function renderScaleEvaluation(topic, timeline, open) {
 
 function renderPendingEvaluations(topics) {
   const current = {
+    supply: 'Se aplica solo al criterio de Calificación en partidos completos de al menos 45 minutos como delantero, con los datos necesarios.',
     rivals: `El nivel del rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
     mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
     impact: `peso base ${evalWeight('impact')}`,

@@ -119,23 +119,25 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
 
-- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 100. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
+- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 105. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 
   | Criterio | Peso base | % base |
   |---|---|---|
-  | Calificación frente a su posición | 25 | 25 % |
-  | Ataque frente a su posición | 15 | 15 % |
-  | Defensa frente a su posición | 15 | 15 % |
-  | Pase frente a su posición | 10 | 10 % |
-  | Cuida el balón* | 15 | 15 % |
-  | Impacto en el equipo | 0–5 | Hasta 5 % |
-  | MVP | 5 | 5 % |
-  | Juego limpio | 5 | 5 % |
-  | Ubicación* | 5 | 5 % |
+  | Calificación frente a su posición | 25 | 23,8 % |
+  | Ataque frente a su posición | 15 | 14,3 % |
+  | Defensa frente a su posición | 15 | 14,3 % |
+  | Pase frente a su posición | 15 | 14,3 % |
+  | Cuida el balón* | 15 | 14,3 % |
+  | Impacto en el equipo | 0–5 | Hasta 4,8 % |
+  | MVP | 5 | 4,8 % |
+  | Juego limpio | 5 | 4,8 % |
+  | Ubicación* | 5 | 4,8 % |
 
   **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada. Desde el 02/12/2026 vale 15 (antes 10): un tercio es **"Amarra y la pierde\*"**, las veces que pierde el balón por quedarse con él (código 212 de EA, **⚠ sin confirmar**: con nuestros partidos encaja, pero falta compararlo con el juego).
 
   **Rotación de posición y arquetipo.** La posición principal es la de más minutos con los filtros actuales. Cambiar de posición deja de compensarse en ataque y calificación. Si se usa otro arquetipo en la posición principal, la calificación aún puede ajustarse según la caída observada en el equipo.
+
+  **Suministro al delantero\*.** En partidos completos con 45 minutos o más en delantera, la calificación para el puntaje tiene en cuenta cuánto balón parece haber recibido y cómo pasaron sus compañeros. Si faltan datos, se usa la calificación sin este ajuste. El resto del tablero muestra la calificación de EA.
 
   **Con quién te comparas.** En ataque, defensa, pase, cuidado del balón y ubicación, la referencia de cada dato combina por mitades a tus compañeros habituales de esa posición en el encuentro y en el historial filtrado del club. Por ejemplo, si completan 16 pases por 90 minutos ese día y 20 en el historial, la referencia es 18. Si falta la comparación del encuentro se usa el historial. La calificación de EA conserva su referencia histórica. En cada dato en porcentaje, una actuación sin intentos queda fuera de ese cálculo. Por ejemplo, no tirar no suma minutos al cálculo de conversión ni aumenta la confianza en la referencia.
 
@@ -149,7 +151,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Ubicación\*:** cuánto sale de su posición (avisos del juego de "fuera de posición"), frente a los demás en su misma posición: quien sale menos que lo normal sube y quien sale más baja. Así los delanteros, que salen algo más por naturaleza, no quedan abajo. (Hasta la 0.65.0 era el % tal cual.)
 
 - **Dificultad:** en calificación, ataque, defensa y pase, cada partido vale más contra rivales de más nivel (la raíz de su nivel frente al medio, entre −15 % y +15 %). El promedio de los demás se ajusta igual. Para este ajuste se usa el nivel del rival.
-- **Ataque, defensa y pase combinan varios datos:** G+A, conversión, regates*, tiros, conducciones*, faltas recibidas*, tiros desde el área %*; entradas, intercepciones*, recuperaciones*, duelos aéreos*; precisión, pases filtrados*, primer toque*, pases a fuera de juego*, entre otros.
+- **Ataque, defensa y pase combinan varios datos:** G+A, conversión, regates*, tiros, conducciones*, faltas recibidas*, tiros desde el área %*; entradas, intercepciones*, recuperaciones*, duelos aéreos*; precisión, pases filtrados*, primer toque*, pases a fuera de juego*, entre otros. En Ataque, la conversión vale 25 de 100 y la cantidad de tiros vale 5. En Pase, que ahora pesa 15, el acierto hacia adelante* vale 15 de 85 y las mejores decisiones* valen 10.
 - **La media del Pro no cuenta** (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles (comprados con monedas que se ganan o se pagan) y jugando otros modos, se congela en el tope de la temporada y su efecto es difícil de separar del aprendizaje. El factor se sigue midiendo en Valores en evaluación.
 - **Media por arquetipo:** cada arquetipo tiene su propia media, y EA da una sola. Desde el 16-nov-2026 se guarda la media de cada partido, justo después de jugarlo. Los partidos anteriores usan la foto del día, que es una aproximación.
 - **Arqueros:** los minutos de arquero se miden con una defensa propia, frente a otros arqueros, y no cuentan en el ataque:
@@ -169,7 +171,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Dificultad:** MVP, juego limpio e impacto también tienen en cuenta el nivel del rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
 - **Impacto en el equipo** compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Solo compara equipos con el mismo número de humanos dentro de ventanas móviles de 20 partidos. Al elegir una posición, jugar en otra ocupa un lugar en la ventana y se excluye de ambos recuentos. En cada ventana y tamaño de equipo se toma el menor recuento ponderado con y sin el jugador. La suma se divide entre 20, incluidas las ventanas parciales de los extremos. Con 7,5 partidos equivalentes se usa la mitad del peso base y con 15 se usa todo. El peso sobrante se reparte. Es una asociación, no una medida causal.
-- **Pesos reales:** la nota parte de 50 y se aleja según la diferencia entre el índice ajustado y 100, dividida por la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). «¿Cómo se calcula?» muestra el multiplicador vigente. Las notas se limitan a 0–100 y el historial usa la misma escala que el puntaje actual. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
+- **Pesos reales:** la nota parte de 50 y se aleja según la diferencia entre el índice ajustado y 100, dividida por la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Desde 0.104.0, la distancia a 50 se multiplica por 1,5 para que se vean mejor las diferencias. «¿Cómo se calcula?» muestra el multiplicador vigente. Las notas se limitan a 0–100 y el historial usa la misma escala que el puntaje actual. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.
 - **Para entrar:** jugar al menos el 15 % de los partidos del club con los filtros elegidos y nunca menos de cinco. El porcentaje se redondea hacia arriba.
 - **No cambia ningún dato de EA:** es un cálculo encima.
@@ -178,7 +180,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 El corte muestra la última tarea registrada para el club al publicar la versión y el siguiente umbral sin filtros. El estado de la tarea puede cambiar después. El gráfico de asociación con los puntos del equipo se consulta en **Hallazgos**.
 
-Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación de los mínimos de dispersión de 5 y 10 (escala A), con el mismo multiplicador de notas, defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar.
+Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación de los mínimos de dispersión de 5 y 10 (escala A), con el mismo multiplicador de notas, defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar. La revisión periódica compara la fórmula vigente con la 0.103.3 usando los mismos partidos y la escala ampliada. También revisa el suministro al delantero*.
 
 La ficha de escalas se calcula al abrirla. Para comparar las dos mitades hacen falta 10 partidos en cada una y 4 jugadores que califiquen en ambas. Para comparar cómo cambia el puntaje entre días hacen falta dos pares de días con al menos un jugador en común. Si faltan datos, la ficha indica «Muestra insuficiente». Los puestos que cambian al filtrar sirven como pista. La ficha compara el orden por puntaje y el ranking comprueba por separado las condiciones para otorgar el título.
 

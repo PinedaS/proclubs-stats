@@ -131,13 +131,13 @@ export function rotationRatingCost(timeline, kind = 'position') {
  * factor = 1 + baja ÷ índice medio en la posición principal × confianza por personas, ≥ ×0,5.
  * Defensa y pase no se ajustan (con nuestros datos, rotar no les cambia nada claro).
  */
-export function rotationAttackFactors(timeline) {
+export function rotationAttackFactors(timeline, specs = SUB.attack) {
   const out = new Map();
   const { base, mainPos } = rotationBase(timeline);
   const off = base.filter((t) => t.position !== mainPos.get(t.person_id)).length;
   if (off < ROTATION_FX_MIN_OFF || base.length - off < ROTATION_FX_MIN_OFF) return out;
   const trust = rotationTrust(rotationPeople(timeline));
-  for (const spec of SUB.attack) {
+  for (const spec of specs) {
     const val = (t) => {
       if (spec.ok && !spec.ok(t)) return null;
       const nn = spec.num(t);
@@ -1638,13 +1638,13 @@ export const BEST_CRITERIA = [
     key: 'rating',
     label: 'Calificación frente a su posición',
     weight: 25,
-    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival y por cuántos jugadores del club estuvieron en cancha.',
+    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival y por cuántos jugadores del club estuvieron en cancha. El suministro al delantero* estima cuánto balón recibió y cómo pasaron sus compañeros. Se usa solo para este puntaje. El resto del tablero muestra la calificación de EA.',
   },
   {
     key: 'attack',
     label: 'Ataque frente a su posición',
     weight: 15,
-    help: 'Compara goles más asistencias, acierto y otras acciones de ataque con los demás en su posición, con ajuste por nivel del rival. Ve los datos en el desglose.',
+    help: 'Compara goles más asistencias, acierto y otras acciones de ataque con los demás en su posición, con ajuste por nivel del rival. Convertir los tiros en goles pesa más que la cantidad de tiros.',
   },
   {
     key: 'defense',
@@ -1655,8 +1655,8 @@ export const BEST_CRITERIA = [
   {
     key: 'passing',
     label: 'Pase frente a su posición',
-    weight: 10,
-    help: 'Compara la precisión, la cantidad y la elección de pases* con los demás en su posición, con ajuste por nivel del rival. Los pases a fuera de juego* restan. Ve los datos en el desglose.',
+    weight: 15,
+    help: 'Compara con los demás en su posición y ajusta por nivel del rival. Premia la precisión, el acierto en pases hacia adelante* y elegir la mejor opción de pase*. Los pases a fuera de juego* restan.',
   },
   // v2.47 (aprobado por el usuario, 2026-11-29): las pérdidas por toque salen de Pase (pesaban
   // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
@@ -1712,13 +1712,13 @@ export const has =
 export const SUB = {
   attack: [
     { label: 'G+A por 90 min', w: 30, kind: 'p90', num: sum('goals', 'assists') },
-    { label: 'Conversión de tiros', w: 15, kind: 'ratio', num: n('goals'), den: n('shots') },
+    { label: 'Conversión de tiros', w: 25, kind: 'ratio', num: n('goals'), den: n('shots') },
     // 0.69.0 (aprobado por el usuario: variante A): regates y rival superado no se relacionan con los
     // puntos (medido el 2026-12-02, cada uno contra sí mismo); los tiros sí. Se revisa periódicamente.
     { label: 'Regates por 90 min*', w: 5, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
     { label: 'Rivales superados por 90 min*', w: 5, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
     { label: 'Segundas asistencias por 90 min*', w: 10, kind: 'p90', num: n('second_assists_exp'), ok: has('second_assists_exp') },
-    { label: 'Tiros por 90 min', w: 15, kind: 'p90', num: n('shots') },
+    { label: 'Tiros por 90 min', w: 5, kind: 'p90', num: n('shots') },
     { label: '% de tiros a puerta*', w: 5, kind: 'ratio', num: n('shots_on_target_exp'), den: sum('shots_on_target_exp', 'shots_off_target_exp'), ok: has('shots_on_target_exp') },
     { label: 'Conducciones por 90 min*', w: 5, kind: 'p90', num: n('carries_exp'), ok: has('carries_exp') },
     { label: 'Faltas recibidas por 90 min*', w: 5, kind: 'p90', num: n('fouls_won_exp'), ok: has('fouls_won_exp') },
@@ -1760,12 +1760,12 @@ export const SUB = {
   ],
   passing: [
     { label: 'Precisión de pase', w: 25, kind: 'ratio', num: n('passes_made'), den: n('pass_attempts') },
-    { label: 'Pases completados por 90 min', w: 15, kind: 'p90', num: n('passes_made') },
-    { label: 'Pases filtrados por 90 min*', w: 15, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
+    { label: 'Pases completados por 90 min', w: 10, kind: 'p90', num: n('passes_made') },
+    { label: 'Pases filtrados por 90 min*', w: 10, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
     // v2.47: "Pérdidas por toque*" pasó a su propio criterio (SUB.ballcare, "Cuida el balón*").
     {
       label: '% de acierto en pases hacia adelante*',
-      w: 10,
+      w: 15,
       kind: 'ratio',
       num: n('forward_passes_ok_exp'),
       den: sum('forward_passes_ok_exp', 'forward_passes_failed_exp'),
@@ -1773,7 +1773,7 @@ export const SUB = {
     },
     { label: '% de acierto en pases largos*', w: 5, kind: 'ratio', num: n('long_passes_ok_exp'), den: sum('long_passes_ok_exp', 'long_passes_failed_exp'), ok: has('long_passes_ok_exp') },
     { label: 'Pases al primer toque por 90 min*', w: 5, kind: 'p90', num: n('first_time_passes_exp'), ok: has('first_time_passes_exp') },
-    { label: '% de mejores decisiones de pase*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
+    { label: '% de mejores decisiones de pase*', w: 10, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
     { label: 'Pases a fuera de juego por 90 min*', w: 5, kind: 'p90', low: true, num: n('offside_passes_exp'), ok: has('offside_passes_exp') },
   ],
   // v2.47 (aprobado por el usuario): criterio propio "Cuida el balón*". Pérdidas por cada vez
@@ -1793,6 +1793,17 @@ export const SUB = {
     },
   ],
 };
+
+// Pesos compartidos por 0.90.0 y 0.103.3 antes de la combinación de 0.104.0.
+const withPreviousWeights = (specs, weights) => specs.map((spec) => ({ ...spec, w: weights[spec.label] ?? spec.w }));
+const PREVIOUS_ATTACK = withPreviousWeights(SUB.attack, { 'Conversión de tiros': 15, 'Tiros por 90 min': 15 });
+const PREVIOUS_PASSING = withPreviousWeights(SUB.passing, {
+  'Pases completados por 90 min': 15,
+  'Pases filtrados por 90 min*': 15,
+  '% de acierto en pases hacia adelante*': 10,
+  '% de mejores decisiones de pase*': 5,
+});
+const PREVIOUS_CRITERIA = BEST_CRITERIA.map((c) => (c.key === 'passing' ? { ...c, weight: 10 } : c));
 
 /** Factor de dificultad de un partido: división × nivel del rival (1 si falta el dato). */
 export function difficultyOf(t, meanSkill) {
@@ -1980,8 +1991,67 @@ export function compositeIndex(rows, all, specs, peers = all, rotF = null, compa
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
 }
 
+const BEST_SUPPLY_MIN_MINUTES = 45;
+const BEST_SUPPLY_SLOPE_CAP = 0.5;
+const BEST_SUPPLY_DELTA_CAP = 0.5;
+const supplyOwnFields = ['pass_attempts', 'shots', 'possession_lost_exp', 'possession_won_exp', 'interceptions_exp'];
+const supplyRatingFields = ['rating', ...supplyOwnFields];
+const supplyPeerFields = ['forward_passes_ok_exp', 'forward_passes_failed_exp', 'bad_passes_exp', 'should_have_passed_exp'];
+const hasSupplyFields = (row, fields) => fields.every((key) => row[key] != null && row[key] !== '' && Number.isFinite(Number(row[key])));
+
+// Ajuste en vivo para las actuaciones de delantero con las tres componentes observadas.
+function forwardSupplyDeltas(rows) {
+  const matches = new Map();
+  for (const row of rows) {
+    if (!matches.has(row.match_id)) matches.set(row.match_id, []);
+    matches.get(row.match_id).push(row);
+  }
+  const sample = [];
+  for (const match of matches.values()) {
+    if (match.length < 2 || match.some((row) => row.incomplete)) continue;
+    const active = match.filter((row) => row.person_id != null && Number(row.seconds_played) > 0);
+    for (const row of active) {
+      if (row.position !== 'forward' || Number(row.seconds_played) < BEST_SUPPLY_MIN_MINUTES * 60 || !hasSupplyFields(row, supplyRatingFields)) continue;
+      const peers = active.filter((peer) => peer.person_id !== row.person_id);
+      if (!peers.length || !peers.every((peer) => hasSupplyFields(peer, supplyPeerFields))) continue;
+      let seconds = 0;
+      let ok = 0;
+      let failed = 0;
+      let badDecisions = 0;
+      for (const peer of peers) {
+        seconds += Number(peer.seconds_played);
+        ok += Number(peer.forward_passes_ok_exp);
+        failed += Number(peer.forward_passes_failed_exp);
+        badDecisions += Number(peer.bad_passes_exp) + Number(peer.should_have_passed_exp);
+      }
+      if (!(ok + failed > 0)) continue;
+      const [attempts, shots, lost, won, interceptions] = supplyOwnFields.map((key) => Number(row[key]));
+      sample.push({
+        row,
+        rating: Number(row.rating),
+        x: [((attempts + shots + lost - won - interceptions) * 5400) / Number(row.seconds_played), ok / (ok + failed), (-5400 * badDecisions) / seconds],
+      });
+    }
+  }
+  const deltas = new Map();
+  if (!sample.length) return deltas;
+  // Centrar la suma en el primer valor conserva una desviación de cero para datos constantes.
+  const means = sample[0].x.map((first, i) => first + sample.reduce((sum, { x }) => sum + (x[i] - first), 0) / sample.length);
+  const deviations = means.map((mean, i) => Math.sqrt(sample.reduce((sum, { x }) => sum + (x[i] - mean) ** 2, 0) / sample.length));
+  const standardized = sample.map(({ row, rating, x }) => ({
+    row,
+    rating,
+    S: x.reduce((sum, value, i) => sum + (deviations[i] ? (value - means[i]) / deviations[i] : 0), 0) / x.length,
+  }));
+  const fit = olsFE(standardized, 'rating', ['S'], ({ row }) => row.person_id);
+  const slope = Math.max(0, Math.min(BEST_SUPPLY_SLOPE_CAP, fit?.b ?? 0));
+  if (!slope) return deltas;
+  for (const { row, S } of standardized) deltas.set(row, -Math.max(-BEST_SUPPLY_DELTA_CAP, Math.min(BEST_SUPPLY_DELTA_CAP, slope * S)));
+  return deltas;
+}
+
 /** Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos. */
-export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy) {
+export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy, formula1033 = false) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
@@ -2038,6 +2108,9 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       t._rat = t.rating == null ? null : Number(t.rating) / t._sizeF;
     }
   }
+  const previousWeights = legacy || formula1033;
+  const attackSpecs = previousWeights ? PREVIOUS_ATTACK : SUB.attack;
+  const supplyDeltas = previousWeights ? new Map() : forwardSupplyDeltas(rows);
   const mwOf = new Map(rows.map((t) => [t.match_id, t._mw]));
   const diffOf = new Map(rows.map((t) => [t.match_id, t._diff])); // división × rival del partido
   // El contexto del encuentro conserva la plantilla real y la duración completa.
@@ -2060,7 +2133,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   const rotCost = rotationRatingCost(timeline);
   const rotFactor = legacy ? rotCost.factor : 1;
   const archFactor = rotationRatingCost(timeline, 'archetype').factor;
-  const atkF = legacy ? rotationAttackFactors(timeline) : new Map(); // 0.64.0: datos de Ataque con baja clara al rotar
+  const atkF = legacy ? rotationAttackFactors(timeline, attackSpecs) : new Map(); // 0.64.0: datos de Ataque con baja clara al rotar
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
   // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
@@ -2104,7 +2177,10 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
         }
         continue;
       }
-      const r = (t._rat * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
+      // El delta solo entra en la actuación propia. Si se incorpora al factor por humanos o
+      // al promedio de la posición, se mueve la referencia y el efecto puede invertirse.
+      const ownRating = t._rat + (supplyDeltas.get(t) ?? 0) / t._sizeF;
+      const r = (ownRating * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
       num += w * (1 + (r - 1) * peerTrust(peerN, referenceCount(pa.people, legacy, p.person_id)));
       den += w;
@@ -2127,7 +2203,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     const secs = (list) => list.reduce((a, t) => a + t._mw * Number(t.seconds_played ?? 0), 0);
     // Partidos efectivos (amistoso = ½) para la corrección por pocos partidos.
     o.effMatches = [...new Map(mine.map((t) => [t.match_id, t._mw])).values()].reduce((a, v) => a + v, 0);
-    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF, compared, legacy) : null;
+    const att = field.length ? compositeIndex(field, rows, attackSpecs, peerRows, atkF, compared, legacy) : null;
     o.attack = att?.v ?? null;
     o.sub.attack = att?.parts;
     const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows, null, compared, legacy) : null;
@@ -2153,7 +2229,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
     const share = (fam) => (fs ? secs(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
     o.families = Object.fromEntries(Object.keys(ARCH_SPLIT).map((f) => [f, share(f)]));
     o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * ARCH_SPLIT[f][k], 0)])) : null;
-    const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared, legacy);
+    const pas = compositeIndex(mine, rows, previousWeights ? PREVIOUS_PASSING : SUB.passing, peerRows, null, compared, legacy);
     o.passing = pas.v;
     o.sub.passing = pas.parts;
     const care = compositeIndex(mine, rows, SUB.ballcare, peerRows, null, compared, legacy);
@@ -2297,7 +2373,7 @@ export function matchesInPosition(timeline, position) {
 export function computeBest(
   ranking = state.ranking,
   timeline = state.timeline,
-  { minSpread = BEST_MIN_SPREAD, notePerSd = BEST_NOTE_PER_SD, legacy = false, position = null, previousImpact = legacy } = {},
+  { minSpread = BEST_MIN_SPREAD, notePerSd = BEST_NOTE_PER_SD, legacy = false, position = null, previousImpact = legacy, formula1033 = false } = {},
 ) {
   if (position) {
     const matches = matchesInPosition(timeline, position);
@@ -2311,11 +2387,12 @@ export function computeBest(
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033);
+  const criteria = legacy || formula1033 ? PREVIOUS_CRITERIA : BEST_CRITERIA;
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
-    const parts = BEST_CRITERIA.map(
+    const parts = criteria.map(
       /** @returns {any} */ (c) => {
         const v = raw[c.key];
         // Peso de la persona: ataque y defensa según su arquetipo (v2.16); Impacto según la muestra comparable.
@@ -2334,7 +2411,7 @@ export function computeBest(
   // 2) Dispersión de cada criterio entre los jugadores del ranking (v2.16): así cada
   //    criterio mueve el puntaje según su peso y no según lo disperso que sea.
   const spread = new Map(
-    BEST_CRITERIA.map((c, k) => {
+    criteria.map((c, k) => {
       const vals = pre.map((r) => r.parts[k].adj).filter((v) => v != null);
       const m = vals.reduce((a, v) => a + v, 0) / (vals.length || 1);
       const sd = Math.sqrt(vals.reduce((a, v) => a + (v - m) ** 2, 0) / (vals.length || 1));
@@ -2365,7 +2442,7 @@ export function computeBest(
         impactWithout: raw.impactWithout,
         impactN: raw.impactN,
         families: raw.families,
-        neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label),
+        neutral: criteria.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label),
         uncomparedPositions: raw.uncomparedPositions,
         difficulty: raw.difficulty,
         level: raw.level,
@@ -4173,7 +4250,7 @@ export function evalItems() {
   const rising = aFits.filter((x) => x.w <= 5 && x.fit?.clear && x.fit.b > 0).map((x) => x.l);
   items.push({
     id: 'attack',
-    current: evalSubWeights(SUB.attack),
+    current: `La conversión pesa más que el volumen de tiros. ${evalSubWeights(SUB.attack)}`,
     alert: rising.length ? `${rising.join(', ')} se relaciona con sumar puntos en ambos tramos: evaluar su peso.` : null,
     evidence: aFits.map((x) => ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.fit, 'pts')),
   });
@@ -4196,7 +4273,7 @@ export function evalItems() {
   const pRise = pFits.filter((x) => x.pts?.clear && x.pts.b > 0).map((x) => x.l);
   items.push({
     id: 'passing',
-    current: evalSubWeights(SUB.passing),
+    current: `Pase tiene un peso base de ${evalWeight('passing')}. ${evalSubWeights(SUB.passing)}`,
     alert: pRise.length ? `${pRise.join(', ')} ya se relaciona claramente con sumar puntos: evaluar subir su peso.` : null,
     evidence: pFits.flatMap((x) => [
       ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.pts, 'pts'),

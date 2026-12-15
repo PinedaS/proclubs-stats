@@ -850,8 +850,17 @@ A pedido del dueño, Ranking se filtra por posición y por arquetipo, y los dos 
 
 Se calcula en el navegador (`personStats`) con las filas por partido que el dashboard ya descargaba, más tres columnas. Así no hizo falta una migración ni otra consulta por cada filtro. El costo es tener la misma cuenta en dos sitios, la función SQL `person_stats` y `calc.js`.
 
-## 2026-12-15 · Escala de las notas de Mejor jugador (0.104.0, #274)
+## 2026-12-15 · Mejor jugador (0.104.0, #274)
 
-Se amplía la escala de las notas × 1,5 para que las diferencias se lean mejor. Es un cambio de presentación: no altera el orden de la temporada ni mejora la predicción, y aumenta el movimiento diario cerca de un 50 %. No responde a la regla de evidencia. Se vigila en la revisión periódica, dentro del tema «Escala de las notas».
+Se amplía la escala de las notas × 1,5 para que las diferencias se lean mejor. En Ataque, la conversión de tiros pasa de 15 a 25 y los tiros por 90 minutos de 15 a 5 para valorar más el acierto que la cantidad. Pase pasa de 10 a 15. Dentro de Pase, los completados y los filtrados* bajan de 15 a 10 cada uno, el acierto hacia adelante* sube de 10 a 15 y las mejores decisiones* de 5 a 10. Se incorpora el suministro al delantero* en su criterio de Calificación para tener en cuenta cuánto balón recibe y cómo pasan sus compañeros.
 
-Al 2026-12-15, el Club A tenía 153 partidos y su movimiento diario pasó de 0,499 a 0,748 puntos. El Club B tenía 110 partidos y pasó de 0,374 a 0,561 puntos. Las correlaciones hacia adelante se mantuvieron sin cambios en ambos clubes.
+Mediciones de la combinación al 2026-12-15. El orden de la temporada se mantuvo en ambos clubes.
+
+| Medida | Club A (153 partidos) | Club B (110 partidos) |
+|---|---:|---:|
+| Notas en el tope | 0/45 | 0/27 |
+| Movimiento diario | 0,499 → 0,733 | 0,374 → 0,491 |
+| Correlación con la calificación siguiente | 0,224 → 0,218 ± 0,002 | 0,190 → 0,168 ± 0,015 |
+| Correlación con los puntos siguientes | 0,023 → 0,025 ± 0,001 | 0,010 → 0,009 ± 0,015 |
+
+Los cuatro ajustes siguen en la revisión periódica.

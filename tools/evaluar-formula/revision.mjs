@@ -138,12 +138,14 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
         ai: aiGoals(m, matchesByPublicKey, opponentRows),
       });
     }
+    const baselineOptions = { formula1033: true };
     const cut = chronological.length - REVIEW_EVERY_MATCHES;
     const recentForecast =
       cut > 0
         ? {
             current: predictiveValidity(chronological, {}, cut),
             previous: predictiveValidity(chronological, { legacy: true }, cut),
+            baseline1033: predictiveValidity(chronological, baselineOptions, cut),
           }
         : null;
     return {
@@ -151,6 +153,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       name: club.name,
       predictive: predictiveValidity(chronological),
       previous: { ...reviewBestFormula(chronological, { legacy: true }), predictive: predictiveValidity(chronological, { legacy: true }) },
+      baseline1033: { ...reviewBestFormula(chronological, baselineOptions), predictive: predictiveValidity(chronological, baselineOptions) },
       ...compareBestScales(chronological),
     };
   });
@@ -194,12 +197,13 @@ function rankingText(groups) {
 export function printReview(capture) {
   const review = analyzeReview(capture);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, predictive, previous, scale5, scaleA, recentForecast } of review.clubs) {
+  for (const { name, predictive, previous, baseline1033, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
     console.log(`  Comparación de fórmulas con la misma escala (${BEST_NOTE_PER_SD} puntos por desviación, dispersión mínima ${BEST_MIN_SPREAD}) y los mismos partidos`);
     for (const [label, metrics, forecast] of [
       ['0.90.0', previous, previous.predictive],
-      ['MI-100', scaleA, predictive],
+      ['0.103.3 con la escala vigente', baseline1033, baseline1033.predictive],
+      ['Vigente', scaleA, predictive],
     ]) {
       const { stability, reliability } = metrics;
       console.log(
@@ -216,13 +220,15 @@ export function printReview(capture) {
       );
       console.log('      Calificación futura ajustada ' + correlationText(forecast.rating) + ' · puntos futuros ajustados ' + correlationText(forecast.points));
       console.log('      Clasificación ' + rankingText(reviewLeaders(stability.days.at(-1)?.ranking ?? [])));
+      console.log('      Notas en los extremos: ' + noteLimitsText(stability.noteLimits));
     }
     if (recentForecast) {
       const { firstMatches, nextMatches, completeNext } = recentForecast.current;
       console.log('  Validación sobre los últimos ' + nextMatches + ' partidos (' + completeNext + ' completos), con puntajes de los primeros ' + firstMatches);
       for (const [label, forecast] of [
         ['0.90.0', recentForecast.previous],
-        ['MI-100', recentForecast.current],
+        ['0.103.3 con la escala vigente', recentForecast.baseline1033],
+        ['Vigente', recentForecast.current],
       ]) {
         console.log('    ' + label + ' · calificación ajustada ' + correlationText(forecast.rating) + ' · puntos ajustados ' + correlationText(forecast.points));
       }

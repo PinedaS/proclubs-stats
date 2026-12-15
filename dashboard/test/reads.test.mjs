@@ -293,3 +293,33 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.equal(failed.oppPlayers, null);
   assert.deepEqual(failed.members, []);
 });
+
+test('la carga normal entrega juntos los datos del suministro al delantero', async (t) => {
+  const supply = {
+    match_id: 'inventado',
+    person_id: 1,
+    seconds_played: 5400,
+    position: 'forward',
+    incomplete: false,
+    rating: 8,
+    pass_attempts: 20,
+    shots: 2,
+    possession_lost_exp: 5,
+    possession_won_exp: 3,
+    interceptions_exp: 1,
+    forward_passes_ok_exp: 7,
+    forward_passes_failed_exp: 2,
+    bad_passes_exp: 0,
+    should_have_passed_exp: 1,
+  };
+  const fetch = mockFetch(t, (url) => {
+    if (!url.pathname.endsWith('/v_player_match_stats')) return Response.json([]);
+    const columns = url.searchParams.get('select').split(',');
+    for (const key of Object.keys(supply)) assert.equal(columns.filter((column) => column === key).length, 1, key);
+    return Response.json([Object.fromEntries(columns.filter((key) => Object.hasOwn(supply, key)).map((key) => [key, supply[key]]))]);
+  });
+  const result = await loadRefreshData(api, previous, () => true);
+  assert.equal(result.timelineFailed, false);
+  assert.deepEqual(result.timeline, [supply]);
+  assert.equal(fetch.mock.calls.filter(({ arguments: [url] }) => new URL(url).pathname.endsWith('/v_player_match_stats')).length, 1);
+});

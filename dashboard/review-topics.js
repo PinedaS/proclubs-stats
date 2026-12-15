@@ -5,9 +5,9 @@ export const REVIEW_TOPICS = [
     id: 'scale',
     title: 'Escala de las notas',
     question:
-      'Comparar los mínimos de dispersión de 5 y 10 con los mismos partidos y la misma escala de notas. Revisar la fiabilidad entre impares y pares, el movimiento diario, los cambios de líder y los puntajes.',
+      'Vigilar cuánto se separan las notas con el multiplicador × 1,5. La ficha compara los mínimos de dispersión de 5 y 10 con los mismos partidos.',
     review:
-      'Con los partidos nuevos, vigilar el movimiento diario del puntaje, si se sostiene el orden de los primeros y cuántas notas de criterio llegan a 0 o 100. Mostrar puestos, tamaños de muestra y márgenes de error antes de proponer cambios.',
+      'Comparar la fórmula vigente con la 0.103.3 en los mismos partidos y con la escala ampliada. Mostrar puestos, movimiento diario, notas en 0 y 100, fiabilidad y correlaciones con la calificación y los puntos posteriores.',
   },
   {
     id: 'defense',
@@ -18,14 +18,20 @@ export const REVIEW_TOPICS = [
   {
     id: 'attack',
     title: 'Ataque · tiros, acierto y conducciones*',
-    question: 'Revisar el aporte de tiros, definición, regates y conducciones a los resultados y si se sostiene en dos tramos.',
-    review: 'Separar tiros y conversión de regates, rivales superados, conducciones y faltas recibidas*. Comparar con puntos y comprobar que la señal se mantenga.',
+    question: 'Revisar qué aporta dar más peso a convertir los tiros en goles y menos a la cantidad de tiros.',
+    review: 'Comparar los pesos vigentes con los de 0.103.3 sobre los mismos partidos. Medir por separado tiros, conversión, regates, rivales superados, conducciones y faltas recibidas*. Revisar la señal en dos tramos.',
   },
   {
     id: 'passing',
     title: 'Pase · precisión, cantidad y avance',
-    question: 'Comparar la precisión y el volumen con los pases que progresan el balón y crean ocasiones.',
-    review: 'Comparar filtrados, pase adelante, decisiones, pase corto, largo y primer toque frente a goles y puntos. Simular cambios de peso antes de recomendarlos.',
+    question: 'Revisar el mayor peso de Pase y cuánto aportan el acierto hacia adelante* y las mejores decisiones de pase*.',
+    review: 'Comparar los pesos vigentes con los de 0.103.3 sobre los mismos partidos. Contrastar filtrados, acierto hacia adelante, decisiones, pases largos y primer toque frente a goles y puntos.',
+  },
+  {
+    id: 'supply',
+    title: 'Suministro al delantero*',
+    question: 'Revisar el ajuste del puntaje según cuánto balón recibió el delantero y cómo pasaron sus compañeros.',
+    review: 'Contrastar el puntaje vigente con el de 0.103.3 sobre los mismos partidos. Revisar puestos, movimiento diario, notas en 0 y 100, fiabilidad y correlaciones con la calificación y los puntos posteriores.',
   },
   {
     id: 'volume-cap',

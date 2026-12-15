@@ -19,8 +19,11 @@ export const CHANGELOG = [
     date: '2026-12-15',
     title: 'Diferencias más visibles en Mejor jugador',
     changes: [
-      'Ampliamos la escala de las notas para que las diferencias se vean mejor. El rendimiento registrado sigue siendo el mismo y los puestos se calculan con los mismos criterios.',
-      'El historial se recalculó con la escala vigente para que puedas comparar el puntaje de hoy con el de otros días.',
+      'Ampliamos la escala de las notas para que las diferencias se vean mejor.',
+      'En Ataque, acertar el tiro pesa más que tirar mucho.',
+      'Pase pesa más y premia el acierto hacia adelante* y elegir la mejor opción de pase*.',
+      'Para el puntaje, la calificación del delantero tiene en cuenta cuánto balón recibió y cómo pasaron sus compañeros*.',
+      'Recalculamos el historial. Si ves un puntaje distinto, es por la nueva fórmula aplicada a los mismos partidos.',
     ],
   },
   {
