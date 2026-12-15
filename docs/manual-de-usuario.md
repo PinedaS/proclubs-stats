@@ -61,7 +61,7 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 ## 4. Pestañas
 
-En el celular, abre **Vistas** para elegir cualquier pestaña o desliza la barra. Los botones bajo los filtros cambian de sección sin perder las fechas ni el tipo de partido. En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Por posición**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Para consultar los índices, abre **Rendimiento**. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos, Contexto o Fórmula.
+En el celular, toca **☰** o el nombre de la vista actual. El menú lateral marca la vista abierta con ✓. Elige otra o cierra el menú con la X o tocando fuera. En escritorio usa las pestañas. Los botones bajo los filtros cambian de sección sin perder las fechas ni el tipo de partido. En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Por posición**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Para consultar los índices, abre **Rendimiento**. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos, Contexto o Fórmula.
 
 En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa Temporada, Evolución y Contexto. **Partidos** abre en Historial y permite pasar a Rivales repetidos. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 

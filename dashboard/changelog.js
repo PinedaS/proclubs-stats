@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.101.1',
+    date: '2026-12-14',
+    title: 'Menú de vistas en el celular',
+    changes: [
+      'Toca ☰ o el nombre de la vista para abrir el menú lateral. La vista actual está marcada y puedes pasar a cualquiera de las nueve sin deslizar la barra. En escritorio siguen las pestañas.',
+    ],
+  },
+  {
     version: '0.101.0',
     date: '2026-12-14',
     title: 'Acceso directo a cada análisis',

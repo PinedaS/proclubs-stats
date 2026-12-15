@@ -66,16 +66,26 @@
   </header>
 
   <nav class="tabs" aria-label="Vistas">
+    <button type="button" id="open-views" aria-haspopup="dialog" aria-controls="view-drawer" aria-expanded="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+      <span id="current-view">Ranking</span><span id="view-count" aria-hidden="true"></span>
+    </button>
+    <dialog id="view-drawer" aria-labelledby="views-title">
+      <div class="drawer-head">
+        <strong id="views-title">Vistas</strong>
+        <button type="button" id="close-views" aria-label="Cerrar menú"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </div>
+    </dialog>
     <div class="tabs-inner">
-      <button type="button" class="tab" data-view="ranking" aria-pressed="true">Ranking</button>
-      <button type="button" class="tab" data-view="best" aria-pressed="false">Mejor jugador <span class="tab-tag">*</span></button>
-      <button type="button" class="tab" data-view="roles" aria-pressed="false">Por posición</button>
-      <button type="button" class="tab" data-view="h2h" aria-pressed="false">Cara a cara</button>
-      <button type="button" class="tab" data-view="compare" aria-pressed="false">Comparar</button>
-      <button type="button" class="tab" data-view="pairs" aria-pressed="false">Compañeros</button>
-      <button type="button" class="tab" data-view="matches" aria-pressed="false">Partidos</button>
-      <button type="button" class="tab" data-view="club" aria-pressed="false">Club</button>
-      <button type="button" class="tab" data-view="findings" aria-pressed="false">Hallazgos <span class="tab-tag">*</span></button>
+      <button type="button" class="tab" data-view="ranking" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-7h4v7M10 20V5h4v15M15 20V9h4v11M3 20h18"/></svg>Ranking</button>
+      <button type="button" class="tab" data-view="best" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor jugador <span class="tab-tag">*</span></button>
+      <button type="button" class="tab" data-view="roles" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Por posición</button>
+      <button type="button" class="tab" data-view="h2h" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>Cara a cara</button>
+      <button type="button" class="tab" data-view="compare" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M13 16V7M18 16V5"/></svg>Comparar</button>
+      <button type="button" class="tab" data-view="pairs" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-2a5 5 0 0 1 10 0v2M5 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5q6 3 0 6M16 14q5 0 5 6"/></svg>Compañeros</button>
+      <button type="button" class="tab" data-view="matches" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M8 16h3"/></svg>Partidos</button>
+      <button type="button" class="tab" data-view="club" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6q0 6-8 10-8-4-8-10V6Z"/></svg>Club</button>
+      <button type="button" class="tab" data-view="findings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l6 6"/></svg>Hallazgos <span class="tab-tag">*</span></button>
     </div>
   </nav>
 
