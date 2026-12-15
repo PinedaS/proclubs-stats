@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.102.1',
+    date: '2026-12-14',
+    title: 'Ajustes de la barra inferior en el celular',
+    changes: [
+      'El aviso de novedades aparece encima de la barra de abajo, sin taparla. La barra y el menú también respetan la franja del sistema y la cámara del teléfono, con la pantalla vertical u horizontal.',
+    ],
+  },
+  {
     version: '0.102.0',
     date: '2026-12-14',
     title: 'Navegación nueva en el computador y el celular',

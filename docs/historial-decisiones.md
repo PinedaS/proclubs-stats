@@ -831,3 +831,7 @@ El dueño eligió la navegación después de comparar ocho prototipos para escri
 - **Celular (hasta 700 px).** Barra inferior con Ranking, Mejor jugador, Partidos y Más. Reemplaza el menú de la 0.101.1, que pedía dos toques para cualquier vista. Se descartó una fila de accesos arriba porque, con los controles nuevos, la cabecera necesitaba dos filas. Los tres accesos directos son una propuesta de diseño: no hay datos de uso.
 - **Cabecera.** Filtros, avisos y datos del club pasan a paneles. Los filtros se aplican al cambiarlos, como antes, y el botón cuenta los activos para que no pasen inadvertidos. Los avisos se pueden marcar como leídos por club y vuelven a contar si cambia su texto.
 - **Descartado.** Pestañas superiores, menú plegado manual, selector compacto, grupos, cuadrícula y personalización por usuario.
+
+## 2026-12-14 · Zonas reservadas del teléfono (0.102.1, #252)
+
+La página usa `viewport-fit=cover` y suma a la barra inferior y al menú el espacio que informa cada teléfono (`env(safe-area-inset-*)`). Si informa cero, las medidas no cambian. Se probó con la franja simulada en Chromium y los recorridos táctiles en WebKit; falta verlo en un iPhone real con la app instalada. La tarjeta de Novedades queda encima de la barra.

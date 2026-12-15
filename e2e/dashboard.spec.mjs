@@ -71,6 +71,11 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
     return route.fulfill({ json: url.pathname === '/rest/v1/clubs' ? clubs : [] });
   });
   await page.goto('/');
+  // La tarjeta de Novedades no tapa la barra inferior.
+  await page.setViewportSize({ width: 375, height: 700 });
+  const notice = await page.locator('#release-update').boundingBox();
+  const bar = await page.locator('.quick-views').boundingBox();
+  expect(notice.y + notice.height).toBeLessThanOrEqual(bar.y);
   await page.locator('#dismiss-release-update').click();
   const nav = page.locator('.tabs');
   const toggle = page.locator('#toggle-nav');
@@ -80,7 +85,6 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   const section = page.locator('.view:visible .section-nav [aria-pressed=true]');
 
   // Celular: barra inferior y hoja «Más».
-  await page.setViewportSize({ width: 375, height: 700 });
   await expect(nav).toBeHidden();
   await trigger.click();
   await expect(drawer.locator('.tab:visible')).toHaveCount(6);
