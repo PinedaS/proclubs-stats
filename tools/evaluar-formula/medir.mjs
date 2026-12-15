@@ -4,11 +4,11 @@
 // La salida lleva nombres de jugadores: es para mirarla en la terminal, NO para publicarla.
 import fs from 'node:fs';
 import { olsFE } from '../../dashboard/calc.js';
-import { printReview } from './revision.mjs';
+import { parseSince, printReview } from './revision.mjs';
 import { feOls, fmt } from './ols.mjs';
 const [, , S, flag, cutoff] = process.argv;
-const since = flag === '--desde' ? Date.parse(cutoff) : null;
-if (flag && (since == null || !Number.isFinite(since))) throw new Error('Usa --desde con una fecha y hora ISO válida.');
+if (flag && flag !== '--desde') throw new Error(`Opción desconocida: ${flag}`);
+const since = flag ? parseSince(cutoff) : null;
 const capture = JSON.parse(fs.readFileSync(S + '/r50.json', 'utf8'));
 const { clubs, matches, pms, opp } = capture;
 printReview(capture, { since });

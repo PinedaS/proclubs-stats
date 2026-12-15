@@ -2042,7 +2042,9 @@ export function bestSupply(rows, extraComponent) {
       rating,
       S: x.reduce((sum, value, i) => sum + (deviations[i] ? (value - means[i]) / deviations[i] : 0), 0) / x.length,
     }));
-    const fit = olsFE(standardized, 'rating', ['S'], ({ row }) => row.person_id);
+    // Quien tiene una sola actuación no aporta a la pendiente. Incluirlo restaría grados de libertad.
+    const repeated = standardized.filter(({ row }) => counts.get(row.person_id) > 1);
+    const fit = olsFE(repeated, 'rating', ['S'], ({ row }) => row.person_id);
     const slope = Math.max(0, Math.min(BEST_SUPPLY_SLOPE_CAP, fit?.b ?? 0));
     summary.slope = slope;
     if (!slope) continue;

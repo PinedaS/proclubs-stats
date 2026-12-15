@@ -15,7 +15,7 @@ import {
   scaleEvidence,
   scaleReviewMatches,
 } from '../calc.js';
-import { analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
+import { pairedErrors, parseSince, analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -528,6 +528,37 @@ test('El pase de sus compañeros: los mínimos incluyen 30 filas, 20 partidos y 
     assert.equal(result.active, matches === 20);
   }
   assert.equal(bestSupply(rows).positions.get('midfielder').active, false);
+});
+
+test('El pase de sus compañeros: las actuaciones únicas no anulan la pendiente de quienes sí aportan', () => {
+  const { rows } = supplyFixture({ training: 8 });
+  const extremes = rows.filter((row) => row.position === 'forward' && [1, 2].includes(row.person_id));
+  const ids = new Map(extremes.map((row, i) => [row, 100 + i]));
+  const { active, people, slope } = bestSupply(rows.map((row) => (ids.has(row) ? { ...row, person_id: ids.get(row) } : row))).positions.get('forward');
+  assert.equal(extremes.length, 14);
+  assert.equal(active, true);
+  assert.equal(people, 2);
+  assert.ok(slope > 0);
+});
+
+test('revisión de daños: el redondeo no cuenta como empeoramiento', () => {
+  const errors = (extra) => new Map(Array.from({ length: 12 }, (_, i) => [i, new Map([[1, 0.3 + i / 10 + extra(i)]])]));
+  const rounding = pairedErrors(
+    errors((i) => (i % 4 ? 2e-16 : 0)),
+    errors(() => 0),
+  );
+  assert.equal(rounding.mean, 0);
+  assert.equal(rounding.worsens, false);
+  const real = pairedErrors(
+    errors((i) => 0.1 + i / 1000),
+    errors(() => 0),
+  );
+  assert.equal(real.worsens, true);
+});
+
+test('el corte de la revisión exige una fecha real con zona', () => {
+  assert.equal(parseSince('2026-12-15T13:52:35-05:00'), Date.parse('2026-12-15T18:52:35Z'));
+  for (const value of [undefined, '2026-12-15', '2026-12-15T18:52:35', '2026-02-30T00:00:00Z', '2026-13-01T00:00:00Z', '2026-12-15T25:00:00Z']) assert.throws(() => parseSince(value), /--desde/);
 });
 
 test('informe 2×2: cruza escalas y ajuste por precisión con los mismos partidos', () => {

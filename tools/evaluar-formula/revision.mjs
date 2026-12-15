@@ -162,12 +162,17 @@ function forecastErrors(history, next, key, metric) {
   return errors;
 }
 
-function pairedErrors(withComponent, withoutComponent) {
+// Diferencias menores son redondeo: dos escalas equivalentes no deben figurar como un cambio.
+const ERROR_TOLERANCE = 1e-12;
+
+export function pairedErrors(withComponent, withoutComponent) {
   const differences = [];
   for (const [match, playerErrors] of withComponent) {
     const comparison = withoutComponent.get(match);
     const paired = [...playerErrors].filter(([id]) => comparison?.has(id)).map(([id, error]) => error - comparison.get(id));
-    if (paired.length) differences.push(mean(paired));
+    if (!paired.length) continue;
+    const difference = mean(paired);
+    differences.push(Math.abs(difference) < ERROR_TOLERANCE ? 0 : difference);
   }
   const stats = summarizeReview(differences);
   const t = stats.se ? stats.mean / stats.se : stats.se === 0 && stats.mean ? Math.sign(stats.mean) * Infinity : null;
@@ -191,6 +196,15 @@ function positionChanges(history, block, withComponent, withoutComponent) {
       return [position, summarizeReview(differences)];
     }),
   );
+}
+
+/** Fecha y hora ISO con zona explícita. Sin zona, el corte cambiaría según el equipo que la ejecute. */
+export function parseSince(text) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.exec(text ?? '');
+  const [year, month, day] = (parts ?? []).slice(1).map(Number);
+  const time = parts && new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day ? Date.parse(text) : NaN;
+  if (!Number.isFinite(time)) throw new Error('Usa --desde con una fecha y hora ISO válida y su zona, por ejemplo 2026-12-15T18:52:35Z.');
+  return time;
 }
 
 function damageReview(matches, since) {
