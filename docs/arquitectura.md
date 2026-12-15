@@ -222,7 +222,7 @@ erDiagram
 | Función o vista | Para qué |
 |---|---|
 | `v_player_match_stats` | Un jugador en un partido, con contexto (división, nivel del rival, abandono, experimentales). |
-| `person_stats` | Totales y tasas por persona (Ranking). |
+| `person_stats` | Totales y tasas por persona (Ranking). Al filtrar Ranking por posición o arquetipo, `personStats` (`calc.js`) hace la misma cuenta en el navegador con `v_player_match_stats`: si cambia una, hay que cambiar la otra. |
 | `relative_stats`, `relative_stats_detail` | Índices relativos a la posición: 100 = promedio de la posición o arquetipo. |
 | `person_split_stats` | Comparar: rival fuerte/débil, tipo, jugadores en cancha, división. |
 | `position_stats`, `position_fit` | Valores por posición y posición recomendada. |

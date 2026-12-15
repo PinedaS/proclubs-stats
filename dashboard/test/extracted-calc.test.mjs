@@ -489,3 +489,69 @@ test('las fechas compartidas conservan el texto local, incluso al cambiar de dí
     assert.equal(C.fmtDate(iso, false), date.toLocaleString('es-CO', { dateStyle: 'medium' }));
   }
 });
+
+test('personStats reproduce person_stats: cuentas dobles, datos ausentes, forma y arquero', () => {
+  const game = (n, over) => ({
+    match_id: 'p' + n,
+    person_id: 1,
+    person_name: 'Uno',
+    position: 'forward',
+    archetype_id: 11,
+    played_at: '2026-11-0' + n + 'T00:00:00Z',
+    outcome: 'win',
+    goals_for: 2,
+    goals_against: 1,
+    rating: n,
+    goals: 1,
+    assists: 0,
+    shots: 4,
+    saves: 0,
+    goals_conceded: 1,
+    seconds_played: 5400,
+    team_size: 3,
+    opponent_skill_rating: 1000,
+    platform: 'ps5',
+    ...over,
+  });
+  const rows = [
+    ...[1, 2, 3, 4, 5].map((n) => game(n)),
+    game(6, { position: 'goalkeeper', archetype_id: 1, outcome: 'loss', goals: 0, saves: 3, is_mom: true, incomplete: true, platform: 'pc' }),
+    // El mismo partido con otra cuenta: suma sus datos, pero no otro partido.
+    game(6, { position: 'goalkeeper', archetype_id: 1, outcome: 'loss', goals: 0, rating: 8, platform: 'pc' }),
+  ];
+  const [r] = C.personStats(rows, 12);
+  assert.equal(r.main_position, 'forward');
+  assert.deepEqual([r.matches, r.wins, r.draws, r.losses, r.incomplete_matches], [6, 5, 0, 1, 1]);
+  assert.deepEqual([r.goals, r.team_goals, r.goal_diff, r.goal_participation_pct], [5, 12, 6, 41.7]);
+  assert.deepEqual([r.attendance_pct, r.mom_pct, r.minutes_played, r.goals_per90], [50, 16.7, 630, 0.71]);
+  // La media es por fila; la forma, por partido (el último promedia las dos cuentas: 7).
+  assert.deepEqual([r.avg_rating, r.form_rating], [4.14, 4.2]);
+  assert.equal(r.save_pct, 60);
+  assert.equal(r.platforms, 'pc, ps5');
+  // Un dato que nunca llegó queda en null, no en 0.
+  assert.deepEqual([r.offsides_exp, r.cross_pct_exp, r.clean_sheets], [null, null, null]);
+  const [one] = C.personStats([game(1, { shots: 0, goals: 0 })], 12);
+  assert.deepEqual([one.rating_stddev, one.shot_conversion_pct], [null, null]);
+  assert.deepEqual(C.personStats([], 12), []);
+});
+
+test('Ranking por posición y arquetipo: filtra partidos y ofrece solo lo jugado', () => {
+  const rows = [
+    { position: 'forward', archetype_id: 12 },
+    { position: 'forward', archetype_id: 9 },
+    { position: 'midfielder', archetype_id: 9 },
+    { position: 'midfielder', archetype_id: null },
+  ];
+  assert.equal(C.filterByRole(rows, { position: '', archetype: '' }).length, 4);
+  assert.equal(C.filterByRole(rows, { position: 'midfielder', archetype: '' }).length, 2);
+  // El desplegable entrega texto y la base, números.
+  assert.deepEqual(C.filterByRole(rows, { position: 'forward', archetype: '9' }), [rows[1]]);
+  assert.deepEqual(C.archetypeOptions(rows, ''), ['9', '12']);
+  assert.deepEqual(C.archetypeOptions(rows, 'midfielder'), ['9']);
+  assert.deepEqual(C.shareFilterChips({ types: ['leagueMatch'], dates: null, minMatches: 1, excludeIncomplete: false, position: 'forward', archetype: '9' }), [
+    'Liga',
+    'Todas las fechas',
+    'Delantero',
+    'Creador',
+  ]);
+});

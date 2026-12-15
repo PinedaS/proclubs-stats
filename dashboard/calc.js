@@ -2808,6 +2808,142 @@ export const archLevelTitle = (a) =>
   `${archetypeTitle(a.arch)} ${a.n} partidos con este arquetipo en el rango${a.ovr != null ? ` · Última media del Pro registrada junto a uno de esos partidos: ${a.ovr}` : ' · Sin media del Pro registrada'}.`;
 
 /** Totales que se pasan a "por 90 min" en el navegador (clave + "_p90"). */
+/** Filas jugador × partido de una posición o un arquetipo ('' o null = sin filtrar por ese lado). */
+export function filterByRole(timeline, { position, archetype }) {
+  return timeline.filter((t) => (!position || t.position === position) && (!archetype || String(t.archetype_id) === String(archetype)));
+}
+
+/** Arquetipos que se pueden elegir: los jugados en esa posición (o en cualquiera), en el orden de ARCHETYPES. */
+export function archetypeOptions(timeline, position) {
+  return [...new Set(filterByRole(timeline, { position, archetype: '' }).map((t) => t.archetype_id))]
+    .filter((id) => id != null)
+    .map(String)
+    .sort((a, b) => Number(a) - Number(b));
+}
+
+const SUM_KEYS = [
+  'goals',
+  'assists',
+  'shots',
+  'passes_made',
+  'pass_attempts',
+  'tackles_made',
+  'tackle_attempts',
+  'saves',
+  'goals_conceded',
+  'clean_sheets_def',
+  'clean_sheets_gk',
+  'red_cards',
+  'seconds_played',
+  'dribbles_exp',
+  'interceptions_exp',
+  'possession_won_exp',
+  'possession_lost_exp',
+  'aerial_duels_won_exp',
+  'fouls_exp',
+  'yellow_cards_exp',
+  'shots_on_target_exp',
+  'shots_off_target_exp',
+  'second_assists_exp',
+  'forward_passes_ok_exp',
+  'forward_passes_failed_exp',
+  'through_passes_exp',
+  'best_option_exp',
+  'should_have_passed_exp',
+  'fouls_won_exp',
+  'offsides_exp',
+  'penalties_conceded_exp',
+  'crosses_ok_exp',
+  'crosses_failed_exp',
+];
+
+/** Redondeo como el round() de Postgres: la mitad se aleja del cero. */
+const roundTo = (v, digits) => (v == null || !Number.isFinite(v) ? null : (Math.sign(v) * Math.round(Math.abs(v) * 10 ** digits + 1e-7)) / 10 ** digits);
+/** Suma de una columna; null si ninguna fila tiene el dato (como sum() en SQL). */
+const sumColumn = (rows, key) => rows.reduce((a, r) => (r[key] == null ? a : (a ?? 0) + Number(r[key])), null);
+const avgOf = (values) => {
+  const v = values.filter((x) => x != null).map(Number);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+
+/**
+ * Lo mismo que la función person_stats de la base, sobre las filas jugador × partido que
+ * reciba. Se usa en Ranking al filtrar por posición o arquetipo, que la función SQL no
+ * distingue. Si cambia person_stats, cambiar también aquí.
+ * clubMatches: partidos del club con los demás filtros (para la presencia).
+ */
+export function personStats(rows, clubMatches) {
+  const people = new Map();
+  for (const r of rows) {
+    if (!people.has(r.person_id)) people.set(r.person_id, []);
+    people.get(r.person_id).push(r);
+  }
+  return [...people].map(([personId, list]) => {
+    // Un partido jugado con dos cuentas cuenta una vez.
+    const byMatch = new Map();
+    for (const r of list) {
+      if (!byMatch.has(r.match_id)) byMatch.set(r.match_id, []);
+      byMatch.get(r.match_id).push(r);
+    }
+    const games = [...byMatch.values()]
+      .map((g) => ({ ...g[0], rating: avgOf(g.map((r) => r.rating)), incomplete: g.some((r) => r.incomplete) }))
+      .sort((a, b) => b.played_at.localeCompare(a.played_at));
+    const matches = games.length;
+    const s = Object.fromEntries(SUM_KEYS.map((k) => [k, sumColumn(list, k)]));
+    const ratio = (a, b, digits = 1, scale = 100) => (a == null || !b ? null : roundTo((scale * a) / b, digits));
+    const plus = (a, b) => (a == null || b == null ? null : a + b);
+    const won = (outcome) => games.filter((g) => g.outcome === outcome).length;
+    const positions = new Map();
+    for (const r of list) if (r.position) positions.set(r.position, (positions.get(r.position) ?? 0) + 1);
+    const keeper = list.filter((r) => r.position === 'goalkeeper');
+    const gkSaves = sumColumn(keeper, 'saves');
+    const ga = plus(s.goals, s.assists);
+    const momCount = list.filter((r) => r.is_mom).length;
+    const teamGoals = sumColumn(games, 'goals_for');
+    const ratings = games.map((g) => g.rating).filter((x) => x != null);
+    const mean = avgOf(ratings);
+    return {
+      ...s,
+      person_id: personId,
+      person_name: list[0].person_name,
+      main_position: [...positions].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null,
+      matches,
+      wins: won('win'),
+      draws: won('draw'),
+      losses: won('loss'),
+      goal_contributions: ga,
+      pass_accuracy_pct: ratio(s.passes_made, s.pass_attempts),
+      tackle_success_pct: ratio(s.tackles_made, s.tackle_attempts),
+      mom_count: momCount,
+      mom_pct: ratio(momCount, matches),
+      avg_rating: roundTo(avgOf(list.map((r) => r.rating)), 2),
+      ga_per_match: ratio(ga, matches, 2, 1),
+      minutes_played: s.seconds_played == null ? null : roundTo(s.seconds_played / 60, 0),
+      goals_per90: ratio(s.goals, s.seconds_played, 2, 5400),
+      assists_per90: ratio(s.assists, s.seconds_played, 2, 5400),
+      ga_per90: ratio(ga, s.seconds_played, 2, 5400),
+      shot_conversion_pct: ratio(s.goals, s.shots),
+      save_pct: ratio(gkSaves, plus(gkSaves, sumColumn(keeper, 'goals_conceded'))),
+      clean_sheets: plus(s.clean_sheets_def, s.clean_sheets_gk),
+      team_goals: teamGoals,
+      goal_participation_pct: ratio(ga, teamGoals),
+      goal_diff: teamGoals == null ? null : teamGoals - (sumColumn(games, 'goals_against') ?? 0),
+      club_matches: clubMatches,
+      attendance_pct: ratio(matches, clubMatches),
+      form_rating: roundTo(avgOf(games.slice(0, 5).map((g) => g.rating)), 2),
+      rating_stddev: ratings.length < 2 ? null : roundTo(Math.sqrt(ratings.reduce((a, x) => a + (x - mean) ** 2, 0) / (ratings.length - 1)), 2),
+      avg_opponent_skill: roundTo(avgOf(games.map((g) => g.opponent_skill_rating)), 0),
+      shot_accuracy_exp_pct: ratio(s.shots_on_target_exp, plus(s.shots_on_target_exp, s.shots_off_target_exp)),
+      platforms: [...new Set(list.map((r) => r.platform).filter(Boolean))].sort().join(', ') || null,
+      incomplete_matches: games.filter((g) => g.incomplete).length,
+      avg_team_size: roundTo(avgOf(list.map((r) => r.team_size)), 1),
+      forward_pass_pct_exp: ratio(s.forward_passes_ok_exp, plus(s.forward_passes_ok_exp, s.forward_passes_failed_exp)),
+      best_option_pct_exp: ratio(s.best_option_exp, plus(s.best_option_exp, s.should_have_passed_exp)),
+      cross_pct_exp: ratio(s.crosses_ok_exp, plus(s.crosses_ok_exp, s.crosses_failed_exp)),
+    };
+  });
+}
+
 const PER90_KEYS = [
   'shots',
   'passes_made',
@@ -4146,10 +4282,13 @@ export const MATCH_TYPE_NAMES = { leagueMatch: 'Liga', playoffMatch: 'Play-off',
  * Filtros que cambian los datos, una pastilla por filtro arriba de las imágenes de Compartir.
  * Las opciones solo visuales (gráficas, experimentales) no se incluyen.
  */
-export function shareFilterChips({ types, dates, minMatches, excludeIncomplete }) {
+export function shareFilterChips({ types, dates, minMatches, excludeIncomplete, position = '', archetype = '' }) {
   const all = Object.keys(MATCH_TYPE_NAMES);
   const chosen = all.filter((t) => types.includes(t));
   const chips = [chosen.length === all.length ? 'Todos los tipos de partido' : chosen.map((t) => MATCH_TYPE_NAMES[t]).join(', ') || 'Ningún tipo de partido', dates || 'Todas las fechas'];
+  // Solo en las tarjetas de Ranking, que son las que se filtran así.
+  if (position) chips.push(POS_LABEL[position]);
+  if (archetype) chips.push(archetypeName(archetype));
   // El mínimo solo filtra jugadores en las tablas, no los partidos.
   if (minMatches > 1) chips.push(`Tablas con mín. ${minMatches} partidos`);
   if (excludeIncomplete) chips.push('Sin partidos abandonados');
