@@ -613,7 +613,10 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   const played = (position, arch) => timeline.filter((t) => t.position === position && (arch == null || t.archetype_id === arch));
   const ids = (rows) => new Set(rows.map((t) => t.person_id)).size;
 
-  await page.locator('#rank-position').selectOption('midfielder');
+  const panel = page.locator('#filters-panel');
+  const pick = (name) => panel.getByRole('button', { name, exact: true }).click();
+  await page.locator('#open-filters').click();
+  await pick('Mediocampista');
   await expect(people).toHaveCount(ids(played('midfielder')));
   // C es delantero y a veces juega de medio: solo cuentan esos partidos.
   const games = played('midfielder').filter((t) => t.person_id === 3).length;
@@ -621,12 +624,16 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   if (mobile) await expect(c.locator('.rank-card-stats > div').last().locator('.v')).toHaveText(String(games));
   else await expect(c.locator('td').nth(4)).toHaveText(String(games));
 
-  await page.locator('#rank-archetype').selectOption({ label: 'Reciclador' });
+  await pick('Reciclador');
   await expect(people).toHaveCount(1);
   await expect(page.locator('#rank-role-note')).toContainText(': ' + new Set(played('midfielder', 7).map((t) => t.match_id)).size + '.');
   // Nadie usó ese arquetipo de delantero: se quita solo en vez de dejar la tabla vacía.
-  await page.locator('#rank-position').selectOption('forward');
-  await expect(page.locator('#rank-archetype')).toHaveValue('');
+  await expect(page.locator('#filters-count')).toHaveText('2');
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await pick('Delantero');
+  await expect(panel.getByRole('button', { name: 'Todos', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#filters-count')).toHaveText('1');
+  await pick('Listo');
   await expect(people).toHaveCount(ids(played('forward')));
 
   await page.locator('#view-ranking .section-nav').getByRole('button', { name: 'Mapa de calor' }).click();
@@ -634,4 +641,18 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Quitar filtro: Ranking: Delantero', exact: true }).click();
   await expect(page.locator('#rk-heat tbody tr')).toHaveCount(6);
+  await expect(page.locator('#filters-count')).toBeHidden();
+  await page.locator('#open-filters').click();
+  await pick('Defensa');
+  await pick('Listo');
+  await chooseView(page, 'matches');
+  await page.locator('#open-filters').click();
+  await expect(page.locator('#rank-role')).toBeHidden();
+  await expect(page.locator('#filters-count')).toBeHidden();
+  await pick('Listo');
+  await chooseView(page, 'ranking');
+  await page.locator('#open-filters').click();
+  await expect(panel.getByRole('button', { name: 'Defensa', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await pick('Restablecer filtros');
+  await expect(panel.getByRole('button', { name: 'Todas', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

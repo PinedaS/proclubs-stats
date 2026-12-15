@@ -420,7 +420,7 @@ main > *, .view > * { min-width: 0; }
 .filter-line input { font: inherit; min-height: 40px; padding: 6px 10px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
 .filter-show { display: flex; flex-wrap: wrap; gap: 12px 24px; padding-top: 14px; border-top: 1px solid var(--border); }
 .filters-summary { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.filter-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.filter-actions { position: sticky; bottom: -16px; background: var(--surface); padding-block: 8px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pop { position: relative; min-width: 0; }
 .pop[open] { z-index: 6; }
 select, .pop > summary {
@@ -1024,12 +1024,17 @@ body:has(#changelog[open]) .release-update { opacity: 0; }
 .active-filter span { color: var(--accent); font-size: 1.2em; line-height: 1; }
 .active-filter:hover { background: var(--surface-2); }
 /* Filtros de Ranking por posición y arquetipo */
-.rank-role { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 14px; }
-.rank-role .field { min-width: 0; flex: 1 1 110px; max-width: 200px; font-size: var(--fs-sm); color: var(--ink-2); }
-.rank-role select { width: 100%; }
+#filters-panel { scroll-padding-block: 64px; }
+#filters-panel .panel-head { top: -6px; }
+#rank-role:not([hidden]) { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
+#rank-role strong { color: var(--accent); }
+#rank-role .chips-btn { margin-bottom: 4px; }
+#rank-role button { min-height: 44px; }
+#rank-role button::before { content: "✓ "; visibility: hidden; }
+#rank-role button[aria-pressed="true"]::before { visibility: visible; }
+#rank-role-note { margin: 0; }
+#rank-role-note:empty { display: none; }
 select.on { border-color: var(--accent); background-color: var(--accent-soft); }
-.rank-role p { margin: 0; flex: 100 1 260px; padding-block: 8px; }
-.rank-role p:empty { display: none; }
 .sc-axes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 /* min-width: 0 deja que el campo se achique en pantallas angostas (si no, toma el ancho del texto más largo y se sale). */
 .sc-axes .field { min-width: 0; max-width: min(280px, 100%); }

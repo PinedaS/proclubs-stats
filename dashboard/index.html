@@ -93,6 +93,14 @@
           <input type="checkbox" id="show-exp" checked><span class="track" aria-hidden="true"></span>Experimentales*
         </label>
       </div>
+      <div id="rank-role" role="group" aria-label="Solo Ranking" hidden>
+        <strong>Solo Ranking</strong>
+        <span class="muted small">Posición</span>
+        <div id="rank-position" class="chips-btn" role="group" aria-label="Posición"></div>
+        <span class="muted small">Arquetipo</span>
+        <div id="rank-archetype" class="chips-btn" role="group" aria-label="Arquetipo"></div>
+        <p id="rank-role-note" class="muted small" role="status"></p>
+      </div>
       <p id="filters-summary" class="filters-summary" role="status">Todos los partidos</p>
       <div class="filter-actions">
         <button type="button" class="link-btn" id="reset-filters">Restablecer filtros</button>
@@ -179,12 +187,6 @@
     </div>
 
     <section id="view-ranking" class="view">
-      <!-- Sin data-section: los dos filtros valen para la tabla, la dispersión y el mapa de calor. -->
-      <div class="rank-role" role="group" aria-label="Filtrar el ranking">
-        <label class="field">Posición <select id="rank-position"><option value="">Todas</option></select></label>
-        <label class="field">Arquetipo <select id="rank-archetype"><option value="">Todos</option></select></label>
-        <p id="rank-role-note" class="muted small" role="status"></p>
-      </div>
       <div id="podium" data-section="Tabla" class="podium" aria-label="Los tres primeros según la columna ordenada"></div>
       <div data-section="Tabla" class="card table-card">
         <div class="card-head"><h2>Estadísticas de jugadores <span class="tag">partidos capturados</span></h2><p class="muted small">Ordena por columna. Toca un jugador para ver su detalle.</p>
@@ -516,7 +518,7 @@
       <h3>Ranking</h3>
       <p>Toca un encabezado para ordenar y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, tasas y promedios, y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> y <strong>×</strong> para ajustar las columnas.</p>
       <p>Con <strong>Posición</strong> y <strong>Arquetipo</strong>, la tabla y las gráficas cuentan solo los partidos que cada uno jugó así. Puedes combinarlos. El mínimo de partidos se aplica sobre esos partidos.</p>
-      <p>Si hay filtros en uso, aparecen arriba en <strong>Filtros activos</strong>. Toca uno para quitarlo.</p>
+      <p>En Ranking, abre «Filtros» y elige una posición o un arquetipo en «Solo Ranking». Puedes combinar los dos. Si hay filtros en uso, aparecen arriba en <strong>Filtros activos</strong>. Toca uno para quitarlo.</p>
       <p>En <strong>Su aporte</strong> puedes comparar los puntos del equipo cuando marca, asiste o supera su calificación media y cuando no. Abre «Por posición» o «Por arquetipo» para ver los mismos cortes según dónde jugó o con qué arquetipo. La calificación se compara siempre con su media de todos los partidos del filtro.</p>
       <p><strong>Secciones.</strong> Usa los botones al comienzo de cada vista para cambiar de análisis sin perder los filtros. Con <strong>Buscar</strong> vas directo a cualquier vista o sección. En Partidos, abre «Rivales repetidos» para consultar los enfrentamientos anteriores. Toca el escudo o el nombre del club para ver su nivel, división y resultados recientes.</p>
       <p><strong>Gráficas del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>

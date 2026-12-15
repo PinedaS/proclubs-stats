@@ -1132,22 +1132,34 @@ function rankingRows() {
   return sortRows(rows.filter((r) => r.matches >= state.minMatches));
 }
 
-/** Desplegables de posición y arquetipo. Solo se ofrecen los arquetipos jugados en la posición elegida. */
+/** Botones de posición y arquetipo. Solo se ofrecen los arquetipos jugados en la posición elegida. */
 function renderRankRole() {
   const role = activeRankRole();
   const { position, archetype } = state.rankRole;
   const ids = archetypeOptions(state.timeline, position);
   // Si otro filtro (fechas, tipo, club) deja sin partidos el arquetipo elegido, sigue a la vista.
   if (archetype && !ids.includes(archetype)) ids.push(archetype);
-  $('#rank-archetype').replaceChildren(el('option', { value: '' }, 'Todos'), ...ids.map((id) => el('option', { value: id }, archetypeName(id))));
-  for (const [sel, value] of [
-    ['#rank-position', position],
-    ['#rank-archetype', archetype],
-  ]) {
-    $(sel).value = state.timelineFailed ? '' : value;
-    $(sel).disabled = state.timelineFailed;
-    $(sel).classList.toggle('on', Boolean(role && value));
+  function buttons(group, key, selected, options) {
+    const focused = group.contains(document.activeElement);
+    group.replaceChildren(
+      ...options.map(([value, label]) =>
+        el(
+          'button',
+          {
+            type: 'button',
+            'aria-label': label,
+            'aria-pressed': String((state.timelineFailed ? '' : selected) === value),
+            disabled: state.timelineFailed,
+            onclick: () => setRankRole({ [key]: value }),
+          },
+          label,
+        ),
+      ),
+    );
+    if (focused) group.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
   }
+  buttons($('#rank-position'), 'position', position, [['', 'Todas'], ...Object.entries(POS_LABEL)]);
+  buttons($('#rank-archetype'), 'archetype', archetype, [['', 'Todos'], ...ids.map((id) => [id, archetypeName(id)])]);
   const games = role ? new Set(filterByRole(state.timeline, role).map((t) => t.match_id)).size : 0;
   $('#rank-role-note').textContent = state.timelineFailed
     ? 'No se pudieron cargar los datos por partido para filtrar.'
@@ -7853,23 +7865,10 @@ function resetFilters() {
 /** Resume los filtros en el panel, los cuenta en el botón de la cabecera y los muestra sobre el contenido. */
 function updateFiltersSummary() {
   const active = activeFilters();
-  const text = active.map((f) => f.text).join(' · ') || 'Todos los partidos';
-  $('#filters-summary').textContent = text;
-  const count = $('#filters-count');
-  count.textContent = String(active.length);
-  count.hidden = !active.length;
-  const button = $('#open-filters');
-  button.classList.toggle('on', active.length > 0);
-  button.title = text;
-  button.setAttribute('aria-label', `Filtros: ${text}`);
-  renderActiveFilters(active);
-}
-
-/** Franja "Filtros activos": una pastilla por filtro, que se quita al tocarla. Sin filtros no aparece. */
-function renderActiveFilters(general) {
+  $('#rank-role').hidden = state.view !== 'ranking';
   const role = state.view === 'ranking' ? activeRankRole() : null;
   const chips = [
-    ...general.map(({ text, clear }) => ({
+    ...active.map(({ text, clear }) => ({
       text,
       remove: () => {
         clear();
@@ -7881,6 +7880,20 @@ function renderActiveFilters(general) {
     role?.position && { text: `Ranking: ${POS_LABEL[role.position]}`, remove: () => setRankRole({ position: '' }) },
     role?.archetype && { text: `Ranking: ${archetypeName(role.archetype)}`, remove: () => setRankRole({ archetype: '' }) },
   ].filter(Boolean);
+  const text = chips.map((f) => f.text).join(' · ') || 'Todos los partidos';
+  $('#filters-summary').textContent = text;
+  const count = $('#filters-count');
+  count.textContent = String(chips.length);
+  count.hidden = !chips.length;
+  const button = $('#open-filters');
+  button.classList.toggle('on', chips.length > 0);
+  button.title = text;
+  button.setAttribute('aria-label', `Filtros: ${text}`);
+  renderActiveFilters(chips);
+}
+
+/** Cada etiqueta quita su filtro. */
+function renderActiveFilters(chips) {
   const box = $('#active-filters');
   const list = $('#active-filters-list');
   const focused = [...list.children].indexOf(document.activeElement);
@@ -8410,9 +8423,6 @@ async function init() {
       renderScatter(rankingRows());
     });
   }
-  $('#rank-position').append(...Object.entries(POS_LABEL).map(([value, label]) => el('option', { value }, label)));
-  $('#rank-position').addEventListener('change', (e) => setRankRole({ position: e.target.value }));
-  $('#rank-archetype').addEventListener('change', (e) => setRankRole({ archetype: e.target.value }));
   $('#show-exp').checked = state.showExp;
   updateFiltersSummary();
   const syncKinds = bindDataKinds();
