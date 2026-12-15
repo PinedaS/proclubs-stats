@@ -91,7 +91,7 @@ Cada día se agregan los partidos nuevos a los archivos. Cada línea de contenid
 
 Para preparar el lote en local, ejecutar `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. La segunda carpeta debe ser nueva y su directorio padre debe existir.
 
-Si la RPC responde 404, el mensaje dice que falta aplicar la migración 037. Así el workflow nuevo no se puede activar antes que su migración.
+Si la llamada a `raw_match_capture_hashes` responde 404, el script indica que falta la migración 037 y detiene la publicación.
 
 Para cada partido publicado se decide así:
 
@@ -110,7 +110,7 @@ Para cada partido publicado se decide así:
 
 ### Conciliación de las huellas originales anteriores a `contenido-v1`
 
-El 3-dic-2026, 32 de las 147 huellas originales publicadas el 2 y 3 de diciembre ya no coincidían con el JSON guardado. Para cada una se intentó **reconstruir exactamente la huella publicada** a partir del JSON guardado, cambiando solo campos volátiles. El script es [`supabase/scripts/conciliar-huellas.sql`](../supabase/scripts/conciliar-huellas.sql): devuelve una fila por cada huella pedida, incluidos los partidos que falten, y la evidencia usada (el `timeAgo` y, si hizo falta, la fecha de la foto del rival). El resultado está en el registro de conciliación (`.github/scripts/huellas-conciliacion.json`, que llega con el PR B).
+El 3-dic-2026, 32 de las 147 huellas originales publicadas el 2 y 3 de diciembre ya no coincidían con el JSON guardado. Para cada una se intentó **reconstruir exactamente la huella publicada** a partir del JSON guardado, cambiando solo campos volátiles. El script es [`supabase/scripts/conciliar-huellas.sql`](../supabase/scripts/conciliar-huellas.sql): devuelve una fila por cada huella pedida, incluidos los partidos que falten, y la evidencia usada (el `timeAgo` y, si hizo falta, la fecha de la foto del rival). El resultado está en el registro de conciliación (`.github/scripts/huellas-conciliacion.json`, incorporado en la 0.73.3).
 
 | Estado | Partidos | Evidencia |
 |---|---|---|
@@ -136,32 +136,9 @@ Dos agentes que corran el script sobre la misma base en el mismo momento obtiene
 
 ## 3. Despliegue de la 037 y del workflow nuevo
 
-Hay que respetar dos reglas:
+El cambio de la tarea #103 se dividió en dos versiones. La 0.73.2 (PR A) incorporó las funciones de la migración 037 y sus pruebas. La 0.73.3 (PR B) incorporó el consumidor en `huellas.mjs`, la auditoría y el registro de conciliación. Se separaron porque en Supabase solo se aplican migraciones que ya están en `main`, y el código que usa una migración no puede activarse antes de que esa migración exista.
 
-- en Supabase solo se aplican migraciones que ya están en `main`;
-- el código que usa una migración no puede activarse antes de que esa migración exista. Eso fue lo que pasó entre la 035 y la 036 (issue #104).
-
-Por eso el despliegue va en **dos PR**:
-
-1. **PR A (0.73.2): solo la base.**
-   - Contiene la migración 037, sus pruebas, la referencia en JavaScript con sus pruebas, este documento y los scripts.
-   - Nada que esté en producción usa todavía la RPC nueva.
-   - Cierra una sub-tarea propia de la #103: el check "Tarea del PR" exige una issue abierta en cada PR.
-   - CI en verde, *merge* y etiqueta.
-2. **Aplicar la 037 en Supabase**, con el contenido exacto de `main` (comprobar su SHA-256).
-   - Solo agrega funciones: no cambia datos ni la 032, y el colector no la usa, así que no hace falta pausarlo.
-   - Validar:
-     - `huellas-tablas.sql` da los mismos valores antes y después;
-     - con la clave pública, `raw_match_capture_hashes` responde (147 o más partidos, con sus métodos) y las funciones internas no se pueden ejecutar;
-     - la huella de contenido de cada partido conciliado es igual a la del registro.
-3. **PR B (0.73.3): el consumidor.** Cierra la #103.
-   - Contiene `huellas.mjs`, `huellas.yml`, `auditar.ts` y el registro de conciliación.
-   - Antes del *merge*, volver a correr la conciliación de todas las huellas originales que ya no coincidan. Hasta ese día pueden aparecer más por `timeAgo`; si falta alguna en el registro, el workflow falla sin publicar nada, que es lo correcto.
-   - CI en verde, *merge*, etiqueta, ejecución manual de `huellas.yml` y `npm run auditar`.
-
-Si el PR B se integrara antes de aplicar la 037, el workflow fallaría con "falta aplicar la migración 037" y no publicaría nada. La solución general a este problema de despliegue se trata en la issue #104.
-
-Mientras no llega el PR B, `huellas.yml` sigue fallando por los falsos positivos ya conocidos. Eso no afecta a los datos.
+El workflow y la auditoría leen `raw_match_capture_hashes` para los métodos de contenido y perfil. La 037 agrega funciones sin modificar los datos ni las huellas originales de la 032. Si falta la función, la publicación falla y la auditoría informa que quedó incompleta. [Publicación](../.github/scripts/huellas.mjs) · [Auditoría](../collector/scripts/auditar.ts) · [Migración 037](../supabase/migrations/20261203000037_content_hashes.sql)
 
 ## 4. Reversión
 

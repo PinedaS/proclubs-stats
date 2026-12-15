@@ -106,7 +106,7 @@ Detalle, endpoints y verificaciones en `docs/datos-ea.md`.
 ## 9. Pendientes abiertos
 
 La lista viva está en el tablero y en `REVIEW_TOPICS`. Además:
-- **Beta:** sale con la **1.0.0** cuando (1) la detección de temporadas funcione en un reinicio real, (2) haya 50+ partidos capturados y (3) pasen dos semanas sin cambios de pestañas ni de fórmula. Revisar a mediados de diciembre de 2026. Para quitarla: borrar `.beta-tag` de `index.html` y la nota de `renderChangelog`.
+- **Beta:** sale con la **1.0.0** cuando (1) la detección de temporadas funcione en un reinicio real, (2) haya 50+ partidos capturados y (3) pasen dos semanas sin cambios de pestañas ni de fórmula. Revisar a mediados de diciembre de 2026. Para quitarla: borrar la nota de la beta (`.beta-note`, con su `.beta-tag`) en `setupChangelog` (`app.js`) y la sección "Versión beta" de la guía en `index.html`.
 - **Sin confirmar con el juego:** código 212 ("Amarra y la pierde*"), código 174 ("Regates*"), penales (códigos 46 y 203), que la media de EA sea la del arquetipo del último partido, y el escudo de FC Aston Huila (`teamId` 243).
 - **Revisión de los textos del dashboard** (pedida el 2026-12-08): poco explicativos, extensos o desactualizados.
 

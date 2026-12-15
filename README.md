@@ -1,6 +1,6 @@
 # Stats de Clubes · EA SPORTS FC
 
-Estadísticas de nuestro club de Clubes (Pro Clubs) de EA SPORTS FC, por partido y en total. Se capturan solas desde la web pública de EA y se muestran en un dashboard para todo el equipo.
+Estadísticas de los clubes que seguimos en Clubes (Pro Clubs) de EA SPORTS FC, por partido y en total. Se capturan solas desde la web pública de EA y se muestran en un dashboard (tablero) para todo el equipo.
 
 **Dashboard:** https://pinedas.github.io/proclubs-stats/
 
@@ -11,7 +11,7 @@ flowchart LR
 
 - **100 % automático:** nadie carga datos a mano y no depende de ninguna PC.
 - **Costo cero:** GitHub Free (repo público), Supabase Free y GitHub Pages.
-- **No se pierde ningún dato:** se guarda el JSON completo de todo lo que da EA, aunque el dashboard muestre solo lo importante.
+- **Capturas completas:** se conserva el JSON de cada partido guardado. EA solo ofrece los últimos diez partidos de cada tipo en cada consulta.
 
 ## Documentación
 
@@ -47,6 +47,6 @@ Cualquiera puede comprobar, sin claves y sin depender del dueño del repo, que l
 
 ## Aportar
 
-Los cambios entran por *pull request* a `main`, con la CI en verde y la aprobación del dueño del repo; al hacer merge, el dashboard se publica solo. Para desarrollar no hace falta ninguna clave. Todo está en [CONTRIBUTING.md](CONTRIBUTING.md).
+Los cambios entran por *pull request* a `main`, con la integración continua (CI) en verde y la aprobación del dueño del repositorio. GitHub Pages publica el dashboard cuando llega a `main` un cambio en `dashboard/` o en `pages.yml`. Para desarrollar no hace falta ninguna clave. Todo está en [CONTRIBUTING.md](CONTRIBUTING.md).
 
 No es un producto oficial de EA. Usa los endpoints públicos que lee la web de Clubes.

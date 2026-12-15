@@ -9,14 +9,14 @@ Muestra las estadísticas de nuestro club de Clubes (Pro Clubs) de EA SPORTS FC,
 El dashboard está en **beta**: las pestañas, gráficas y cálculos todavía cambian y pueden moverse o desaparecer. Los **datos de EA no son beta**: se guardan completos y tal cual.
 
 Deja de ser beta cuando se cumplan tres condiciones:
-- la detección de temporadas funciona en un cambio de temporada real, alrededor del 3-dic-2026;
+- la detección de temporadas funciona en un cambio de temporada real;
 - hay al menos 50 partidos capturados;
 - pasan dos semanas sin cambios de estructura (pestañas o fórmula).
 
 ## 0b. Instalar como app y ocultar gráficas
 
 - **Instalar:** en Chrome (celular o computadora), menú ⋮ → "Instalar app" o "Agregar a la pantalla principal". Se abre como una app aparte, siempre con la última versión. Necesita conexión.
-- **Gráficas:** cada una tiene un botón "Ocultar gráfica" / "Mostrar gráfica". En "Vista" → "Gráficas" se apagan todas a la vez. Se recuerda en ese navegador.
+- **Gráficas:** cada una tiene un botón "Ocultar gráfica" / "Mostrar gráfica". En "Filtros" → "Gráficas" se apagan todas a la vez. Se recuerda en ese navegador.
 
 ## 1. De dónde salen los datos
 
@@ -48,7 +48,7 @@ La cabecera queda fija al desplazarte. Tiene el club, la vista actual y tres bot
 
 En el panel del club:
 
-- **Nivel del club** (skillRating de EA) y cuánto cambió desde la primera foto.
+- **Nivel del club** y cuánto cambió desde la primera foto.
 - **División**, tal como la muestra el juego (de la 5ª a la 1ª, y por encima la División Élite).
 - **Temporada:** victorias, empates y derrotas, puntos y goles.
 - **Forma:** los últimos 5 resultados y la racha actual.
@@ -63,7 +63,7 @@ Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en
 - **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. Las fichas del panel del club (nivel, división, temporada y forma) siempre muestran el estado actual.
   - Cada juego (FC 27) tiene varias temporadas de liga, que terminan con una semana de Play-offs.
   - Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22-oct al 3-dic-2026), porque EA no da el número en sus datos.
-  - Una temporada nueva se detecta sola cuando EA reinicia los partidos y puntos de la temporada.
+  - El sistema busca un reinicio de los contadores de temporada de EA. Para confirmarlo, busca partidos de liga del propio club que coincidan con el reinicio. También puede confirmarlo si la señal se mantiene en varias capturas y coincide con lo que muestran otros clubes.
 - **Mínimos y qué mostrar:**
   - mínimo de partidos para aparecer;
   - excluir partidos abandonados;
@@ -85,7 +85,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
 - **Radar de rendimiento:** abre el Resumen del jugador. Muestra su calificación, precisión de pase y porcentaje de victorias, además de sus tiros, entradas ganadas, asistencias y goles por 90 minutos. En estos últimos cuatro ejes, el borde indica el valor más alto del club con los filtros actuales. En los demás, indica una calificación de 10 o un 100 %. Abre **Ver valores** para consultar las cifras de los siete ejes. Pases muestra la precisión y Creatividad muestra las asistencias. Un guion indica que falta el dato.
 - **Posiciones:** todas las que jugó cada uno, con el % de sus minutos en cada una, aunque haya sido un solo partido o pocos minutos. En el celular la tarjeta muestra las dos principales y un "+N" con las demás; todas se ven en el detalle del jugador.
 - **Media (EA):** la media del Pro con cada arquetipo que usó (la última después de su último partido con él). Si un arquetipo no tiene media registrada, sale solo su nombre.
-- **Arquetipos:** con su nombre oficial en español, el mismo del juego (Mago, Rematador, Chispa, Maestro, Jefe…). EA solo manda un número por arquetipo; qué número es cada uno lo descubrió la comunidad de jugadores. Solo Reciclador y Creador llevan "?": se dedujeron por estadísticas y podrían estar cruzados. Al pasar el cursor se ve el nombre en inglés y cómo se confirmó.
+- **Arquetipos:** con su nombre oficial en español, el mismo del juego (Mago, Rematador, Chispa, Maestro, Jefe…). Creador se confirmó en el juego el 14 de diciembre de 2026. Reciclador quedó confirmado por descarte. Al pasar el cursor se ve el nombre en inglés y cómo se confirmó. Un «?» indica que queda por identificar.
 - **Datos** (botones):
   - **Totales:** goles, asistencias, entradas…
   - **Proporciones:** por 90 minutos y porcentajes. No favorecen a quien jugó más.
@@ -107,7 +107,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
 
 ### Quién rota de posición o de arquetipo
 
-En **Por posición → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya (se movió para acomodar al equipo), cuántos jugó en su posición principal **con otro arquetipo** que el habitual ahí, y su calificación en cada caso. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar la calificación.
+En **Por posición → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya y su calificación en cada caso. **Otro arquetipo en su posición principal** cuenta solo los partidos en esa posición con un arquetipo distinto del habitual allí. Los partidos en otras posiciones se cuentan en **Fuera de su posición**. En **Arquetipos**, el habitual en la posición principal se ve en negrita. «(fuera)» marca los que solo usó en otras posiciones. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar la calificación.
 
 Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error. "Mejora" o "Empeora" = efecto claro; "Parece que mejora / empeora" = va en esa dirección, pero faltan partidos para confirmarlo; "Sin efecto claro" = todavía no se sabe. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador.
 
@@ -137,11 +137,11 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
   **Rotación de posición y arquetipo.** La posición principal es la de más minutos con los filtros actuales. Cambiar de posición deja de compensarse en ataque y calificación. Si se usa otro arquetipo en la posición principal, la calificación aún puede ajustarse según la caída observada en el equipo.
 
-  **Con quién te comparas.** En ataque, defensa, pase, cuidado del balón y ubicación, la referencia de cada dato combina por mitades a tus compañeros habituales de esa posición en el encuentro y en el historial filtrado del club. Por ejemplo, si completan 16 pases por 90 minutos ese día y 20 en el historial, la referencia es 18. Si falta la comparación del encuentro se usa el historial. La calificación de EA conserva su referencia histórica.
+  **Con quién te comparas.** En ataque, defensa, pase, cuidado del balón y ubicación, la referencia de cada dato combina por mitades a tus compañeros habituales de esa posición en el encuentro y en el historial filtrado del club. Por ejemplo, si completan 16 pases por 90 minutos ese día y 20 en el historial, la referencia es 18. Si falta la comparación del encuentro se usa el historial. La calificación de EA conserva su referencia histórica. En cada dato en porcentaje, una actuación sin intentos queda fuera de ese cálculo. Por ejemplo, no tirar no suma minutos al cálculo de conversión ni aumenta la confianza en la referencia.
 
   **Cuando menos es mejor.** Para pérdidas por toque, «Amarra y la pierde», avisos fuera de posición, pases a fuera de juego y goles recibidos del arquero, el índice inicial es 200 × referencia ÷ (referencia + valor propio). Dos ceros dan 100. Se aplican los límites y las correcciones por cantidad de datos. Todo el historial se vuelve a calcular con estas reglas.
 
-  La **regularidad** se quitó el 25/11/2026: con 91 partidos, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
+  La **regularidad** se quitó el 25/11/2026: en la revisión de ese día, las diferencias entre jugadores eran ruido y premiaba a quien tenía calificaciones bajas pero estables.
 
 - **¿Qué tan seguro es el orden?** Se recalcula el ranking 100 veces. Cada partido tiene un 80 % de probabilidad de entrar en cada repetición, con la misma selección al recargar. Dos puestos consecutivos tienen **empate técnico** si se invierten o igualan en al menos el 25 % de las repeticiones donde ambos cumplen el mínimo. El título se otorga si el primero por puntaje lidera al menos el 75 % de las repeticiones y queda sin empate técnico en cabeza. Las repeticiones donde alguien no alcanza el mínimo se indican por separado.
 - **Cómo ha cambiado su puntaje:** al tocar un jugador, arriba del desglose sale una gráfica con su puntaje día a día. Cada punto es el puntaje con todos los partidos jugados hasta ese día (con los filtros elegidos), así que el último es el de hoy. Al pasar el cursor se ve su puesto por puntaje y cuántos partidos tenía. El puntaje también se mueve por cómo juegan los demás, porque cada criterio lo compara con ellos. Los días en que aún no tenía el mínimo de partidos no aparecen.
@@ -149,7 +149,6 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Ubicación\*:** cuánto sale de su posición (avisos del juego de "fuera de posición"), frente a los demás en su misma posición: quien sale menos que lo normal sube y quien sale más baja. Así los delanteros, que salen algo más por naturaleza, no quedan abajo. (Hasta la 0.65.0 era el % tal cual.)
 
 - **Dificultad:** en calificación, ataque, defensa y pase, cada partido vale más contra rivales de más nivel (la raíz de su nivel frente al medio, entre −15 % y +15 %). El promedio de los demás se ajusta igual. Para este ajuste se usa el nivel del rival.
-- **Pérdidas:** se miden por cada vez que tiene el balón (pases completados + conducciones\*), no por 90 minutos, para no castigar a quien participa más.
 - **Ataque, defensa y pase combinan varios datos:** G+A, conversión, regates*, tiros, conducciones*, faltas recibidas*, tiros desde el área %*; entradas, intercepciones*, recuperaciones*, duelos aéreos*; precisión, pases filtrados*, primer toque*, pases a fuera de juego*, entre otros.
 - **La media del Pro no cuenta** (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles (comprados con monedas que se ganan o se pagan) y jugando otros modos, se congela en el tope de la temporada y su efecto es difícil de separar del aprendizaje. El factor se sigue midiendo en Valores en evaluación.
 - **Media por arquetipo:** cada arquetipo tiene su propia media, y EA da una sola. Desde el 16-nov-2026 se guarda la media de cada partido, justo después de jugarlo. Los partidos anteriores usan la foto del día, que es una aproximación.
@@ -171,10 +170,8 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
 - **Impacto en el equipo** compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Solo compara equipos con el mismo número de humanos dentro de ventanas móviles de 20 partidos. Al elegir una posición, jugar en otra ocupa un lugar en la ventana y se excluye de ambos recuentos. En cada ventana y tamaño de equipo se toma el menor recuento ponderado con y sin el jugador. La suma se divide entre 20, incluidas las ventanas parciales de los extremos. Con 7,5 partidos equivalentes se usa la mitad del peso base y con 15 se usa todo. El peso sobrante se reparte. Es una asociación, no una medida causal.
 - **Pesos reales:** la nota es 50 + 15 × (índice − 100) ÷ la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Un índice de 100 da una nota de 50. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
-- **Justo para quien rota:** todo se compara con el promedio de su posición. El portero se mide por % de atajadas en vez de por ataque.
 - **Pocos partidos:** con pocos partidos, el resultado se acerca al promedio.
 - **Para entrar:** jugar al menos el 15 % de los partidos del club con los filtros elegidos y nunca menos de cinco. El porcentaje se redondea hacia arriba.
-- **Desglose:** al tocar un jugador se ve cuánto aporta cada criterio. "¿Cómo se calcula?" explica la fórmula.
 - **No cambia ningún dato de EA:** es un cálculo encima.
 
 #### Valores en evaluación
@@ -185,7 +182,7 @@ Las **Mediciones en vivo** usan los partidos del club que coinciden con los filt
 
 La ficha de escalas se calcula al abrirla. Para comparar las dos mitades hacen falta 10 partidos en cada una y 4 jugadores que califiquen en ambas. Para comparar cómo cambia el puntaje entre días hacen falta dos pares de días con al menos un jugador en común. Si faltan datos, la ficha indica «Muestra insuficiente». Los puestos que cambian al filtrar sirven como pista. La ficha compara el orden por puntaje y el ranking comprueba por separado las condiciones para otorgar el título.
 
-La **revisión periódica** cubre los 21 temas cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se comprueba si la escala A mantiene la estabilidad de los puntajes y la consistencia del orden antes de proponer cambios.
+La **revisión periódica** cubre todos los temas de la lista cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se comprueba si la escala A mantiene la estabilidad de los puntajes y la consistencia del orden antes de proponer cambios.
 
 ### Por posición
 
@@ -195,10 +192,11 @@ Toca un punto para ver las tasas del jugador y de la referencia con sus recuento
 
 **Defensa sin balón.** Compara jugadores de campo con los demás de su posición. A la derecha aumentan las entradas intentadas por 90 min. Arriba aumentan las intercepciones por 90 min* o el porcentaje de entradas ganadas, según lo que elijas. La referencia es 100. Puedes incluir a los rivales o usar solo compañeros. Toca un punto para ver las tasas, las actuaciones y, en la vista de acierto, cuántas entradas se intentaron. Se necesitan cinco actuaciones de 45 min o más con datos para cada eje, propias y de referencia. Para el acierto también se requieren diez intentos en cada grupo.
 
-**Alineación sugerida (experimental).** Elige la formación y quiénes juegan con los botones de nombres. La formación se recuerda por club. En la cancha, los datos ayudan a ubicar a cada humano y la IA cubre los puestos libres. Cuando se llenan los cupos de ataque, un delantero puede ocupar una mediapunta, un puesto de volante de banda o un interior que siga libre. Si un puesto libre le va mejor a un compañero, este puede moverse y cederle al delantero su plaza. Se respetan los puestos elegidos a mano. La ficha explica la reubicación con confianza baja. Al tocar a un jugador se resalta su explicación: su calificación en esa posición frente a la de los demás, cómo le ha ido al equipo con él ahí, en qué destaca y qué mejorar, y la confianza (alta, media o baja). Si dos puestos tienen un encaje parecido, puedes elegir entre ellos con el selector **Puesto** de su ficha o volver a **Automático**. La elección se aplica a esa formación durante la sesión. En **Arquetipo** puedes indicar cuál llevará cada jugador, usar el más frecuente en la línea del puesto con el filtro o simular sin arquetipo. La ficha del arquero ofrece los arquetipos de portería y las demás fichas ofrecen los de campo. La elección se recuerda durante la sesión al cambiar de formación. La estrella ⭐ marca el arquetipo más usado con el filtro y el círculo verde 🟢 los demás que ya jugó. El recuento abarca todas las líneas del historial dentro del grupo de campo o portería. En **Puesto**, el rombo azul 🔹 indica que hay historial en la línea registrada por EA. El puesto exacto se infiere. En Automático, sus posiciones sugeridas ayudan a desempatar puestos de encaje parecido según las estadísticas. Si eliges uno de campo, el reparto y el menú **Puesto** se limitan a sus puestos compatibles. El menú muestra todos los puestos compatibles que existen en la formación, incluso si Automático deja al jugador sin puesto. Las opciones sin historial suficiente en la línea se muestran deshabilitadas. Elegir la banda a mano con escaso respaldo en centros y desborde se marca con confianza baja. Si el registro histórico tiene un arquetipo sin confirmar, puedes elegirlo por nombre para aplicar sus posiciones. Si **Automático** propone Mago para un pivote, el reparto busca un interior o una mediapunta libre de encaje parecido. La sugerencia combina la calificación de EA, los resultados del equipo y un perfil para cada tipo de puesto. EA da la línea y el dashboard infiere el puesto, con izquierda y derecha indistintas. En las formaciones de tres centrales, los puestos abiertos son carrileros*. Se evalúan con las actuaciones en defensa y se tienen en cuenta la cobertura, los centros y el desborde. Se valora el acierto junto con la cantidad. Por ejemplo, una entrada ganada cuenta menos como fortaleza cuando el acierto total es bajo. En esta alineación, las **pérdidas por oportunidad\*** se dividen por pases intentados más conducciones\*. Las pérdidas por toque\* de Mejor jugador y Con el balón usan los pases completados, así que el porcentaje puede variar. Se comparan jugadores de la misma línea. El asterisco identifica contadores y perfiles experimentales. Con poca referencia, la contribución del perfil se acerca a cero. Cuando los partidos del filtro respaldan un ajuste de peso, la ayuda lo indica. Si aparece una asociación contraria a lo esperado, se muestra un aviso de revisión.
+**Alineación sugerida (experimental).** Elige la formación y quiénes juegan con los botones de nombres. La formación se recuerda por club. En la cancha, los datos ayudan a ubicar a cada humano y la IA cubre los puestos libres. Cuando se llenan los cupos de ataque, un delantero puede ocupar una mediapunta, un puesto de volante de banda o un interior que siga libre. Si un puesto libre le va mejor a un compañero, este puede moverse y cederle al delantero su plaza. Se respetan los puestos elegidos a mano. La ficha explica la reubicación con confianza baja. Al tocar a un jugador se resalta su explicación: su calificación en esa posición frente a la de los demás, cómo le ha ido al equipo con él ahí, en qué destaca y qué mejorar, y la confianza (alta, media o baja). Si dos puestos tienen un encaje parecido, puedes elegir entre ellos con el selector **Puesto** de su ficha o volver a **Automático**. La elección se aplica a esa formación durante la sesión. En **Arquetipo** puedes indicar cuál llevará cada jugador, usar el más frecuente en la línea del puesto con el filtro o simular sin arquetipo. La ficha del arquero ofrece los arquetipos de portería y las demás fichas ofrecen los de campo. La elección se recuerda durante la sesión al cambiar de formación. La estrella ⭐ marca el arquetipo más usado con el filtro y el círculo verde 🟢 los demás que ya jugó. El recuento abarca todas las líneas del historial dentro del grupo de campo o portería. En **Puesto**, el rombo azul 🔹 indica que hay historial en la línea registrada por EA. El puesto exacto se infiere. En Automático se usa el arquetipo confirmado más frecuente de esa línea, incluidos Creador y Reciclador. Sus puestos sugeridos ayudan a desempatar cuando el encaje es parecido. Si eliges uno de campo, el reparto y el menú **Puesto** se limitan a sus puestos compatibles. El menú muestra todos los puestos compatibles que existen en la formación, incluso si Automático deja al jugador sin puesto. Las opciones sin historial suficiente en la línea se muestran deshabilitadas. Elegir la banda a mano con escaso respaldo en centros y desborde se marca con confianza baja. Si **Automático** propone Mago para un pivote, el reparto busca un interior o una mediapunta libre de encaje parecido. La sugerencia combina la calificación de EA, los resultados del equipo y un perfil para cada tipo de puesto. EA da la línea y el dashboard infiere el puesto, con izquierda y derecha indistintas. En las formaciones de tres centrales, los puestos abiertos son carrileros*. Se evalúan con las actuaciones en defensa y se tienen en cuenta la cobertura, los centros y el desborde. Se valora el acierto junto con la cantidad. Por ejemplo, una entrada ganada cuenta menos como fortaleza cuando el acierto total es bajo. En esta alineación, las **pérdidas por oportunidad\*** se dividen por pases intentados más conducciones\*. Las pérdidas por toque\* de Mejor jugador y Con el balón usan los pases completados, así que el porcentaje puede variar. Se comparan jugadores de la misma línea. El asterisco identifica contadores y perfiles experimentales. Con poca referencia, la contribución del perfil se acerca a cero. Cuando los partidos del filtro respaldan un ajuste de peso, la ayuda lo indica. Si aparece una asociación contraria a lo esperado, se muestra un aviso de revisión.
 - La posición (delantera, medio, defensa o portero) sale de su calificación frente a los demás que juegan ahí, con menos peso si tiene pocos partidos, y de los puntos por partido del equipo con él en esa posición.
 - El puesto dentro de la línea (extremo o 9; pivote o interior) sale de sus datos en cantidad por 90 min y en % de acierto. Con pocos intentos, el % se acerca al promedio.
 - EA no da la formación, el puesto exacto ni el lado de la cancha: es una idea para probar, no una regla.
+- **Cómo nos fue con esta alineación** busca partidos con los mismos humanos en las posiciones que ves en la cancha. Muestra partidos, victorias, empates, derrotas, goles a favor y en contra por partido, y los puntos por partido frente a lo esperado según el nivel del rival. Con menos de cinco partidos, también muestra las parejas que jugaron juntas en esas posiciones al menos cinco veces, aunque hubiera otros compañeros.
 
 - Compara a cada jugador con el **promedio del club en su misma posición** (o arquetipo).
 - **Posición** es la general que da EA: delantero, medio, defensa o arquero. EA no distingue, por ejemplo, un extremo de un delantero centro.
@@ -232,10 +230,11 @@ Fíjate en los partidos (PJ) de cada celda: 2 partidos no se comparan con 30.
 
 Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, la matriz de parejas y el detalle de cada jugador.
 
-- **El equipo con y sin cada jugador:** % de victorias y goles en los partidos con él y sin él, con una gráfica de la diferencia. **Desde su debut** empieza en la primera aparición de cada jugador dentro de los filtros. **Todo el período** también incluye los partidos anteriores. La tabla y la gráfica usan resultados brutos. El grupo menor determina la muestra (0 sin contraste, 1–4 escasa, 5–14 limitada, 15 o más amplia). El aviso de ausencias compartidas cuenta desde que ambos aparecen, con al menos 5 ausencias conjuntas y un 80 % de coincidencia sobre las ausencias del jugador indicado. Solo considera compañeros con 5 o más partidos. Estas cifras no demuestran una causa.
+- **El equipo con y sin cada jugador:** % de victorias y goles en los partidos con él y sin él, con una gráfica de la diferencia. **Desde su debut** empieza en la primera aparición de cada jugador dentro de los filtros. **Todo el período** también incluye los partidos anteriores. La tabla y la gráfica usan los resultados observados. El grupo menor determina la muestra (0 sin contraste, 1–4 escasa, 5–14 limitada, 15 o más amplia). El aviso de ausencias compartidas cuenta desde que ambos aparecen, con al menos 5 ausencias conjuntas y un 80 % de coincidencia sobre las ausencias del jugador indicado. Solo considera compañeros con 5 o más partidos. Estas cifras no demuestran una causa.
 - **Con él y sin él:** elige un jugador y ves cómo le va al equipo **con él**, junto a cada compañero, y **sin él**. También ves cuánto cambia la calificación de cada compañero con él y sin él.
 - Es una correlación, no una causa: también influyen el rival, la posición y la suerte. Las filas con pocos partidos se ven atenuadas.
-- **Con quién nos va mejor:** cada combinación de humanos que jugaron 60+ minutos (3+ partidos), con sus puntos, goles y el nivel medio de los rivales (contra rivales más débiles es más fácil sumar).
+- **Resultados por grupo de compañeros:** reúne a quienes jugaron al menos 60 minutos en los mismos partidos. Usa partidos completos y muestra los grupos que aparecen al menos tres veces. Elige **Sin posiciones** para agrupar por personas o **Con posiciones** para distinguir dónde jugó cada una. La tabla muestra puntos y goles por partido, el nivel medio del rival y **Frente a lo esperado**.
+- **Frente a lo esperado** es la diferencia entre los puntos por partido del grupo y los que el club suele sacar contra rivales de ese nivel con los filtros actuales. Cero significa que rindió como se esperaba. ± indica el error típico. Las cifras con menos de cinco partidos se ven atenuadas.
 
 ### Partidos
 
@@ -266,8 +265,8 @@ Lo que dicen nuestros partidos sobre qué nos hace ganar. Todo se calcula en viv
 ### Detalle de un jugador
 
 Se abre al tocar un jugador. Tiene cuatro pestañas:
-- **Resumen.**
-- **Resumen → Puntos fuertes y para mejorar:** sus 3 datos más altos y más bajos frente a un jugador típico de su posición principal (por defecto, compañeros habituales y humanos rivales, que son de nuestro nivel; con "Comparar con: Compañeros", solo los del club) (solo con 5+ partidos suyos y de los demás). Va primero lo que más se relaciona con ganar: ataque y defensa según su arquetipo, después pase. Si la referencia es una sola persona, lo dice.
+- **Resumen → Fortalezas y aspectos por mejorar:** sus 3 datos más altos y más bajos frente a un jugador típico de su posición principal (por defecto, compañeros habituales y humanos rivales, que son de nuestro nivel; con "Comparar con: Compañeros", solo los del club) (solo con 5+ partidos suyos y de los demás). Va primero lo que más se relaciona con ganar: ataque y defensa según su arquetipo, después pase. Si la referencia es una sola persona, lo dice.
+- **Resumen → Su aporte:** compara los puntos por partido frente a lo esperado cuando marca, asiste o supera su calificación media y cuando no. Puedes verlo en total, por arquetipo o por posición. Para la posición se usa aquella en la que jugó más minutos en ese partido. La calificación se compara con su media de todos los partidos del filtro.
 - **Resumen → En este club, según EA:** sus partidos, goles, asistencias, calificación y MVP **en este club**, según EA. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el club), por eso puede no coincidir con el resto del dashboard.
 - **Resumen → Su Pro:** nombre del Pro, altura, posición favorita y nacionalidad, según EA.
 - **Rendimiento:** datos avanzados, relativo a su posición, calificación contra el nivel del rival, regularidad, evolución semanal y posición recomendada.
@@ -278,13 +277,13 @@ Cualquiera puede poner, cambiar o quitar la foto de cualquier jugador.
 
 ## 4b. ¿Los datos son confiables?
 
-Al pie de la página está el enlace **"¿Los datos son confiables? Verifícalo"**.
+Al pie de la página está el enlace **Verificar los datos**.
 - Cada partido se guarda dos veces: el **JSON original que manda EA**, tal cual, y las tablas que usa el dashboard.
-- El chequeo vuelve a leer cada dato del JSON de EA (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado, rival…) y lo compara con lo guardado. Si alguien hubiera cambiado un número, aparece en una tabla con el valor guardado y el de EA.
+- El chequeo vuelve a leer cada dato del JSON de EA (goles, asistencias, calificación, pases, entradas, MVP, minutos, resultado, rival…) y lo compara con lo guardado. Si alguien hubiera cambiado uno de esos datos, aparece en una tabla con el valor guardado y el de EA. No revisa los datos que EA da aparte del partido: el nivel del rival, las divisiones y la media del Pro.
 - Lo puede correr cualquiera, cuando quiera ("Verificar de nuevo"), y también corre solo todos los días.
 - **Qué garantiza:** el JSON original solo lo escribe el colector automático; ni el dashboard ni quien aporta código lo pueden modificar, y el chequeo es un código aparte del que guarda los datos.
 - **Qué no:** no detectaría que alguien con la clave de la base cambiara a mano el JSON y las tablas a la vez.
-- En la misma página está la conciliación con los totales que lleva EA de cada jugador.
+- En la misma página está la comparación con los totales que lleva EA de cada jugador.
 - **¿Quieres comprobarlo tú, sin depender de nadie?** Sigue la guía [Cómo auditar los datos](auditoria.md): comparar con la web de EA o correr el script de auditoría en tu PC.
 
 ## 5. Lo que se guarda pero no se muestra
@@ -295,7 +294,7 @@ Se guarda **todo** lo que da EA, para poder usarlo después:
 - los jugadores de cada rival (su ficha de club sí se muestra en Partidos);
 - la ficha del club.
 
-Desde la v0.36.0 (antes v2.34) se muestran la carrera de cada miembro, el perfil del Pro, los logros de play-off y la ficha de cada rival.
+En el detalle de cada jugador se muestra su perfil del Pro. La ficha del rival se puede consultar en Partidos. Los logros de play-off y los totales de carrera se conservan en la base.
 
 EA **no** da:
 - goles de penal (solo penales cometidos);
@@ -306,8 +305,4 @@ EA **no** da:
 
 ## 6. El mejor jugador
 
-Desde la v0.14.0 (antes v2.10) hay una fórmula **experimental**, en la pestaña "Mejor jugador" (ver arriba). Es transparente y no castiga a quien rota de posición ni a quien juega de portero. También se guarda, para poder afinarla después:
-- la posición y el arquetipo de cada partido;
-- la división de cada partido;
-- el nivel del rival;
-- la media del Pro día a día.
+La pestaña [Mejor jugador](#mejor-jugador-experimental) muestra la clasificación experimental para elegir al mejor jugador de FC 27. Allí puedes comparar los puntos y abrir el desglose de cada jugador.
