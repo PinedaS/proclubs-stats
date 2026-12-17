@@ -2701,6 +2701,21 @@ export async function bestUncertainty(order, tl, ranking, alive) {
   return { runs, place, pairs, excluded };
 }
 
+/**
+ * Cadenas de empates técnicos en el orden. `ties[i]` compara los puestos i e i+1.
+ * Cada grupo da los índices de su primer y último puesto: [true, true, false, true] → 0–2 y 3–4.
+ */
+export function bestTieGroups(ties) {
+  const groups = [];
+  ties.forEach((tie, i) => {
+    if (!tie) return;
+    const last = groups.at(-1);
+    if (last?.end === i) last.end = i + 1;
+    else groups.push({ start: i, end: i + 1 });
+  });
+  return groups;
+}
+
 /** Resume la incertidumbre del liderato a partir de las repeticiones ya calculadas. */
 export function bestLeaderStatus(runs, firstPlaces, pairs) {
   const ties = pairs.map((p) => p.compared > 0 && (p.swaps + p.tied) / p.compared >= BEST_TIE_SWAP);

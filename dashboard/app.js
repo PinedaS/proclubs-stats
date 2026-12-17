@@ -113,6 +113,7 @@ import {
   BEST_TITLE_MIN_SHARE,
   bestUncertainty,
   bestLeaderStatus,
+  bestTieGroups,
   SUB,
   ARCH_SPLIT,
   archFamily,
@@ -7064,9 +7065,6 @@ async function renderBest(requestId) {
         const names = new Intl.ListFormat('es-CO').format(rows.slice(0, tiedLeaders).map((r) => r.p.person_name));
         leaderNote.classList.add('best-tie');
         leaderNote.textContent = `Empate técnico entre ${names}`;
-        const group = el('div', { class: 'best-leaders', role: 'group', 'aria-labelledby': leaderNote.id });
-        list.insertBefore(group, items[0]);
-        group.append(...items.slice(0, tiedLeaders));
       } else if (hasTitle) {
         leaderNote.textContent = `Mejor jugador — ${leader.person_name}`;
         items[0].querySelector('.best-place').classList.add('m1');
@@ -7084,8 +7082,18 @@ async function renderBest(requestId) {
           ' de ' +
           u.runs +
           ' pruebas';
+      // Cada empate se enmarca en la lista. El del liderato se anuncia arriba; los demás llevan su propio rótulo.
+      const tieGroups = bestTieGroups(ties);
+      for (const { start, end } of tieGroups) {
+        const note = start ? el('p', { id: `best-tie-note-${start + 1}`, class: 'best-tie' }, `Empate técnico · Puestos ${start + 1}.º ${end - start > 1 ? 'a' : 'y'} ${end + 1}.º`) : null;
+        const group = el('div', { class: 'best-tie-group', role: 'group', 'aria-labelledby': (note ?? leaderNote).id }, note);
+        list.insertBefore(group, items[start]);
+        group.append(...items.slice(start, end + 1));
+      }
       rows.forEach((r, i) => {
-        const inGroup = i < tiedLeaders;
+        const inGroup = tieGroups.find((g) => i >= g.start && i <= g.end);
+        // En un empate todos se miden por el mismo puesto: el primero en disputa.
+        const placeIndex = inGroup ? inGroup.start : i;
         const item = items[i];
         if (inGroup) {
           const place = item.querySelector('.best-place');
@@ -7093,8 +7101,8 @@ async function renderBest(requestId) {
           place.className = 'best-place best-place-tied';
         }
         const name = item.querySelector('.best-name');
-        const share = (100 * u.place.get(r.p.person_id)[inGroup ? 0 : i]) / u.runs;
-        const placeLabel = inGroup ? 'Al frente' : `${i + 1}.º`;
+        const share = (100 * u.place.get(r.p.person_id)[placeIndex]) / u.runs;
+        const placeLabel = inGroup && !placeIndex ? 'Al frente' : `${placeIndex + 1}.º`;
         name.append(el('span', { class: 'best-sure-line muted small' }, `${placeLabel} en el ${fmtNum(share)} % de pruebas`));
         const excluded = u.excluded.get(r.p.person_id);
         if (excluded) name.append(el('span', { class: 'best-sure-line muted small' }, `Fuera por el mínimo en ${excluded}/${u.runs} repeticiones`));

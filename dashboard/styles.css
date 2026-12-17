@@ -1086,7 +1086,7 @@ select.on { border-color: var(--accent); background-color: var(--accent-soft); }
 .tag.tag-exp { background: color-mix(in srgb, var(--experimental-accent) 16%, transparent); color: var(--experimental-accent); }
 .tab[aria-pressed="true"] .tab-tag { color: inherit; border-color: currentColor; }
 .best-list { display: grid; gap: 6px; padding: 0 18px 12px; }
-.best-leaders { display: grid; gap: 6px; border-inline-start: 2px solid var(--warning); padding-inline-start: 6px; }
+.best-tie-group { display: grid; gap: 6px; border-inline-start: 2px solid var(--warning); padding-inline-start: 6px; }
 .best-item { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .best-row {
   width: 100%; display: grid; grid-template-columns: 32px auto minmax(220px, 330px) 1fr 80px; gap: 12px; align-items: center;
@@ -1113,6 +1113,7 @@ select.on { border-color: var(--accent); background-color: var(--accent-soft); }
 .best-detail { padding: 8px 12px 12px; }
 .best-name .best-sure-line { display: block; font-weight: 400; white-space: normal; }
 .best-tie { margin: -2px 0; padding: 4px 10px; border-radius: 8px; font-size: var(--fs-sm); font-weight: 600; text-align: center; color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--warning) 45%, var(--border)); }
+.best-tie-group > .best-tie { margin: 0; }
 .best-leader-note { margin: 0 18px 8px; font-weight: 700; overflow-wrap: anywhere; }
 .best-sure { margin: 0 18px 12px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 12px; }
 .best-sure summary { cursor: pointer; }

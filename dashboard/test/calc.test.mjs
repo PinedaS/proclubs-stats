@@ -44,6 +44,16 @@ describe('liderato de Mejor jugador', () => {
     assert.equal(C.bestLeaderStatus(100, 76, pairs.slice(2)).tiedLeaders, 0);
   });
 
+  test('separa cada cadena de empates, también fuera del liderato', () => {
+    assert.deepEqual(C.bestTieGroups([]), []);
+    assert.deepEqual(C.bestTieGroups([false, false]), []);
+    assert.deepEqual(C.bestTieGroups([false, true, false]), [{ start: 1, end: 2 }]);
+    assert.deepEqual(C.bestTieGroups([true, true, false, true]), [
+      { start: 0, end: 2 },
+      { start: 3, end: 4 },
+    ]);
+  });
+
   test('mide el orden en vivo con la fórmula y una semilla fija', async () => {
     const order = C.computeBest().rows.map((r) => r.p.person_id);
     const u = await C.bestUncertainty(order, fx.timeline, fx.ranking, () => true);
