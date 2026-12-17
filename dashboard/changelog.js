@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.104.3',
+    date: '2026-12-16',
+    title: 'Todas las fichas de la alineación a la vista',
+    changes: [
+      'En Alineación sugerida, en el computador ves las fichas de todos al abrir. En el celular se abre una, y el menú indica quién tiene un aviso.',
+      'En el celular, las fichas van justo debajo de la cancha y los resultados quedan después.',
+      'Tu elección en «Motivos por jugador» se recuerda en cada club. Con todas las fichas a la vista, tocar a alguien en la cancha resalta la suya.',
+    ],
+  },
+  {
     version: '0.104.2',
     date: '2026-12-16',
     title: 'Elige el puesto de cualquier jugador',
