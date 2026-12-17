@@ -423,6 +423,18 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 3' }).click();
   await expect(lineup.locator('dd')).toHaveText(['5', '2-0-3', /±/, /–/]);
   await expect(pair).toHaveCount(0);
+  // El menú Puesto está en todas las fichas, también con el arquetipo en Automático.
+  const slot = page.getByLabel('Puesto de Jugador 1');
+  await expect(page.locator('.lineup-why')).toHaveCount(await page.locator('[id^=lineup-slot-]:not([id$=-note])').count());
+  await expect(slot.locator('option[value=cb]')).toBeDisabled();
+  const before = await slot.locator('option').allTextContents();
+  await slot.selectOption('st');
+  await expect(page.locator('.pitch-spot.human').filter({ hasText: 'Jugador 1' })).toContainText('DC');
+  await expect(page.locator('#lineup-slot-1-note')).toContainText(/Elegido a mano|Puesto sin confirmar/);
+  await expect(slot).toBeFocused();
+  await checkWidth('Alineación con un puesto elegido');
+  await slot.selectOption('');
+  expect(await slot.locator('option').allTextContents()).toEqual(before);
   await page.getByLabel('Arquetipo de Jugador 1').selectOption('12');
   await expect(lineup.locator('dd')).toHaveText(['3', '0-0-3', /±/, /–/]);
 

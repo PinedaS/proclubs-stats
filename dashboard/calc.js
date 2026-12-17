@@ -1297,32 +1297,34 @@ export function lineupSlotFit(acc, slot, profiles = DEFAULT_FORMATION.profiles, 
 
 /**
  * @param {{get: (id: number, line: string) => string | number | null | undefined}} archetypes Arquetipo previsto para la línea.
+ * @param {number} choiceBonus Prioridad de un puesto elegido a mano. Por encima de 1000 supera a ubicar a otro humano.
  */
-export function suggestLineup(players, per, formation, slotChoices = new Map(), archetypes = new Map(), manualArchetypes = new Map()) {
+export function suggestLineup(players, per, formation, slotChoices = new Map(), archetypes = new Map(), manualArchetypes = new Map(), choiceBonus = 100) {
   const profilesByLine = new Map(formation.lines.map(({ id }) => [id, formation.profiles.filter((slot) => slot.line === id)]));
   const allowed = (id, slot) => slot.line === 'goalkeeper' || lineupArchetypeAllows(manualArchetypes.get(id), slot.id);
-  const explicitlyPicked = (id, slot) => manualArchetypes.has(id) && slotChoices.get(id) === slot.id;
+  const explicitlyPicked = (id, slot) => slotChoices.get(id) === slot.id;
   const canPlay = (id, acc, slot) => allowed(id, slot) && (canPlayLineupSlot(acc, slot) || explicitlyPicked(id, slot));
   // Separa el cupo de banda para que el reparto entre líneas respete también su disponibilidad.
   const wideSlot = formation.profiles.find((slot) => slot.id === 'wm');
-  // Con requisitos por arquetipo se cuentan los puestos exactos desde el reparto entre líneas.
-  const lineSlots = manualArchetypes.size
-    ? formation.profiles.map((slot) => ({ id: slot.line, cap: slot.cap, profile: slot }))
-    : formation.lines.flatMap((line) =>
-        line.id === wideSlot?.line
-          ? [
-              { ...line, cap: line.cap - wideSlot.cap },
-              { ...line, cap: wideSlot.cap, profile: wideSlot },
-            ]
-          : [{ ...line, profile: null }],
-      );
+  // Con puestos o arquetipos elegidos a mano se cuentan los puestos exactos desde el reparto entre líneas.
+  const lineSlots =
+    manualArchetypes.size || slotChoices.size
+      ? formation.profiles.map((slot) => ({ id: slot.line, cap: slot.cap, profile: slot }))
+      : formation.lines.flatMap((line) =>
+          line.id === wideSlot?.line
+            ? [
+                { ...line, cap: line.cap - wideSlot.cap },
+                { ...line, cap: wideSlot.cap, profile: wideSlot },
+              ]
+            : [{ ...line, profile: null }],
+        );
   const strongestSample = new Map(players.map((id) => [id, Math.max(0, ...Array.from(per.get(id).lines.values(), ({ n }) => n))]));
   const linePicks = assignLineup(players, lineSlots, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
     if (!acc || acc.n < LINEUP_MIN || (line.profile && !canPlay(id, acc, line.profile))) return null;
     // Una muestra pequeña acerca el índice a 100. Compara también su respaldo con el de su línea más jugada.
     const experienceCost = LINEUP_EXPERIENCE_WEIGHT * (lineupSampleTrust(strongestSample.get(id)) - lineupSampleTrust(acc.n));
-    const reserved = line.profile && explicitlyPicked(id, line.profile) ? 100 : 0;
+    const reserved = line.profile && explicitlyPicked(id, line.profile) ? choiceBonus : 0;
     const profile = lineupProfile(
       acc,
       profilesByLine.get(line.id).filter((slot) => allowed(id, slot)),
@@ -1338,33 +1340,15 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
       picks.unshift(...ids.map((id) => ({ id, slot: profiles[0] })));
       continue;
     }
-    // Reserva los puestos elegidos por el usuario. El resto se reparte solo por encaje.
-    const available = profiles.map((slot) => ({ ...slot }));
     const accOf = (id) => per.get(id).lines.get(line.id);
-    const centralOnly = new Set(wideSlot?.line === line.id ? ids.filter((id) => !canPlayLineupSlot(accOf(id), wideSlot)) : []);
-    let centralCap = available.reduce((cap, slot) => cap + (slot.id === 'wm' ? 0 : slot.cap), 0);
-    const automatic = manualArchetypes.size
-      ? ids
-      : ids.filter((id) => {
-          const slot = available.find((candidate) => candidate.id === slotChoices.get(id) && candidate.cap > 0);
-          if (!slot || !canPlayLineupSlot(accOf(id), slot)) return true;
-          if (slot.id !== 'wm') {
-            if (centralCap <= centralOnly.size && !centralOnly.has(id)) return true;
-            centralOnly.delete(id);
-            centralCap--;
-          }
-          slot.cap--;
-          picks.push({ id, slot });
-          return false;
-        });
     const profilesFor = (id) => profiles.filter((slot) => allowed(id, slot));
     const fitOf = (id, slot) => (canPlay(id, accOf(id), slot) ? lineupSlotFit(accOf(id), slot, profilesFor(id), archetypes.get(id, line.id)) : null);
-    const assignments = assignLineup(automatic, available, (id, slot) => {
+    const assignments = assignLineup(ids, profiles, (id, slot) => {
       const fit = fitOf(id, slot);
       // La reserva conserva prioridad entre asignaciones factibles sin dejar fuera a otro humano.
-      return fit == null ? null : fit + (manualArchetypes.size && slotChoices.get(id) === slot.id ? 10 : 0);
+      return fit == null ? null : fit + (explicitlyPicked(id, slot) ? 10 : 0);
     });
-    const free = new Map(available.map(({ id, cap }) => [id, cap]));
+    const free = new Map(profiles.map(({ id, cap }) => [id, cap]));
     for (const { slot } of assignments) {
       if (slot) free.set(slot.id, free.get(slot.id) - 1);
     }
@@ -1469,6 +1453,35 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
     );
   }
   return [...placed, ...alternatives];
+}
+
+/**
+ * Aplica los puestos elegidos a mano, en orden. Se descarta el que deje sin puesto
+ * a alguien ubicado por Automático o que deshaga una elección anterior.
+ */
+export function lineupWithChoices(players, per, formation, requested, archetypes, manualArchetypes) {
+  const suggest = (ids, choices, bonus) => suggestLineup(ids, per, formation, choices, archetypes, manualArchetypes, bonus);
+  const slotOf = (picks, id) => picks.find((pick) => pick.id === id)?.slot;
+  const automatic = suggest(players, new Map());
+  let applied = new Map();
+  let picks = automatic;
+  for (const [id, slotId] of requested) {
+    const choices = new Map(applied).set(id, slotId);
+    const keeps = (next) => automatic.every((pick) => !pick.slot || slotOf(next, pick.id)) && [...choices].every(([other, wanted]) => slotOf(next, other)?.id === wanted);
+    let next = suggest(players, choices);
+    // Si no cabe de entrada, fija la elección y deja que los demás se reubiquen.
+    if (!keeps(next)) next = suggest(players, choices, 10000);
+    if (!keeps(next)) {
+      // Quien ya estaba fuera no puede ocupar el lugar que necesita alguien ubicado por Automático.
+      const first = players.filter((player) => slotOf(automatic, player) || choices.has(player));
+      const out = players.filter((player) => !first.includes(player)).map((player) => ({ id: player, slot: null, score: null }));
+      next = [...suggest(first, choices, 10000), ...out];
+    }
+    if (!keeps(next)) continue;
+    applied = choices;
+    picks = next;
+  }
+  return { automatic, picks, applied };
 }
 
 /**

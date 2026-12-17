@@ -1298,6 +1298,15 @@ button.pitch-spot:focus-visible { outline: 2px solid var(--contrast-light); outl
 .lineup-why { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); transition: box-shadow .3s; }
 .lineup-slot-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
 .lineup-slot-choice select { min-width: 0; max-width: 100%; }
+/* Aviso junto al menú Puesto, con el color de la confianza. */
+.lineup-fit-note {
+  --note: var(--warning);
+  margin: 8px 0 0; padding: 7px 10px; border-radius: 10px; font-size: var(--fs-sm); color: var(--ink-2);
+  background: color-mix(in srgb, var(--note) 12%, transparent); border: 1px solid color-mix(in srgb, var(--note) 40%, transparent);
+}
+.lineup-fit-note strong { color: var(--note); }
+.lineup-fit-note.conf-baja { --note: var(--critical); }
+.lineup-fit-note.conf-alta { --note: var(--ink-3); }
 .lineup-why.flash { box-shadow: 0 0 0 2px var(--accent); }
 .lineup-why header { display: flex; align-items: center; gap: 10px; }
 .lineup-why header > div { flex: 1; min-width: 0; }
