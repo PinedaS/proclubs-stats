@@ -469,3 +469,36 @@ test('quien ya estaba fuera no impide aplicar una elección que cabe', () => {
   assert.equal(applied.get('B'), 'st');
   assert.deepEqual(slots(picks), { A: 'cam', B: 'st', C: undefined, D: 'cam' });
 });
+
+test('pocos partidos malos en una línea no dan ventaja frente a muchos algo mejores en otra', () => {
+  const rows = (person_id, position, n, rating) =>
+    Array.from({ length: n }, (_, i) => ({
+      match_id: `${person_id}-${position}-${i}`,
+      person_id,
+      person_name: `P${person_id}`,
+      position,
+      seconds_played: 5400,
+      rating: rating + (i % 2 ? 0.3 : -0.3),
+      outcome: 'draw',
+    }));
+  const regulars = [...rows(1, 'forward', 60, 7.8), ...rows(2, 'midfielder', 60, 8)];
+  const score = (extra, line) =>
+    lineupData([...regulars, ...extra])
+      .per.get(3)
+      .lines.get(line).lineScore;
+  const weak = [...rows(3, 'midfielder', 46, 7), ...rows(3, 'forward', 4, 6.2)];
+  // Su nivel en el medio completa lo que falta por saber arriba.
+  assert.ok(score(weak, 'forward') < score(rows(3, 'forward', 4, 6.2), 'forward') - 2);
+  assert.ok(score(weak, 'midfielder') - score(weak, 'forward') > 3);
+  // Un buen nivel en otra línea también cuenta a favor, y el portero queda aparte.
+  const short = rows(3, 'forward', 4, 7.8);
+  assert.ok(score([...short, ...rows(3, 'midfielder', 46, 9)], 'forward') > score(short, 'forward') + 2);
+  const keepers = rows(4, 'goalkeeper', 20, 7);
+  const alone = lineupData([...regulars, ...keepers, ...short])
+    .per.get(3)
+    .lines.get('forward').lineScore;
+  const keeper = lineupData([...regulars, ...keepers, ...short, ...rows(3, 'goalkeeper', 20, 5)])
+    .per.get(3)
+    .lines.get('forward').lineScore;
+  assert.ok(Math.abs(alone - keeper) < 1e-9);
+});
