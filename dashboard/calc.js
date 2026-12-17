@@ -1059,6 +1059,37 @@ export function lineupEvidence(timeline) {
   return out;
 }
 
+/** Con menos partidos con los dos niveles, lo esperado es el promedio del club. */
+const EXPECTED_MIN_MATCHES = 10;
+
+/**
+ * Puntos por partido que el club suele sacar según la diferencia de nivel con el rival:
+ * mínimos cuadrados simples, un dato por partido. Sin la diferencia, el promedio del club.
+ * Lo usan «Frente a lo esperado», la Alineación sugerida e Impacto (Mejor jugador).
+ * `slope` es el cambio por cada 100 puntos de diferencia; `mean`, el promedio del club.
+ */
+export function expectedPoints(timeline) {
+  const games = new Map();
+  for (const t of timeline) if (t.outcome && !games.has(t.match_id)) games.set(t.match_id, { p: POINTS_OF[t.outcome] ?? 0, sk: skillGap(t) == null ? null : skillGap(t) / 100 });
+  const gs = [...games.values()];
+  const withSk = gs.filter((g) => g.sk != null);
+  const mean = gs.length ? gs.reduce((a, g) => a + g.p, 0) / gs.length : null;
+  let slope = 0,
+    mx = 0,
+    my = mean ?? 0;
+  if (withSk.length >= EXPECTED_MIN_MATCHES) {
+    mx = withSk.reduce((a, g) => a + g.sk, 0) / withSk.length;
+    my = withSk.reduce((a, g) => a + g.p, 0) / withSk.length;
+    const sxx = withSk.reduce((a, g) => a + (g.sk - mx) ** 2, 0);
+    slope = sxx > 0 ? withSk.reduce((a, g) => a + (g.sk - mx) * (g.p - my), 0) / sxx : 0;
+  }
+  const expected = (t) => (skillGap(t) == null || slope === 0 ? (mean ?? 0) : my + slope * (skillGap(t) / 100 - mx));
+  return { expected, slope, mean };
+}
+
+/** Puntos del partido menos los esperados, con lo esperado acotado a 0–3: la recta puede salirse con rivales extremos. */
+const pointsOverExpected = (t, expected) => POINTS_OF[t.outcome] - Math.min(3, Math.max(0, expected(t)));
+
 /**
  * 0.72.0 (pedido del usuario: alineación más precisa, en vivo). Lo que no depende del
  * jugador se descuenta con lo medido en los datos del rango:
@@ -1077,23 +1108,8 @@ export function lineupContext(timeline) {
   const mTs = rows.length ? rows.reduce((a, r) => a + r.ts, 0) / rows.length : 0;
   const mSk = rows.length ? rows.reduce((a, r) => a + r.sk, 0) / rows.length : 0;
   const adjRating = (t) => Number(t.rating) - (t.team_size != null ? bTs * (Number(t.team_size) - mTs) : 0) - (skillGap(t) != null ? bSk * (skillGap(t) / 100 - mSk) : 0);
-  // Puntos esperados según la diferencia de nivel con el rival (mínimos cuadrados simples, un dato por partido).
-  const games = new Map();
-  for (const t of timeline) if (t.outcome && !games.has(t.match_id)) games.set(t.match_id, { p: POINTS_OF[t.outcome] ?? 0, sk: skillGap(t) == null ? null : skillGap(t) / 100 });
-  const gs = [...games.values()];
-  const withSk = gs.filter((g) => g.sk != null);
-  const mp = gs.length ? gs.reduce((a, g) => a + g.p, 0) / gs.length : null;
-  let slope = 0,
-    mx = 0,
-    my = mp ?? 0;
-  if (withSk.length >= 10) {
-    mx = withSk.reduce((a, g) => a + g.sk, 0) / withSk.length;
-    my = withSk.reduce((a, g) => a + g.p, 0) / withSk.length;
-    const sxx = withSk.reduce((a, g) => a + (g.sk - mx) ** 2, 0);
-    slope = sxx > 0 ? withSk.reduce((a, g) => a + (g.sk - mx) * (g.p - my), 0) / sxx : 0;
-  }
-  const expected = (t) => (skillGap(t) == null || slope === 0 ? (mp ?? 0) : my + slope * (skillGap(t) / 100 - mx));
-  return { adjRating, expected, bTs, bSk, slope, clubPpm: mp };
+  const { expected, slope, mean } = expectedPoints(timeline);
+  return { adjRating, expected, bTs, bSk, slope, clubPpm: mean };
 }
 
 export function lineupData(timeline) {
@@ -1769,7 +1785,7 @@ export const BEST_CRITERIA = [
     key: 'impact',
     label: 'Impacto en el equipo',
     weight: 5,
-    help: `Compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos y ajusta por la diferencia de nivel con el rival. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
+    help: `Compara los puntos del club con y sin el jugador, menos los que suele sacar con esa diferencia de nivel, desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
   },
   {
     key: 'mvp',
@@ -2154,8 +2170,18 @@ export function bestSupply(rows, extraComponent) {
 /**
  * Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos.
  * @param {boolean | BestSupplyComponent} supply
+ * @param {boolean} impactByFactor Impacto con los puntos multiplicados por la dificultad, como hasta la 0.106.0
  */
-export function bestIndices(people, timeline, peerIds = new Set(people.map((p) => p.person_id)), legacy = false, position = null, previousImpact = legacy, supply = true) {
+export function bestIndices(
+  people,
+  timeline,
+  peerIds = new Set(people.map((p) => p.person_id)),
+  legacy = false,
+  position = null,
+  previousImpact = legacy,
+  supply = true,
+  impactByFactor = previousImpact,
+) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
@@ -2210,7 +2236,12 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   }
   const supplyDeltas = !legacy && supply ? bestSupply(rows, typeof supply === 'function' ? supply : undefined).deltas : new Map();
   const mwOf = new Map(rows.map((t) => [t.match_id, t._mw]));
-  const diffOf = new Map(rows.map((t) => [t.match_id, t._diff])); // división × rival del partido
+  // 0.107.0 (aprobado por el usuario, #290): Impacto usa los puntos menos los esperados ante ese
+  // rival. El factor casi no corregía y una derrota valía 0 contra cualquiera.
+  const { expected } = expectedPoints(timeline);
+  const impactPoints = new Map();
+  for (const t of rows)
+    if (!impactPoints.has(t.match_id)) impactPoints.set(t.match_id, impactByFactor ? t._diff * (POINTS_OF[t.outcome] ?? 0) : Object.hasOwn(POINTS_OF, t.outcome) ? pointsOverExpected(t, expected) : 0);
   // El contexto del encuentro conserva la plantilla real y la duración completa.
   const appearances = position ? rows.filter((t) => t.position === position) : rows;
   const byPerson = new Map();
@@ -2376,7 +2407,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
       if (present && playedHere && !playedHere.has(m.id)) continue;
       const size = sizeOf.get(m.id);
       const weight = mwOf.get(m.id) ?? 1;
-      const points = (weight * (diffOf.get(m.id) ?? 1) * (POINTS_OF[m.outcome] ?? 0) * 100) / 3;
+      const points = (weight * impactPoints.get(m.id) * 100) / 3;
       for (let offset = 0; offset < span; offset++) {
         const start = previousImpact ? 0 : i - offset;
         let window = groups.get(start);
@@ -2491,6 +2522,7 @@ export function computeBest(
     notePerSd = formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD,
     supply = /** @type {boolean | BestSupplyComponent} */ (true),
     rivalByLevel = legacy || formula1033,
+    impactByFactor = rivalByLevel || previousImpact,
   } = {},
 ) {
   // Sin nuestro nivel en ningún partido (p. ej. falló esa lectura), también se usa el del rival solo.
@@ -2507,7 +2539,7 @@ export function computeBest(
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply, impactByFactor);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
@@ -4003,8 +4035,7 @@ export function outcomeOverExpected(rows, expected) {
   const games = [...seen.values()];
   const n = games.length;
   const count = (o) => games.filter((t) => t.outcome === o).length;
-  // Lo esperado se acota a 0–3 puntos: la recta por diferencia de nivel puede salirse con rivales extremos.
-  const res = games.map((t) => POINTS_OF[t.outcome] - Math.min(3, Math.max(0, expected(t))));
+  const res = games.map((t) => pointsOverExpected(t, expected));
   const over = n ? res.reduce((a, v) => a + v, 0) / n : null;
   const se = n > 1 ? Math.sqrt(res.reduce((a, v) => a + (v - over) ** 2, 0) / (n - 1) / n) : null;
   const avg = (k) => {

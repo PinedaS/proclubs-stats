@@ -24,13 +24,15 @@ const FORMULAS = {
   scaleOnly: { label: 'Solo escala', options: { supply: false, rivalByLevel: true } },
   supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033, rivalByLevel: true } },
   rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true } },
-  current: { label: 'Vigente, con la diferencia de nivel con el rival', options: {} },
+  impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true } },
+  current: { label: 'Vigente, con Impacto frente a los puntos esperados', options: {} },
 };
 const formulaEntries = Object.entries(FORMULAS);
 const COMPONENTS = [
   { label: 'Escala', withComponent: 'rivalLevel', withoutComponent: 'supplyOnly' },
   { label: 'El pase de sus compañeros', withComponent: 'rivalLevel', withoutComponent: 'scaleOnly' },
-  { label: 'Diferencia de nivel con el rival', withComponent: 'current', withoutComponent: 'rivalLevel' },
+  { label: 'Diferencia de nivel con el rival', withComponent: 'impactFactor', withoutComponent: 'rivalLevel' },
+  { label: 'Impacto frente a los puntos esperados', withComponent: 'current', withoutComponent: 'impactFactor' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
