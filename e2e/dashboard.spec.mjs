@@ -297,6 +297,43 @@ test('la comparación solo habilita posiciones compartidas con suficientes parti
   await expect(box.locator('.compare-sample')).toContainText('No han jugado');
 });
 
+test('Mejor jugador enmarca los empates técnicos en cualquier puesto', async ({ page, baseURL }) => {
+  // Un doble con las mismas actuaciones empata siempre con el original.
+  let timeline;
+  const withDouble = (id) => {
+    const base = makeFixture({ matches: 40 }).timeline.filter((t) => t.person_id !== 6);
+    return base.flatMap((t) => (t.person_id === id ? [t, { ...t, person_id: 7, person_name: 'Jugador Doble', playername: 'JugadorDoble' }] : [t]));
+  };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  for (const [id, original, leads] of [[4, 'Jugador D', false], [1, 'Jugador A', true]]) {
+    timeline = withDouble(id);
+    await page.goto('/');
+    const notice = page.locator('#dismiss-release-update');
+    if (await notice.isVisible()) await notice.click();
+    await chooseView(page, 'best');
+    await expect(page.locator('.best-sure > summary').first()).toContainText('Empates técnicos');
+    const group = page.locator('.best-tie-group').filter({ hasText: 'Jugador Doble' });
+    await expect(group.locator('.best-item')).toHaveCount(2);
+    await expect(group).toContainText(new RegExp(original + '(?!oble)'));
+    await expect(group.locator('.best-place.m1, .best-place.m2, .best-place.m3')).toHaveCount(0);
+    if (leads) {
+      await expect(page.locator('#best-leader-note')).toContainText('Empate técnico entre');
+      await expect(group.locator('.best-tie')).toHaveCount(0);
+      await expect(group).toContainText('Al frente en el');
+    } else {
+      await expect(page.locator('#best-leader-note')).not.toContainText('Empate técnico');
+      await expect(group.locator('.best-tie')).toHaveText(/^Empate técnico · Puestos \d\.º [ya] \d\.º$/);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
 test('Compañeros alterna desde el debut y todo el período en tabla y gráfica', async ({ page, baseURL }) => {
   const sample = makeFixture().timeline[0];
   const timeline = Array.from({ length: 20 }, (_, i) =>

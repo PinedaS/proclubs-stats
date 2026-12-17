@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.104.1',
+    date: '2026-12-16',
+    title: 'Todos los empates técnicos a la vista',
+    changes: [
+      'En Mejor jugador, los empates técnicos se ven en la clasificación en cualquier puesto, no solo en el liderato. Quienes empatan aparecen juntos y sin medalla.',
+      'En un empate, el porcentaje de pruebas de cada jugador se refiere al mismo puesto: el primero en disputa.',
+    ],
+  },
+  {
     version: '0.104.0',
     date: '2026-12-15',
     title: 'Diferencias más visibles en Mejor jugador',
