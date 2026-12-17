@@ -1224,9 +1224,10 @@ circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circ
 }
 .lineup-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 .lineup-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lineup-grid { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 18px; padding: 0 18px 12px; align-items: start; }
-.lineup-field { min-width: 0; }
-.lineup-outcomes { margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; }
+/* Cancha y resultados a la izquierda, fichas a la derecha. En una columna, las fichas siguen a la cancha. */
+.lineup-grid { display: grid; grid-template: auto 1fr / minmax(280px, 420px) 1fr; gap: 12px 18px; padding: 0 18px 12px; align-items: start; }
+.lineup-grid > .lineup-side { grid-area: 1 / 2 / span 2; }
+.lineup-outcomes { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; }
 .lineup-outcomes h3, .lineup-outcomes h4 { margin: 0; font-size: var(--fs-base); }
 .lineup-outcomes p { margin: 4px 0 0; }
 .lineup-outcomes-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 8px; }
@@ -1575,7 +1576,8 @@ body.first-load .foot { visibility: hidden; }
 }
 
 @media (max-width: 760px) {
-  .lineup-grid { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
+  .lineup-grid { grid-template: none / minmax(0, 1fr); padding: 0 12px 12px; }
+  .lineup-grid > .lineup-side { grid-area: auto; }
   .lineup-controls { padding: 0 12px 12px; }
   .data.contribution-table th, .data.contribution-table td { padding-inline: 8px; }
   .data.combo-results th, .data.combo-results td { min-width: 0; padding-inline: 5px; white-space: normal; overflow-wrap: anywhere; }

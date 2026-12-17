@@ -423,6 +423,38 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 3' }).click();
   await expect(lineup.locator('dd')).toHaveText(['5', '2-0-3', /±/, /–/]);
   await expect(pair).toHaveCount(0);
+  // En una columna se abre una ficha; en el computador, todas.
+  const reasons = page.getByLabel('Motivos por jugador');
+  const cards = page.locator('.lineup-why[data-person]');
+  const phone = page.viewportSize().width <= 760;
+  // En una columna, las fichas van entre la cancha y los resultados.
+  const [field, side, outcomes] = await Promise.all(['.pitch', '.lineup-side', '.lineup-outcomes'].map((block) => page.locator(block).boundingBox()));
+  expect(outcomes.y).toBeGreaterThanOrEqual(phone ? side.y + side.height : field.y + field.height);
+  if (phone) expect(side.y).toBeGreaterThanOrEqual(field.y + field.height);
+  else {
+    expect(side.x).toBeGreaterThanOrEqual(field.x + field.width);
+    expect(outcomes.y - field.y - field.height).toBeLessThanOrEqual(13);
+  }
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ visible: true })).toHaveCount(phone ? 1 : 2);
+  await page.locator('.pitch-spot.human').filter({ hasText: 'Jugador 2' }).click();
+  await expect(cards.filter({ hasText: 'Jugador 2' })).toBeVisible();
+  await expect(cards.filter({ visible: true })).toHaveCount(phone ? 1 : 2);
+  // La elección en el menú se recuerda al recargar.
+  await reasons.selectOption(phone ? 'all' : '1');
+  await page.reload();
+  await chooseView(page, 'roles');
+  await expect(reasons).toHaveValue(phone ? 'all' : '1');
+  await expect(cards.filter({ visible: true })).toHaveCount(phone ? 3 : 1);
+  // Si la persona elegida sale un momento, su ficha vuelve con ella.
+  await reasons.selectOption('1');
+  const player = page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 1' });
+  await player.click();
+  await expect(reasons).toHaveValue(phone ? '2' : 'all');
+  await player.click();
+  await expect(reasons).toHaveValue('1');
+  await reasons.selectOption('all');
+  await page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 3' }).click();
   // El menú Puesto está en todas las fichas, también con el arquetipo en Automático.
   const slot = page.getByLabel('Puesto de Jugador 1');
   await expect(page.locator('.lineup-why')).toHaveCount(await page.locator('[id^=lineup-slot-]:not([id$=-note])').count());

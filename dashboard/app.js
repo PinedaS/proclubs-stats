@@ -2603,7 +2603,10 @@ function renderLineup(box) {
         'data-person': id,
         title: `${shortName(id)}: ${s.label}. Toca para ver por qué.`,
         onclick: () => {
-          showExplanation(id);
+          if (pick.value !== 'all') {
+            showExplanation(id);
+            lineupExplanationByClub.set(clubId, String(id));
+          }
           const card = box.querySelector(`.lineup-why[data-person="${id}"]`);
           card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
           card?.classList.add('flash');
@@ -2864,26 +2867,37 @@ function renderLineup(box) {
     { 'aria-label': 'Motivos por jugador' },
     explanations.map((card) => {
       const id = card.getAttribute('data-person');
-      return el('option', { value: id }, shortName(picks.find((p) => String(p.id) === id).id));
+      const name = shortName(picks.find((p) => String(p.id) === id).id);
+      // El aviso se anuncia también aquí, porque su ficha puede estar oculta.
+      const note = card.querySelector('.lineup-fit-note strong')?.textContent.replace(':', '').toLowerCase();
+      return el('option', { value: id }, note ? `${name} · ${note}` : name);
     }),
     el('option', { value: 'all' }, 'Ver todos'),
   );
   function showExplanation(id) {
     pick.value = String(id);
-    if (pick.selectedIndex < 0) pick.value = 'all';
-    lineupExplanationByClub.set(state.clubId, pick.value);
+    // En una columna, las fichas juntas alargan mucho la página: se abre una.
+    if (pick.selectedIndex < 0) pick.value = matchMedia('(max-width: 760px)').matches ? explanations[0].getAttribute('data-person') : 'all';
     for (const card of explanations) card.toggleAttribute('hidden', pick.value !== 'all' && card.getAttribute('data-person') !== pick.value);
   }
   if (explanations.length > 1) {
-    pick.onchange = () => showExplanation(pick.value);
+    const explanationKey = `lineupExplanation:${clubId}`;
+    pick.onchange = () => {
+      showExplanation(pick.value);
+      lineupExplanationByClub.set(clubId, pick.value);
+      prefs.save({ [explanationKey]: pick.value });
+    };
     side.prepend(el('label', { class: 'field' }, 'Motivos por jugador', pick));
-    showExplanation(lineupExplanationByClub.get(state.clubId) ?? pick.value);
+    const wanted = lineupExplanationByClub.get(clubId) ?? prefs.load()[explanationKey];
+    showExplanation(wanted);
+    // La ficha inicial se conserva al reordenar. Si falta la elegida, su elección queda guardada.
+    if (wanted == null && pick.value !== 'all') lineupExplanationByClub.set(clubId, pick.value);
   }
   const { bTs, bSk, slope } = ctx;
   const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
   const placed = picks.filter(({ slot }) => slot).map(({ id, slot }) => ({ personId: id, position: slot.line }));
   const results = placed.length ? lineupOutcomeSection(placed, ctx.expected, shortName) : null;
-  box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, el('div', { class: 'lineup-field' }, pitch, results), side));
+  box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, pitch, side, results));
   method.append(
     el(
       'p',
