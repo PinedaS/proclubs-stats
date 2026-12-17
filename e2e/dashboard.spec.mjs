@@ -423,6 +423,11 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await page.getByRole('group', { name: 'Quiénes juegan' }).getByRole('button', { name: 'Jugador 3' }).click();
   await expect(lineup.locator('dd')).toHaveText(['5', '2-0-3', /±/, /–/]);
   await expect(pair).toHaveCount(0);
+  // Las formaciones señaladas se aclaran, y la elegida no cambia sola.
+  const formation = page.locator('#lineup-formation');
+  await expect(page.locator('.lineup-formation-note')).toHaveText(/No predice el resultado|no se señala ninguna|Ninguna formación/);
+  await expect(formation).toHaveValue('4-3-3-holding');
+  await expect(formation.locator('option')).toHaveCount(29);
   // En una columna se abre una ficha; en el computador, todas.
   const reasons = page.getByLabel('Motivos por jugador');
   const cards = page.locator('.lineup-why[data-person]');

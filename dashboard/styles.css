@@ -1308,6 +1308,8 @@ button.pitch-spot:focus-visible { outline: 2px solid var(--contrast-light); outl
 .lineup-fit-note strong { color: var(--note); }
 .lineup-fit-note.conf-baja { --note: var(--critical); }
 .lineup-fit-note.conf-alta { --note: var(--ink-3); }
+.lineup-formation-note { flex-basis: 100%; margin: 0; }
+.lineup-formation-note:empty { display: none; }
 .lineup-why.flash { box-shadow: 0 0 0 2px var(--accent); }
 .lineup-why header { display: flex; align-items: center; gap: 10px; }
 .lineup-why header > div { flex: 1; min-width: 0; }
