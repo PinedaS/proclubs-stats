@@ -1,4 +1,4 @@
-import { REVIEW_CANDIDATES, REVIEW_CANDIDATES_DATE, REVIEW_DAMAGE_MATCHES, REVIEW_DAMAGE_RULE, REVIEW_DAMAGE_T, REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
+import { REVIEW_ARCH_SPLIT, REVIEW_CANDIDATES, REVIEW_CANDIDATES_DATE, REVIEW_DAMAGE_MATCHES, REVIEW_DAMAGE_RULE, REVIEW_DAMAGE_T, REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
 import {
   BEST_MIN_SPREAD,
   BEST_NOTE_PER_SD_1033,
@@ -26,6 +26,11 @@ const FORMULAS = {
   rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true } },
   impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true } },
   current: { label: 'Vigente, con Impacto frente a los puntos esperados', options: {} },
+  // Candidata: no es un componente publicado, así que no entra en la revisión de daños (COMPONENTS).
+  archSplit: {
+    label: `Candidata: vigente con ataque y defensa ${REVIEW_ARCH_SPLIT.offensive.attack}/${REVIEW_ARCH_SPLIT.offensive.defense} según el arquetipo`,
+    options: { archSplit: REVIEW_ARCH_SPLIT },
+  },
 };
 const formulaEntries = Object.entries(FORMULAS);
 const COMPONENTS = [

@@ -384,12 +384,12 @@ test('la revisión compara la fórmula anterior con la oficial sin mezclar clube
   assert.deepEqual(joined.clubs[0], result);
 });
 
-test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en las cuatro fórmulas', () => {
+test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en todas las fórmulas', () => {
   const matches = Array.from({ length: 25 }, (_, i) => match(i + 1, i + 1));
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'current']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'current', 'archSplit']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);

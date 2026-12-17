@@ -890,3 +890,7 @@ Candidatas fijadas el 2026-12-15. Dar peso 25 a los filtrados* dentro de Pase. D
   - **Simulación.** Los totales cambian entre −0,2 y +0,3 puntos y nadie cambia de puesto. Al dueño lo perjudica un poco en los dos clubes (−0,1 y −0,2), y se le informó. La fiabilidad, el movimiento diario y la predicción quedan casi iguales: se aprobó por principio.
   - **Descartado.** Separar por grupos de rival: sumado a los humanos y a las ventanas de 20 partidos dejaría muy pocos partidos comparables.
   - **Límite conocido.** El índice es inestable para quien casi nunca falta. Su peso ya baja con la muestra comparable.
+- **2026-12-17 (pedido por el dueño, 0.107.1, #292).** La revisión periódica compara un reparto de ataque y defensa de 18/12 para los arquetipos ofensivos y 12/18 para los defensivos con el vigente de 20/10 y 10/20. Es una candidata: la fórmula y los puntajes no cambian.
+  - **Motivo.** El 2 a 1 es un criterio de fútbol que no salió de una medición. Cada dato ya se compara con los demás de la misma posición, así que el arquetipo añade un segundo ajuste.
+  - **Simulación inicial** con 178 partidos del Club A y 114 del Club B: los totales cambian entre −0,4 y +0,6 puntos y nadie cambia de puesto. Tampoco cambian los puestos con 15/15 ni con 22/8. Al dueño le cambia +0,1 en el Club A y −0,1 en el Club B.
+  - **Cuándo se propone.** Solo si cumple la regla de evidencia de `tools/evaluar-formula/README.md`.
