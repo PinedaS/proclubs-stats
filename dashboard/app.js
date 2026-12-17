@@ -74,7 +74,7 @@ import {
   lineupArchetypeAllows,
   canPlayLineupSlot,
   LINEUP_SLOT_MARGIN,
-  suggestLineup,
+  lineupWithChoices,
   matchRoster,
   teammateResults,
   POINTS_OF,
@@ -2454,32 +2454,24 @@ function renderLineup(box) {
     if (ARCHETYPES[arch]) manualArchetypes.set(id, arch);
   }
   const profilesFor = (id) => formation.profiles.filter((slot) => slot.line === 'goalkeeper' || lineupArchetypeAllows(manualArchetypes.get(id), slot.id));
-  const automaticPicks = suggestLineup(chosen, per, formation, undefined, archetypes, manualArchetypes);
   const choiceKey = String(clubId) + ':' + formation.id;
   const storedChoices = lineupSlotChoices.get(choiceKey) ?? new Map();
   const slotOptions = new Map();
-  const choices = new Map();
+  const requested = new Map();
   const hasLineHistory = (id, line) => (per.get(id).lines.get(line)?.n ?? 0) >= LINEUP_MIN;
-  for (const { id, slot, fromAttack } of automaticPicks) {
-    if (manualArchetypes.has(id) && slot?.line !== 'goalkeeper') {
-      const options = formation.profiles.filter((candidate) => lineupArchetypeAllows(manualArchetypes.get(id), candidate.id));
-      if (options.length) slotOptions.set(id, options);
-      const selected = options.find((candidate) => candidate.id === storedChoices.get(id));
-      if (selected && hasLineHistory(id, selected.line)) choices.set(id, selected.id);
-      continue;
-    }
-    if (!slot || fromAttack || peersIn(slot.line) < 2) continue;
-    const acc = per.get(id).lines.get(slot.line);
-    const profiles = profilesFor(id);
-    const other = lineupSlotAlternative(acc, slot, profiles);
-    const options = [slot];
-    if (other && Math.abs((acc.fit?.[slot.id] ?? 0) - (acc.fit?.[other.id] ?? 0)) < LINEUP_SLOT_MARGIN) options.push(other);
-    if (options.length < 2) continue;
+  for (const id of chosen) {
+    const options = profilesFor(id).filter((slot) => slot.line !== 'goalkeeper' || hasLineHistory(id, slot.line));
     slotOptions.set(id, options);
-    const selected = storedChoices.get(id);
-    if (options.some((candidate) => candidate.id === selected)) choices.set(id, selected);
   }
-  const picks = choices.size ? suggestLineup(chosen, per, formation, choices, archetypes, manualArchetypes) : automaticPicks;
+  // En el orden en que se eligieron.
+  for (const [id, slotId] of storedChoices) {
+    const selected = slotOptions.get(id)?.find((slot) => slot.id === slotId);
+    if (selected && hasLineHistory(id, selected.line)) requested.set(id, slotId);
+  }
+  const { automatic: automaticPicks, picks, applied: choices } = lineupWithChoices(chosen, per, formation, requested, archetypes, manualArchetypes);
+  // Una elección rechazada se avisa una vez y deja de ocupar el puesto.
+  const rejected = new Map([...requested].filter(([id]) => !choices.has(id)));
+  for (const id of rejected.keys()) storedChoices.delete(id);
   const bySlot = new Map(formation.profiles.map((s) => [s.id, []]));
   for (const p of picks) if (p.slot) bySlot.get(p.slot.id).push(p.id);
   const shortName = (id) => per.get(id).name;
@@ -2540,45 +2532,59 @@ function renderLineup(box) {
     select.value = selected;
     return el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Arquetipo', select);
   };
-  const slotChoiceFor = (id, assigned) => {
+  const automaticSlot = (id) => automaticPicks.find((pick) => pick.id === id)?.slot;
+  const slotChoiceFor = (id, assigned, { lvl = null, close = [], note = null } = {}) => {
     const options = slotOptions.get(id);
     if (!options) return null;
+    const wanted = options.find((slot) => slot.id === rejected.get(id));
+    if (wanted) {
+      lvl = 'Media';
+      note = { title: 'No se aplicó:', text: `con ${shortName(id)} de ${wanted.label.toLowerCase()}, otro jugador se quedaría sin puesto.` };
+    }
     const choiceId = 'lineup-slot-' + id;
-    const automatic = automaticPicks.find((pick) => pick.id === id)?.slot;
+    const noteId = choiceId + '-note';
+    const automatic = automaticSlot(id);
     const select = /** @type {HTMLSelectElement} */ (
       el(
         'select',
         {
           id: choiceId,
           'aria-label': 'Puesto de ' + shortName(id),
+          'aria-describedby': note ? noteId : null,
           title: '🔹 Historial en la línea. El puesto exacto se infiere.',
           onchange: (event) => {
             const value = /** @type {HTMLSelectElement} */ (event.currentTarget).value;
+            storedChoices.delete(id);
             if (value) storedChoices.set(id, value);
-            else storedChoices.delete(id);
             lineupSlotChoices.set(choiceKey, storedChoices);
             renderLineup(box);
             document.getElementById(choiceId)?.focus();
           },
         },
-        el('option', { value: '' }, automatic ? `🔹 Automático · ${automatic.label}` : 'Automático'),
+        el('option', { value: '' }, automatic ? `${hasLineHistory(id, automatic.line) ? '🔹 ' : ''}Automático · ${automatic.label}` : 'Automático'),
         options.map((slot) => {
           const reserved = [...choices].filter(([otherId, value]) => otherId !== id && value === slot.id).length;
           const hasHistory = hasLineHistory(id, slot.line);
+          const similar = close.includes(slot) ? 'encaje parecido' : '';
           return el(
             'option',
             {
               value: slot.id,
-              'aria-label': hasHistory ? `${slot.label}, historial como ${lineName(slot.line)}` : `${slot.label}, con historial insuficiente`,
+              'aria-label': hasHistory ? `${slot.label}, historial como ${lineName(slot.line)}${similar && `, ${similar}`}` : `${slot.label}, con historial insuficiente`,
               disabled: !hasHistory || reserved >= slot.cap ? true : null,
             },
-            hasHistory ? `🔹 ${slot.label}` : slot.label,
+            hasHistory ? `🔹 ${slot.label}${similar && ` · ${similar}`}` : slot.label,
           );
         }),
       )
     );
     select.value = choices.get(id) === assigned?.id ? (assigned?.id ?? '') : '';
-    return el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Puesto', select);
+    return el(
+      'div',
+      {},
+      el('label', { class: 'lineup-slot-choice muted small', for: choiceId }, 'Puesto', select),
+      note ? el('p', { id: noteId, class: `lineup-fit-note conf-${lvl.toLowerCase()}` }, el('strong', {}, note.title), ' ', note.text) : null,
+    );
   };
   const lineRating = (id, slot) => per.get(id).lines.get(slot.line)?.rating;
   const spot = ({ profile, x, y }) => {
@@ -2658,7 +2664,7 @@ function renderLineup(box) {
   );
   controls.append(chips);
   // Por qué y confianza.
-  const why = (id, slot) => {
+  const why = (id, slot, tied) => {
     const a = per.get(id).lines.get(slot.line);
     const parts = [`${a.n} PJ en ${POS_LABEL[slot.line]?.toLowerCase()}`, a.alone ? 'sin referencia de calificación' : `índice ${fmtNum(a.idx, 0)} ±${fmtNum(a.se, 0)} frente a los demás ahí`];
     // Las otras líneas donde tiene datos, para ver con qué se comparó.
@@ -2685,21 +2691,39 @@ function renderLineup(box) {
       if (bad.length) lines.push(`Flojo en: ${bad.map((d) => show(d, false)).join(' · ')}`);
       lines.push(`Encaje en cada puesto. 0 es la referencia de los compañeros de esa línea. ${profiles.map((s) => `${s.label.toLowerCase()} ${fmtSigned2(a.fit?.[s.id])}`).join(' · ')}`);
     }
+    if (tied) lines.push('Entre puestos de encaje parecido, tiene prioridad el mejor si está libre y hay cupo para quienes lo prefieren.');
     return lines.map((t) => el('div', {}, t));
   };
   const confidence = (id, slot) => {
     const a = per.get(id).lines.get(slot.line);
-    if (!canPlayLineupSlot(a, slot)) return { lvl: 'Baja', note: 'Banda elegida a mano. Hay poco respaldo en centros y desborde.' };
-    const other = lineupSlotAlternative(a, slot, profilesFor(id));
-    const subSure = !other || (peersIn(slot.line) >= 2 && Math.abs((a.fit?.[slot.id] ?? 0) - (a.fit?.[other.id] ?? 0)) >= LINEUP_SLOT_MARGIN);
-    const lvl = a.n >= 10 && !a.alone && peersIn(slot.line) >= 2 ? (subSure ? 'Alta' : 'Media') : a.n >= 5 ? 'Media' : 'Baja';
-    const note =
-      other && !subSure
-        ? peersIn(slot.line) < 2
-          ? 'El puesto dentro de la línea no se puede deducir: nadie más juega ahí.'
-          : `Encaje parecido al de ${other.label.toLowerCase()}. Si el puesto de mejor encaje está libre y hay cupo para quienes lo prefieren, tiene prioridad.`
-        : null;
-    return { lvl, note };
+    if (!canPlayLineupSlot(a, slot)) return { lvl: 'Baja', close: [], note: { title: 'Poco respaldo en la banda:', text: 'sus centros y su desborde están por debajo de la referencia.' } };
+    const profiles = profilesFor(id);
+    const other = lineupSlotAlternative(a, slot, profiles);
+    const few = peersIn(slot.line) < 2;
+    const fitGap = (candidate) => (a.fit?.[candidate.id] ?? 0) - (a.fit?.[slot.id] ?? 0);
+    const tied = other && !few && Math.abs(fitGap(other)) < LINEUP_SLOT_MARGIN;
+    const close = tied
+      ? profiles.filter((candidate) => candidate.line === slot.line && candidate.id !== slot.id && canPlayLineupSlot(a, candidate) && Math.abs(fitGap(candidate)) < LINEUP_SLOT_MARGIN)
+      : [];
+    const automatic = automaticSlot(id);
+    const byHand = choices.get(id) === slot.id && automatic?.id !== slot.id;
+    const worse = byHand && other && !few && fitGap(other) >= LINEUP_SLOT_MARGIN;
+    const subSure = !other || (!few && !tied);
+    const lvl = worse ? 'Baja' : a.n >= 10 && !a.alone && !few ? (subSure ? 'Alta' : 'Media') : a.n >= 5 ? 'Media' : 'Baja';
+    const lower = ({ label }) => label.toLowerCase();
+    let note = null;
+    if (worse) note = { title: 'Encaje más bajo:', text: `sus datos respaldan más el puesto de ${lower(other)}.` };
+    else if (tied)
+      note = {
+        title: 'Encaje parecido:',
+        text: `${[slot, ...close]
+          .map(lower)
+          .join(', ')
+          .replace(/, ([^,]*)$/, ' o $1')}. Puedes cambiarlo aquí.`,
+      };
+    else if (other && few) note = { title: 'Puesto sin confirmar:', text: 'nadie más juega en esa línea para comparar.' };
+    else if (byHand && automatic && automatic.line !== slot.line) note = { title: 'Elegido a mano:', text: `Automático sugiere ${lower(automatic)}.` };
+    return { lvl, close, note };
   };
   // Explicación corta por jugador (lo esencial); el detalle completo va plegado.
   const lineName = (l) => POS_LABEL[l]?.toLowerCase() ?? l;
@@ -2784,15 +2808,14 @@ function renderLineup(box) {
           alt ? resultLine(`De ${lineName(alt[0])}`, alt[1].outcome) : null,
           good.length ? el('li', {}, el('span', { class: 'why-good' }, 'Destaca en '), good.map((d) => short(d, true)).join(' y '), '.') : null,
           bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
-          c.note ? el('li', { class: 'muted' }, c.note) : null,
         ),
         archetypeChoice(p.id, p.slot.line),
-        slotChoiceFor(p.id, p.slot),
+        slotChoiceFor(p.id, p.slot, c),
         el(
           'details',
           { class: 'why-more' },
           el('summary', {}, 'Todos los datos'),
-          el('div', { class: 'muted small' }, why(p.id, p.slot)),
+          el('div', { class: 'muted small' }, why(p.id, p.slot, c.close.length > 0)),
           el('button', { type: 'button', class: 'link-btn', onclick: () => openPerson(p.id) }, 'Ver su detalle →'),
         ),
       );

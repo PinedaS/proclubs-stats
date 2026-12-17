@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_FORMATION, FORMATIONS, LINEUP_SLOTS, lineupData, lineupSlotAlternative, lineupSlotFit, suggestLineup } from '../calc.js';
+import { DEFAULT_FORMATION, FORMATIONS, LINEUP_SLOTS, lineupData, lineupSlotAlternative, lineupSlotFit, lineupWithChoices, suggestLineup } from '../calc.js';
 
 test('el catálogo tiene 29 formaciones válidas con 11 lugares y cupos derivados', () => {
   assert.equal(FORMATIONS.length, 29);
@@ -389,4 +389,83 @@ test('un arquetipo manual limita todos los puestos de campo sin saltarse la evid
   assert.equal(playerTwo('4-1-4-1', new Map([[2, 'wm']]), chispa), 'wm');
   assert.equal(playerTwo('3-4-2-1', new Map([[2, 'cm']]), chispa), 'cam');
   assert.ok(['cm', 'cdm'].includes(playerTwo('4-1-4-1')));
+});
+
+test('un puesto elegido a mano puede cambiar de línea sin arquetipo y reacomoda a los demás', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '4-3-3-holding');
+  const data = (lineScore, fit) => ({ n: 20, lineScore, peersTrust: 1, fit });
+  const forward = (score) => ['forward', data(score, { st: 0.5, wing: 0 })];
+  const midfielder = (score) => ['midfielder', data(score, { cm: 0.5, cdm: 0 })];
+  const per = new Map([
+    [1, { lines: new Map([forward(110), midfielder(90)]) }],
+    [2, { lines: new Map([forward(100)]) }],
+    [3, { lines: new Map([midfielder(100)]) }],
+  ]);
+  const slots = (choices) => Object.fromEntries(suggestLineup([...per.keys()], per, formation, choices).map(({ id, slot }) => [id, slot?.id]));
+  const automatic = slots();
+  assert.ok(['st', 'wing'].includes(automatic[1]));
+  assert.equal(slots(new Map([[1, 'cdm']]))[1], 'cdm');
+  assert.equal(slots(new Map([[1, 'cdm']]))[2], 'st');
+  assert.equal(slots(new Map([[2, 'st']]))[1], 'wing');
+  // Elegir lo mismo que Automático no mueve a nadie.
+  for (const [id, slot] of Object.entries(automatic)) assert.deepEqual(slots(new Map([[Number(id), slot]])), automatic);
+  // Sin partidos en la línea, la elección no se aplica.
+  assert.deepEqual(slots(new Map([[3, 'st']])), automatic);
+});
+
+test('una elección que deja a alguien sin puesto se descarta y no ocupa el cupo', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '4-1-4-1');
+  const forward = (lineScore) => ({ lines: new Map([['forward', { n: 10, lineScore, peersTrust: 1, fit: { st: 0.2 } }]]) });
+  const per = new Map([
+    [1, forward(110)],
+    [2, forward(90)],
+  ]);
+  // Con Francotirador, el titular solo cabe de delantero centro.
+  const planned = new Map([[1, '13']]);
+  const apply = (requested) => lineupWithChoices([1, 2], per, formation, new Map(requested), undefined, planned);
+  const { automatic, picks, applied } = apply([[2, 'st']]);
+  assert.ok(automatic.every(({ slot }) => slot));
+  assert.deepEqual(picks, automatic);
+  assert.equal(applied.size, 0);
+  // La elección rechazada no impide aplicar otra.
+  assert.deepEqual(
+    [
+      ...apply([
+        [2, 'st'],
+        [1, 'st'],
+      ]).applied,
+    ],
+    [[1, 'st']],
+  );
+});
+
+test('elegir a un suplente no saca al titular que ubicó Automático', () => {
+  const keeper = (lineScore) => ({ lines: new Map([['goalkeeper', { n: 10, lineScore, peersTrust: 1, fit: { gk: 0 } }]]) });
+  const per = new Map([
+    [1, keeper(110)],
+    [2, keeper(90)],
+  ]);
+  const { automatic, picks, applied } = lineupWithChoices([1, 2], per, DEFAULT_FORMATION, new Map([[2, 'gk']]));
+  assert.equal(automatic.find(({ slot }) => slot).id, 1);
+  assert.deepEqual(picks, automatic);
+  assert.equal(applied.size, 0);
+});
+
+test('quien ya estaba fuera no impide aplicar una elección que cabe', () => {
+  const formation = FORMATIONS.find(({ id }) => id === '3-4-2-1');
+  const data = (lineScore, fit) => ({ n: 20, lineScore, peersTrust: 1, fit });
+  const mid = (score) => ['midfielder', data(score, { cam: 0.5, cm: 0.1 })];
+  const per = new Map([
+    ['A', { lines: new Map([['forward', data(110, { st: 0.3 })]]) }],
+    ['B', { lines: new Map([['forward', data(80, { st: 0.1 })], mid(105)]) }],
+    ['C', { lines: new Map([mid(90)]) }],
+    ['D', { lines: new Map([mid(100)]) }],
+  ]);
+  // Con Rematador solo caben de delantero centro o mediapunta.
+  const planned = new Map(['A', 'B', 'C', 'D'].map((id) => [id, '12']));
+  const slots = (picks) => Object.fromEntries(picks.map(({ id, slot }) => [id, slot?.id]));
+  const { automatic, picks, applied } = lineupWithChoices([...per.keys()], per, formation, new Map([['B', 'st']]), undefined, planned);
+  assert.deepEqual(slots(automatic), { A: 'st', B: 'cam', C: undefined, D: 'cam' });
+  assert.equal(applied.get('B'), 'st');
+  assert.deepEqual(slots(picks), { A: 'cam', B: 'st', C: undefined, D: 'cam' });
 });

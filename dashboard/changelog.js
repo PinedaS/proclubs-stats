@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.104.2',
+    date: '2026-12-16',
+    title: 'Elige el puesto de cualquier jugador',
+    changes: [
+      'En Alineación sugerida, el menú Puesto aparece siempre, sin tener que elegir antes un arquetipo. Se habilitan los puestos de las líneas donde el jugador tiene suficientes partidos.',
+      'Si dos puestos tienen un encaje parecido, un aviso junto al menú lo destaca. También avisa si el puesto que eliges encaja peor.',
+    ],
+  },
+  {
     version: '0.104.1',
     date: '2026-12-16',
     title: 'Todos los empates técnicos a la vista',
