@@ -707,6 +707,8 @@ export const LINEUP_CTX_WEIGHT = 8; // puntos de índice por cada punto por part
 export const LINEUP_MIN_SD = 0.6;
 const LINEUP_EXPERIENCE_WEIGHT = 16; // límite comparable con los 16,5 puntos de la calificación ajustada
 const lineupSampleTrust = (matches) => matches / (matches + 8);
+const LINEUP_RATING_WEIGHT = 0.55; // puntos por cada punto del índice de calificación
+const lineupRatingGap = (acc) => Math.max(-30, Math.min(30, acc.idx - 100));
 // Datos de cada puesto (pedido del usuario: volumen Y eficacia, todos los útiles).
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
 // k intentos de "peso"; low: menos es mejor; w: importancia. * = experimental (contador
@@ -1143,7 +1145,18 @@ export function lineupData(timeline) {
       a.outcome = outcomeOverExpected(a.rows, ctx.expected);
       delete a.rows;
       a.ctx = a.overPpm != null ? LINEUP_CTX_WEIGHT * a.overPpm * (played / (played + 15)) : 0;
-      a.score = 100 + 0.55 * lineupSampleTrust(a.rn) * Math.max(-30, Math.min(30, a.idx - 100)) - a.se + a.ctx;
+      a.score = 100 + LINEUP_RATING_WEIGHT * lineupSampleTrust(a.rn) * lineupRatingGap(a) - a.se + a.ctx;
+    }
+  // Con pocos partidos en una línea de campo, lo que falta por saber se completa con el nivel de la
+  // persona en las otras, no con el promedio de los demás. Así una mala muestra corta no la favorece.
+  for (const { lines } of per.values())
+    for (const [line, a] of lines) {
+      if (line === 'goalkeeper') continue;
+      const others = [...lines].filter(([other, b]) => other !== line && other !== 'goalkeeper' && !b.alone).map(([, b]) => b);
+      const n = others.reduce((sum, b) => sum + b.rn, 0);
+      if (!n) continue;
+      const level = others.reduce((sum, b) => sum + b.rn * lineupRatingGap(b), 0) / n;
+      a.score += LINEUP_RATING_WEIGHT * (1 - lineupSampleTrust(a.rn)) * lineupSampleTrust(n) * level;
     }
   // El perfil se compara dentro de la línea. La dispersión mínima evita que una
   // diferencia minúscula reciba la misma nota que una grande con solo dos personas.

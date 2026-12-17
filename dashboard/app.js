@@ -2902,7 +2902,7 @@ function renderLineup(box) {
     el(
       'p',
       {},
-      `La línea se evalúa desde ${LINEUP_MIN} partidos. Se combinan el encaje, la calificación y los resultados. Si el jugador tiene mucho menos historial en una línea que en otra, esa opción pierde peso. `,
+      `La línea se evalúa desde ${LINEUP_MIN} partidos. Se combinan el encaje, la calificación y los resultados. Si el jugador tiene mucho menos historial en una línea que en otra, esa opción pierde peso y se tiene en cuenta su nivel en la otra. `,
       corr.length ? `Ajustes de calificación del filtro: ${corr.join(' y ')}. ` : '',
       slope ? `Expectativa de margen: ${fmtSigned2(slope)} por cada 100 de nivel rival.` : '',
     ),

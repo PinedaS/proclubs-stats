@@ -15,6 +15,14 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.104.4',
+    date: '2026-12-16',
+    title: 'Mejor reparto con pocos partidos en una posición',
+    changes: [
+      'En Alineación sugerida, si alguien tiene pocos partidos en una posición, se tiene en cuenta cómo rinde en las demás. Antes, una mala calificación en pocos partidos podía contar menos que una mejor en muchos.',
+    ],
+  },
+  {
     version: '0.104.3',
     date: '2026-12-16',
     title: 'Todas las fichas de la alineación a la vista',
