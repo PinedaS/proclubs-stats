@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.107.0',
+    date: '2026-12-17',
+    title: 'Impacto tiene más en cuenta al rival',
+    changes: [
+      'En Mejor jugador, Impacto compara los puntos del equipo con los que suele sacar ante un rival de esa diferencia de nivel. Empatar contra uno muy superior suma y empatar contra uno muy inferior resta.',
+      'Así no favorece a quien jugó contra rivales más fáciles. Los puntajes cambian muy poco.',
+    ],
+  },
+  {
     version: '0.106.0',
     date: '2026-12-17',
     title: 'Rivales superiores, parejos e inferiores',

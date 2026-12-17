@@ -96,7 +96,7 @@ export const REVIEW_TOPICS = [
     id: 'skill-gap',
     title: 'Diferencia de nivel con el rival',
     question: 'Comprobar si la diferencia entre el nivel del rival y el nuestro explica los resultados mejor que el nivel del rival solo.',
-    review: `Se aplicó en la 0.106.0 por decisión del dueño, antes de cumplir la regla de evidencia. Comparar la fórmula vigente con la de 0.105.0 y el error al predecir partidos nuevos en cada club, con \`--desde\` y la fecha del cambio. Revisar el efecto del nivel propio con el mismo rival, sin y con las semanas como control, y si el límite para considerar parejo a un rival separa bien los tres grupos. ${REVIEW_DAMAGE_RULE}`,
+    review: `Se aplicó en la 0.106.0 por decisión del dueño, antes de cumplir la regla de evidencia. Comparar la fórmula de 0.106.0 con la de 0.105.0 y el error al predecir partidos nuevos en cada club, con \`--desde\` y la fecha del cambio. Revisar el efecto del nivel propio con el mismo rival, sin y con las semanas como control, y si el límite para considerar parejo a un rival separa bien los tres grupos. ${REVIEW_DAMAGE_RULE}`,
   },
   {
     id: 'context',
@@ -121,7 +121,7 @@ export const REVIEW_TOPICS = [
     question:
       '¿Cuánto debería pesar Impacto? Comparamos partidos con y sin cada jugador, teniendo en cuenta la diferencia de nivel con el rival, cuántos humanos jugaron y quiénes estuvieron en la alineación.',
     review:
-      'Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
+      'Desde la 0.107.0 usa los puntos menos los esperados según la diferencia de nivel. Comparar la fórmula vigente con la de 0.106.0, que multiplicaba los puntos por la dificultad. Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
   },
   {
     id: 'overlap',

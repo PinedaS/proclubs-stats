@@ -449,10 +449,39 @@ describe('Nivel del rival frente al nuestro', () => {
     const days = fx.timeline.map((t, i) => ({ ...t, club_skill_rating: 1450 + Math.round((300 * i) / fx.timeline.length) }));
     const unknown = fx.timeline.map((t) => ({ ...t, club_skill_rating: null }));
     const byLevel = totals(fx.timeline, { rivalByLevel: true });
-    assert.deepEqual(totals(unknown), byLevel);
+    assert.deepEqual(totals(unknown), totals(fx.timeline, { rivalByLevel: true, impactByFactor: false }), 'sin nuestro nivel, todo usa el del rival solo');
     assert.deepEqual(totals(days, { rivalByLevel: true }), byLevel, 'el modo anterior no mira nuestro nivel');
     assert.notDeepEqual(totals(days), byLevel);
     for (const options of [{ legacy: true }, { formula1033: true }]) assert.deepEqual(totals(days, options), totals(unknown, options), 'las fórmulas históricas no cambian');
+  });
+  test('Impacto compara los puntos con los esperados y no premia jugar contra rivales más fáciles', () => {
+    // El resultado depende solo del rival: A juega contra los inferiores y falta contra los superiores.
+    const rows = Array.from({ length: 40 }, (_, i) => {
+      const easy = i % 2 === 0;
+      const base = {
+        ...fx.timeline[0],
+        match_id: `i${i}`,
+        played_at: new Date(Date.UTC(2026, 10, 1, i)).toISOString(),
+        match_type: 'leagueMatch',
+        incomplete: false,
+        seconds_played: 5400,
+        team_size: 2,
+        opponent_skill_rating: 1600 + (easy ? -200 : 200),
+        club_skill_rating: 1600,
+        outcome: easy ? 'win' : 'loss',
+      };
+      return [easy || i === 1 ? 1 : 3, 2].map((id) => ({ ...base, person_id: id, person_name: `P${id}`, playername: `P${id}` }));
+    }).flat();
+    const ranking = [1, 2, 3].map((id) => ({ person_id: id, person_name: `P${id}`, matches: rows.filter((r) => r.person_id === id).length, club_matches: 40 }));
+    const impact = (options) =>
+      C.computeBest(ranking, rows, options)
+        .rows.find((r) => r.p.person_id === 1)
+        .parts.find((x) => x.c.key === 'impact').idx;
+    near(impact(), 100, 1e-9, 'solo cambia el rival');
+    assert.ok(impact({ impactByFactor: true }) > 150, 'multiplicar por la dificultad sí lo premiaba');
+    // Un partido sin resultado conocido no suma ni resta.
+    const unknown = rows.map((r) => (r.match_id === 'i5' ? { ...r, outcome: null } : r));
+    assert.ok(Number.isFinite(C.computeBest(ranking, unknown).rows[0].parts.find((x) => x.c.key === 'impact').adj ?? 0));
   });
   test('la diferencia media cuenta una vez cada partido', () => {
     const row = { person_id: 1, match_id: 'a', ...game(1700, 1600) };

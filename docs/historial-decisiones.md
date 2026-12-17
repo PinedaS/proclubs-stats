@@ -885,3 +885,8 @@ Candidatas fijadas el 2026-12-15. Dar peso 25 a los filtrados* dentro de Pase. D
   - **Grupos.** Superior o inferior a más de 75 puntos; parejo hasta 75. Con dos grupos, un rival 5 puntos por encima contaba como fuerte.
   - **Datos.** La migración 040 agrega `matches.club_skill_rating`. Los partidos anteriores no se rellenan: el dashboard usa la última foto diaria previa y lo señala con «≈».
   - **Criterio aceptado.** Si el club mejora, ganarle al mismo rival pasa a valer menos para todos.
+- **2026-12-17 (aprobado por el dueño, 0.107.0, #290).** Impacto compara los puntos obtenidos menos los esperados según la diferencia de nivel con el rival, en vez de multiplicarlos por el factor de dificultad. Es la misma expectativa de «Frente a lo esperado» (`expectedPoints`).
+  - **Motivo.** El factor casi no corregía. Puntos por partido contra rivales superiores, parejos e inferiores: 0,70 / 1,44 / 2,36 reales y 0,73 / 1,43 / 2,26 ajustados en el Club A; 0,38 / 1,41 / 2,46 y 0,40 / 1,40 / 2,34 en el Club B. Además, una derrota valía 0 contra cualquiera.
+  - **Simulación.** Los totales cambian entre −0,2 y +0,3 puntos y nadie cambia de puesto. Al dueño lo perjudica un poco en los dos clubes (−0,1 y −0,2), y se le informó. La fiabilidad, el movimiento diario y la predicción quedan casi iguales: se aprobó por principio.
+  - **Descartado.** Separar por grupos de rival: sumado a los humanos y a las ventanas de 20 partidos dejaría muy pocos partidos comparables.
+  - **Límite conocido.** El índice es inestable para quien casi nunca falta. Su peso ya baja con la muestra comparable.
