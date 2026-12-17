@@ -74,6 +74,7 @@ import {
   lineupArchetypeAllows,
   canPlayLineupSlot,
   LINEUP_SLOT_MARGIN,
+  lineupFormationFits,
   lineupWithChoices,
   matchRoster,
   teammateResults,
@@ -2385,30 +2386,46 @@ function renderLineup(box) {
   $('#lineup-formation-title').textContent = ` · ${formationLabel(formation)}`;
   const method = $('#lineup-method');
   method.replaceChildren();
-  const groups = [3, 4, 5].map((count) =>
-    el(
-      'optgroup',
-      { label: `${count} defensas` },
-      FORMATIONS.filter((f) => f.defenders === count).map((f) => el('option', { value: f.id }, formationLabel(f))),
-    ),
-  );
   const formationSelect = /** @type {HTMLSelectElement} */ (
-    el(
-      'select',
-      {
-        id: 'lineup-formation',
-        onchange: () => {
-          lineupFormationByClub.set(clubId, formationSelect.value);
-          prefs.save({ [prefKey]: formationSelect.value });
-          renderLineup(box);
-          $('#lineup-formation')?.focus();
-        },
+    el('select', {
+      id: 'lineup-formation',
+      onchange: () => {
+        lineupFormationByClub.set(clubId, formationSelect.value);
+        prefs.save({ [prefKey]: formationSelect.value });
+        renderLineup(box);
+        $('#lineup-formation')?.focus();
       },
-      groups,
-    )
+    })
   );
-  formationSelect.value = formation.id;
+  const fillFormations = (best = []) => {
+    const group = (label, list, mark = '') =>
+      list.length
+        ? el(
+            'optgroup',
+            { label },
+            list.map((f) => el('option', { value: f.id }, mark + formationLabel(f))),
+          )
+        : null;
+    const rest = FORMATIONS.filter((f) => !best.includes(f.id));
+    const groups = [
+      group(
+        '⭐ Encajan mejor con quienes juegan',
+        FORMATIONS.filter((f) => best.includes(f.id)),
+        '⭐ ',
+      ),
+      ...[3, 4, 5].map((count) =>
+        group(
+          `${count} defensas`,
+          rest.filter((f) => f.defenders === count),
+        ),
+      ),
+    ];
+    formationSelect.replaceChildren(...groups.filter((item) => item != null));
+    formationSelect.value = formation.id;
+  };
+  fillFormations();
   const controls = el('div', { class: 'lineup-controls' }, el('label', { class: 'muted small', for: 'lineup-formation' }, 'Formación', formationSelect));
+  const formationNote = el('p', { class: 'lineup-formation-note muted small' });
   const analysis = lineupAnalysis(state.timeline);
   if (!analysis.archetypeHistory) {
     const rowsByLine = new Map();
@@ -2454,6 +2471,16 @@ function renderLineup(box) {
     if (ARCHETYPES[arch]) manualArchetypes.set(id, arch);
   }
   const profilesFor = (id) => formation.profiles.filter((slot) => slot.line === 'goalkeeper' || lineupArchetypeAllows(manualArchetypes.get(id), slot.id));
+  if (chosen.length) {
+    const fits = lineupFormationFits(chosen, per, archetypes, manualArchetypes);
+    fillFormations(fits.ids);
+    const text = {
+      best: '⭐ Formaciones que mejor encajan con quienes juegan, según cómo ha rendido cada uno en su posición. No predice el resultado.',
+      similar: 'Muchas formaciones encajan parecido con quienes juegan, así que no se señala ninguna.',
+      none: 'Ninguna formación ubica a todos donde tienen suficientes partidos.',
+    };
+    formationNote.textContent = text[fits.status];
+  }
   const choiceKey = String(clubId) + ':' + formation.id;
   const storedChoices = lineupSlotChoices.get(choiceKey) ?? new Map();
   const slotOptions = new Map();
@@ -2666,7 +2693,7 @@ function renderLineup(box) {
       ),
     ),
   );
-  controls.append(chips);
+  controls.append(chips, formationNote);
   // Por qué y confianza.
   const why = (id, slot, tied) => {
     const a = per.get(id).lines.get(slot.line);

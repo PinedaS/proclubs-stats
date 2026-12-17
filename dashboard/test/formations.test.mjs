@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_FORMATION, FORMATIONS, LINEUP_SLOTS, lineupData, lineupSlotAlternative, lineupSlotFit, lineupWithChoices, suggestLineup } from '../calc.js';
+import { DEFAULT_FORMATION, FORMATIONS, LINEUP_SLOTS, lineupData, lineupFormationFits, lineupSlotAlternative, lineupSlotFit, lineupWithChoices, suggestLineup } from '../calc.js';
 
 test('el catálogo tiene 29 formaciones válidas con 11 lugares y cupos derivados', () => {
   assert.equal(FORMATIONS.length, 29);
@@ -501,4 +501,25 @@ test('pocos partidos malos en una línea no dan ventaja frente a muchos algo mej
     .per.get(3)
     .lines.get('forward').lineScore;
   assert.ok(Math.abs(alone - keeper) < 1e-9);
+});
+
+test('señala las formaciones que encajan, y ninguna si muchas encajan parecido', () => {
+  const data = (lineScore, fit, se = 1) => ({ n: 30, lineScore, peersTrust: 3, fit, se });
+  const forward = (score, se) => ({ lines: new Map([['forward', data(score, { st: 0.2, wing: 0.2 }, se)]]) });
+  const trio = new Map([1, 2, 3].map((id) => [id, forward(100)]));
+  const { status, ids } = lineupFormationFits([1, 2, 3], trio);
+  assert.equal(status, 'best');
+  // Solo las de tres delanteros los ubican a todos en su línea.
+  assert.deepEqual(
+    ids,
+    FORMATIONS.filter(({ lines }) => lines.find(({ id }) => id === 'forward').cap >= 3).map(({ id }) => id),
+  );
+  // Un delantero centro cabe en todas.
+  assert.deepEqual(lineupFormationFits([1], trio), { status: 'similar', ids: [] });
+  // Cinco delanteros no caben arriba en ninguna.
+  const five = new Map([...trio, [4, forward(100)], [5, forward(100)]]);
+  assert.deepEqual(lineupFormationFits([1, 2, 3, 4, 5], five), { status: 'none', ids: [] });
+  // El margen de error decide cuántas destacan.
+  const wide = (se) => new Map([1, 2, 3].map((id) => [id, { lines: new Map([['forward', data(100, { st: 0, wing: id === 1 ? 0 : 0.6 }, se)]]) }]));
+  assert.ok(lineupFormationFits([1, 2, 3], wide(0.1)).ids.length <= lineupFormationFits([1, 2, 3], wide(5)).ids.length);
 });

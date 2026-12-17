@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.105.0',
+    date: '2026-12-16',
+    title: 'Formaciones que encajan con quienes juegan',
+    changes: [
+      'En Alineación sugerida, el menú Formación señala con ⭐ las que mejor encajan con quienes juegan, según cómo ha rendido cada uno en su posición. Tu formación no cambia sola y puedes elegir cualquiera.',
+      'Si muchas encajan parecido, no se señala ninguna. La sugerencia no predice el resultado.',
+    ],
+  },
+  {
     version: '0.104.4',
     date: '2026-12-16',
     title: 'Mejor reparto con pocos partidos en una posición',

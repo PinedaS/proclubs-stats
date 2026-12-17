@@ -708,6 +708,7 @@ export const LINEUP_MIN_SD = 0.6;
 const LINEUP_EXPERIENCE_WEIGHT = 16; // límite comparable con los 16,5 puntos de la calificación ajustada
 const lineupSampleTrust = (matches) => matches / (matches + 8);
 const LINEUP_RATING_WEIGHT = 0.55; // puntos por cada punto del índice de calificación
+const LINEUP_FORMATION_SHARE = 1 / 3; // si destacan más formaciones que esta parte del catálogo, no se señala ninguna
 const lineupRatingGap = (acc) => Math.max(-30, Math.min(30, acc.idx - 100));
 // Datos de cada puesto (pedido del usuario: volumen Y eficacia, todos los útiles).
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
@@ -1238,6 +1239,12 @@ export function lineupProfile(acc, slots, reserved = null) {
   return 12 * bestFit * (acc.n / (acc.n + 12)) * (acc.peersTrust / (1 + acc.peersTrust));
 }
 
+// Una muestra pequeña acerca el índice a 100. Compara también su respaldo con el de su línea más jugada.
+function lineupExperienceCost(person, acc) {
+  const strongest = Math.max(0, ...Array.from(person.lines.values(), ({ n }) => n));
+  return LINEUP_EXPERIENCE_WEIGHT * (lineupSampleTrust(strongest) - lineupSampleTrust(acc.n));
+}
+
 const LINEUP_CORE = {
   wing: ['cross_pct', 'cross_ok90', 'beats90'],
   st: ['goals90', 'conv', 'ontarget'],
@@ -1331,19 +1338,16 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
               ]
             : [{ ...line, profile: null }],
         );
-  const strongestSample = new Map(players.map((id) => [id, Math.max(0, ...Array.from(per.get(id).lines.values(), ({ n }) => n))]));
   const linePicks = assignLineup(players, lineSlots, (id, line) => {
     const acc = per.get(id).lines.get(line.id);
     if (!acc || acc.n < LINEUP_MIN || (line.profile && !canPlay(id, acc, line.profile))) return null;
-    // Una muestra pequeña acerca el índice a 100. Compara también su respaldo con el de su línea más jugada.
-    const experienceCost = LINEUP_EXPERIENCE_WEIGHT * (lineupSampleTrust(strongestSample.get(id)) - lineupSampleTrust(acc.n));
     const reserved = line.profile && explicitlyPicked(id, line.profile) ? choiceBonus : 0;
     const profile = lineupProfile(
       acc,
       profilesByLine.get(line.id).filter((slot) => allowed(id, slot)),
       reserved ? line.profile.id : null,
     );
-    return acc.lineScore + profile - experienceCost + reserved;
+    return acc.lineScore + profile - lineupExperienceCost(per.get(id), acc) + reserved;
   });
   const picks = linePicks.filter((pick) => !pick.slot);
   for (const line of formation.lines) {
@@ -1466,6 +1470,29 @@ export function suggestLineup(players, per, formation, slotChoices = new Map(), 
     );
   }
   return [...placed, ...alternatives];
+}
+
+/**
+ * Formaciones que mejor encajan con quienes juegan: las que quedan a menos de un error típico de la
+ * mejor. Solo compiten las que ubican a todos donde tienen suficientes partidos. No predice resultados.
+ */
+export function lineupFormationFits(players, per, archetypes, manualArchetypes) {
+  const fits = FORMATIONS.flatMap((formation) => {
+    const picks = suggestLineup(players, per, formation, undefined, archetypes, manualArchetypes);
+    if (picks.some(({ slot, fromAttack }) => !slot || fromAttack)) return [];
+    let score = 0;
+    let variance = 0;
+    for (const { id, slot } of picks) {
+      const acc = per.get(id).lines.get(slot.line);
+      score += acc.lineScore + lineupProfile(acc, [slot], slot.id) - lineupExperienceCost(per.get(id), acc);
+      variance += acc.se ** 2;
+    }
+    return [{ id: formation.id, score, margin: Math.sqrt(variance) }];
+  });
+  if (!fits.length) return { status: 'none', ids: [] };
+  const top = fits.reduce((best, fit) => (fit.score > best.score ? fit : best));
+  const ids = fits.filter(({ score }) => top.score - score <= top.margin).map(({ id }) => id);
+  return ids.length > FORMATIONS.length * LINEUP_FORMATION_SHARE ? { status: 'similar', ids: [] } : { status: 'best', ids };
 }
 
 /**
