@@ -2543,7 +2543,8 @@ function renderLineup(box) {
     }
     const choiceId = 'lineup-slot-' + id;
     const noteId = choiceId + '-note';
-    const automatic = automaticSlot(id);
+    // Si otra elección lo movió, Automático muestra dónde quedó.
+    const automatic = choices.has(id) ? automaticSlot(id) : assigned;
     const select = /** @type {HTMLSelectElement} */ (
       el(
         'select',
