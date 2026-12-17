@@ -230,7 +230,7 @@ test('agrupa el contexto de comparación, calcula tasas y conserva la ausencia d
   assert.deepEqual([club.bucket, club.win_pct, club.ga_per90, club.avg_rating, club.mom_pct], ['1 jugador humano del rival', 100, 2, 7, 100]);
   assert.deepEqual([missing.bucket, missing.bucket_order, missing.avg_rating, missing.ga_per90], ['Sin dato', 99, null, null]);
   assert.equal(C.clientSplitRows('division')[0].bucket, 'División 4');
-  assert.equal(C.splitExtra('goals_p90', 'rival').get(`${row.person_id}|Rival fuerte`), 2);
+  assert.equal(C.splitExtra('goals_p90', 'rival').get(`${row.person_id}|${C.rivalGroup(row)}`), 2);
   assert.equal(C.splitExtra('goals_p90', 'rival').get(`${row.person_id}|Sin dato`), null);
   assert.equal(C.splitExtra('oop_pct', 'type').values().next().value, (100 * row.out_of_position_exp) / (row.in_position_exp + row.out_of_position_exp));
   assert.equal(C.opponentSnapshot('9', '2026-10-27T01:00:00Z').snapshot_date, '2026-10-26');
@@ -240,11 +240,25 @@ test('agrupa el contexto de comparación, calcula tasas y conserva la ausencia d
   assert.deepEqual(C.clientSplitRows('sin-grupo'), []);
   C.setState({
     timeline: [
-      { ...row, opponent_skill_rating: 1500 },
-      { ...other, opponent_skill_rating: 1000, goals: 0, seconds_played: 2700 },
+      { ...row, opponent_skill_rating: 1500, club_skill_rating: 1600 },
+      { ...other, opponent_skill_rating: 1500, club_skill_rating: 1400, goals: 0, seconds_played: 2700 },
     ],
   });
-  assert.deepEqual([...C.splitExtra('goals_p90', 'rival').values()], [2, 0]);
+  // El mismo nivel del rival cae en grupos distintos según el nuestro ese día.
+  assert.deepEqual(
+    [...C.splitExtra('goals_p90', 'rival')],
+    [
+      [`${row.person_id}|Rival inferior`, 2],
+      [`${row.person_id}|Rival superior`, 0],
+    ],
+  );
+  assert.deepEqual(
+    C.clientSplitRows('rival').map(({ bucket, bucket_order, matches }) => [bucket, bucket_order, matches]),
+    [
+      ['Rival inferior', 2, 1],
+      ['Rival superior', 0, 1],
+    ],
+  );
 
   const games = [
     { outcome: 'win', gf: 3, ga: 1, rating: 8 },
@@ -327,7 +341,7 @@ test('evaluación de la fórmula recupera el efecto por humano sembrado en los d
   const items = C.evalItems();
   assert.deepEqual(
     items.map(({ id }) => id),
-    ['defense', 'attack', 'passing', 'humans', 'position', 'cards', 'level'],
+    ['defense', 'attack', 'passing', 'humans', 'position', 'cards', 'level', 'skill-gap'],
   );
   const [rating, points] = items.find(({ id }) => id === 'humans').evidence.map(({ fit }) => fit);
   assert.equal(rating.status, 'replicated');

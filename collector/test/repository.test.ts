@@ -40,6 +40,7 @@ test('partidos: existentes, crudos, normalizados y datos que solo se llenan si f
     ok(), ok(), // setOpponentSkill, setOpponentDivision
     ok(), ok(), // setPlayerOverall (dos filas)
     ok(), // setClubDivision
+    ok(), // setClubSkill
     ok(), // setClubCrest
   );
   assert.deepEqual([...(await repo.findExistingMatchIds(['a', 'b']))], ['a']);
@@ -57,16 +58,20 @@ test('partidos: existentes, crudos, normalizados y datos que solo se llenan si f
   ]);
   await repo.setClubDivision(['a'], 6);
   await repo.setClubDivision([], 6);
+  await repo.setClubSkill(['a'], 1650);
+  await repo.setClubSkill([], 1650);
   await repo.setClubCrest(1, 243, null);
   const paths = requests.map((r) => `${r.method} ${path(r)}`);
   assert.deepEqual(paths, [
     'GET matches', 'POST match_raw', 'POST matches', 'POST accounts', 'POST player_match_stats', 'POST matches',
-    'GET matches', 'PATCH matches', 'PATCH matches', 'PATCH player_match_stats', 'PATCH player_match_stats', 'PATCH matches', 'PATCH clubs',
+    'GET matches', 'PATCH matches', 'PATCH matches', 'PATCH player_match_stats', 'PATCH player_match_stats', 'PATCH matches', 'PATCH matches', 'PATCH clubs',
   ]);
   // Nunca pisa un dato ya guardado: solo actualiza donde está vacío.
   assert.equal(requests[8]?.url.searchParams.get('opponent_division'), 'is.null');
   assert.equal(requests[9]?.url.searchParams.get('pro_overall'), 'is.null');
   assert.equal(requests[11]?.url.searchParams.get('club_division'), 'is.null');
+  assert.equal(requests[12]?.url.searchParams.get('club_skill_rating'), 'is.null');
+  assert.deepEqual(requests[12]?.body, { club_skill_rating: 1650 });
 });
 
 test('fotos del club, de los miembros y crudos de EA (y listas vacías sin petición)', async () => {

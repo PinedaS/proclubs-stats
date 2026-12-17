@@ -18,6 +18,30 @@ export function fmtNum(value, digits = 0) {
   }
   return fmtCache.get(digits).format(Number(value));
 }
+// ---------------------------------------------------------------------------
+// Nivel del rival frente al nuestro (0.106.0, #288)
+// Nuestro nivel cambia en la temporada: un mismo rival puede ser superior al principio e
+// inferior un mes después. Por eso la fuerza del rival es la diferencia de ese partido.
+// ---------------------------------------------------------------------------
+
+/** Hasta esta diferencia, en puntos de nivel, el rival es parejo. */
+export const RIVAL_EVEN_GAP = 75;
+export const RIVAL_GROUPS = ['Rival superior', 'Rival parejo', 'Rival inferior'];
+
+/** Nivel del rival menos el nuestro en ese partido; null si falta alguno. Positivo = rival superior. */
+export function skillGap(t) {
+  if (t?.opponent_skill_rating == null || t.club_skill_rating == null) return null;
+  const gap = Number(t.opponent_skill_rating) - Number(t.club_skill_rating);
+  return Number.isFinite(gap) ? gap : null;
+}
+
+/** Grupo del rival según la diferencia de nivel (RIVAL_GROUPS), o null sin dato. */
+export function rivalGroup(t) {
+  const gap = skillGap(t);
+  if (gap == null) return null;
+  return RIVAL_GROUPS[gap > RIVAL_EVEN_GAP ? 0 : gap < -RIVAL_EVEN_GAP ? 2 : 1];
+}
+
 export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', goalkeeper: 'ARQ' };
 
 // ---------------------------------------------------------------------------
@@ -68,7 +92,7 @@ export const ROTATION_FORMULA_TEXT = {
 /**
  * 0.61.1 (pedido del usuario: "no podemos quemar datos que deberían ser dinámicos"): cuánto baja
  * la calificación al jugar fuera de la posición principal, calculado con los partidos que recibe
- * (los del club con los filtros): cada jugador contra sí mismo, con nivel del rival y humanos.
+ * (los del club con los filtros): cada jugador contra sí mismo, con la diferencia de nivel y los humanos.
  * La fórmula divide por factor = 1 + baja ÷ calificación media, entre ×0,85 y ×1 (rotar nunca
  * suma), y sin ajuste con menos de ROTATION_FX_MIN_OFF partidos fuera de posición.
  */
@@ -99,7 +123,7 @@ export const ROTATION_PEOPLE_MIN_OFF = 3;
 export const ROTATION_ATTACK_MIN = 0.5; // un dato de ataque vale como mucho el doble fuera de su posición
 /** Partidos de campo de 30+ min sin abandonos, con su posición principal y su arquetipo habitual. */
 export function rotationBase(timeline) {
-  const base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && skillGap(t) != null);
   return { base, ...mainPositionAndArchetype(base) };
 }
 export function rotationPeople(timeline, kind = 'position') {
@@ -163,7 +187,7 @@ export function rotationAttackFactors(timeline) {
           me = a.per.get(t.person_id);
         const others = a.n - me.n ? (a.s - me.s) / (a.n - me.n) : null;
         if (!(others > 0)) return null;
-        return { y: (100 * v) / others, off: t.position !== mainPos.get(t.person_id) ? 1 : 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: t.person_id };
+        return { y: (100 * v) / others, off: t.position !== mainPos.get(t.person_id) ? 1 : 0, sk: skillGap(t) / 100, own: Number(t.team_size) || 0, g: t.person_id };
       })
       .filter(Boolean);
     const fit = olsFE(data, 'y', ['off', 'sk', 'own'], (r) => r.g);
@@ -181,7 +205,7 @@ export function rotationAttackFactors(timeline) {
 /**
  * 0.61.0 (pedido del usuario): la misma medición, en vivo, con los partidos del club y los filtros
  * de arriba, para todo el equipo o para un jugador. Equipo: cada jugador contra sí mismo (efecto
- * fijo por persona); jugador: solo sus partidos. Siempre con el nivel del rival y los humanos.
+ * fijo por persona); jugador: solo sus partidos. Siempre con la diferencia de nivel y los humanos.
  * Dato del partido ÷ promedio de los DEMÁS del club en esa posición (como compara la fórmula).
  */
 export const ROTATION_FX_MIN_OFF = 5; // partidos fuera de su posición (equipo)
@@ -318,7 +342,7 @@ export const isArchRotated = (t, mainPos, mainArch) =>
   t.position === mainPos.get(t.person_id) && t.archetype_id != null && mainArch.get(t.person_id) != null && String(t.archetype_id) !== String(mainArch.get(t.person_id));
 
 export function rotationEffectsLive(personId, timeline = state.timeline, ratingOnly = false, kind = 'position') {
-  let base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  let base = (timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played ?? 0) >= 1800 && t.position && t.position !== 'goalkeeper' && skillGap(t) != null);
   const { mainPos, mainArch } = mainPositionAndArchetype(base);
   // Arquetipo: solo los partidos en su posición principal (fuera de ella ya es rotar de posición).
   if (kind === 'archetype') base = base.filter((t) => t.position === mainPos.get(t.person_id) && t.archetype_id != null);
@@ -348,7 +372,7 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
           me = a.per.get(t.person_id);
         const others = a.n - me.n ? (a.s - me.s) / (a.n - me.n) : null;
         if (!m.rating && !(others > 0)) return null;
-        return { y: m.rating ? v : (100 * v) / others, off: isOff(t) ? 1 : 0, sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: personId == null ? t.person_id : 0 };
+        return { y: m.rating ? v : (100 * v) / others, off: isOff(t) ? 1 : 0, sk: skillGap(t) / 100, own: Number(t.team_size) || 0, g: personId == null ? t.person_id : 0 };
       })
       .filter(Boolean);
     const fit = olsFE(data, 'y', ['off', 'sk', 'own'], (r) => r.g);
@@ -961,7 +985,7 @@ export function lineupEvidence(timeline) {
     (row) =>
       !row.incomplete &&
       Number(row.seconds_played) >= 2700 &&
-      [row.goals_for, row.goals_against, row.opponent_skill_rating, row.team_size, row.opponent_humans].every((v) => lineupNumber(v) != null) &&
+      [row.goals_for, row.goals_against, skillGap(row), row.team_size, row.opponent_humans].every((v) => lineupNumber(v) != null) &&
       row.match_id != null &&
       row.person_id != null,
   );
@@ -981,7 +1005,7 @@ export function lineupEvidence(timeline) {
         rows.push({
           x: obs.num / obs.den,
           y: Number(row.goals_for) - Number(row.goals_against),
-          sk: Number(row.opponent_skill_rating) / 100,
+          sk: skillGap(row) / 100,
           ts: Number(row.team_size),
           oh: Number(row.opponent_humans),
           person: row.person_id,
@@ -1038,26 +1062,24 @@ export function lineupEvidence(timeline) {
 /**
  * 0.72.0 (pedido del usuario: alineación más precisa, en vivo). Lo que no depende del
  * jugador se descuenta con lo medido en los datos del rango:
- *  - calificación: humanos propios y nivel del rival, cada jugador contra sí mismo
+ *  - calificación: humanos propios y diferencia de nivel con el rival, cada jugador contra sí mismo
  *    (olsFE); solo se descuenta un efecto claro (|b| ≥ 2 errores típicos);
- *  - resultados: puntos menos los esperados por el nivel del rival (recta de los
- *    partidos del club), así jugar contra rivales fuertes no castiga una línea.
+ *  - resultados: puntos menos los esperados por la diferencia de nivel (recta de los
+ *    partidos del club), así jugar contra rivales superiores no castiga una línea.
  */
 export function lineupContext(timeline) {
   const rows = timeline
-    .filter((t) => t.rating != null && t.position && t.position !== 'goalkeeper' && Number(t.seconds_played) >= 1800 && t.opponent_skill_rating != null && t.team_size != null)
-    .map((t) => ({ y: Number(t.rating), ts: Number(t.team_size), sk: Number(t.opponent_skill_rating) / 100, g: t.person_id }));
+    .filter((t) => t.rating != null && t.position && t.position !== 'goalkeeper' && Number(t.seconds_played) >= 1800 && skillGap(t) != null && t.team_size != null)
+    .map((t) => ({ y: Number(t.rating), ts: Number(t.team_size), sk: skillGap(t) / 100, g: t.person_id }));
   const clear = (f) => (f && Math.abs(f.b) >= 2 * f.se ? f.b : 0);
   const bTs = rows.length ? clear(olsFE(rows, 'y', ['ts', 'sk'], (r) => r.g)) : 0;
   const bSk = rows.length ? clear(olsFE(rows, 'y', ['sk', 'ts'], (r) => r.g)) : 0;
   const mTs = rows.length ? rows.reduce((a, r) => a + r.ts, 0) / rows.length : 0;
   const mSk = rows.length ? rows.reduce((a, r) => a + r.sk, 0) / rows.length : 0;
-  const adjRating = (t) =>
-    Number(t.rating) - (t.team_size != null ? bTs * (Number(t.team_size) - mTs) : 0) - (t.opponent_skill_rating != null ? bSk * (Number(t.opponent_skill_rating) / 100 - mSk) : 0);
-  // Puntos esperados según el nivel del rival (mínimos cuadrados simples, un dato por partido).
+  const adjRating = (t) => Number(t.rating) - (t.team_size != null ? bTs * (Number(t.team_size) - mTs) : 0) - (skillGap(t) != null ? bSk * (skillGap(t) / 100 - mSk) : 0);
+  // Puntos esperados según la diferencia de nivel con el rival (mínimos cuadrados simples, un dato por partido).
   const games = new Map();
-  for (const t of timeline)
-    if (t.outcome && !games.has(t.match_id)) games.set(t.match_id, { p: POINTS_OF[t.outcome] ?? 0, sk: t.opponent_skill_rating == null ? null : Number(t.opponent_skill_rating) / 100 });
+  for (const t of timeline) if (t.outcome && !games.has(t.match_id)) games.set(t.match_id, { p: POINTS_OF[t.outcome] ?? 0, sk: skillGap(t) == null ? null : skillGap(t) / 100 });
   const gs = [...games.values()];
   const withSk = gs.filter((g) => g.sk != null);
   const mp = gs.length ? gs.reduce((a, g) => a + g.p, 0) / gs.length : null;
@@ -1070,7 +1092,7 @@ export function lineupContext(timeline) {
     const sxx = withSk.reduce((a, g) => a + (g.sk - mx) ** 2, 0);
     slope = sxx > 0 ? withSk.reduce((a, g) => a + (g.sk - mx) * (g.p - my), 0) / sxx : 0;
   }
-  const expected = (t) => (t.opponent_skill_rating == null || slope === 0 ? (mp ?? 0) : my + slope * (Number(t.opponent_skill_rating) / 100 - mx));
+  const expected = (t) => (skillGap(t) == null || slope === 0 ? (mp ?? 0) : my + slope * (skillGap(t) / 100 - mx));
   return { adjRating, expected, bTs, bSk, slope, clubPpm: mp };
 }
 
@@ -1140,7 +1162,7 @@ export function lineupData(timeline) {
       // punto por partido de diferencia vale LINEUP_CTX_WEIGHT puntos de índice.
       const played = a.w + a.d + a.l;
       a.ppm = played ? (3 * a.w + a.d) / played : null;
-      // 0.72.0: puntos sobre lo esperado por el nivel del rival, no sobre el promedio.
+      // 0.72.0: puntos sobre lo esperado por la diferencia de nivel, no sobre el promedio.
       a.overPpm = played ? a.over / played : null;
       // 0.99.0 (#240): el mismo dato por partido, con su margen, para mostrarlo. No cambia la ubicación.
       a.outcome = outcomeOverExpected(a.rows, ctx.expected);
@@ -1568,7 +1590,17 @@ export function matchRoster(rows) {
   const out = new Map();
   for (const r of rows) {
     if (!out.has(r.match_id))
-      out.set(r.match_id, { id: r.match_id, at: r.played_at, outcome: r.outcome, gf: r.goals_for, ga: r.goals_against, incomplete: r.incomplete, opp: r.opponent_skill_rating, people: new Map() });
+      out.set(r.match_id, {
+        id: r.match_id,
+        at: r.played_at,
+        outcome: r.outcome,
+        gf: r.goals_for,
+        ga: r.goals_against,
+        incomplete: r.incomplete,
+        opp: r.opponent_skill_rating,
+        gap: skillGap(r),
+        people: new Map(),
+      });
     const ppl = out.get(r.match_id).people;
     if (!ppl.has(r.person_id)) ppl.set(r.person_id, { name: r.person_name, ratings: [] });
     if (r.rating != null) ppl.get(r.person_id).ratings.push(Number(r.rating));
@@ -1613,8 +1645,8 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 //   1. Cada criterio es un índice: 100 = promedio (de la posición, cuando aplica).
 //      Calificación, ataque, defensa y pase se comparan con el promedio del club
 //      en las posiciones que jugó, ponderado por sus minutos en cada una.
-//   2. Dificultad (v2.12; v2.40): en esos cuatro, cada partido pesa según el nivel
-//      del rival ((su nivel / el medio) ^ 0,5, entre ×0,85 y ×1,15) y la media del
+//   2. Dificultad (v2.12; v2.40; 0.106.0): en esos cuatro, cada partido pesa según la
+//      diferencia de nivel con el rival (ver difficultyOf, entre ×0,85 y ×1,15) y la media del
 //      Pro. Lo bueno se multiplica; lo malo se divide. Desde la v2.40 la división ya
 //      no premia (los datos no lo respaldan) y el promedio de los demás se ajusta
 //      igual que los partidos del jugador.
@@ -1692,13 +1724,13 @@ export const BEST_CRITERIA = [
     key: 'rating',
     label: 'Calificación frente a su posición',
     weight: 25,
-    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por el nivel del rival, por cuántos jugadores del club estuvieron en cancha y por la precisión de pase de sus compañeros en ese partido, en los dos sentidos. Este último ajuste se activa en cada posición cuando hay suficientes partidos. La calificación de EA sigue igual.',
+    help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por la diferencia de nivel con el rival, por cuántos jugadores del club estuvieron en cancha y por la precisión de pase de sus compañeros en ese partido, en los dos sentidos. Este último ajuste se activa en cada posición cuando hay suficientes partidos. La calificación de EA sigue igual.',
   },
   {
     key: 'attack',
     label: 'Ataque frente a su posición',
     weight: 15,
-    help: 'Compara goles más asistencias, acierto y otras acciones de ataque con los demás en su posición, con ajuste por nivel del rival. Ve los datos en el desglose.',
+    help: 'Compara goles más asistencias, acierto y otras acciones de ataque con los demás en su posición, con ajuste por la diferencia de nivel con el rival. Ve los datos en el desglose.',
   },
   {
     key: 'defense',
@@ -1710,7 +1742,7 @@ export const BEST_CRITERIA = [
     key: 'passing',
     label: 'Pase frente a su posición',
     weight: 10,
-    help: 'Compara la precisión, la cantidad y la elección de pases* con los demás en su posición, con ajuste por nivel del rival. Los pases a fuera de juego* restan. Ve los datos en el desglose.',
+    help: 'Compara la precisión, la cantidad y la elección de pases* con los demás en su posición, con ajuste por la diferencia de nivel con el rival. Los pases a fuera de juego* restan. Ve los datos en el desglose.',
   },
   // v2.47 (aprobado por el usuario, 2026-11-29): las pérdidas por toque salen de Pase (pesaban
   // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
@@ -1723,7 +1755,7 @@ export const BEST_CRITERIA = [
     key: 'ballcare',
     label: 'Cuida el balón*',
     weight: 15,
-    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por nivel del rival. Menos pérdidas y avisos mejoran la nota. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
+    help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por la diferencia de nivel con el rival. Menos pérdidas y avisos mejoran la nota. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
   },
   // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
@@ -1737,13 +1769,13 @@ export const BEST_CRITERIA = [
     key: 'impact',
     label: 'Impacto en el equipo',
     weight: 5,
-    help: `Compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos y ajusta por rival. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
+    help: `Compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos y ajusta por la diferencia de nivel con el rival. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
   },
   {
     key: 'mvp',
     label: 'MVP ajustado',
     weight: 5,
-    help: 'Compara su porcentaje de MVP con el promedio de la clasificación. Cada premio se ajusta por el nivel del rival y el número de humanos de ambos equipos.',
+    help: 'Compara su porcentaje de MVP con el promedio de la clasificación. Cada premio se ajusta por la diferencia de nivel con el rival y el número de humanos de ambos equipos.',
   },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
   // v2.42 (aprobado por el usuario, 2026-11-25): se quitó "Regularidad" (5). Medida con 91
@@ -1848,12 +1880,19 @@ export const SUB = {
   ],
 };
 
-/** Factor de dificultad de un partido: división × nivel del rival (1 si falta el dato). */
-export function difficultyOf(t, meanSkill) {
+/**
+ * Factor de dificultad de un partido: división × rival (1 si falta el dato).
+ * Desde la 0.106.0 (aprobado por el usuario, #288) el rival se mide por la diferencia con
+ * nuestro nivel ese día, no por su nivel solo. `base` = { level, gap }: medias del nivel de
+ * los rivales y de la diferencia en los partidos del filtro. El nivel medio lleva la
+ * diferencia a la misma escala de antes, así el exponente y el tope significan lo mismo.
+ */
+export function difficultyOf(t, base) {
   const div = Number(t.club_division);
   const fDiv = Number.isInteger(div) && div >= 1 && div <= 6 ? 1 + DIV_STEP * (6 - div) : 1;
-  const sk = Number(t.opponent_skill_rating);
-  const fRival = sk > 0 && meanSkill ? Math.min(1 + RIVAL_CAP, Math.max(1 - RIVAL_CAP, (sk / meanSkill) ** RIVAL_ELASTICITY)) : 1;
+  const gap = skillGap(t);
+  const mean = base ? base.level + base.gap : 0;
+  const fRival = gap != null && mean > 0 ? Math.min(1 + RIVAL_CAP, Math.max(1 - RIVAL_CAP, Math.max(0, (base.level + gap) / mean) ** RIVAL_ELASTICITY)) : 1;
   return fDiv * fRival;
 }
 
@@ -2120,12 +2159,8 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const roster = [...matchRoster(timeline).values()];
-  const meanSkill = avg(
-    roster
-      .map((m) => m.opp)
-      .filter((v) => v != null)
-      .map(Number),
-  );
+  const levels = roster.filter((m) => m.gap != null);
+  const rivalBase = levels.length ? { level: avg(levels.map((m) => Number(m.opp))), gap: avg(levels.map((m) => m.gap)) } : null;
   // Nivel (v2.13): la misma actuación vale más con una media del Pro más baja.
   // Factor = media del equipo / su media ese día, entre ×0,90 y ×1,10; se combina con la dificultad.
   // Media del partido (022, por arquetipo) si existe; si no, la foto diaria (aproximada).
@@ -2137,7 +2172,7 @@ export function bestIndices(people, timeline, peerIds = new Set(people.map((p) =
   const withLevel = timeline.map((t) => ({ ...t, _exact: t.pro_overall != null, _ovr: t.pro_overall != null ? Number(t.pro_overall) : levelOn(t.playername, t.played_at) }));
   const meanOvr = avg(withLevel.map((t) => t._ovr).filter((v) => v != null));
   const rows = withLevel.map((t) => {
-    const diff = difficultyOf(t, meanSkill);
+    const diff = difficultyOf(t, rivalBase);
     const lvl = LEVEL_FACTOR_ON && t._ovr && meanOvr ? Math.min(1 + LEVEL_CAP, Math.max(1 - LEVEL_CAP, (meanOvr / t._ovr) ** LEVEL_ELASTICITY)) : 1;
     return { ...t, _diff: diff, _lvl: lvl, _d: diff * lvl, _mw: matchWeight(t) * abandonedWeight(t) };
   });
@@ -2432,6 +2467,17 @@ export function matchesInPosition(timeline, position) {
   return new Map([...matches].map(([id, ids]) => [id, ids.size]));
 }
 
+/**
+ * Dificultad por el nivel del rival solo, como hasta la 0.105.0: si nuestro nivel es siempre
+ * el medio de los rivales, la diferencia equivale a ese cálculo (nivel ÷ nivel medio).
+ */
+function withConstantClubSkill(timeline) {
+  const levels = [...new Map(timeline.filter((t) => t.opponent_skill_rating != null).map((t) => [t.match_id, Number(t.opponent_skill_rating)])).values()];
+  if (!levels.length) return timeline;
+  const level = levels.reduce((a, v) => a + v, 0) / levels.length;
+  return timeline.map((t) => ({ ...t, club_skill_rating: level }));
+}
+
 /** Ranking del mejor jugador con el desglose de cada criterio. */
 export function computeBest(
   ranking = state.ranking,
@@ -2444,8 +2490,11 @@ export function computeBest(
     formula1033 = false,
     notePerSd = formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD,
     supply = /** @type {boolean | BestSupplyComponent} */ (true),
+    rivalByLevel = legacy || formula1033,
   } = {},
 ) {
+  // Sin nuestro nivel en ningún partido (p. ej. falló esa lectura), también se usa el del rival solo.
+  if (rivalByLevel || !timeline.some((t) => skillGap(t) != null)) timeline = withConstantClubSkill(timeline);
   if (position) {
     const matches = matchesInPosition(timeline, position);
     // Mismo mínimo sobre los partidos del club, contando solo los PJ en la posición.
@@ -2783,7 +2832,16 @@ export function findGames() {
   const g = new Map();
   for (const t of state.timeline) {
     if (t.incomplete) continue;
-    const e = g.get(t.match_id) ?? { id: t.match_id, at: t.played_at, outcome: t.outcome, gf: Number(t.goals_for), ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), rows: [] };
+    const e = g.get(t.match_id) ?? {
+      id: t.match_id,
+      at: t.played_at,
+      outcome: t.outcome,
+      gf: Number(t.goals_for),
+      ga: Number(t.goals_against),
+      sk: Number(t.opponent_skill_rating ?? NaN),
+      gap: skillGap(t),
+      rows: [],
+    };
     e.rows.push(t);
     g.set(t.match_id, e);
   }
@@ -2856,6 +2914,11 @@ const PLATFORM_LABEL = { ps5: 'PS5', pc: 'PC', 'xbox-series': 'Xbox Series', ps4
 
 export const fmtPct = (v, d = 1) => (v == null ? '—' : `${fmtNum(v, d)} %`);
 
+/** Nivel del rival y, entre paréntesis, su diferencia con el nuestro: «1.612 (+85)». ≈ = nuestro nivel sale de la foto diaria. */
+export function levelWithGap(level, gap, approx = false) {
+  if (level == null || gap == null) return fmtNum(level);
+  return `${fmtNum(level)} (${approx ? '≈ ' : ''}${fmtSigned(Math.round(gap) || 0)})`;
+}
 export const fmtSigned = (v) => (v == null ? '—' : v > 0 ? `+${fmtNum(v)}` : fmtNum(v));
 
 // Una instancia por formato, sin guardar fechas ni resultados de los jugadores.
@@ -3143,9 +3206,14 @@ const PER90_KEYS = [
  */
 export function addExtraCounters(rows, timeline, extraCounters) {
   const sums = new Map();
+  const gaps = new Map(); // persona → partido → diferencia de nivel con el rival (0.106.0)
   for (const t of timeline) {
     if (!sums.has(t.person_id)) sums.set(t.person_id, {});
     const s = sums.get(t.person_id);
+    if (skillGap(t) != null) {
+      if (!gaps.has(t.person_id)) gaps.set(t.person_id, new Map());
+      gaps.get(t.person_id).set(t.match_id, skillGap(t));
+    }
     for (const k of extraCounters) if (t[k] != null) s[k] = (s[k] ?? 0) + Number(t[k]);
     // Pases hacia adelante completados (viene en la línea de tiempo por la fórmula, no en EXTRA_COUNTERS).
     if (t.forward_passes_ok_exp != null) s.fwd_ok = (s.fwd_ok ?? 0) + Number(t.forward_passes_ok_exp);
@@ -3176,9 +3244,11 @@ export function addExtraCounters(rows, timeline, extraCounters) {
   const pct = (ok, ko) => (ok == null || ok + (ko ?? 0) === 0 ? null : Math.round((1000 * ok) / (ok + (ko ?? 0))) / 10);
   return rows.map((r) => {
     const s = sums.get(r.person_id) ?? {};
+    const mine = [...(gaps.get(r.person_id)?.values() ?? [])];
     return {
       ...r,
       ...s,
+      avg_skill_gap: mine.length ? Math.round(mine.reduce((a, v) => a + v, 0) / mine.length) : null,
       box_shots_exp: add(s.box_shots_on_exp, s.box_shots_off_exp),
       outside_shots_exp: add(s.outside_shots_on_exp, s.outside_shots_off_exp),
       short_pass_pct_exp: pct(s.short_passes_ok_exp, s.short_passes_failed_exp),
@@ -3516,9 +3586,9 @@ export const METRIC = {
   oop_sev3_p90: { label: 'Avisos del nivel más grave por 90 min* (menos es mejor)', digits: 2, theme: 'Ubicación', p90: n0('out_of_position_sev3_exp'), exp: 'out_of_position_sev3_exp', low: true },
 };
 
-/** Grupo de un partido, igual que person_split_stats en la base (misma etiqueta). */
-function splitBucket(t, split, median) {
-  if (split === 'rival') return t.opponent_skill_rating == null ? 'Sin dato' : Number(t.opponent_skill_rating) >= median ? 'Rival fuerte' : 'Rival débil';
+/** Grupo de un partido, igual que person_split_stats en la base (misma etiqueta), salvo 'rival' (0.106.0). */
+function splitBucket(t, split) {
+  if (split === 'rival') return rivalGroup(t) ?? 'Sin dato';
   if (split === 'type') return t.match_type === 'leagueMatch' ? 'Liga' : t.match_type === 'playoffMatch' ? 'Play-off' : 'Amistoso';
   if (split === 'team_size') return t.team_size == null ? null : `${t.team_size} jugadores`;
   if (split === 'division') return t.club_division == null ? 'Sin dato' : `División ${t.club_division}`;
@@ -3527,17 +3597,17 @@ function splitBucket(t, split, median) {
 }
 
 /**
- * v2.28: grupos que la base no calcula (humanos del rival). Arma las mismas filas que
+ * v2.28: grupos que la base no calcula (humanos del rival, nivel del rival frente al nuestro). Arma las mismas filas que
  * person_split_stats (PJ, V-E-D, calificación, G+A/90, % victorias, % MVP) desde la
  * línea de tiempo, con los mismos criterios que el SQL de la 011.
  */
 export function clientSplitRows(split) {
   const acc = new Map();
   for (const t of state.timeline) {
-    const b = splitBucket(t, split, 0);
+    const b = splitBucket(t, split);
     if (b == null) continue;
     const k = `${t.person_id}|${b}`;
-    const order = split === 'division' ? Number(t.club_division) : Number(t.opponent_humans);
+    const order = split === 'rival' ? RIVAL_GROUPS.indexOf(b) : split === 'division' ? Number(t.club_division) : Number(t.opponent_humans);
     const a = acc.get(k) ?? { person_id: t.person_id, person_name: t.person_name, bucket: b, bucket_order: b === 'Sin dato' ? 99 : order, ids: new Map(), ratings: [], ga: 0, sec: 0, mom: 0 };
     a.ids.set(t.match_id, t.outcome);
     if (t.rating != null) a.ratings.push(Number(t.rating));
@@ -3570,12 +3640,10 @@ export function clientSplitRows(split) {
 /** Calcula en el navegador un dato de Comparar por persona y grupo: Map("persona|grupo" → valor). */
 export function splitExtra(metric, split) {
   const m = METRIC[metric];
-  const opps = [...new Map(state.timeline.filter((t) => t.opponent_skill_rating != null).map((t) => [t.match_id, Number(t.opponent_skill_rating)])).values()].sort((a, b) => a - b);
-  const median = opps.length ? (opps.length % 2 ? opps[(opps.length - 1) / 2] : (opps[opps.length / 2 - 1] + opps[opps.length / 2]) / 2) : 0;
   const acc = new Map();
   for (const t of state.timeline) {
     if (m.exp && t[m.exp] == null) continue; // dato experimental que falta en ese partido
-    const b = splitBucket(t, split, median);
+    const b = splitBucket(t, split);
     if (b == null) continue;
     const k = `${t.person_id}|${b}`;
     const a = acc.get(k) ?? { num: 0, den: 0 };
@@ -3879,7 +3947,7 @@ const FIND_Y = [
 ];
 
 export function findWhenMoreData() {
-  const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+  const base = state.timeline.filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && skillGap(t) != null);
   const by = new Map();
   for (const t of base) {
     if (!by.has(t.person_id)) by.set(t.person_id, []);
@@ -3890,7 +3958,7 @@ export function findWhenMoreData() {
     if (list.length < FIND_MIN_PJ) continue;
     for (const X of FIND_X)
       for (const Y of FIND_Y) {
-        const data = list.map((t) => ({ x: X.f(t), y: Y.f(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0, g: 0 })).filter((r) => r.x != null && Number.isFinite(r.x));
+        const data = list.map((t) => ({ x: X.f(t), y: Y.f(t), sk: skillGap(t) / 100, own: Number(t.team_size) || 0, g: 0 })).filter((r) => r.x != null && Number.isFinite(r.x));
         if (data.length < FIND_MIN_PJ) continue;
         const fit = olsFE(data, 'y', ['x', 'sk', 'own'], (r) => r.g);
         if (!fit || !(fit.se > 0)) continue;
@@ -3911,7 +3979,7 @@ export function findWhenMoreData() {
 }
 
 // ---------------------------------------------------------------------------
-// 0.99.0 (#240): resultados del equipo frente a lo esperado por el nivel del rival.
+// 0.99.0 (#240): resultados del equipo frente a lo esperado por la diferencia de nivel con el rival.
 // Se usan en Alineación sugerida, Compañeros y el detalle del jugador. Es una
 // asociación: quién juega y dónde también depende del día y de quién se conectó.
 // ---------------------------------------------------------------------------
@@ -3935,7 +4003,7 @@ export function outcomeOverExpected(rows, expected) {
   const games = [...seen.values()];
   const n = games.length;
   const count = (o) => games.filter((t) => t.outcome === o).length;
-  // Lo esperado se acota a 0–3 puntos: la recta por nivel del rival puede salirse con rivales extremos.
+  // Lo esperado se acota a 0–3 puntos: la recta por diferencia de nivel puede salirse con rivales extremos.
   const res = games.map((t) => POINTS_OF[t.outcome] - Math.min(3, Math.max(0, expected(t))));
   const over = n ? res.reduce((a, v) => a + v, 0) / n : null;
   const se = n > 1 ? Math.sqrt(res.reduce((a, v) => a + (v - over) ** 2, 0) / (n - 1) / n) : null;
@@ -3990,13 +4058,13 @@ export function lineupResults(timeline, picks, expected, min = OUTCOME_MIN) {
 /**
  * Resultados por grupo de compañeros (antes sin ajustar). Agrupa a los humanos que jugaron
  * al menos 60 min en el mismo partido; con `withPositions`, también por la posición de cada uno.
- * Cada fila conserva los campos anteriores (who, n, p, gf, ga, sk) y suma `members` y `summary`.
+ * Cada fila conserva los campos anteriores (who, n, p, gf, ga, sk), la diferencia media de nivel (gap) y suma `members` y `summary`.
  */
 export function findCombosData(timeline = state.timeline, { withPositions = false, expected = lineupContext(timeline).expected } = {}) {
   const games = new Map();
   for (const t of timeline) {
     if (t.incomplete) continue;
-    const e = games.get(t.match_id) ?? { outcome: t.outcome, gf: Number(t.goals_for), ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), first: t, rows: [] };
+    const e = games.get(t.match_id) ?? { outcome: t.outcome, gf: Number(t.goals_for), ga: Number(t.goals_against), sk: Number(t.opponent_skill_rating ?? NaN), gap: skillGap(t), first: t, rows: [] };
     e.rows.push(t);
     games.set(t.match_id, e);
   }
@@ -4017,18 +4085,19 @@ export function findCombosData(timeline = state.timeline, { withPositions = fals
       .sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.personId).localeCompare(String(b.personId)) || String(a.position).localeCompare(String(b.position)));
     if (!members.length) continue;
     const k = members.map((m) => `${m.personId}:${m.position ?? ''}`).join('|');
-    const e = by.get(k) ?? { who: members.map((m) => m.name), members, n: 0, p: 0, gf: 0, ga: 0, sk: 0, rows: [] };
+    const e = by.get(k) ?? { who: members.map((m) => m.name), members, n: 0, p: 0, gf: 0, ga: 0, sk: 0, gaps: [], rows: [] };
     e.n++;
     e.p += POINTS_OF[g.outcome];
     e.gf += g.gf;
     e.ga += g.ga;
     e.sk += Number.isFinite(g.sk) ? g.sk : meanSk;
+    if (g.gap != null) e.gaps.push(g.gap);
     e.rows.push(g.first);
     by.set(k, e);
   }
   const rows = [...by.values()]
     .filter((e) => e.n >= FIND_COMBO_MIN)
-    .map(({ rows: r, ...e }) => ({ ...e, summary: outcomeOverExpected(r, expected) }))
+    .map(({ rows: r, gaps, ...e }) => ({ ...e, gap: gaps.length ? gaps.reduce((a, v) => a + v, 0) / gaps.length : null, summary: outcomeOverExpected(r, expected) }))
     .sort((a, b) => b.p / b.n - a.p / a.n);
   return { rows, meanSk };
 }
@@ -4219,8 +4288,8 @@ const evalPlayerMeta = (t) => ({ id: t.match_id, at: t.played_at, players: [t.pe
 
 const evalMatchMeta = (g) => ({ id: g.id, at: g.at, players: g.field.map((t) => t.person_id), g: null });
 
-/** Registros jugador-partido de campo, 30+ min, sin abandonos, con nivel del rival. */
-const evalPlayerRows = () => (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && t.opponent_skill_rating != null);
+/** Registros jugador-partido de campo, 30+ min, sin abandonos, con la diferencia de nivel. */
+const evalPlayerRows = () => (state.timeline ?? []).filter((t) => !t.incomplete && Number(t.seconds_played) >= 1800 && t.position && t.position !== 'goalkeeper' && skillGap(t) != null);
 
 /** Un registro por partido: nuestros humanos de campo y los tiros rivales desde el área. */
 export function evalMatches() {
@@ -4249,7 +4318,9 @@ export function evalMatches() {
       match_type: t.match_type,
       outcome: t.outcome,
       ga: Number(t.goals_against),
-      sk: Number(t.opponent_skill_rating ?? NaN),
+      sk: skillGap(t) ?? NaN,
+      opp: Number(t.opponent_skill_rating) / 100,
+      club: Number(t.club_skill_rating) / 100,
       rows: [],
     };
     g.rows.push(t);
@@ -4265,7 +4336,7 @@ export function evalMatches() {
 /** Efecto de +1 desviación típica de un dato en los puntos, cada jugador contra sí mismo. */
 function evalPerSd(f, y = (t) => POINTS_OF[t.outcome] ?? 0) {
   const rows = evalPlayerRows()
-    .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0 }))
+    .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: skillGap(t) / 100, own: Number(t.team_size) || 0 }))
     .filter((r) => r.x != null && Number.isFinite(r.x));
   const fit = evalFit(rows);
   if (fit.b == null) return fit;
@@ -4370,7 +4441,7 @@ export function evalItems() {
   const hRating = evalFit(
     evalPlayerRows()
       .filter((t) => t.rating != null)
-      .map((t) => ({ ...evalPlayerMeta(t), x: Number(t.team_size) || 0, y: Number(t.rating), sk: Number(t.opponent_skill_rating) / 100 })),
+      .map((t) => ({ ...evalPlayerMeta(t), x: Number(t.team_size) || 0, y: Number(t.rating), sk: skillGap(t) / 100 })),
     ['sk'],
   );
   const hPts = evalFit(
@@ -4392,7 +4463,7 @@ export function evalItems() {
   };
   const pl = (f, y) =>
     evalPlayerRows()
-      .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: Number(t.opponent_skill_rating) / 100, own: Number(t.team_size) || 0 }))
+      .map((t) => ({ ...evalPlayerMeta(t), x: f(t), y: y(t), sk: skillGap(t) / 100, own: Number(t.team_size) || 0 }))
       .filter((r) => r.x != null && Number.isFinite(r.x));
   const uGa = evalFit(pl(oop, (t) => Number(t.goals_against))),
     uPts = evalFit(pl(oop, (t) => POINTS_OF[t.outcome] ?? 0));
@@ -4429,7 +4500,7 @@ export function evalItems() {
         ...evalPlayerMeta(t),
         x: Number(t.pro_overall),
         y: Number(t.rating),
-        sk: Number(t.opponent_skill_rating) / 100,
+        sk: skillGap(t) / 100,
         own: Number(t.team_size) || 0,
         wk: (Date.parse(t.played_at) - t0) / 6048e5,
       })),
@@ -4441,6 +4512,39 @@ export function evalItems() {
     alert:
       !LEVEL_FACTOR_ON && lvl?.clear && lvl.b > 0 ? 'Una media del Pro más alta se relaciona con una mejor calificación en ambos tramos. Conviene revisar el ajuste, que sigue desactivado.' : null,
     evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
+  });
+
+  // 7. Diferencia de nivel (0.106.0, #288): usar la resta supone que, con el mismo rival, un nivel
+  // propio más alto va con mejores resultados. Con las semanas como control: el nivel sube con el tiempo.
+  const weekOf = (at) => (Date.parse(at) - t0) / 6048e5;
+  const gapControls = ['opp', 'own', 'wk'];
+  const gPts = evalFit(
+      matches.map((g) => ({ ...evalMatchMeta(g), x: g.club, y: g.pts, opp: g.opp, own: g.rows.length, wk: weekOf(g.at) })),
+      gapControls,
+    ),
+    gRating = evalFit(
+      evalPlayerRows()
+        .filter((t) => t.rating != null)
+        .map((t) => ({
+          ...evalPlayerMeta(t),
+          x: Number(t.club_skill_rating) / 100,
+          y: Number(t.rating),
+          opp: Number(t.opponent_skill_rating) / 100,
+          own: Number(t.team_size) || 0,
+          wk: weekOf(t.played_at),
+        })),
+      gapControls,
+    );
+  items.push({
+    id: 'skill-gap',
+    current: `La dificultad usa el nivel del rival menos el nuestro. Hasta ${RIVAL_EVEN_GAP} puntos de diferencia, el rival es parejo.`,
+    alert: [gPts, gRating].some((f) => f.clear && f.b < 0)
+      ? 'Contra rivales del mismo nivel, tener un nivel propio más alto se relaciona con peores resultados. Conviene revisar si se usa la diferencia.'
+      : null,
+    evidence: [
+      ev('+100 puntos de nivel propio contra un rival del mismo nivel → puntos del equipo', gPts, 'pts'),
+      ev('+100 puntos de nivel propio contra un rival del mismo nivel → calificación', gRating, 'de calificación'),
+    ],
   });
   return items;
 }

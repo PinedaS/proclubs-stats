@@ -4,6 +4,8 @@
 import { MATCH_LIST_LIMIT, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { createReadCache } from './cache.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { clubSkillAt } from './club-skill.js?v=__V__';
 
 const REST = `${SUPABASE_URL}/rest/v1`;
 const reads = createReadCache();
@@ -41,7 +43,10 @@ async function request(path, { method = 'GET', body, fresh = false } = {}) {
   };
   // Las divisiones se traducen al entregar los datos, según el contexto actual.
   const data = fresh ? await load() : structuredClone(await reads.read(JSON.stringify([method, url, payload]), load));
-  if (Array.isArray(data)) data.forEach(normalizeDivisions);
+  if (Array.isArray(data)) {
+    data.forEach(normalizeDivisions);
+    data.forEach(addClubSkill);
+  }
   return data;
 }
 
@@ -85,6 +90,18 @@ async function requestClubSnapshots(select, params) {
 
 // Contadores de la temporada por club y día (loadDivisionContext).
 const divCtx = { clubId: null, ownBefore: new Map(), ownAfter: new Map(), opp: new Map() };
+// Nivel del club (0.106.0, #288): el anotado en cada partido (migración 040) y las fotos diarias.
+const skillCtx = { exact: new Map(), snapshots: [] };
+/**
+ * Nuestro nivel en las filas de partidos que traen el del rival: el que EA dio al capturar
+ * ese partido o, en los anteriores, la última foto previa (aproximado: club_skill_approx).
+ */
+function addClubSkill(row) {
+  if (!row || typeof row !== 'object' || !('opponent_skill_rating' in row) || !row.played_at) return;
+  const exact = skillCtx.exact.get(String(row.match_id));
+  row.club_skill_rating = exact ?? clubSkillAt(skillCtx.snapshots, row.played_at);
+  row.club_skill_approx = exact == null && row.club_skill_rating != null;
+}
 /** Último valor de `map` (club → [[día, división]] ordenado) en o antes de `day`. */
 function lookup(map, id, day, allowLater = true) {
   const list = map.get(String(id));
@@ -99,11 +116,15 @@ function lookup(map, id, day, allowLater = true) {
 export async function loadDivisionContext(clubId) {
   if (!clubId) return;
   const generation = cacheGeneration;
-  const [own, opp] = await Promise.all([
-    requestClubSnapshots('club_id,snapshot_date,captured_at,promotions,relegations', `&order=snapshot_date.asc${clubParam(clubId)}`).catch(() => []),
+  const [own, opp, exact] = await Promise.all([
+    requestClubSnapshots('club_id,snapshot_date,captured_at,skill_rating,promotions,relegations', `&order=snapshot_date.asc${clubParam(clubId)}`).catch(() => []),
     request(`v_opponent_snapshots?select=opponent_club_id,snapshot_date,season_promotions,season_relegations&for_club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
+    // Sin la migración 040 la columna no existe (400): quedan las fotos diarias.
+    request(`matches?select=match_id,club_skill_rating&club_skill_rating=not.is.null&order=played_at.desc${clubParam(clubId)}`).catch(() => []),
   ]);
   if (generation !== cacheGeneration) return;
+  skillCtx.exact = new Map(exact.filter((m) => m.club_skill_rating != null).map((m) => [String(m.match_id), Number(m.club_skill_rating)]));
+  skillCtx.snapshots = own;
   const group = (rows, idKey, expected, keepMissing = false) => {
     const m = new Map();
     for (const x of rows) {

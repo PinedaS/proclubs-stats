@@ -60,7 +60,7 @@ Totales históricos por jugador: partidos, goles, asistencias, calificación y M
 
 ### `clubs/overallStats`: el club en el tiempo ✅
 
-- **`skillRating`:** nivel del club (p. ej. 1595).
+- **`skillRating`:** nivel del club (p. ej. 1595). Cambia con los partidos: en un día con muchos puede moverse más de 100 puntos. Desde la migración 040 el colector anota el nuestro en cada partido nuevo (`matches.club_skill_rating`), además del nivel del rival. Los dos se leen después del partido, así que ya incluyen su resultado.
 - División actual y mejor división, ascensos y descensos.
 - Rachas (`wstreak`, `unbeatenstreak`).
 - Resultados y rivales de los últimos 10 partidos.

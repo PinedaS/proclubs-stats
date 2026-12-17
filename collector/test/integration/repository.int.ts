@@ -224,7 +224,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     };
     const runAt = async (time: string) => {
       const schemaFeatures = await repo.getSchemaFeatures();
-      assert.deepEqual(schemaFeatures, { seasonWatch: true });
+      assert.deepEqual(schemaFeatures, { seasonWatch: true, clubSkill: true });
       const result = await collect({ config, source: simulated, repo, log, schemaFeatures, now: () => new Date(`2026-11-10T${time}:00Z`) });
       assert.equal(result.status, 'success', result.errorMessage ?? '');
       return result;

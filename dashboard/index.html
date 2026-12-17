@@ -232,7 +232,7 @@
         <div id="best-body"></div>
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
-          <p>Fórmula 0.104.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
+          <p>Fórmula 0.106.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
           <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. Para medir la diversidad de la referencia, cada compañero cuenta desde el primer partido y alcanza su aporte completo con 10 partidos efectivos en esa posición. Con 5 cuenta como medio compañero. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
@@ -241,10 +241,10 @@
           <li><strong>Arquetipo</strong>. Ataque y Defensa se reparten el <span id="best-archetype-share">—</span> del peso base según los minutos de campo con cada arquetipo. Ve los pesos de cada jugador en su desglose.</li>
           <li><strong>Media del Pro</strong>. <span id="best-level-rule">El ajuste por media del Pro sigue en evaluación.</span></li>
           <li><strong>Arquero</strong>. La defensa de arquero usa atajadas, goles recibidos y vallas invictas. Si también jugó en campo, su defensa combina ambas según los minutos efectivos. Ataque solo usa los minutos de campo. Consulta los datos y pesos en el desglose.</li></ul></details>
-          <details><summary>Rival, tamaño del equipo y tipo de partido</summary><ul><li><strong>Dificultad</strong> según el <strong>nivel del rival</strong>. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
+          <details><summary>Rival, tamaño del equipo y tipo de partido</summary><ul><li><strong>Dificultad</strong> según la <strong>diferencia entre el nivel del rival y el nuestro</strong> en ese partido. El mismo rival suma más si nuestro nivel era menor al enfrentarlo. En los datos por posición, el ajuste se aplica por igual al jugador y a sus compañeros de referencia.</li>
           <li><strong>Jugadores en cancha</strong>. La calificación y los datos por 90 min se ajustan según cuántos jugadores del club estuvieron en cancha. Con pocos partidos de ese tamaño, el ajuste es menor. Los porcentajes quedan fuera de este ajuste.</li>
           <li><strong>El pase de sus compañeros</strong>. El ajuste usa la proporción de pases que completaron sus compañeros humanos en el partido. No distingue si los pases iban a él. <span id="best-supply-rule"></span></li>
-          <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta el nivel del rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por nivel del rival. Impacto compara partidos con el mismo número de jugadores del club.</li>
+          <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta la diferencia de nivel con el rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por esa diferencia. Impacto compara partidos con el mismo número de jugadores del club.</li>
           <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li></ul></details>
           <details><summary>Conversión a puntos</summary><ul><li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
           <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li></ul></details>
@@ -378,7 +378,7 @@
         <div class="card-head">
           <h2>Comparar rendimiento</h2>
           <div class="segmented" role="group" aria-label="Agrupar por" id="split-buttons">
-            <button type="button" data-split="rival" aria-pressed="true">Rival fuerte / débil</button>
+            <button type="button" data-split="rival" aria-pressed="true">Rival superior / inferior</button>
             <button type="button" data-split="type" aria-pressed="false">Tipo de partido</button>
             <button type="button" data-split="team_size" aria-pressed="false">Jugadores del club en cancha</button>
             <button type="button" data-split="division" aria-pressed="false">División</button>
@@ -427,7 +427,7 @@
 
     <section id="view-matches" class="view" hidden>
       <div data-section="Historial" class="card table-card">
-        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Toca un partido para ver a los jugadores.</p></div>
+        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel sale de la foto del día anterior. Toca un partido para ver a los jugadores.</p></div>
         <div id="matches-chart" data-chart class="viz"></div>
         <div class="table-wrap"><table id="matches-table" class="data"></table></div>
       </div>
@@ -543,10 +543,10 @@
 
       <h3>Compañeros</h3>
       <p>Arriba puedes comparar los resultados del equipo <strong>con y sin</strong> cada jugador. Elige a un jugador para ver cómo rinde cada compañero cuando juega con él y cuando falta.</p>
-      <p>En <strong>Resultados por grupo de compañeros</strong>, elige si quieres distinguir las posiciones. «Frente a lo esperado» muestra la diferencia de puntos por partido según el nivel del rival. ± indica el error típico. Al comparar muchos grupos, alguno puede destacar por azar.</p>
+      <p>En <strong>Resultados por grupo de compañeros</strong>, elige si quieres distinguir las posiciones. «Frente a lo esperado» muestra la diferencia de puntos por partido según el nivel del rival frente al nuestro. ± indica el error típico. Al comparar muchos grupos, alguno puede destacar por azar.</p>
 
       <h3>Alineación sugerida</h3>
-      <p><strong>Cómo nos fue con esta alineación</strong> busca partidos con los mismos humanos en las posiciones de la cancha. Si hay pocos, muestra también parejas que jugaron en esas posiciones, aunque hubiera otros compañeros. Los puntos se comparan con lo esperado por el nivel del rival. Una asociación por sí sola no demuestra una causa.</p>
+      <p><strong>Cómo nos fue con esta alineación</strong> busca partidos con los mismos humanos en las posiciones de la cancha. Si hay pocos, muestra también parejas que jugaron en esas posiciones, aunque hubiera otros compañeros. Los puntos se comparan con lo esperado por la diferencia de nivel con el rival. Una asociación por sí sola no demuestra una causa.</p>
 
       <h3>Juego y temporadas</h3>
       <p>Cada juego tiene varias temporadas. En «Filtros» puedes elegir una temporada o limitar la vista a los últimos partidos. La cabecera identifica la temporada en curso cuando está disponible.</p>

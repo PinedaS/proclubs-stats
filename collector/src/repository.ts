@@ -9,6 +9,8 @@ type SeasonOpponent = { opponent_club_id: number; opponent_name: string };
 
 export interface SchemaFeatures {
   seasonWatch: boolean;
+  /** Nivel del club en cada partido (migración 040). */
+  clubSkill: boolean;
 }
 
 export interface StatsRepository {
@@ -46,6 +48,8 @@ export interface StatsRepository {
   setClubCrest(clubId: number, teamId: number | null, crestAssetId: number | null): Promise<void>;
   /** División del club al capturar. Solo llena partidos que aún no la tienen (nunca la pisa). */
   setClubDivision(matchIds: string[], division: number): Promise<void>;
+  /** Nivel del club al capturar (040). Solo llena partidos que aún no lo tienen (nunca lo pisa). */
+  setClubSkill(matchIds: string[], skillRating: number): Promise<void>;
   startRun(runner: string): Promise<number>;
   finishRun(runId: number, result: RunResult): Promise<void>;
   upsertClub(club: ClubRow): Promise<void>;
@@ -108,10 +112,10 @@ export class SupabaseStatsRepository implements StatsRepository {
   async getSchemaFeatures(): Promise<SchemaFeatures> {
     try {
       const features = await readSchemaFeatures(this.#db);
-      return { seasonWatch: features.season_watch };
+      return { seasonWatch: features.season_watch, clubSkill: features.club_skill === true };
     } catch (error) {
       this.#warn(`Funciones opcionales del colector desactivadas: ${error instanceof Error ? error.message : String(error)}`);
-      return { seasonWatch: false };
+      return { seasonWatch: false, clubSkill: false };
     }
   }
 
@@ -382,6 +386,16 @@ export class SupabaseStatsRepository implements StatsRepository {
       .in('match_id', matchIds)
       .is('club_division', null);
     check('setClubDivision', error);
+  }
+
+  async setClubSkill(matchIds: string[], skillRating: number): Promise<void> {
+    if (matchIds.length === 0) return;
+    const { error } = await this.#db
+      .from('matches')
+      .update({ club_skill_rating: skillRating })
+      .in('match_id', matchIds)
+      .is('club_skill_rating', null);
+    check('setClubSkill', error);
   }
 
   async saveNormalizedMatch(n: NormalizedMatch): Promise<void> {

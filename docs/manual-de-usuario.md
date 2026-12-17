@@ -100,7 +100,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
   - **Por posición:** puntos alrededor del 100.
   - **Comparar:** una línea por jugador entre los grupos.
   - **Compañeros:** matriz de % de victorias por pareja.
-  - **Partidos:** nivel del rival contra la diferencia de goles.
+  - **Partidos:** diferencia de nivel con el rival contra la diferencia de goles.
   - **Detalle del jugador:** "Su lugar en el equipo", dato por dato.
 - Cada jugador tiene siempre el mismo color en todas las gráficas, con su nombre al lado.
 - En el celular, la tabla se ve como tarjetas con un selector "Ordenar por".
@@ -150,7 +150,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 - **Ubicación\*:** cuánto sale de su posición (avisos del juego de "fuera de posición"), frente a los demás en su misma posición: quien sale menos que lo normal sube y quien sale más baja. Así los delanteros, que salen algo más por naturaleza, no quedan abajo. (Hasta la 0.65.0 era el % tal cual.)
 
-- **Dificultad:** en calificación, ataque, defensa y pase, cada partido vale más contra rivales de más nivel (la raíz de su nivel frente al medio, entre −15 % y +15 %). El promedio de los demás se ajusta igual. Para este ajuste se usa el nivel del rival.
+- **Dificultad:** en calificación, ataque, defensa y pase, cada partido vale más si el rival era superior a nosotros en ese momento. Se usa el nivel del rival menos el nuestro en ese partido, así que ganarle al mismo rival vale más cuando nuestro nivel era menor. El ajuste va de −15 % a +15 % y el promedio de los demás se ajusta igual. Está en evaluación.
 - **Ataque, defensa y pase combinan varios datos:** G+A, conversión, regates*, tiros, conducciones*, faltas recibidas*, tiros desde el área %*; entradas, intercepciones*, recuperaciones*, duelos aéreos*; precisión, pases filtrados*, primer toque*, pases a fuera de juego*, entre otros.
 - **La media del Pro no cuenta** (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles (comprados con monedas que se ganan o se pagan) y jugando otros modos, se congela en el tope de la temporada y su efecto es difícil de separar del aprendizaje. El factor se sigue midiendo en Valores en evaluación.
 - **Media por arquetipo:** cada arquetipo tiene su propia media, y EA da una sola. Desde el 16-nov-2026 se guarda la media de cada partido, justo después de jugarlo. Los partidos anteriores usan la foto del día, que es una aproximación.
@@ -168,7 +168,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Amistosos:** en esta fórmula, cada amistoso vale la mitad que un partido de liga o de play-off.
 - **Partidos incompletos:** la marca reúne partidos con victoria por abandono registrada por EA y partidos en los que ningún jugador propio alcanzó 81 minutos. Su peso depende de los minutos jugados. El motivo de la salida queda sin clasificar.
 - **Jugadores en cancha:** la calificación y los datos por 90 minutos se ajustan según cuántos humanos jugaron, porque con menos humanos cada uno toca más el balón.
-- **Dificultad:** MVP, juego limpio e impacto también tienen en cuenta el nivel del rival.
+- **Dificultad:** MVP, juego limpio e impacto también tienen en cuenta la diferencia de nivel con el rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
 - **Impacto en el equipo** compara el porcentaje de puntos del club con y sin el jugador desde su primera aparición en el filtro. Solo compara equipos con el mismo número de humanos dentro de ventanas móviles de 20 partidos. Al elegir una posición, jugar en otra ocupa un lugar en la ventana y se excluye de ambos recuentos. En cada ventana y tamaño de equipo se toma el menor recuento ponderado con y sin el jugador. La suma se divide entre 20, incluidas las ventanas parciales de los extremos. Con 7,5 partidos equivalentes se usa la mitad del peso base y con 15 se usa todo. El peso sobrante se reparte. Es una asociación, no una medida causal.
 - **Pesos reales:** la nota parte de 50 y se aleja según la diferencia entre el índice ajustado y 100, dividida por la dispersión del criterio entre los jugadores del ranking (mínimo 10 con la escala A). Desde 0.104.0, la distancia a 50 se multiplica por 1,5 para que se vean mejor las diferencias. «¿Cómo se calcula?» muestra el multiplicador vigente. Las notas se limitan a 0–100 y el historial usa la misma escala que el puntaje actual. Si los jugadores rinden parecido en un criterio, el mínimo hace que esa diferencia mueva menos la nota.
@@ -198,7 +198,7 @@ Toca un punto para ver las tasas del jugador y de la referencia con sus recuento
 - La posición (delantera, medio, defensa o portero) sale de su calificación frente a los demás que juegan ahí, con menos peso si tiene pocos partidos. En ese caso también cuenta su nivel en las otras posiciones de campo. Además se usan los puntos por partido del equipo con él en esa posición.
 - El puesto dentro de la línea (extremo o 9; pivote o interior) sale de sus datos en cantidad por 90 min y en % de acierto. Con pocos intentos, el % se acerca al promedio.
 - EA no da la formación, el puesto exacto ni el lado de la cancha: es una idea para probar, no una regla.
-- **Cómo nos fue con esta alineación** busca partidos con los mismos humanos en las posiciones que ves en la cancha. Muestra partidos, victorias, empates, derrotas, goles a favor y en contra por partido, y los puntos por partido frente a lo esperado según el nivel del rival. Con menos de cinco partidos, también muestra las parejas que jugaron juntas en esas posiciones al menos cinco veces, aunque hubiera otros compañeros.
+- **Cómo nos fue con esta alineación** busca partidos con los mismos humanos en las posiciones que ves en la cancha. Muestra partidos, victorias, empates, derrotas, goles a favor y en contra por partido, y los puntos por partido frente a lo esperado según la diferencia de nivel con el rival. Con menos de cinco partidos, también muestra las parejas que jugaron juntas en esas posiciones al menos cinco veces, aunque hubiera otros compañeros.
 
 - Compara a cada jugador con el **promedio del club en su misma posición** (o arquetipo).
 - **Posición** es la general que da EA: delantero, medio, defensa o arquero. EA no distingue, por ejemplo, un extremo de un delantero centro.
@@ -221,7 +221,7 @@ Toca un punto para ver las tasas del jugador y de la referencia con sus recuento
 - **Dato:** un menú con los datos por tema: general (calificación, G+A/90, % de victorias, % MVP), ataque, pase y defensa. Todos son por partido, por 90 minutos o en %, para no favorecer a quien jugó más. En pérdidas, menos es mejor.
 
 El mismo jugador en distintas situaciones:
-- rival fuerte o débil;
+- rival superior, parejo o inferior, según la diferencia entre su nivel y el nuestro en ese partido (parejo: hasta 75 puntos);
 - liga o amistoso;
 - cuántos jugadores del club estaban en cancha;
 - división.
@@ -242,7 +242,8 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 
 - **Rivales repetidos:** los equipos que enfrentamos 2 veces o más. Al tocar uno se ven sus partidos (marcador, nivel del rival, humanos de cada lado y división) y cómo rindió cada jugador contra ese rival frente a su calificación media. Se agrupan por el ID del club rival, no por el nombre, que puede cambiar.
 
-- Cada partido con el rival, su nivel, la división, cuántos jugamos, el marcador, los goleadores, el MVP y las etiquetas.
+- Cada partido con el rival, su nivel y la diferencia con el nuestro (por ejemplo, «1.612 (+85)» es un rival 85 puntos por encima), la división, cuántos jugamos, el marcador, los goleadores, el MVP y las etiquetas.
+  - **«≈» en la diferencia:** los partidos capturados antes de la versión 0.106.0 no tienen guardado nuestro nivel. Se usa el de la última foto diaria anterior, que puede no incluir los partidos de ese mismo día.
   - **División del rival:** desde el 26 de noviembre de 2026 EA envía la división en dos escalas distintas según el club. Como cada temporada todos los clubes empiezan en la 5ª, la división se deduce de los ascensos y descensos de su temporada, y coincide con la del juego. Si un rival no tiene esos datos y su número es ambiguo, sale sin división en vez de adivinarla.
 - Al tocar a un jugador dentro de un partido se ven sus datos **de ese partido**; "Ver su historial" abre su detalle completo.
 - Toca un partido para ver a cada jugador y, arriba, los datos del rival según EA el día del partido: nivel, división, récord en FC 27 y puntos de la temporada. Solo hay foto del rival desde el 16 de noviembre de 2026.
@@ -261,8 +262,8 @@ Lo que dicen nuestros partidos sobre qué nos hace ganar. Todo se calcula en viv
 - **Qué decide nuestros partidos:** para cada dato (tiros, tiros desde el área, pases, entradas…), los puntos por partido cuando se lo ganamos al rival (por humano y por 90 minutos, o en proporción) frente a cuando nos lo gana. "Claro" = la diferencia pasa de dos veces su margen de error, con 5+ partidos de cada lado.
 - **Nosotros contra los rivales (experimental):** nuestros humanos frente a los humanos rivales en los mismos partidos, por jugador y por 90 minutos o en %. Barras a la derecha = mejor nosotros; a la izquierda = mejor ellos. Con "Partidos" se elige todos, victorias o derrotas (por ejemplo, para ver en qué nos ganan cuando perdemos). Solo humanos, sin abandonos ni arqueros. Lo que hace cada lado lo hace contra el otro: si ellos tiran más, también habla de nuestra defensa.
 - **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
-- **Para mejorar como equipo:** qué datos cambian entre victorias y derrotas (por jugador humano y por 90 minutos, sin abandonos) y en qué situaciones nos va peor y mejor (humanos propios y rivales, rival fuerte o débil, división, tipo de partido; solo con 4+ partidos). Son relaciones, no causas.
-- **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con el nivel del rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar". Si nada pasa el filtro, este bloque no aparece. Cada hallazgo es una tarjeta: verde si es mejor para el equipo, rojo si es peor.
+- **Para mejorar como equipo:** qué datos cambian entre victorias y derrotas (por jugador humano y por 90 minutos, sin abandonos) y en qué situaciones nos va peor y mejor (humanos propios y rivales, rival superior, parejo o inferior, división, tipo de partido; solo con 4+ partidos). Son relaciones, no causas.
+- **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con la diferencia de nivel con el rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar". Si nada pasa el filtro, este bloque no aparece. Cada hallazgo es una tarjeta: verde si es mejor para el equipo, rojo si es peor.
 
 ### Detalle de un jugador
 
@@ -271,7 +272,7 @@ Se abre al tocar un jugador. Tiene cuatro pestañas:
 - **Resumen → Su aporte:** compara los puntos por partido frente a lo esperado cuando marca, asiste o supera su calificación media y cuando no. Puedes verlo en total, por arquetipo o por posición. Para la posición se usa aquella en la que jugó más minutos en ese partido. La calificación se compara con su media de todos los partidos del filtro.
 - **Resumen → En este club, según EA:** sus partidos, goles, asistencias, calificación y MVP **en este club**, según EA. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el club), por eso puede no coincidir con el resto del dashboard.
 - **Resumen → Su Pro:** nombre del Pro, altura, posición favorita y nacionalidad, según EA.
-- **Rendimiento:** datos avanzados, relativo a su posición, calificación contra el nivel del rival, regularidad, evolución semanal y posición recomendada.
+- **Rendimiento:** datos avanzados, relativo a su posición, calificación según la diferencia de nivel con el rival, regularidad, evolución semanal y posición recomendada.
 - **Contexto:** media del Pro al entrar y actual, división en que entró, rendimiento por división, dónde juega, calendario, récords y rachas.
 - **Partidos.**
 

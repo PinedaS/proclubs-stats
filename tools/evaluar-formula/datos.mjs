@@ -20,7 +20,7 @@ const matches = await get('matches?select=*&order=played_at.asc,match_id.asc');
 const pms = await get('v_player_match_stats?select=*&order=played_at.asc,match_id.asc,player_id.asc');
 const opp = await get('v_opponent_player_stats?select=*');
 const opponentSnapshots = await get('v_opponent_snapshots?select=for_club_id,opponent_club_id,snapshot_date,games_played&order=for_club_id,opponent_club_id,snapshot_date');
-const clubSnapshots = await get('club_snapshots?select=club_id,snapshot_date,promotions,relegations&order=club_id,snapshot_date');
+const clubSnapshots = await get('club_snapshots?select=club_id,snapshot_date,captured_at,skill_rating,promotions,relegations&order=club_id,snapshot_date');
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(out + '/r50.json', JSON.stringify({ clubs, matches, pms, opp, opponentSnapshots, clubSnapshots }));
 for (const c of clubs) {

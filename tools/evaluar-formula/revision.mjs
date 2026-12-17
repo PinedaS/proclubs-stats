@@ -14,19 +14,23 @@ import {
   reviewCorrelation,
   reviewLeaders,
   scoreReviewMatches,
+  skillGap,
   summarizeReview,
 } from '../../dashboard/calc.js';
+import { clubSkillAt } from '../../dashboard/club-skill.js';
 
 const FORMULAS = {
   baseline1033: { label: '0.103.3', options: { formula1033: true } },
-  scaleOnly: { label: 'Solo escala', options: { supply: false } },
-  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033 } },
-  current: { label: 'Escala y ajuste por el pase de sus compañeros', options: {} },
+  scaleOnly: { label: 'Solo escala', options: { supply: false, rivalByLevel: true } },
+  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033, rivalByLevel: true } },
+  rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true } },
+  current: { label: 'Vigente, con la diferencia de nivel con el rival', options: {} },
 };
 const formulaEntries = Object.entries(FORMULAS);
 const COMPONENTS = [
-  { label: 'Escala', withComponent: 'current', withoutComponent: 'supplyOnly' },
-  { label: 'El pase de sus compañeros', withComponent: 'current', withoutComponent: 'scaleOnly' },
+  { label: 'Escala', withComponent: 'rivalLevel', withoutComponent: 'supplyOnly' },
+  { label: 'El pase de sus compañeros', withComponent: 'rivalLevel', withoutComponent: 'scaleOnly' },
+  { label: 'Diferencia de nivel con el rival', withComponent: 'current', withoutComponent: 'rivalLevel' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
@@ -91,6 +95,49 @@ function predictiveValidity(matches, options = {}, middle = Math.floor(matches.l
   });
   const association = (metric) => reviewCorrelation(players.filter((p) => p[metric].difference.n).map((p) => [p.total, p[metric].difference.mean]));
   return { firstMatches: first.length, nextMatches: matches.length - middle, completeNext: next.length, players, points: association('points'), rating: association('rating') };
+}
+
+/**
+ * Nuestro nivel en cada partido de la captura, con la misma regla de dashboard/api.js: el
+ * anotado al capturar (migración 040) o la última foto previa. Devuelve partido → nivel.
+ */
+export function clubSkills({ matches, clubSnapshots = [] }) {
+  const snapshots = Map.groupBy(
+    clubSnapshots.filter((s) => s.skill_rating != null && s.captured_at).sort((a, b) => Date.parse(a.captured_at) - Date.parse(b.captured_at)),
+    (s) => String(s.club_id),
+  );
+  return new Map(matches.map((m) => [matchKey(m), m.club_skill_rating ?? clubSkillAt(snapshots.get(String(m.club_id)), m.played_at)]));
+}
+
+export const RIVAL_FORECAST_START = 30;
+
+/**
+ * ¿La diferencia de nivel explica los resultados mejor que el nivel del rival solo?
+ * Correlación con los puntos y la diferencia de goles, y predicción hacia adelante: cada
+ * partido se predice con una recta ajustada solo con los anteriores. `change` es el error
+ * cuadrático con la diferencia menos el error con el nivel solo (negativo = mejor la diferencia).
+ * Con `since`, la predicción se resume solo en los partidos nuevos.
+ */
+export function reviewRivalStrength(matches, since = null) {
+  const games = matches
+    .filter((m) => m.complete && m.points != null && skillGap(m) != null)
+    .map((m) => ({ at: Date.parse(m.played_at), level: Number(m.opponent_skill_rating), gap: skillGap(m), points: m.points, goals: Number(m.goals_for) - Number(m.goals_against) }));
+  const predict = (past, x, y, game) => {
+    const fit = fitReviewLine(past.map((g) => [g[x], g[y]]));
+    return fit.yMean + (fit.xx ? (fit.xy / fit.xx) * (game[x] - fit.xMean) : 0);
+  };
+  return Object.fromEntries(
+    ['points', 'goals'].map((y) => {
+      const changes = games.flatMap((game, i) => {
+        if (i < RIVAL_FORECAST_START || (since != null && game.at <= since)) return [];
+        const past = games.slice(0, i);
+        const error = (x) => (game[y] - predict(past, x, y, game)) ** 2;
+        return [error('gap') - error('level')];
+      });
+      const correlation = (x) => reviewCorrelation(games.map((g) => [g[x], g[y]]));
+      return [y, { level: correlation('level'), gap: correlation('gap'), change: summarizeReview(changes) }];
+    }),
+  );
 }
 
 function peerThroughPassesPer90(_row, peers) {
@@ -247,6 +294,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
     clubSnapshots.filter((s) => s.promotions != null && s.relegations != null).sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date)),
     (s) => String(s.club_id),
   );
+  const ownSkill = clubSkills({ matches, clubSnapshots });
   const groups = GROUPS.map(() => []);
   let completeMatches = 0;
   let missingSnapshot = 0;
@@ -256,10 +304,15 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       .filter((m) => String(m.club_id) === String(club.club_id))
       .sort((a, b) => Date.parse(a.played_at) - Date.parse(b.played_at) || String(a.match_id).localeCompare(String(b.match_id)))
       .map((m) => {
-        const rows = (byMatch.get(matchKey(m)) ?? []).map((r) => ({ ...r, club_division: normalizedDivision(r, clubDivisions) }));
+        const rows = (byMatch.get(matchKey(m)) ?? []).map((r) => ({
+          ...r,
+          club_division: normalizedDivision(r, clubDivisions),
+          club_skill_rating: ownSkill.get(matchKey(m)),
+        }));
         const people = matchRoster(rows).get(m.match_id)?.people ?? new Map();
         return {
           ...m,
+          club_skill_rating: ownSkill.get(matchKey(m)),
           rows,
           people,
           rating: mean([...people.values()].map((p) => number(p.rating)).filter((value) => value != null)),
@@ -295,6 +348,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       matrix,
       supply: reviewSupply(chronological),
       damage: damageReview(chronological, since),
+      rivalStrength: reviewRivalStrength(chronological, since),
       recentForecast: cut > 0 ? Object.fromEntries(formulaEntries.map(([key, { options }]) => [key, predictiveValidity(chronological, options, cut)])) : null,
       previous: { ...reviewBestFormula(chronological, { legacy: true }), predictive: predictiveValidity(chronological, { legacy: true }) },
       ...scales,
@@ -340,9 +394,9 @@ function rankingText(groups) {
 export function printReview(capture, options) {
   const review = analyzeReview(capture, options);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, matrix, previous, supply, damage, scale5, scaleA, recentForecast } of review.clubs) {
+  for (const { name, matrix, previous, supply, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
-    console.log(`  Comparación 2×2 sobre los mismos partidos (dispersión mínima ${BEST_MIN_SPREAD})`);
+    console.log(`  Comparación de fórmulas sobre los mismos partidos (dispersión mínima ${BEST_MIN_SPREAD})`);
     for (const [label, metrics] of [...formulaEntries.map(([key, { label }]) => [label, matrix[key]]), ['0.90.0 (referencia histórica)', previous]]) {
       const forecast = metrics.predictive;
       const { stability, reliability } = metrics;
@@ -391,6 +445,15 @@ export function printReview(capture, options) {
           console.log(`    ${title} · cambio de error cuadrático por partido ${estimateText(forecast[metric])} · t=${decimal(forecast[metric].t)}`);
         }
       }
+    }
+    console.log('  Fuerza del rival: diferencia de nivel frente al nivel del rival solo');
+    for (const [key, title] of [
+      ['points', 'Puntos'],
+      ['goals', 'Diferencia de goles'],
+    ]) {
+      const { level, gap, change } = rivalStrength[key];
+      console.log(`    ${title} · nivel solo ${correlationText(level)} · diferencia ${correlationText(gap)}`);
+      console.log(`      Cambio del error al predecir cada partido con los anteriores (negativo = mejor la diferencia): ${estimateText(change)}`);
     }
     const compareScales = (label, reference, variant) => console.log(`    ${label}: escala ${BEST_REFERENCE_SPREAD} ${reference} | A (${BEST_SCALE_A_SPREAD}) ${variant}`);
     const { reliability: halves, stability: recent } = scale5;
