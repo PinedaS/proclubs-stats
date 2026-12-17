@@ -15,6 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.106.0',
+    date: '2026-12-17',
+    title: 'Rivales superiores, parejos e inferiores',
+    changes: [
+      'La fuerza del rival se mide por la diferencia entre su nivel y el nuestro en ese partido. Un mismo rival puede ser superior al principio de la temporada e inferior más adelante.',
+      'Comparar pasa de rival fuerte y débil a tres grupos: superior, parejo e inferior.',
+      'Mejor jugador ajusta cada partido con esa diferencia. Los puntajes cambian un poco, y el ajuste sigue en evaluación.',
+      'Partidos, Compañeros, Hallazgos y el detalle de cada jugador muestran la diferencia junto al nivel del rival. En los partidos antiguos es aproximada.',
+    ],
+  },
+  {
     version: '0.105.0',
     date: '2026-12-16',
     title: 'Formaciones que encajan con quienes juegan',

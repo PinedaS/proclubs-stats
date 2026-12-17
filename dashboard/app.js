@@ -104,6 +104,11 @@ import {
   SCALE_MIN_DAYS,
   RIVAL_ELASTICITY,
   RIVAL_CAP,
+  RIVAL_EVEN_GAP,
+  RIVAL_GROUPS,
+  levelWithGap,
+  rivalGroup,
+  skillGap,
   BEST_IMPACT_FULL,
   BEST_IMPACT_WINDOW,
   LEVEL_FACTOR_ON,
@@ -888,6 +893,16 @@ const RANKING_COLUMNS = [
     title: 'Promedio de los puntos de nivel de los rivales que enfrentó',
     better: null,
   },
+  {
+    theme: 'Equipo y contexto',
+    key: 'avg_skill_gap',
+    label: 'Diferencia media de nivel con el rival',
+    pick: 'Diferencia media de nivel con el rival',
+    kind: 'rate',
+    title: 'Nivel del rival menos el de nuestro club en cada partido que jugó, en promedio. Positivo: rivales superiores.',
+    better: null,
+    render: (r) => fmtSigned(r.avg_skill_gap),
+  },
   { theme: 'Equipo y contexto', key: 'avg_team_size', label: 'Jugadores del club por partido', kind: 'rate', title: 'Jugadores del club en cancha, en promedio', digits: 1, better: null },
   { theme: 'Equipo y contexto', key: 'incomplete_matches', label: 'Abandonos', kind: 'abs', title: 'Partidos abandonados o cortados antes de tiempo', better: null },
 ];
@@ -1638,7 +1653,7 @@ function renderRotationEffects(box, people) {
     res.rows
       ? rotationEffectsTable(
           res.rows,
-          `${sel == null ? 'Todo el equipo' : who} · ${res.n} actuaciones de al menos 30 min en partidos completos, ${res.off} ${K.off}. Cada jugador se compara consigo mismo ${K.home} y ${K.off}. Se tiene en cuenta el nivel del rival y el número de jugadores del club. ${rotationUnitsNote}`,
+          `${sel == null ? 'Todo el equipo' : who} · ${res.n} actuaciones de al menos 30 min en partidos completos, ${res.off} ${K.off}. Cada jugador se compara consigo mismo ${K.home} y ${K.off}. Se tiene en cuenta la diferencia de nivel con el rival y el número de jugadores del club. ${rotationUnitsNote}`,
           kind,
         )
       : el(
@@ -2921,7 +2936,7 @@ function renderLineup(box) {
     if (wanted == null && pick.value !== 'all') lineupExplanationByClub.set(clubId, pick.value);
   }
   const { bTs, bSk, slope } = ctx;
-  const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de nivel del rival` : null].filter(Boolean);
+  const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de diferencia de nivel con el rival` : null].filter(Boolean);
   const placed = picks.filter(({ slot }) => slot).map(({ id, slot }) => ({ personId: id, position: slot.line }));
   const results = placed.length ? lineupOutcomeSection(placed, ctx.expected, shortName) : null;
   box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, pitch, side, results));
@@ -3134,6 +3149,7 @@ const H2H_GROUPS = [
       { label: 'Minutos', value: (r) => (r._team ? null : r.minutes_played), better: null },
       { label: 'Presencia', value: (r) => (r._team ? null : r.attendance_pct), better: null, digits: 1, pct: true },
       { label: 'Nivel medio del rival', key: 'avg_opponent_skill', better: null },
+      { label: 'Diferencia media de nivel con el rival', key: 'avg_skill_gap', better: null },
       { label: 'Media del Pro', key: 'pro_overall', better: null },
     ],
   },
@@ -3300,11 +3316,11 @@ function compareWith(personId) {
 }
 
 // ---------------------------------------------------------------------------
-// Comparar (rival fuerte/débil, tipo de partido, jugadores en cancha)
+// Comparar (rival superior/parejo/inferior, tipo de partido, jugadores en cancha)
 // ---------------------------------------------------------------------------
 
 const SPLIT_HELP = {
-  rival: '«Rival fuerte» agrupa equipos con un nivel igual o superior a la mediana de los rivales con estos filtros.',
+  rival: `Compara el nivel del rival con el de nuestro club en ese partido. Superior: más de ${RIVAL_EVEN_GAP} puntos por encima. Inferior: más de ${RIVAL_EVEN_GAP} por debajo. Parejo: el resto. En los partidos antiguos, nuestro nivel es el de la última foto diaria anterior.`,
   type: 'Compara cómo rinde cada jugador en liga, play-off y amistosos.',
   team_size: 'Cuántos jugadores del club estaban en cancha en ese partido.',
   opp_humans: 'Agrupa por número de jugadores humanos del rival. El MVP se elige entre los humanos de ambos equipos.',
@@ -3318,7 +3334,8 @@ async function renderCompare(filters, requestId) {
   // "Humanos rivales" se calcula en el navegador (la base no tiene ese grupo).
   // v2.49: "División" también, porque la base agrupa el número de EA tal cual y desde el
   // 26-nov-2026 EA lo manda ×2 (la línea de tiempo ya llega traducida).
-  const local = state.split === 'opp_humans' || state.split === 'division';
+  // 0.106.0: "rival" también, porque depende de nuestro nivel en cada partido.
+  const local = ['opp_humans', 'division', 'rival'].includes(state.split);
   const rows = !filters.types.length ? [] : local ? clientSplitRows(state.split) : await api.getSplitStats(state.split, filters);
   if (requestId !== state.requestId) return;
   $('#split-help').textContent = SPLIT_HELP[state.split];
@@ -4346,8 +4363,8 @@ function renderWhereHurt(box) {
  * v2.29 (pedido del usuario): "Para mejorar como equipo".
  * 1) Victorias frente a derrotas: datos del equipo por jugador humano y por 90 min
  *    (así no pesa cuántos humanos éramos), sin partidos abandonados.
- * 2) Situaciones: puntos por partido según humanos propios y rivales, nivel del rival,
- *    división y tipo de partido; las 3 peores y las 2 mejores con 4+ partidos.
+ * 2) Situaciones: puntos por partido según humanos propios y rivales, nivel del rival
+ *    frente al nuestro, división y tipo de partido; las 3 peores y las 2 mejores con 4+ partidos.
  */
 function renderTeamImprove(box, games, timeline) {
   const note = (t) => el('p', { class: 'muted small' }, t);
@@ -4404,8 +4421,7 @@ function renderTeamImprove(box, games, timeline) {
       : note('Ningún dato cambia más de un 10 % entre victorias y derrotas.');
   }
   // Situaciones: puntos por partido por grupo.
-  const opps = [...new Map(timeline.filter((t) => t.opponent_skill_rating != null).map((t) => [t.match_id, Number(t.opponent_skill_rating)])).values()].sort((a, b) => a - b);
-  const median = opps.length ? opps[Math.floor(opps.length / 2)] : 0;
+  const rivalText = new Map(RIVAL_GROUPS.map((g, i) => [g, ['contra rivales superiores', 'contra rivales parejos', 'contra rivales inferiores'][i]]));
   const first = new Map();
   for (const t of timeline) if (!first.has(t.match_id)) first.set(t.match_id, t);
   const pts = (g) => (g.outcome === 'win' ? 3 : g.outcome === 'draw' ? 1 : 0);
@@ -4414,7 +4430,7 @@ function renderTeamImprove(box, games, timeline) {
   const dims = [
     ['humanos propios', (t) => (t.team_size ? `con ${t.team_size} humanos nuestros` : null)],
     ['humanos rivales', (t) => (t.opponent_humans != null ? `contra ${t.opponent_humans} humanos rivales` : null)],
-    ['rival', (t) => (t.opponent_skill_rating == null ? null : Number(t.opponent_skill_rating) >= median ? 'contra rivales fuertes' : 'contra rivales débiles')],
+    ['rival', (t) => rivalText.get(rivalGroup(t)) ?? null],
     ['división', (t) => (t.club_division == null ? null : `en ${Number(t.club_division) > 1 ? `${gameDivision(t.club_division)} división` : TOP_DIVISION_NAME}`)],
     ['tipo', (t) => (TYPE_LABEL[t.match_type] ? `en ${TYPE_LABEL[t.match_type].toLowerCase()}` : null)],
   ];
@@ -4484,7 +4500,7 @@ function renderTeamImprove(box, games, timeline) {
           el('p', { class: 'improve-title' }, 'Dónde nos va peor y mejor'),
           sits,
           note(
-            `La raya marca el promedio del club con estos filtros (${fmtNum(ppmAll, 2)} puntos por partido). Cada grupo tiene al menos 4 partidos. «Rival fuerte» agrupa equipos con un nivel igual o superior al valor central de los rivales. Si hay dos valores centrales, se usa el mayor.`,
+            `La raya marca el promedio del club con estos filtros (${fmtNum(ppmAll, 2)} puntos por partido). Cada grupo tiene al menos 4 partidos. Un rival es superior o inferior si su nivel se aleja más de ${RIVAL_EVEN_GAP} puntos del nuestro en ese partido. Si no, es parejo.`,
           ),
         ),
       ),
@@ -5036,9 +5052,9 @@ function divisionContext(matches, summary, levelTiles) {
     tile('Media del Pro al inicio del registro', '…'),
     tile('Media actual del Pro', summary?.pro_overall != null ? fmtNum(summary.pro_overall) : '…'),
     tile('Primera división registrada', first ? `${gameDivision(first.club_division)}${Number(first.club_division) > 1 ? ' división' : ''}` : '—'),
-    tile('Nivel medio del rival', fmtNum(summary?.avg_opponent_skill)),
+    tile('Nivel medio del rival', levelWithGap(summary?.avg_opponent_skill, summary?.avg_skill_gap)),
   );
-  levelTiles.lastElementChild.title = 'Promedio de los puntos de nivel de los rivales que enfrentó. Un nivel más alto indica rivales más difíciles.';
+  levelTiles.lastElementChild.title = 'Promedio de los puntos de nivel de los rivales que enfrentó. Entre paréntesis, la diferencia media con nuestro club: positiva si los rivales eran superiores.';
   levelTiles.children[2].title = first ? `Su primer partido con división registrada: ${fmtDate(first.played_at, false)}` : 'Aún no hay una división confirmada en sus partidos con estos filtros.';
 
   // Rendimiento por división (1ª arriba; los partidos sin dato, al final).
@@ -5073,7 +5089,7 @@ function divisionContext(matches, summary, levelTiles) {
             ['PJ', 'Partidos jugados'],
             ['Calif.', 'Calificación media'],
             ['V-E-D', 'Victorias, empates y derrotas'],
-            ['Nivel medio del rival', 'Promedio de los puntos de nivel de los rivales que enfrentó'],
+            ['Nivel medio del rival', 'Promedio de los puntos de nivel de los rivales que enfrentó. Entre paréntesis, la diferencia media con nuestro club'],
           ].map(([h, t], i) => el('th', { scope: 'col', title: t, class: i === 0 ? 'left' : null }, h)),
         ),
       ),
@@ -5106,7 +5122,14 @@ function divisionContext(matches, summary, levelTiles) {
                   ),
                 ),
                 el('td', {}, `${count('win')}-${count('draw')}-${count('loss')}`),
-                el('td', {}, fmtNum(avg(list, (m) => m.opponent_skill_rating))),
+                el(
+                  'td',
+                  {},
+                  levelWithGap(
+                    avg(list, (m) => m.opponent_skill_rating),
+                    avg(list, skillGap),
+                  ),
+                ),
               );
             })
           : [emptyRow(5, 'Sin partidos para estos filtros.')],
@@ -5152,16 +5175,16 @@ function fillLevelTiles(box, history, matches) {
 // ---------------------------------------------------------------------------
 
 const chartCard = (title, sub, body) => el('div', { class: 'pchart' }, el('h3', {}, title), sub ? el('p', { class: 'muted small' }, sub) : null, body);
-/** 2. Calificación contra el nivel del rival: un punto por partido y la tendencia. */
+/** 2. Calificación contra la diferencia de nivel con el rival: un punto por partido y la tendencia. */
 function chartRatingVsRival(rows, W = 560) {
-  const pts = rows.filter((r) => r.rating != null && r.opponent_skill_rating != null);
-  if (pts.length < 2) return chartCard('Calificación vs. nivel del rival', null, el('p', { class: 'muted' }, 'Hacen falta al menos 2 partidos con el nivel del rival.'));
+  const pts = rows.filter((r) => r.rating != null && skillGap(r) != null);
+  if (pts.length < 2) return chartCard('Calificación según la diferencia de nivel', null, el('p', { class: 'muted' }, 'Hacen falta al menos 2 partidos con el nivel de los dos equipos.'));
   const H = Math.round(Math.min(240, Math.max(180, W * 0.45))),
     L = 30,
     R = 10,
     T = 12,
     B = 34;
-  const xs = pts.map((p) => Number(p.opponent_skill_rating)),
+  const xs = pts.map(skillGap),
     ys = pts.map((p) => p.rating);
   const x0 = Math.floor((Math.min(...xs) - 30) / 50) * 50,
     x1 = Math.ceil((Math.max(...xs) + 30) / 50) * 50;
@@ -5169,15 +5192,16 @@ function chartRatingVsRival(rows, W = 560) {
     y1 = Math.min(10, Math.ceil(Math.max(...ys, 8) + 0.5));
   const sx = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R),
     sy = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': 'Calificación de cada partido según el nivel del rival' });
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': 'Calificación de cada partido según la diferencia de nivel con el rival' });
   for (let y = y0; y <= y1; y++) {
     s.append(svg('line', { x1: L, x2: W - R, y1: sy(y), y2: sy(y), class: 'grid-line' }));
     s.append(svgText(L - 8, sy(y) + 4, String(y), { class: 'axis', 'text-anchor': 'end' }));
   }
-  s.append(svgText(L, H - 8, fmtNum(x0), { class: 'axis' }));
-  s.append(svgText(W - R, H - 8, fmtNum(x1), { class: 'axis', 'text-anchor': 'end' }));
-  s.append(svgText((L + W - R) / 2, H - 8, 'Nivel del rival →', { class: 'axis', 'text-anchor': 'middle' }));
-  // Tendencia (mínimos cuadrados) con 3 o más partidos: ¿baja contra rivales más fuertes?
+  if (x0 < 0 && x1 > 0) s.append(svg('line', { x1: sx(0), x2: sx(0), y1: T, y2: H - B, class: 'axis-line' })); // mismo nivel
+  s.append(svgText(L, H - 8, fmtSigned(x0), { class: 'axis' }));
+  s.append(svgText(W - R, H - 8, fmtSigned(x1), { class: 'axis', 'text-anchor': 'end' }));
+  s.append(svgText((L + W - R) / 2, H - 8, 'Nivel del rival menos el nuestro →', { class: 'axis', 'text-anchor': 'middle' }));
+  // Tendencia (mínimos cuadrados) con 3 o más partidos: ¿baja contra rivales superiores?
   let slopeText = null;
   if (pts.length >= 3) {
     const mx = xs.reduce((a, b) => a + b, 0) / xs.length,
@@ -5190,21 +5214,21 @@ function chartRatingVsRival(rows, W = 560) {
       const per100 = b * 100;
       slopeText =
         Math.abs(per100) < 0.05
-          ? 'Con estos partidos, la calificación cambia poco según el nivel del rival.'
+          ? 'Con estos partidos, la calificación cambia poco según la diferencia de nivel.'
           : per100 < 0
-            ? `Por cada 100 puntos más de nivel del rival, su calificación baja ${fmtNum(-per100, 2)} en promedio.`
-            : `Por cada 100 puntos más de nivel del rival, su calificación sube ${fmtNum(per100, 2)} en promedio.`;
+            ? `Por cada 100 puntos más de diferencia a favor del rival, su calificación baja ${fmtNum(-per100, 2)} en promedio.`
+            : `Por cada 100 puntos más de diferencia a favor del rival, su calificación sube ${fmtNum(per100, 2)} en promedio.`;
     }
   }
   for (const p of pts) {
     s.append(
       svgTitle(
-        svg('circle', { cx: sx(Number(p.opponent_skill_rating)), cy: sy(p.rating), r: 6, class: 'dot' }),
-        `${fmtDate(p.played_at, false)} · ${p.opponent_name ?? 'Rival'} (nivel ${fmtNum(p.opponent_skill_rating)}) · calificación ${fmtNum(p.rating, 1)}`,
+        svg('circle', { cx: sx(skillGap(p)), cy: sy(p.rating), r: 6, class: 'dot' }),
+        `${fmtDate(p.played_at, false)} · ${p.opponent_name ?? 'Rival'} · nivel ${levelWithGap(p.opponent_skill_rating, skillGap(p), p.club_skill_approx)} · calificación ${fmtNum(p.rating, 1)}`,
       ),
     );
   }
-  return chartCard('Calificación vs. nivel del rival', slopeText ?? 'Cada punto es un partido. Con 3 o más aparece la tendencia.', s);
+  return chartCard('Calificación según la diferencia de nivel', slopeText ?? 'Cada punto es un partido. Con 3 o más aparece la tendencia.', s);
 }
 
 /** 4. Regularidad: cuántos partidos en cada tramo de calificación. */
@@ -5984,7 +6008,11 @@ async function renderPerson(filters, requestId) {
       emptyText: 'Sin calificaciones en este rango.',
       tooltip: (p) => [
         el('div', {}, el('strong', {}, fmtNum(p.rating, 1)), ` · ${OUTCOME[p.outcome]?.label ?? ''} ${p.goals_for}–${p.goals_against}`),
-        el('div', { class: 'muted' }, `${fmtDate(p.played_at, false)} · ${p.opponent_name ?? ''}${p.opponent_skill_rating ? ` (nivel ${p.opponent_skill_rating})` : ''}`),
+        el(
+          'div',
+          { class: 'muted' },
+          `${fmtDate(p.played_at, false)} · ${p.opponent_name ?? ''}${p.opponent_skill_rating ? ` · nivel ${levelWithGap(p.opponent_skill_rating, skillGap(p), p.club_skill_approx)}` : ''}`,
+        ),
         el('div', {}, `G ${p.goals} · A ${p.assists}${p.is_mom ? ' · ★ MVP' : ''}`),
       ],
     },
@@ -6270,7 +6298,7 @@ function renderRoleDots(rows, group) {
   );
 }
 
-/** 5. Comparar: una línea por jugador entre los grupos (p. ej. rival débil → fuerte). */
+/** 5. Comparar: una línea por jugador entre los grupos (p. ej. rival superior → inferior). */
 function renderSlope(list, buckets, metric, bucketLabel) {
   const box = $('#compare-chart');
   // La gráfica compara grupos: con uno solo (p. ej. todos los partidos de liga) no hay nada que unir.
@@ -6480,7 +6508,7 @@ function bestBallcareHelp() {
       el(
         'dd',
         {},
-        'El índice combina ambos datos con ajuste por nivel del rival. Menos pérdidas y avisos por toque mejoran el índice. El valor 100 indica que igualó la referencia de su posición o que faltaron datos para comparar.',
+        'El índice combina ambos datos con ajuste por la diferencia de nivel con el rival. Menos pérdidas y avisos por toque mejoran el índice. El valor 100 indica que igualó la referencia de su posición o que faltaron datos para comparar.',
       ),
       el('dt', {}, '¿Por qué no se usan los pases intentados?'),
       el(
@@ -6941,7 +6969,7 @@ async function renderBest(requestId) {
           { class: 'best-sure-line muted small' },
           `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
         ),
-        r.difficulty != null ? el('p', { class: 'muted small' }, `Ajuste medio por nivel del rival: ×${fmtNum(r.difficulty, 2)}. Con ×1,00 el dato conserva su valor.`) : null,
+        r.difficulty != null ? el('p', { class: 'muted small' }, `Ajuste medio por la diferencia de nivel con el rival: ×${fmtNum(r.difficulty, 2)}. Con ×1,00 el dato conserva su valor.`) : null,
         // v2.52: el factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
         LEVEL_FACTOR_ON && r.level != null
           ? el(
@@ -8705,7 +8733,7 @@ function findWhenMore() {
       el(
         'p',
         {},
-        `Se compara a cada jugador de campo consigo mismo con al menos ${FIND_MIN_PJ} partidos completos de 30 min o más con dato. El análisis tiene en cuenta el nivel del rival y cuántos jugadores tenía el club. Se probaron ${tests.length} combinaciones de jugador, dato y resultado. El filtro de Benjamini-Hochberg (${Math.round(FIND_FDR * 100)} %) reduce las coincidencias por azar. * indica una estimación.`,
+        `Se compara a cada jugador de campo consigo mismo con al menos ${FIND_MIN_PJ} partidos completos de 30 min o más con dato. El análisis tiene en cuenta la diferencia de nivel con el rival y cuántos jugadores tenía el club. Se probaron ${tests.length} combinaciones de jugador, dato y resultado. El filtro de Benjamini-Hochberg (${Math.round(FIND_FDR * 100)} %) reduce las coincidencias por azar. * indica una estimación.`,
       ),
     ),
   );
@@ -8733,7 +8761,7 @@ function findCombos() {
     ),
   );
   const draw = () => {
-    const { rows, meanSk } = findCombosData(state.timeline, { withPositions, expected });
+    const { rows } = findCombosData(state.timeline, { withPositions, expected });
     body.replaceChildren(
       ...(rows.length
         ? rows.map((e) =>
@@ -8752,17 +8780,7 @@ function findCombos() {
               el('td', {}, el('strong', {}, fmtNum(e.p / e.n, 2))),
               el('td', {}, `${fmtNum(e.gf / e.n, 1)} – ${fmtNum(e.ga / e.n, 1)}`),
               // 0.100.0: vuelve el nivel medio del rival, como contexto de la columna ajustada.
-              el(
-                'td',
-                {},
-                fmtNum(e.sk / e.n),
-                ' ',
-                el(
-                  'span',
-                  { class: 'muted small' },
-                  e.sk / e.n < meanSk - 50 ? '(por debajo del promedio de los rivales)' : e.sk / e.n > meanSk + 50 ? '(por encima del promedio de los rivales)' : '',
-                ),
-              ),
+              el('td', {}, levelWithGap(e.sk / e.n, e.gap)),
               el('td', { class: e.summary.n < OUTCOME_MIN ? 'muted' : null }, outcomeMargin(e.summary)),
             ),
           )
@@ -8794,9 +8812,9 @@ function findCombos() {
                   scope: 'col',
                   title:
                     h === 'Frente a lo esperado'
-                      ? 'Puntos por partido del grupo menos los que el club suele sacar contra rivales de ese nivel. 0 = lo esperado.'
+                      ? 'Puntos por partido del grupo menos los que el club suele sacar con esa diferencia de nivel. 0 = lo esperado.'
                       : h === 'Nivel medio del rival'
-                        ? 'Puntos de nivel que EA registró para los rivales de esos partidos.'
+                        ? 'Puntos de nivel que EA registró para los rivales de esos partidos. Entre paréntesis, la diferencia media con nuestro club.'
                         : null,
                 },
                 h,
@@ -8933,6 +8951,16 @@ function periodTable(periods) {
         return s.reduce((a, g) => a + g.sk, 0) / s.length;
       },
     },
+    {
+      label: 'Diferencia media de nivel con el rival',
+      dg: 0,
+      signed: true,
+      good: null,
+      f: (gs) => {
+        const s = gs.filter((g) => g.gap != null);
+        return s.reduce((a, g) => a + g.gap, 0) / s.length;
+      },
+    },
   ];
   return el(
     'div',
@@ -8962,7 +8990,7 @@ function periodTable(periods) {
             'tr',
             {},
             el('td', { class: 'left' }, m.label),
-            v.map((x) => el('td', {}, Number.isFinite(x) ? `${fmtNum(x, m.dg)}${m.unit ?? ''}` : '—')),
+            v.map((x) => el('td', {}, Number.isFinite(x) ? `${m.signed ? fmtSigned(Math.round(x) || 0) : fmtNum(x, m.dg)}${m.unit ?? ''}` : '—')),
             el('td', { class: good == null ? 'muted' : good ? 'rot-good' : 'rot-bad' }, v.length < 2 ? '—' : `${d >= 0 ? '▲' : '▼'} ${good == null ? '' : good ? 'mejor' : 'peor'}`),
           );
         }),
@@ -8978,7 +9006,7 @@ function findFormula() {
   const { rows, max } = data;
   return fcard(
     'Para la fórmula: qué se relaciona con ganar',
-    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta el nivel del rival y cuántos jugadores del club jugaron. Una asociación no demuestra que ese dato cause el resultado ni modifica el puntaje.',
+    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. Una asociación no demuestra que ese dato cause el resultado ni modifica el puntaje.',
     el(
       'div',
       { class: 'find-rows' },
@@ -9101,7 +9129,7 @@ function renderScaleEvaluation(topic, timeline, open) {
 function renderPendingEvaluations(topics) {
   const current = {
     supply: 'La precisión oficial de pase de los compañeros ajusta la Calificación del puntaje en cada posición con suficientes actuaciones válidas.',
-    rivals: `El nivel del rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
+    rivals: `La diferencia de nivel con el rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
     mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
     impact: `peso base ${evalWeight('impact')}`,
     overlap: `G+A en Ataque: ${SUB.attack.find(({ label }) => label === 'G+A por 90 min')?.w ?? 0} de ${evalTotal(SUB.attack)}`,
@@ -9236,7 +9264,7 @@ function renderBestEval() {
         el(
           'p',
           {},
-          `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta el nivel del rival y cuántos jugadores del club jugaron. En Ataque y Pase, cada resultado corresponde a una desviación típica más en el dato. Una alerta exige una señal clara en la misma dirección en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
+          `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. En Ataque y Pase, cada resultado corresponde a una desviación típica más en el dato. Una alerta exige una señal clara en la misma dirección en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
         ),
         // #153: la regla de evidencia (#149) se comprueba en la revisión periódica, no aquí. Sin
         // nombrar otros clubes (regla del dueño): "todos los partidos que mira la revisión".

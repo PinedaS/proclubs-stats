@@ -186,11 +186,15 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
     await fillOpponentInfo(deps, clubId, opponents, now());
     const members = await captureMembers(deps, club.clubId, now(), failures);
     await notePlayerOverall(deps, members, latestByPlayer);
-    const division = await captureClub(deps, club, now(), failures, firstPlayedAt);
+    const { division, skillRating } = await captureClub(deps, club, now(), failures, firstPlayedAt);
     await captureExtras(deps, clubId, now());
     if (division != null && recentNew.length) {
       await deps.repo.setClubDivision(recentNew, division);
       log.info(`División ${division} guardada en ${recentNew.length} partidos nuevos`);
+    }
+    if (deps.schemaFeatures.clubSkill && skillRating != null && recentNew.length) {
+      await deps.repo.setClubSkill(recentNew, skillRating);
+      log.info(`Nivel del club ${skillRating} guardado en ${recentNew.length} partidos nuevos`);
     }
   } catch (err) {
     log.error(`Ejecución abortada: ${messageOf(err)}`);
@@ -277,9 +281,9 @@ async function captureExtras(deps: CollectDeps, clubId: number, at: Date): Promi
 
 /**
  * Foto del club (nivel, división, temporada). Si EA falla, se registra como falla.
- * Devuelve la división actual (o null) para anotarla en los partidos nuevos.
+ * Devuelve la división y el nivel actuales (o null) para anotarlos en los partidos nuevos.
  */
-async function captureClub(deps: CollectDeps, club: FoundClub, at: Date, failures: SoftFailure[], firstPlayedAt: string | null): Promise<number | null> {
+async function captureClub(deps: CollectDeps, club: FoundClub, at: Date, failures: SoftFailure[], firstPlayedAt: string | null): Promise<{ division: number | null; skillRating: number | null }> {
   let overview: { overall: unknown; season: unknown } = { overall: null, season: null };
   try {
     overview = await deps.source.getClubOverview(club.clubId, club.name);
@@ -297,12 +301,12 @@ async function captureClub(deps: CollectDeps, club: FoundClub, at: Date, failure
     season_points: row?.season_points ?? null,
     games_played: row?.games_played ?? null,
   }, firstPlayedAt);
-  if (!row) return null;
+  if (!row) return { division: null, skillRating: null };
   await deps.repo.saveClubSnapshot(row);
   const crest = crestOf(overview.season);
   if (crest.teamId != null || crest.crestAssetId != null) await deps.repo.setClubCrest(row.club_id, crest.teamId, crest.crestAssetId);
   deps.log.info(`Club: nivel ${row.skill_rating ?? '—'}, división ${row.current_division ?? '—'}, ${row.season_points ?? '—'} pts`);
-  return row.current_division;
+  return { division: row.current_division, skillRating: row.skill_rating };
 }
 
 /** El seguimiento de temporada es complementario a la captura de partidos. */

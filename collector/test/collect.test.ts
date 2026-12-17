@@ -25,7 +25,7 @@ class FakeRepo implements StatsRepository {
   failOnNormalized = false;
 
   async getSchemaFeatures() {
-    return { seasonWatch: true };
+    return { seasonWatch: true, clubSkill: true };
   }
 
   async startRun(): Promise<number> {
@@ -71,6 +71,10 @@ class FakeRepo implements StatsRepository {
   division = new Map<string, number>();
   async setClubDivision(ids: string[], division: number): Promise<void> {
     for (const id of ids) if (!this.division.has(id)) this.division.set(id, division);
+  }
+  clubSkill = new Map<string, number>();
+  async setClubSkill(ids: string[], skill: number): Promise<void> {
+    for (const id of ids) if (!this.clubSkill.has(id)) this.clubSkill.set(id, skill);
   }
   clubSnapshots: ClubSnapshotRow[] = [];
   async saveClubSnapshot(row: ClubSnapshotRow): Promise<void> {
@@ -198,7 +202,7 @@ function deps(source: MatchSource, repo: StatsRepository): CollectDeps {
     },
     source,
     repo,
-    schemaFeatures: { seasonWatch: true },
+    schemaFeatures: { seasonWatch: true, clubSkill: true },
     log: silent,
     now: () => new Date('2026-11-10T12:00:00Z'),
   };
@@ -372,7 +376,7 @@ describe('collect: temporadas', () => {
       const source = new FakeSource({});
       const d = deps(source, repo);
       const messages: string[] = [];
-      d.schemaFeatures = { seasonWatch: false };
+      d.schemaFeatures = { seasonWatch: false, clubSkill: false };
       await collect(d);
 
       const db = createServiceClient('https://test.invalid', 'test', async (input) => {
@@ -407,7 +411,7 @@ describe('collect: temporadas', () => {
     const source = new FakeSource({});
     const checkSchema = t.mock.method(repo, 'getSchemaFeatures', async () => {
       assert.equal(repo.runs.size, 0);
-      return { seasonWatch: true };
+      return { seasonWatch: true, clubSkill: true };
     });
     const saveWatch = t.mock.method(repo, 'saveSeasonWatch');
     const clubNames = ['Club uno', 'Club dos'];
@@ -523,6 +527,26 @@ describe('collect: foto del club', () => {
     assert.equal(r.status, 'error');
     assert.match(r.errorMessage ?? '', /club overview/);
     assert.equal(repo.matches.size, 10);
+  });
+
+  test('anota el nivel del club solo en partidos nuevos recientes, sin pisarlo, y si la base ya tiene la columna', async () => {
+    const times = fixture.map((m) => Number(m.timestamp) * 1000).sort((a, b) => b - a);
+    const now = times[0]! + 60 * 60 * 1000;
+    const expected = times.filter((t) => now - t <= 6 * 60 * 60 * 1000).length;
+    const repo = new FakeRepo();
+    const source = new FakeSource({ leagueMatch: fixture });
+    const d = { ...deps(source, repo), now: () => new Date(now) };
+    await collect(d);
+    assert.equal(repo.clubSkill.size, expected);
+    assert.ok([...repo.clubSkill.values()].every((v) => v === 1595));
+    (source.overview as { overall: { skillRating: string } }).overall.skillRating = '1700';
+    await collect(d);
+    assert.ok([...repo.clubSkill.values()].every((v) => v === 1595));
+
+    const old = new FakeRepo();
+    await collect({ ...deps(new FakeSource({ leagueMatch: fixture }), old), now: () => new Date(now), schemaFeatures: { seasonWatch: true, clubSkill: false } });
+    assert.equal(old.clubSkill.size, 0, 'sin la 040 no intenta escribir la columna');
+    assert.equal(old.division.size, expected, 'lo demás sigue igual');
   });
 
   test('anota la división solo en partidos nuevos de las últimas 6 h', async () => {

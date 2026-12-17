@@ -56,7 +56,35 @@ test('la cabecera y los partidos usan los ascensos y descensos de la temporada',
     [5, 3, 6, 5, 4],
   );
   assert.equal(flags.get('t3').club_division_ea, 5);
-  assert.equal(fetch.mock.callCount(), 4);
+  assert.equal(fetch.mock.callCount(), 5);
+});
+
+test('cada partido recibe el nivel anotado o, si falta, el de la última foto previa', async (t) => {
+  for (const migrated of [true, false]) {
+    const fetch = mockFetch(t, (url) => {
+      const columns = url.searchParams.get('select').split(',');
+      if (url.pathname.endsWith('/club_snapshots'))
+        return Response.json([
+          { club_id: 101, snapshot_date: '2026-12-10', captured_at: '2026-12-10T23:47:00Z', skill_rating: 1600 },
+          { club_id: 101, snapshot_date: '2026-12-11', captured_at: '2026-12-11T23:47:00Z', skill_rating: 1700 },
+        ]);
+      if (url.pathname.endsWith('/matches') && columns.includes('club_skill_rating'))
+        return migrated ? Response.json([{ match_id: 'b', club_skill_rating: 1655 }]) : Response.json({ code: '42703' }, { status: 400 });
+      if (url.pathname.endsWith('/matches'))
+        return Response.json([
+          { match_id: 'a', played_at: '2026-12-11T20:00:00Z', opponent_skill_rating: 1650 },
+          { match_id: 'b', played_at: '2026-12-11T21:00:00Z', opponent_skill_rating: 1650 },
+        ]);
+      return Response.json([]);
+    });
+    await api.loadDivisionContext(filters.clubId);
+    const rows = await api.getMatches(filters);
+    assert.deepEqual(
+      rows.map((m) => [m.club_skill_rating, m.club_skill_approx]),
+      [[1600, true], migrated ? [1655, false] : [1600, true]],
+    );
+    fetch.mock.restore();
+  }
 });
 
 test('sin la migración 038, usa el acumulado antes del corte y la escala vieja desde el reinicio', async (t) => {
@@ -73,7 +101,7 @@ test('sin la migración 038, usa el acumulado antes del corte y la escala vieja 
       [...flags.values()].map((row) => row.club_division),
       [5, 3, 6, 5, 4],
     );
-    assert.equal(fetch.mock.callCount(), 6);
+    assert.equal(fetch.mock.callCount(), 7);
     fetch.mock.restore();
   }
 });
@@ -265,10 +293,10 @@ test('respuestas en orden invertido no mezclan ranking, línea de tiempo, fotos,
 test('una recarga desplazada no continúa tras cargar divisiones o calcular el corte', async (t) => {
   const fetch = mockFetch(t, (url) => Response.json(url.pathname.endsWith('/matches') ? [{ played_at: '2026-12-02' }] : []));
   assert.equal(await loadRefreshData(api, { ...previous, lastN: 1 }, () => false), undefined);
-  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(fetch.mock.callCount(), 3);
   let checks = 0;
   assert.equal(await loadRefreshData(api, { ...previous, lastN: 1 }, () => ++checks === 1), undefined);
-  assert.equal(fetch.mock.callCount(), 3);
+  assert.equal(fetch.mock.callCount(), 4);
 });
 
 test('la recarga conserva las salidas previstas para filtros vacíos y lecturas opcionales fallidas', async (t) => {
@@ -283,7 +311,7 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.equal(empty.members, members);
   assert.deepEqual(empty.ranking, []);
   assert.equal(empty.timelineFailed, false);
-  assert.equal(fetch.mock.callCount(), 3);
+  assert.equal(fetch.mock.callCount(), 4);
   const failed = await loadRefreshData(api, { ...previous, lastN: 1 }, () => true);
   assert.equal(failed.lastFrom, null);
   assert.equal(failed.lastFailed, true, 'el corte de "Últimos N" no se aplicó');

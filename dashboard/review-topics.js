@@ -93,9 +93,15 @@ export const REVIEW_TOPICS = [
       'Separar rivales con <10, 10–29, 30–99 y 100+ partidos. Excluir abandonos. Para los goles de su IA, descontar los de los humanos rivales y revisar cuántos partidos permiten hacer la comparación.',
   },
   {
+    id: 'skill-gap',
+    title: 'Diferencia de nivel con el rival',
+    question: 'Comprobar si la diferencia entre el nivel del rival y el nuestro explica los resultados mejor que el nivel del rival solo.',
+    review: `Se aplicó en la 0.106.0 por decisión del dueño, antes de cumplir la regla de evidencia. Comparar la fórmula vigente con la de 0.105.0 y el error al predecir partidos nuevos en cada club, con \`--desde\` y la fecha del cambio. Revisar el efecto del nivel propio con el mismo rival, sin y con las semanas como control, y si el límite para considerar parejo a un rival separa bien los tres grupos. ${REVIEW_DAMAGE_RULE}`,
+  },
+  {
     id: 'context',
-    title: 'Ajuste por nivel del rival y jugadores en cancha',
-    question: 'Simular un ajuste único que tenga en cuenta el nivel del rival y la cantidad de humanos.',
+    title: 'Ajuste por diferencia de nivel y jugadores en cancha',
+    question: 'Simular un ajuste único que tenga en cuenta la diferencia de nivel con el rival y la cantidad de humanos.',
   },
   {
     id: 'rotation',
@@ -112,7 +118,8 @@ export const REVIEW_TOPICS = [
   {
     id: 'impact',
     title: 'Impacto en el equipo',
-    question: '¿Cuánto debería pesar Impacto? Comparamos partidos con y sin cada jugador, teniendo en cuenta el nivel del rival, cuántos humanos jugaron y quiénes estuvieron en la alineación.',
+    question:
+      '¿Cuánto debería pesar Impacto? Comparamos partidos con y sin cada jugador, teniendo en cuenta la diferencia de nivel con el rival, cuántos humanos jugaron y quiénes estuvieron en la alineación.',
     review:
       'Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
   },

@@ -5,6 +5,7 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../calc.js';
+import { clubSkillAt } from '../club-skill.js';
 import { makeFixture, rankingOf, rng, RATING_PER_HUMAN, RATING_PER_100_SKILL } from './fixture.mjs';
 
 const GOLDEN = new URL('./golden-best.json', import.meta.url);
@@ -404,6 +405,63 @@ describe('Mejor jugador (computeBest)', () => {
   });
 });
 
+describe('Nivel del rival frente al nuestro', () => {
+  const game = (opponent_skill_rating, club_skill_rating) => ({ opponent_skill_rating, club_skill_rating });
+  test('la diferencia exige los dos niveles y los límites cuentan como parejo', () => {
+    assert.equal(C.skillGap(game(1700, 1600)), 100);
+    assert.equal(C.skillGap(game('1500', '1600')), -100);
+    for (const t of [game(null, 1600), game(1600, null), game(1600, undefined), game('x', 1600), null]) assert.equal(C.skillGap(t), null);
+    const at = (gap) => C.rivalGroup(game(1600 + gap, 1600));
+    assert.deepEqual([C.RIVAL_EVEN_GAP + 1, C.RIVAL_EVEN_GAP, 0, -C.RIVAL_EVEN_GAP, -C.RIVAL_EVEN_GAP - 1].map(at), [
+      'Rival superior',
+      'Rival parejo',
+      'Rival parejo',
+      'Rival parejo',
+      'Rival inferior',
+    ]);
+    assert.equal(C.rivalGroup(game(1600, null)), null);
+  });
+  test('usa la última foto anterior al partido y, si no hay, la primera', () => {
+    const snaps = [
+      { captured_at: '2026-11-01T23:47:00Z', skill_rating: null },
+      { captured_at: '2026-11-02T23:47:00Z', skill_rating: 1500 },
+      { captured_at: '2026-11-03T23:47:00Z', skill_rating: 1560 },
+    ];
+    assert.equal(clubSkillAt(snaps, '2026-10-30T20:00:00Z'), 1500);
+    assert.equal(clubSkillAt(snaps, '2026-11-03T20:00:00Z'), 1500, 'la foto de la noche ya incluye el partido');
+    assert.equal(clubSkillAt(snaps, '2026-11-04T20:00:00Z'), 1560);
+    assert.equal(clubSkillAt([], '2026-11-04T20:00:00Z'), null);
+    assert.equal(clubSkillAt(undefined, '2026-11-04T20:00:00Z'), null);
+  });
+  test('el mismo rival vale más cuando nuestro nivel era menor, con el mismo tope', () => {
+    const base = { level: 1600, gap: 0 };
+    const weak = C.difficultyOf(game(1600, 1450), base),
+      strong = C.difficultyOf(game(1600, 1750), base);
+    near(weak, Math.sqrt(1750 / 1600), 1e-12, 'club de menor nivel');
+    assert.ok(weak > 1 && strong < 1);
+    assert.equal(C.difficultyOf(game(3000, 1000), base), 1 + C.RIVAL_CAP);
+    assert.equal(C.difficultyOf(game(100, 3000), base), 1 - C.RIVAL_CAP);
+    assert.equal(C.difficultyOf(game(1600, null), base), 1);
+    assert.equal(C.difficultyOf(game(1600, 1500), null), 1);
+  });
+  test('si nuestro nivel cambia, la fórmula cambia; sin él o por nivel solo, da lo de 0.105.0', () => {
+    const totals = (timeline, options) => C.computeBest(fx.ranking, timeline, options).rows.map((r) => [r.p.person_id, r.total]);
+    const days = fx.timeline.map((t, i) => ({ ...t, club_skill_rating: 1450 + Math.round((300 * i) / fx.timeline.length) }));
+    const unknown = fx.timeline.map((t) => ({ ...t, club_skill_rating: null }));
+    const byLevel = totals(fx.timeline, { rivalByLevel: true });
+    assert.deepEqual(totals(unknown), byLevel);
+    assert.deepEqual(totals(days, { rivalByLevel: true }), byLevel, 'el modo anterior no mira nuestro nivel');
+    assert.notDeepEqual(totals(days), byLevel);
+    for (const options of [{ legacy: true }, { formula1033: true }]) assert.deepEqual(totals(days, options), totals(unknown, options), 'las fórmulas históricas no cambian');
+  });
+  test('la diferencia media cuenta una vez cada partido', () => {
+    const row = { person_id: 1, match_id: 'a', ...game(1700, 1600) };
+    const rows = [row, row, { ...row, match_id: 'b', ...game(1500, 1600) }, { ...row, match_id: 'c', ...game(1660, 1600) }, { ...row, match_id: 'd', ...game(1900, null) }];
+    assert.equal(C.addExtraCounters([{ person_id: 1 }, { person_id: 2 }], rows, [])[0].avg_skill_gap, 20);
+    assert.equal(C.addExtraCounters([{ person_id: 2 }], rows, [])[0].avg_skill_gap, null);
+  });
+});
+
 describe('Ayudas', () => {
   test('nombres de arquetipos y familias', () => {
     assert.equal(typeof C.archetypeName(11), 'string');
@@ -601,6 +659,7 @@ describe('Evaluación por puesto', () => {
         goals_for: goals,
         goals_against: 10,
         opponent_skill_rating: sk,
+        club_skill_rating: 1550,
         team_size: ts,
         opponent_humans: oh,
         goals: 1,

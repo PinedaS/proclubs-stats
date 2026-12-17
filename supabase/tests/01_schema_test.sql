@@ -478,6 +478,26 @@ do $$ begin
 end $$;
 update public.matches set club_division = null;
 
+-- 040: nivel del club en cada partido.
+set role service_role;
+update public.matches set club_skill_rating = 1650 where match_id = 'm1';
+reset role;
+set role anon;
+select pg_temp.assert_eq('040: anon lee el nivel del club en matches',
+  (select club_skill_rating from public.matches where match_id = 'm1'), 1650);
+do $$ begin
+  update public.matches set club_skill_rating = 1 where match_id = 'm1';
+  raise exception 'FAIL 040: anon escribió el nivel del club';
+exception when insufficient_privilege then raise notice 'PASS 040: anon no puede escribir el nivel del club';
+end $$;
+reset role;
+do $$ begin
+  update public.matches set club_skill_rating = 0 where match_id = 'm1';
+  raise exception 'FAIL 040: nivel 0 aceptado';
+exception when check_violation then raise notice 'PASS 040: nivel 0 rechazado';
+end $$;
+update public.matches set club_skill_rating = null;
+
 -- =============================================================================
 -- 4g. 019: fotos crudas de EA (ea_snapshots) y división del rival
 -- =============================================================================
@@ -1133,6 +1153,8 @@ begin;
 set local role service_role;
 select pg_temp.assert_eq('039: seguimiento disponible con todas las migraciones',
   public.schema_features()->>'season_watch', 'true'::text);
+select pg_temp.assert_eq('040: nivel del club disponible para el colector',
+  public.schema_features()->>'club_skill', 'true'::text);
 reset role;
 
 drop function public.fix_season_reset(text, integer, timestamptz, timestamptz, jsonb);

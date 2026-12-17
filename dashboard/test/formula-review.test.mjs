@@ -15,7 +15,7 @@ import {
   scaleEvidence,
   scaleReviewMatches,
 } from '../calc.js';
-import { pairedErrors, parseSince, analyzeReview, printReview } from '../../tools/evaluar-formula/revision.mjs';
+import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength } from '../../tools/evaluar-formula/revision.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -389,7 +389,7 @@ test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'current']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'current']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -704,4 +704,29 @@ test('El pase de sus compañeros: un segundo componente constante aporta cero a 
   assert.equal(positions.get('forward').active, true);
   assert.equal(positions.get('forward').slope, 0);
   assert.equal(deltas.size, 0);
+});
+
+test('la revisión compara la diferencia de nivel con el nivel del rival solo, también en partidos nuevos', () => {
+  // El resultado depende solo de la diferencia; nuestro nivel sube a mitad de la serie.
+  const matches = Array.from({ length: 48 }, (_, i) => {
+    const own = i < 24 ? 1400 : 1700;
+    const gap = [-150, 0, 150][i % 3];
+    const [outcome, goals_for] = gap < 0 ? ['win', 4] : gap > 0 ? ['loss', 0] : ['draw', 2];
+    return { ...match(i + 1, 1), played_at: new Date(Date.UTC(2026, 9, i + 1)).toISOString(), opponent_skill_rating: own + gap, club_skill_rating: own, outcome, goals_for };
+  });
+  const review = (since) =>
+    reviewRivalStrength(
+      matches.map((m) => ({ ...m, complete: true, points: { win: 3, draw: 1, loss: 0 }[m.outcome] })),
+      since,
+    );
+  const { points, goals } = review(null);
+  assert.ok(Math.abs(points.gap.r) > Math.abs(points.level.r));
+  assert.ok(goals.gap.r < -0.99);
+  assert.equal(points.change.n, 18);
+  assert.ok(points.change.mean < 0 && goals.change.mean < 0);
+  assert.equal(review(Date.parse(matches[39].played_at)).points.change.n, 8);
+
+  const snapshots = [{ club_id: 11, captured_at: '2026-09-30T23:47:00Z', skill_rating: 1450 }];
+  const known = clubSkills({ matches: [matches[0], { ...matches[1], club_skill_rating: null }], clubSnapshots: snapshots });
+  assert.deepEqual([...known.values()], [1400, 1450]);
 });

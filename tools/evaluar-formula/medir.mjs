@@ -4,7 +4,7 @@
 // La salida lleva nombres de jugadores: es para mirarla en la terminal, NO para publicarla.
 import fs from 'node:fs';
 import { olsFE } from '../../dashboard/calc.js';
-import { parseSince, printReview } from './revision.mjs';
+import { clubSkills, parseSince, printReview } from './revision.mjs';
 import { feOls, fmt } from './ols.mjs';
 const [, , S, flag, cutoff] = process.argv;
 if (flag && flag !== '--desde') throw new Error(`Opción desconocida: ${flag}`);
@@ -15,6 +15,7 @@ printReview(capture, { since });
 const N = (v) => (v == null || v === '' ? null : Number(v));
 const pts = (o) => (o === 'win' ? 3 : o === 'draw' ? 1 : 0);
 const mById = new Map(matches.map((m) => [m.match_id + '|' + m.club_id, m]));
+const ownSkill = clubSkills(capture);
 const clubName = new Map(clubs.map((c) => [c.club_id, c.name]));
 
 // --- OLS con efecto fijo y error agrupado por partido (#151): ver ols.mjs ---
@@ -45,6 +46,8 @@ const base = pms
       own: N(r.team_size),
       oppH: N(m.opponent_humans ?? r.opponent_humans),
       sk: N(r.opponent_skill_rating) / 100,
+      club: ownSkill.get(JSON.stringify([String(r.club_id), String(r.match_id)])) == null ? null : ownSkill.get(JSON.stringify([String(r.club_id), String(r.match_id)])) / 100,
+      week: Date.parse(r.played_at) / 6048e5,
       pts: pts(r.outcome),
       ovr: N(r.pro_overall),
       min,
@@ -56,6 +59,18 @@ const base = pms
   });
 const field = base.filter((r) => r.position !== 'goalkeeper' && r.oppH != null && r.sk != null && r.own != null);
 console.log('== Registros de campo 45+ min sin abandonos:', field.length, Object.fromEntries(clubs.map((c) => [c.name, field.filter((r) => r.club_id === c.club_id).length])));
+
+console.log('\n== 0. Diferencia de nivel: nivel propio (club) con el mismo rival (sk). La resta supone club ≈ −sk');
+{
+  const withClub = field.filter((r) => r.club != null);
+  for (const [label, rows] of [['Los dos clubes', withClub], ...clubs.map((c) => [c.name, withClub.filter((r) => r.club_id === c.club_id)])]) {
+    if (!rows.length) continue;
+    for (const y of ['pts', 'rat']) {
+      console.log(`   ${label} · ${y}: ` + fmt(feOls(rows, y, ['sk', 'club', 'own'], (r) => r.grp)));
+      console.log('      con las semanas: ' + fmt(feOls(rows, y, ['sk', 'club', 'own', 'week'], (r) => r.grp)));
+    }
+  }
+}
 
 console.log('\n== 1. Calificación ~ humanos propios + humanos rivales + nivel rival/100 (EF persona×club)');
 console.log(fmt(feOls(field, 'rat', ['own', 'oppH', 'sk'], (r) => r.grp)));

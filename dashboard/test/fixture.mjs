@@ -1,11 +1,12 @@
 // Datos de prueba INVENTADOS (el repo es público: nada de jugadores ni partidos reales).
 // Deterministas (semilla fija) y con efectos conocidos para comprobar las regresiones:
 //  - cada humano propio de más baja la calificación RATING_PER_HUMAN;
-//  - cada 100 de nivel del rival la baja RATING_PER_100_SKILL;
+//  - cada 100 de nivel del rival por encima del nuestro (CLUB_SKILL) la baja RATING_PER_100_SKILL;
 //  - "Jugador A" rinde mejor que el resto (+0,8 de calificación, más goles y pases).
 
 export const RATING_PER_HUMAN = -0.3;
 export const RATING_PER_100_SKILL = -0.4;
+export const CLUB_SKILL = 1600;
 
 /** Generador pseudoaleatorio con semilla (mulberry32). */
 export function rng(seed = 7) {
@@ -57,7 +58,7 @@ export function makeFixture({ matches = 70, seed = 7 } = {}) {
     const oppSkill = 1200 + Math.round(r() * 800);
     const oppHumans = 2 + Math.floor(r() * 4);
     const matchType = m % 11 === 10 ? 'friendlyMatch' : m % 7 === 6 ? 'playoffMatch' : 'leagueMatch';
-    const strength = who.reduce((a, p) => a + p.skill, 0) - (oppSkill - 1600) / 400;
+    const strength = who.reduce((a, p) => a + p.skill, 0) - (oppSkill - CLUB_SKILL) / 400;
     const gf = pois(Math.max(0.3, 2 + strength * 0.8));
     const ga = pois(Math.max(0.3, 2 - strength * 0.6));
     const outcome = gf > ga ? 'win' : gf < ga ? 'loss' : 'draw';
@@ -69,7 +70,7 @@ export function makeFixture({ matches = 70, seed = 7 } = {}) {
       const arch = p.id === 4 && m % 4 === 0 ? 7 : p.arch;
       const secs = incomplete ? 2400 : r() < 0.1 ? 2700 + Math.round(r() * 2000) : 5400;
       const f = secs / 5400;
-      const rating = Math.max(3, Math.min(10, 7 + p.skill + RATING_PER_HUMAN * (teamSize - 3) + RATING_PER_100_SKILL * ((oppSkill - 1600) / 100) + (r() - 0.5) * 0.8));
+      const rating = Math.max(3, Math.min(10, 7 + p.skill + RATING_PER_HUMAN * (teamSize - 3) + RATING_PER_100_SKILL * ((oppSkill - CLUB_SKILL) / 100) + (r() - 0.5) * 0.8));
       const atk = position === 'forward' ? 1.6 : position === 'midfielder' ? 1 : 0.4;
       const goals = pois(0.5 * atk * (1 + p.skill) * f);
       const shots = goals + pois(2 * atk * f);
@@ -97,6 +98,7 @@ export function makeFixture({ matches = 70, seed = 7 } = {}) {
         goals_against: ga,
         outcome,
         opponent_skill_rating: oppSkill,
+        club_skill_rating: CLUB_SKILL,
         opponent_humans: oppHumans,
         team_size: teamSize,
         match_type: matchType,

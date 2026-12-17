@@ -1,7 +1,23 @@
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import * as api from '../api.js?v=__V__';
-// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
-import { shortDay, shortTime, archetypeName, archetypeTitle, coverage, divisionTitle, gameDivision, niceRange, opponentSnapshot, platformLabel, playerTimeFlags, POS_LABEL } from '../calc.js?v=__V__';
+import {
+  shortDay,
+  shortTime,
+  archetypeName,
+  archetypeTitle,
+  coverage,
+  divisionTitle,
+  fmtSigned,
+  gameDivision,
+  levelWithGap,
+  niceRange,
+  opponentSnapshot,
+  platformLabel,
+  playerTimeFlags,
+  POS_LABEL,
+  skillGap,
+  // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+} from '../calc.js?v=__V__';
 import {
   $,
   TYPE_LABEL,
@@ -40,6 +56,8 @@ export function initMatchesView({ state, openPerson, playerCell }) {
   const partialBadge = (cov) => (cov?.partial ? el('span', { class: 'badge partial', title: `Disponible en ${cov.have} de ${cov.total} partidos.` }, 'Parcial') : null);
 
   const MATCHES_PAGE = 20;
+  /** Nivel del rival y su diferencia con el nuestro en ese partido. */
+  const rivalLevel = (m) => levelWithGap(m.opponent_skill_rating, skillGap(m), m.club_skill_approx);
 
   /** Fila "Ver más" de Partidos: muestra los siguientes MATCHES_PAGE partidos ocultos. */
   function moreMatchesRow(body, cols) {
@@ -167,7 +185,7 @@ export function initMatchesView({ state, openPerson, playerCell }) {
             : null,
           highlights(m, f?.incomplete),
         ),
-        covSkill.show ? el('td', { class: 'm-hide' }, fmtNum(m.opponent_skill_rating)) : null,
+        covSkill.show ? el('td', { class: 'm-hide' }, rivalLevel(m)) : null,
         covOppDiv.show
           ? el(
               'td',
@@ -280,7 +298,7 @@ export function initMatchesView({ state, openPerson, playerCell }) {
                 el('td', { class: 'left' }, el('span', { class: 'badge' }, TYPE_LABEL[m.match_type] ?? 'Tipo de partido sin identificar')),
                 el('td', {}, el('strong', {}, `${m.goals_for} – ${m.goals_against}`), f?.incomplete ? [' ', el('span', { class: 'badge warn' }, 'Abandonado')] : null),
                 el('td', {}, resultBadge(m.outcome, m.winner_by_dnf)),
-                el('td', { class: 'm-hide' }, fmtNum(m.opponent_skill_rating)),
+                el('td', { class: 'm-hide' }, rivalLevel(m)),
                 el('td', { class: 'm-hide' }, `${f?.team_size ?? '—'} / ${m.opponent_humans ?? '—'}`),
                 el('td', { class: 'm-hide' }, f?.club_division != null ? gameDivision(f.club_division) : '—'),
               );
@@ -412,7 +430,7 @@ export function initMatchesView({ state, openPerson, playerCell }) {
   /** Solo celular: los datos del partido cuyas columnas se ocultan en la lista. */
   function hiddenMatchData(m, f, hasSnapshot) {
     const parts = [
-      hasSnapshot || m.opponent_skill_rating == null ? null : `nivel del rival ${fmtNum(m.opponent_skill_rating)}`,
+      hasSnapshot || m.opponent_skill_rating == null ? null : `nivel del rival ${rivalLevel(m)}`,
       hasSnapshot || m.opponent_division == null ? null : `división del rival ${gameDivision(m.opponent_division)}`,
       f?.club_division == null ? null : `división del club ${gameDivision(f.club_division)}`,
       f?.team_size == null ? null : `jugadores del club ${fmtNum(f.team_size)}`,
@@ -592,14 +610,12 @@ export function initMatchesView({ state, openPerson, playerCell }) {
     );
   }
 
-  /** 8. Nivel del rival contra diferencia de goles: un punto por partido y la tendencia. */
+  /** 8. Diferencia de nivel con el rival contra diferencia de goles: un punto por partido y la tendencia. */
   function renderRivalScatter(matches, flags) {
     const box = $('#matches-chart');
-    const pts = matches
-      .filter((m) => m.opponent_skill_rating != null)
-      .map((m) => ({ m, x: Number(m.opponent_skill_rating), y: m.goals_for - m.goals_against, inc: flags.get(m.match_id)?.incomplete }));
+    const pts = matches.filter((m) => skillGap(m) != null).map((m) => ({ m, x: skillGap(m), y: m.goals_for - m.goals_against, inc: flags.get(m.match_id)?.incomplete }));
     if (pts.length < 3) {
-      box.replaceChildren(el('p', { class: 'muted small' }, 'Hacen falta al menos 3 partidos con el nivel del rival.'));
+      box.replaceChildren(el('p', { class: 'muted small' }, 'Hacen falta al menos 3 partidos con el nivel de los dos equipos.'));
       return;
     }
     const W = widthOf(box),
@@ -612,16 +628,24 @@ export function initMatchesView({ state, openPerson, playerCell }) {
       yMax = Math.max(1, ...pts.map((p) => Math.abs(p.y))) + 0.5;
     const sx = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R),
       sy = (v) => T + (1 - (v + yMax) / (2 * yMax)) * (H - T - B);
-    const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': 'Diferencia de goles de cada partido según el nivel del rival' });
+    const s = svg('svg', {
+      viewBox: `0 0 ${W} ${H}`,
+      width: W,
+      height: H,
+      class: 'pchart-svg',
+      role: 'img',
+      'aria-label': 'Diferencia de goles de cada partido según la diferencia de nivel con el rival',
+    });
     for (const v of [-Math.floor(yMax), 0, Math.floor(yMax)])
       s.append(
         svg('line', { x1: L, x2: W - R, y1: sy(v), y2: sy(v), class: v === 0 ? 'axis-line' : 'grid-line' }),
         svgText(L - 6, sy(v) + 4, v > 0 ? `+${v}` : String(v), { class: 'axis', 'text-anchor': 'end' }),
       );
+    if (x0 < 0 && x1 > 0) s.append(svg('line', { x1: sx(0), x2: sx(0), y1: T, y2: H - B, class: 'axis-line' })); // mismo nivel
     s.append(
-      svgText(L, H - 8, fmtNum(x0), { class: 'axis' }),
-      svgText(W - R, H - 8, fmtNum(x1), { class: 'axis', 'text-anchor': 'end' }),
-      svgText((L + W - R) / 2, H - 8, 'Nivel del rival →', { class: 'axis', 'text-anchor': 'middle' }),
+      svgText(L, H - 8, fmtSigned(Math.round(x0)), { class: 'axis' }),
+      svgText(W - R, H - 8, fmtSigned(Math.round(x1)), { class: 'axis', 'text-anchor': 'end' }),
+      svgText((L + W - R) / 2, H - 8, 'Nivel del rival menos el nuestro →', { class: 'axis', 'text-anchor': 'middle' }),
     );
     const xs = pts.map((p) => p.x),
       ys = pts.map((p) => p.y),
@@ -635,12 +659,12 @@ export function initMatchesView({ state, openPerson, playerCell }) {
       s.append(svg('line', { x1: sx(x0), y1: sy(a + b * x0), x2: sx(x1), y2: sy(a + b * x1), class: 'trend-line' }));
       note =
         Math.abs(b * 100) < 0.1
-          ? 'El resultado casi no cambia con el nivel del rival.'
-          : `Por cada 100 puntos más de nivel del rival, la diferencia de goles ${b < 0 ? 'baja' : 'sube'} ${fmtNum(Math.abs(b * 100), 2)} en promedio.`;
+          ? 'El resultado casi no cambia con la diferencia de nivel.'
+          : `Por cada 100 puntos más de diferencia a favor del rival, la diferencia de goles ${b < 0 ? 'baja' : 'sube'} ${fmtNum(Math.abs(b * 100), 2)} en promedio.`;
     }
     for (const p of pts) {
       const c = svg('circle', { cx: sx(p.x), cy: sy(p.y), r: 6, class: `rv-dot ${p.m.outcome}${p.inc ? ' abandoned' : ''}` });
-      s.append(svgTitle(c, `${fmtDate(p.m.played_at, false)} · ${p.m.opponent_name ?? 'Rival'} (nivel ${fmtNum(p.x)}) · ${p.m.goals_for}–${p.m.goals_against}${p.inc ? ' · Abandonado' : ''}`));
+      s.append(svgTitle(c, `${fmtDate(p.m.played_at, false)} · ${p.m.opponent_name ?? 'Rival'} · nivel ${rivalLevel(p.m)} · ${p.m.goals_for}–${p.m.goals_against}${p.inc ? ' · Abandonado' : ''}`));
     }
     box.replaceChildren(
       s,
