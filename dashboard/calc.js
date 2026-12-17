@@ -2171,6 +2171,7 @@ export function bestSupply(rows, extraComponent) {
  * Índices de cada criterio por persona (sin corregir) y el desglose de los compuestos.
  * @param {boolean | BestSupplyComponent} supply
  * @param {boolean} impactByFactor Impacto con los puntos multiplicados por la dificultad, como hasta la 0.106.0
+ * @param {typeof ARCH_SPLIT} archSplit reparto de ataque y defensa por familia; otro valor solo se usa para simular
  */
 export function bestIndices(
   people,
@@ -2181,6 +2182,7 @@ export function bestIndices(
   previousImpact = legacy,
   supply = true,
   impactByFactor = previousImpact,
+  archSplit = ARCH_SPLIT,
 ) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -2356,8 +2358,8 @@ export function bestIndices(
     // arquetipo de cada partido de campo, por minutos. Sin arquetipo conocido: 15/15.
     const fs = secs(field);
     const share = (fam) => (fs ? secs(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
-    o.families = Object.fromEntries(Object.keys(ARCH_SPLIT).map((f) => [f, share(f)]));
-    o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * ARCH_SPLIT[f][k], 0)])) : null;
+    o.families = Object.fromEntries(Object.keys(archSplit).map((f) => [f, share(f)]));
+    o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * archSplit[f][k], 0)])) : null;
     const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared, legacy);
     o.passing = pas.v;
     o.sub.passing = pas.parts;
@@ -2523,6 +2525,7 @@ export function computeBest(
     supply = /** @type {boolean | BestSupplyComponent} */ (true),
     rivalByLevel = legacy || formula1033,
     impactByFactor = rivalByLevel || previousImpact,
+    archSplit = ARCH_SPLIT,
   } = {},
 ) {
   // Sin nuestro nivel en ningún partido (p. ej. falló esa lectura), también se usa el del rival solo.
@@ -2539,7 +2542,7 @@ export function computeBest(
   // Quiénes sirven de comparación en los promedios por posición (v2.21).
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply, impactByFactor);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply, impactByFactor, archSplit);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);

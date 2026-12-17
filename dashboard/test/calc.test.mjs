@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../calc.js';
 import { clubSkillAt } from '../club-skill.js';
+import { REVIEW_ARCH_SPLIT } from '../review-topics.js';
 import { makeFixture, rankingOf, rng, RATING_PER_HUMAN, RATING_PER_100_SKILL } from './fixture.mjs';
 
 const GOLDEN = new URL('./golden-best.json', import.meta.url);
@@ -453,6 +454,26 @@ describe('Nivel del rival frente al nuestro', () => {
     assert.deepEqual(totals(days, { rivalByLevel: true }), byLevel, 'el modo anterior no mira nuestro nivel');
     assert.notDeepEqual(totals(days), byLevel);
     for (const options of [{ legacy: true }, { formula1033: true }]) assert.deepEqual(totals(days, options), totals(unknown, options), 'las fórmulas históricas no cambian');
+  });
+  test('el reparto candidato por arquetipo solo mueve los pesos de ataque y defensa y no toca la fórmula vigente', () => {
+    const weights = (archetype_id, options) => {
+      const rows = fx.timeline.map((t) => ({ ...t, archetype_id }));
+      const row = C.computeBest(fx.ranking, rows, options).rows.find((r) => r.parts.find((x) => x.c.key === 'attack').idx != null);
+      return Object.fromEntries(row.parts.map((x) => [x.c.key, x.weight]));
+    };
+    for (const [id, family] of [
+      [11, 'offensive'],
+      [8, 'balanced'],
+      [4, 'defensive'],
+    ]) {
+      const current = weights(id);
+      near(current.attack, C.ARCH_SPLIT[family].attack, 1e-9, family);
+      const candidate = weights(id, { archSplit: REVIEW_ARCH_SPLIT });
+      for (const key of ['attack', 'defense']) near(candidate[key], REVIEW_ARCH_SPLIT[family][key], 1e-9, `${family} ${key}`);
+      assert.deepEqual({ ...candidate, attack: 0, defense: 0 }, { ...current, attack: 0, defense: 0 });
+      assert.equal(REVIEW_ARCH_SPLIT[family].attack + REVIEW_ARCH_SPLIT[family].defense, C.ARCH_SPLIT[family].attack + C.ARCH_SPLIT[family].defense);
+      assert.deepEqual(weights(id), current, 'simular no deja rastro');
+    }
   });
   test('Impacto compara los puntos con los esperados y no premia jugar contra rivales más fáciles', () => {
     // El resultado depende solo del rival: A juega contra los inferiores y falta contra los superiores.

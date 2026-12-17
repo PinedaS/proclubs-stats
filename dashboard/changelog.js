@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.107.1',
+    date: '2026-12-17',
+    title: 'Nuevo tema en evaluación',
+    changes: ['En Mejor jugador, «Valores en evaluación» suma un tema: cuánto deben pesar el ataque y la defensa según el arquetipo. Los puntajes no cambian.'],
+  },
+  {
     version: '0.107.0',
     date: '2026-12-17',
     title: 'Impacto tiene más en cuenta al rival',

@@ -39,7 +39,7 @@ Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contie
 | 15 puntos por desviación | 0.103.3 | Solo ajuste por el pase de sus compañeros |
 | 22,5 puntos por desviación | Solo escala | 0.105.0 |
 
-La quinta es 0.106.0: 0.105.0 más la diferencia de nivel con el rival. La sexta es la fórmula vigente: Impacto usa los puntos menos los esperados según esa diferencia, en vez de multiplicarlos por la dificultad. El bloque «Fuerza del rival» compara además la diferencia con el nivel del rival solo: su correlación con los puntos y la diferencia de goles, y el error al predecir cada partido con una recta ajustada solo con los anteriores, desde el partido 31. Un cambio negativo favorece a la diferencia. Con `--desde`, ese error se resume solo en los partidos nuevos. Nuestro nivel es el anotado en el partido o, en los antiguos, el de la última foto diaria previa.
+La quinta es 0.106.0: 0.105.0 más la diferencia de nivel con el rival. La sexta es la fórmula vigente: Impacto usa los puntos menos los esperados según esa diferencia, en vez de multiplicarlos por la dificultad. La séptima es una candidata: la vigente con un reparto de ataque y defensa más parejo según el arquetipo (`REVIEW_ARCH_SPLIT`). El bloque «Fuerza del rival» compara además la diferencia con el nivel del rival solo: su correlación con los puntos y la diferencia de goles, y el error al predecir cada partido con una recta ajustada solo con los anteriores, desde el partido 31. Un cambio negativo favorece a la diferencia. Con `--desde`, ese error se resume solo en los partidos nuevos. Nuestro nivel es el anotado en el partido o, en los antiguos, el de la última foto diaria previa.
 
 **Qué decide si se mantiene.** Se aplicó por decisión del dueño antes de cumplir la regla de evidencia (§3). En cada revisión se usa como `--desde` la fecha de publicación de la 0.106.0. Se confirma si el error baja en los dos clubes con partidos nuevos en dos revisiones. Se propone volver al nivel del rival solo si el error sube en los dos clubes o si se cumple la regla de daños.
 
@@ -65,6 +65,10 @@ Candidatas fijadas el 2026-12-15 para simular en la revisión:
 - Conversión con peso 20 y tiros con peso 10. La conversión se calcula como (goles + 20 × referencia) ÷ (tiros + 20).
 - Pase con peso base 15.
 - Referencia por arquetipo.
+
+Agregada el 2026-12-17:
+
+- Ataque y defensa 18/12 para los arquetipos ofensivos y 12/18 para los defensivos, en vez de 20/10 y 10/20. Los equilibrados siguen en 15/15. `medir.mjs` la calcula en cada revisión. Se compara con la fórmula vigente y solo se propone si cumple la regla de evidencia (§3).
 
 ### Fiabilidad, validez predictiva, estabilidad, rivales y escala de las notas
 
@@ -113,7 +117,7 @@ const a = S.SUB.attack, copia = a.slice(); a.splice(a.findIndex((x) => /Regates/
 S.SUB.attack.push({ label: 'prueba', w: 5, kind: 'p90', num: S.n('passes_made') }); ver(); S.SUB.attack.pop();
 ```
 
-Ataque y defensa toman su peso del arquetipo (no de `weight`). `medir.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
+Ataque y defensa toman su peso del arquetipo (no de `weight`). Para probar otro reparto, pasa la opción `archSplit` a `computeBest`. `medir.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
 
 ## 3. Decidir si algo cambia: la regla de evidencia
 
