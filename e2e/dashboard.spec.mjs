@@ -12,7 +12,7 @@ async function chooseView(page, view) {
 
 async function chooseClub(page, id) {
   await page.locator('#open-club').click();
-  await page.locator('#club-select').selectOption(id);
+  await clubChoice(page, Number(id)).click();
   await page.locator('#club-panel').getByRole('button', { name: 'Cerrar' }).click();
   await expect(page.locator('#club-panel')).toBeHidden();
 }
@@ -21,6 +21,37 @@ const clubs = [
   { club_id: 1, name: 'Norte', season: 'FC27' },
   { club_id: 2, name: 'Sur', season: 'FC27' },
 ];
+
+const clubChoice = (page, id) => page.locator('#club-choices').getByRole('button', { name: clubs.find((club) => club.club_id === id).name });
+
+const panelGames = Array.from({ length: 10 }, (_, i) => ({
+  match_id: String(100 - i),
+  played_at: new Date(Date.UTC(2026, 9, 20 - i, 2)).toISOString(),
+  match_type: i === 0 ? 'friendlyMatch' : i === 1 ? 'playoffMatch' : 'leagueMatch',
+  opponent_name: 'Rival ' + i,
+  outcome: i === 0 ? 'loss' : i === 1 ? 'draw' : 'win',
+  goals_for: 2,
+  goals_against: i === 0 ? 3 : i === 1 ? 2 : 1,
+}));
+
+const panelSeason = { season_no: 2, started_at: '2026-10-01T10:00:00Z', ended_at: null, expected_end_at: '2026-10-31T10:00:00Z' };
+
+const panelSnapshots = [4, 12, 16, 19].map((day, i) => ({
+  snapshot_date: `2026-10-${String(day).padStart(2, '0')}`,
+  captured_at: new Date(Date.UTC(2026, 9, day, 19)).toISOString(),
+  skill_rating: [950, 1000, 1040, 1080][i],
+  current_division: 5,
+  season_games: 8,
+  season_wins: 7,
+  season_draws: 0,
+  season_losses: 1,
+  season_goals: 17,
+  season_goals_against: 9,
+}));
+
+const recentRequest = (url) => url.pathname.endsWith('/matches') && url.searchParams.get('limit') === '30';
+const snapshotRequest = (url) => url.pathname.endsWith('/club_snapshots') && url.searchParams.get('select')?.includes('season_games');
+
 
 test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL }) => {
   const errors = [];
@@ -212,62 +243,207 @@ test('buscador de vistas y avisos por club', async ({ page, baseURL }) => {
   await expect(page.locator('#current-view')).toHaveText('Verificación');
 });
 
-test('resumen bajo demanda, dos períodos y fallos de comparación al cambiar de club', async ({ page, baseURL }) => {
-  const games = Array.from({ length: 10 }, (_, i) => ({
-    match_id: String(100 - i),
-    played_at: new Date(Date.UTC(2026, 9, 20 - i, 2)).toISOString(),
-    match_type: 'leagueMatch',
-    opponent_name: 'Rival ' + i,
-    outcome: i < 5 ? 'win' : 'draw',
-    goals_for: 1,
-    goals_against: i < 5 ? 0 : 1,
-  }));
+test('el panel reutiliza los últimos partidos y permite cambiar de club sin perder el foco', async ({ page, baseURL }) => {
+  const ranking = rankingOf(makeFixture({ matches: 10 }).timeline);
   let requests = 0;
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.origin === baseURL) return route.continue();
     if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
     const first = url.searchParams.get('club_id') === 'eq.1';
-    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs });
-    if (url.pathname.endsWith('/matches') && url.searchParams.get('limit') === '30') {
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs.map((club) => ({ ...club, crest_asset_id: club.club_id })) });
+    if (recentRequest(url)) {
       requests++;
-      return route.fulfill({ json: first ? games : [] });
+      return route.fulfill({ json: first ? panelGames : [] });
     }
-    if (url.pathname.endsWith('/v_reconciliation'))
+    if (snapshotRequest(url)) return route.fulfill({ json: first ? panelSnapshots : [] });
+    if (url.pathname.endsWith('/club_seasons')) return route.fulfill({ json: first ? [panelSeason] : [] });
+    if (url.pathname.endsWith('/rpc/person_stats')) {
+      const { p_club_id, p_from, p_match_types } = route.request().postDataJSON();
+      const count = p_match_types.length < 3 ? 1 : p_from ? 5 : panelGames.length;
+      return route.fulfill({ json: p_club_id === 1 ? ranking.map((row) => ({ ...row, club_matches: count })) : [] });
+    }
+    if (url.pathname.endsWith('/v_reconciliation')) {
       return first ? route.fulfill({ json: ['ok', 'faltan', 'extra', 'sin_datos'].map((status) => ({ status })) }) : route.fulfill({ status: 503, json: {} });
+    }
     return route.fulfill({ json: [] });
   });
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
-  const toggle = page.locator('#recent-summary summary');
-  const rows = page.locator('#recent-games li');
+  const subtitle = page.locator('#club-season');
+  await expect(subtitle).toHaveText('FC 27 · Temporada 2 · 10 partidos en total');
+  await expect(subtitle).toBeVisible();
   const glance = page.locator('#club-glance');
   const wide = page.viewportSize().width > 1100;
-  await expect(glance).not.toHaveAttribute('hidden', '');
-  await expect(glance.locator('.result')).toHaveText(['V', 'V', 'V', 'V', 'V']);
   await expect(glance).toBeVisible({ visible: wide });
+  await expect(glance.locator('.result')).toHaveText(['V', 'V', 'V', 'E', 'D']);
+
   await page.locator('#open-club').click();
-  // Cada dato se ve una sola vez: en la cabecera o en el panel.
-  await expect(page.locator('#club-kpis .form-chips')).toBeVisible({ visible: !wide });
-  await expect(toggle).toBeVisible();
-  await expect(rows).toHaveCount(0);
-  await toggle.click();
-  await expect(rows).toHaveCount(5);
+  const panel = page.getByRole('dialog', { name: 'Tus clubes' });
+  await expect(panel.locator('#club-mobile-status')).toBeVisible({ visible: !wide });
+  const north = clubChoice(page, 1);
+  const south = clubChoice(page, 2);
+  await expect(north).toHaveAttribute('aria-pressed', 'true');
+  await expect(south).toHaveAttribute('aria-pressed', 'false');
+  await expect(south.locator('.crest')).not.toHaveClass(/has-img/);
+  await expect(south.locator('.crest span')).toBeVisible();
+  expect((await south.boundingBox()).height).toBeGreaterThanOrEqual(44);
+
+  const rows = panel.locator('#recent-games li');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.locator('.result')).toHaveText(['D', 'E', 'V']);
   await expect(rows.first()).toContainText('Rival 0');
-  await expect(rows.first()).toContainText('19');
-  await expect(page.locator('#recent-games')).toContainText('5 V · 0 E · 0 D');
-  await expect(page.locator('#recent-games')).toContainText('0 V · 5 E · 0 D');
-  await expect(page.locator('#summary-quality')).toContainText('Coinciden (1) · Posibles faltantes (1) · Más datos guardados (1) · Sin comparar (1)');
+  await expect(rows.first().locator('small')).toContainText('19');
+  await expect(rows.first()).toContainText('Amistoso');
+  await expect(rows.nth(1)).toContainText('Play-off');
+  await expect(rows.last()).not.toContainText('Liga');
+  await expect(rows.first().locator('.club-score')).toHaveText('2–3');
+  await expect(panel.locator('#club-league-count')).toHaveText('8 partidos de liga');
+  await expect(panel.locator('#club-panel-season')).toContainText('Goles: 17 a favor, 9 en contra (+8)');
+  await expect(panel.locator('#club-panel-season')).toContainText('termina ~');
+  await expect(panel.locator('#club-level')).toContainText('+80 en 7 días');
+  await expect(panel.getByRole('img', { name: /Nivel del club en 7 días/ })).toBeVisible();
   expect(requests).toBe(1);
-  await page.locator('#club-select').selectOption('2');
-  await expect(page.locator('#club-panel')).toBeVisible();
-  await expect(page.locator('#club-name')).toContainText('Sur');
-  await toggle.click();
-  await expect(page.locator('#recent-games')).toContainText('Todavía no hay partidos');
-  await expect(page.locator('#summary-quality')).toContainText('No se pudo consultar');
+
+  for (const box of [panel, page.locator('.topbar')]) {
+    expect(await box.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
+  await south.click();
+  await expect(south).toBeFocused();
+  await expect(south).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toBeVisible();
+  await expect(subtitle).toHaveText('FC 27 · 0 partidos en total');
+  await expect(panel.locator('#recent-games')).toContainText('Todavía no hay partidos');
+  await expect(panel.locator('#club-panel-season')).toContainText('No hay una temporada en curso registrada');
   await expect(glance).toBeHidden();
-  await expect(page.locator('#recon-alert')).toHaveAttribute('hidden', '');
-  await expect(rows).toHaveCount(0);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(north).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(north).toBeFocused();
+  await expect(north).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await panel.getByRole('button', { name: 'Ver todos' }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#view-matches')).toBeVisible();
+  await expect(page.locator('#current-view')).toBeFocused();
+
+  await page.locator('#open-filters').click();
+  await page.locator('#season-select').selectOption('2');
+  await expect(subtitle).toHaveText('FC 27 · Temporada 2 · 5 partidos');
+  await page.locator('.chip').getByText('Amistoso').click();
+  await expect(subtitle).toHaveText('FC 27 · Temporada 2 · 1 partido con filtros');
+  await page.keyboard.press('Escape');
+  await page.locator('#open-notices').click();
+  await expect(page.locator('#summary-quality')).toContainText('Coinciden (1) · Posibles faltantes (1) · Más datos guardados (1) · Sin comparar (1)');
+});
+
+test('un solo club omite las filas y distingue el error de partidos y la comparación secundaria', async ({ page, baseURL }) => {
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs.slice(0, 1) });
+    if (url.pathname.endsWith('/club_seasons')) return route.fulfill({ json: [panelSeason] });
+    if (snapshotRequest(url)) return route.fulfill({ json: [{ ...panelSnapshots[0], snapshot_date: '2026-09-30', captured_at: '2026-09-30T19:00:00Z' }] });
+    if (recentRequest(url) || url.pathname.endsWith('/v_reconciliation')) return route.fulfill({ status: 503, json: {} });
+    if (url.pathname.endsWith('/v_collector_status')) return route.fulfill({ json: [{ last_success_at: new Date().toISOString(), consecutive_failures: 0 }] });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await page.locator('#open-club').click();
+  await expect(page.locator('#club-choices button')).toHaveCount(0);
+  await expect(page.locator('#recent-games')).toContainText('No se pudieron consultar los partidos');
+  await expect(page.locator('#club-panel-season')).toContainText('Todavía no hay datos de EA para esta temporada');
+  await expect(page.locator('#club-league-count')).toBeEmpty();
+  await expect(page.locator('#club-level svg')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.locator('#open-notices').click();
+  await expect(page.locator('#summary-quality')).toContainText('No se pudo consultar la comparación con EA');
+  await expect(page.locator('#no-notices')).toBeVisible();
+  await expect(page.locator('#notices-count')).toBeHidden();
+});
+
+test('si falla la carga al cambiar de club, no quedan datos del club anterior', async ({ page, baseURL }) => {
+  const ranking = rankingOf(makeFixture({ matches: 10 }).timeline);
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs });
+    if (url.pathname.endsWith('/rpc/person_stats')) {
+      return route.request().postDataJSON().p_club_id === 1 ? route.fulfill({ json: ranking }) : route.fulfill({ status: 500, json: {} });
+    }
+    const second = url.searchParams.get('club_id') === 'eq.2';
+    if (recentRequest(url)) return route.fulfill({ json: second ? panelGames : [] });
+    if (snapshotRequest(url)) return route.fulfill({ json: second ? panelSnapshots : [] });
+    if (url.pathname.endsWith('/club_seasons')) return route.fulfill({ json: second ? [panelSeason] : [] });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await expect(page.locator('#club-season')).toContainText('en total');
+  await expect(page.locator('#view-ranking')).toBeVisible();
+  await page.locator('#open-club').click();
+  await clubChoice(page, 2).click();
+  await expect(page.locator('#error')).toBeVisible();
+  await expect(page.locator('#view-ranking')).toBeHidden();
+  await expect(page.locator('#club-name')).toHaveText(clubs[1].name);
+  await expect(page.locator('#club-season')).not.toContainText('partido');
+  await expect(page.locator('#recent-games')).toContainText('Rival 0');
+  await expect(page.locator('#club-level')).toContainText('1.080');
+  await clubChoice(page, 1).click();
+  await expect(page.locator('#club-season')).toContainText('en total');
+  await expect(page.locator('#view-ranking')).toBeVisible();
+  await expect(page.locator('#error')).toBeHidden();
+});
+
+test('las respuestas del club anterior no reemplazan el resumen ni sus avisos', async ({ page, baseURL }) => {
+  const stale = (url) => url.searchParams.get('club_id') === 'eq.1' && (recentRequest(url) || snapshotRequest(url) || url.pathname.endsWith('/v_reconciliation'));
+  const { promise: release, resolve } = Promise.withResolvers();
+  let pending = 0;
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs });
+    if (stale(url)) {
+      pending++;
+      await release;
+      const data = recentRequest(url) ? panelGames : snapshotRequest(url) ? panelSnapshots : [{ status: 'faltan' }];
+      return route.fulfill({ json: data });
+    }
+    return route.fulfill({ json: [] });
+  });
+  try {
+    await page.goto('/');
+    await page.locator('#dismiss-release-update').click();
+    await expect.poll(() => pending).toBe(3);
+    await page.locator('#open-club').click();
+    await clubChoice(page, 2).click();
+    await expect(page.locator('#recent-games')).toContainText('Todavía no hay partidos');
+    const oldResponses = [recentRequest, snapshotRequest, (url) => url.pathname.endsWith('/v_reconciliation')].map((matches) =>
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return stale(url) && matches(url);
+      }),
+    );
+    resolve();
+    await Promise.all(oldResponses.map(async (response) => (await response).finished()));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator('#club-name')).toHaveText(clubs[1].name);
+    await expect(page.locator('#recent-games')).toContainText('Todavía no hay partidos');
+    await expect(page.locator('#club-level')).toContainText('Todavía no hay registros de nivel');
+    await expect(page.locator('#summary-quality')).toContainText('Todavía no hay registros para comparar con EA');
+    await expect(page.locator('#recon-alert')).toHaveAttribute('hidden', '');
+  } finally {
+    resolve();
+  }
 });
 
 test('la comparación solo habilita posiciones compartidas con suficientes partidos', async ({ page, baseURL }) => {

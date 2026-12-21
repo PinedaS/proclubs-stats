@@ -27,12 +27,12 @@
       <button type="button" id="open-club" class="club-btn" popovertarget="club-panel" aria-haspopup="dialog" title="Cambiar de club y ver su resumen">
         <span class="crest" aria-hidden="true">
           <svg viewBox="0 0 32 32"><path d="M16 2l12 5v8c0 8-5.5 13-12 15C9.5 28 4 23 4 15V7z"/></svg>
-          <span id="crest-initials">FC</span>
+          <span>FC</span>
         </span>
         <span class="club-copy"><span id="club-name">Estadísticas del club</span><span id="club-season">FC 27</span></span>
       </button>
       <div id="club-glance" class="club-glance" title="Estado actual del club. No cambia con los filtros." hidden></div>
-      <div class="view-title"><h1 id="current-view">Ranking</h1><span id="current-club" aria-hidden="true"></span></div>
+      <div class="view-title"><h1 id="current-view" tabindex="-1">Ranking</h1></div>
       <button type="button" id="open-filters" class="tool" popovertarget="filters-panel" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z"/></svg><span class="tool-text">Filtros</span><span id="filters-count" class="count" hidden></span></button>
       <button type="button" id="open-search" class="tool" aria-haspopup="dialog" aria-label="Buscar vistas y secciones" aria-keyshortcuts="Control+K"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M15 15l6 6"/></svg><span class="tool-text">Buscar <kbd>Ctrl K</kbd></span></button>
       <button type="button" id="open-notices" class="tool" popovertarget="notices-panel" aria-haspopup="dialog" aria-label="Avisos"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2 2 0 0 0 4 0"/></svg><span id="notices-count" class="count" hidden></span></button>
@@ -41,18 +41,22 @@
   <button type="button" id="new-matches" class="status good new-matches" aria-live="polite" hidden></button>
   <span id="club-notice-announcement" class="visually-hidden" role="status"></span>
 
-  <div id="club-panel" class="panel" popover role="dialog" aria-label="Club">
-    <div class="panel-head"><strong>Club</strong><button type="button" class="icon-btn" popovertarget="club-panel" popovertargetaction="hide" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
-    <label class="club-select" id="club-select-wrap" hidden>
-      <span class="visually-hidden">Club</span>
-      <select id="club-select" aria-label="Cambiar de club"></select>
-    </label>
-    <div class="kpis" id="club-kpis" aria-label="Resumen del club"></div>
-    <details class="recent-summary" id="recent-summary" hidden>
-      <summary>Resultados recientes y registros</summary>
-      <div id="recent-games"></div>
-      <p id="summary-quality">Consultando los registros…</p>
-    </details>
+  <div id="club-panel" class="panel" popover role="dialog" aria-labelledby="club-panel-title">
+    <div class="panel-head"><strong id="club-panel-title">Tus clubes</strong><button type="button" class="icon-btn" popovertarget="club-panel" popovertargetaction="hide" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <div id="club-choices" role="group" aria-label="Cambiar de club" hidden></div>
+    <section class="club-section" aria-labelledby="club-panel-season-title">
+      <div class="club-section-head"><h2 id="club-panel-season-title">Temporada</h2><span id="club-league-count" class="muted small"></span></div>
+      <div id="club-panel-season"><p class="muted">Consultando la temporada…</p></div>
+    </section>
+    <section class="club-section" aria-labelledby="club-level-title">
+      <h2 id="club-level-title">Nivel del club</h2>
+      <div id="club-level"><p class="muted">Consultando el nivel…</p></div>
+    </section>
+    <section class="club-section" aria-labelledby="recent-games-title">
+      <div class="club-section-head"><h2 id="recent-games-title">Últimos partidos</h2><button type="button" class="link-btn" id="see-all-matches">Ver todos</button></div>
+      <div id="recent-games"><p class="muted">Consultando los partidos…</p></div>
+    </section>
+    <div id="club-mobile-status" class="club-section" hidden></div>
     <div class="panel-actions"></div>
   </div>
 
@@ -121,6 +125,7 @@
       </div>
     </div>
     <p id="no-notices" class="muted small">No hay avisos pendientes.</p>
+    <p id="summary-quality" class="muted small">Consultando la comparación con EA…</p>
     <button type="button" id="read-notices" class="link-btn" hidden>Marcar como leídos</button>
   </div>
 

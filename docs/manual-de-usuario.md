@@ -22,7 +22,6 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 - Cada 15 minutos un proceso automático consulta la web pública de Clubes de EA y guarda los partidos nuevos.
 - Con la página abierta no hace falta recargarla: cada minuto revisa si llegaron partidos y actualiza los datos sola, sin cambiar el club, la pestaña ni los filtros. Si hay una ventana abierta (la guía, Novedades), muestra "Hay partidos nuevos · Actualizar" y espera a que lo toques. Con la pestaña en segundo plano no consulta; revisa al volver. La campana de la cabecera también avisa si se confirma una temporada nueva o si se registra el primer partido de play-off de esa temporada. Puedes cerrar el aviso y seguir usando el tablero.
-- Toca el escudo o el nombre del club para ver el nivel, la división y la temporada. Abre **Resultados recientes y registros** para ver los últimos cinco marcadores sin filtros. V indica victorias, E empates y D derrotas. Si hay diez partidos, también verás el balance de los cinco anteriores. La comparación con EA cuenta registros por jugador, no partidos. Un posible faltante requiere revisar el detalle.
 - EA solo deja ver los **últimos 10 partidos** de cada tipo. Por eso se captura seguido: un partido que sale de esa ventana sin guardarse se pierde.
 - Se guardan liga, play-off y amistosos.
 - Los números se muestran **tal cual los da EA**. Los casos especiales se marcan con etiquetas, sin cambiar ningún número:
@@ -40,18 +39,17 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
 La cabecera queda fija al desplazarte. Tiene el club, la vista actual y tres botones: Filtros, Buscar y Avisos.
 
-- **Club (escudo o nombre):** cambia de club si sigues más de uno y muestra el resumen. En el celular también tiene la guía y Novedades, y un punto en el escudo indica que hay novedades sin leer.
-- **División y últimos 5 resultados:** en ventanas de más de 1100 px se ven junto al nombre del club, con el resultado más reciente a la derecha. En las demás están en el panel del club. Muestran el estado actual, sin filtros.
+- **Club (escudo o nombre):** abre «Tus clubes». Si sigues varios, toca el que quieras ver. El actual lleva un ✓. La cabecera indica el juego, la temporada y cuántos partidos guardados coinciden con los filtros. En el celular, el panel también tiene la guía y Novedades, y un punto en el escudo indica que hay novedades sin leer.
+- **División y forma reciente:** en ventanas de más de 1100 px se ven junto al nombre del club, con el resultado más reciente a la derecha. Hasta 1100 px, la división y la racha están en el panel. Reflejan el estado actual del club.
 - **Filtros:** el número indica cuántos filtros están activos. Ver la sección 3.
 - **Buscar:** escribe parte del nombre de una vista o sección y elige con las flechas y Enter. En el computador también se abre con Ctrl + K (⌘ + K en Mac).
-- **Avisos (campana):** la última actualización, los posibles datos sin guardar y los avisos de temporada. El número cuenta los que no has marcado como leídos en ese navegador. Un aviso vuelve a contar si cambia.
+- **Avisos (campana):** la última actualización, los posibles datos sin guardar y los avisos de temporada. El número cuenta los que no has marcado como leídos en ese navegador. Un aviso vuelve a contar si cambia. La comparación con EA aparece como texto secundario y cuenta registros por jugador. Un posible faltante requiere revisar el detalle.
 
 En el panel del club:
 
-- **Nivel del club** y cuánto cambió desde la primera foto.
-- **División**, tal como la muestra el juego (de la 5ª a la 1ª, y por encima la División Élite).
-- **Temporada:** victorias, empates y derrotas, puntos y goles.
-- **Forma:** los últimos 5 resultados y la racha actual.
+- **Temporada en curso:** partidos de liga según EA, ganados, empates y perdidos, goles y fecha estimada de cierre cuando está disponible.
+- **Nivel del club:** valor más reciente y cambio en siete días. Si falta el registro de ese día, se indica desde qué fecha se compara.
+- **Últimos partidos:** tres marcadores sin filtros, con el club primero y fechas de Colombia. V indica victoria, E empate y D derrota. «Ver todos» abre Partidos.
 - **Captura automática (en Avisos):** hace cuánto fue la última. Se pone amarilla o roja si se atrasa, y entonces cuenta como aviso.
 - **Cómo leer esto** (al pie del menú lateral en el computador): la guía dentro del dashboard. **Novedades:** qué cambió en cada versión. Un punto junto a la versión señala cambios sin leer en ese navegador. La tarjeta de la esquina inferior aparece cuando hay novedades pendientes, incluso si abres el tablero después de la publicación. Puedes ver los cambios o cerrar la tarjeta y consultar las notas después desde Novedades. «Recargar» solo aparece si tienes abierta una versión anterior. Las versiones empiezan con 0 mientras el dashboard está en beta; el segundo número sube con cada función nueva o cambio de la fórmula, y el tercero con cada arreglo.
 
@@ -60,7 +58,7 @@ En el panel del club:
 Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en todas las vistas. Abajo del panel se resumen los activos. **Restablecer filtros** vuelve a todos los partidos.
 
 - **Liga, Play-off, Amistoso:** qué tipos de partido cuentan. En los amistosos el rival puede ser más débil.
-- **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. Las fichas del panel del club (nivel, división, temporada y forma) siempre muestran el estado actual.
+- **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. El panel del club siempre muestra el estado actual y los últimos partidos sin filtros.
   - Cada juego (FC 27) tiene varias temporadas de liga, que terminan con una semana de Play-offs.
   - Se numeran como el juego, según su calendario (la temporada 2 de FC 27 va del 22-oct al 3-dic-2026), porque EA no da el número en sus datos.
   - El sistema busca un reinicio de los contadores de temporada de EA. Para confirmarlo, busca partidos de liga del propio club que coincidan con el reinicio. También puede confirmarlo si la señal se mantiene en varias capturas y coincide con lo que muestran otros clubes.

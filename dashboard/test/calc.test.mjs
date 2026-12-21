@@ -540,6 +540,54 @@ test('la cabecera muestra el seguimiento de la temporada abierta y respeta el fi
   assert.equal(C.seasonHeaderText(null, null, false, 'activa', false), null);
 });
 
+test('el recuento de la cabecera distingue total, temporada y otros filtros', () => {
+  assert.equal(C.headerMatchCount(0, 0, false), '0 partidos en total');
+  assert.equal(C.headerMatchCount(1, 0, false), '1 partido en total');
+  assert.equal(C.headerMatchCount(42, 0, false), '42 partidos en total');
+  assert.equal(C.headerMatchCount(1, 1, true), '1 partido');
+  assert.equal(C.headerMatchCount(3, 1, true), '3 partidos');
+  assert.equal(C.headerMatchCount(1, 1, false), '1 partido con filtros');
+  assert.equal(C.headerMatchCount(4, 2, false), '4 partidos con filtros');
+});
+
+describe('Nivel del club en siete días', () => {
+  const day = (n) => `2026-10-${String(n).padStart(2, '0')}`;
+  const snap = (n, skill_rating) => ({ snapshot_date: day(n), skill_rating });
+  const at = (n) => Date.parse(`${day(n)}T12:00:00Z`);
+
+  test('compara con el registro más reciente de al menos siete días', () => {
+    const { last, change } = C.clubLevelWeek([snap(10, 110), snap(1, 70), snap(3, 100), snap(4, 105)]);
+    assert.deepEqual(last, { at: at(10), value: 110 });
+    assert.deepEqual(change, { delta: 10, since: null, from: at(3), points: [{ at: at(3), value: 100 }, { at: at(4), value: 105 }, last] });
+  });
+
+  test('compara por fecha aunque el registro de hace siete días se tomara más tarde', () => {
+    const { change } = C.clubLevelWeek([snap(2, 100), { ...snap(3, 110), captured_at: '2026-10-03T23:50:00Z' }, { ...snap(10, 120), captured_at: '2026-10-10T15:00:00Z' }]);
+    assert.equal(change.delta, 10);
+    assert.equal(change.since, null);
+    assert.equal(change.points[0].at, at(3));
+  });
+
+  test('si falta el registro de hace siete días usa el anterior e indica su fecha', () => {
+    const { last, change } = C.clubLevelWeek([snap(1, 70), snap(2, 100), snap(7, null), snap(10, 90)]);
+    assert.deepEqual(change, { delta: -10, since: at(2), from: at(2), points: [{ at: at(2), value: 100 }, last] });
+  });
+
+  test('con menos de siete días compara desde el primer registro utilizable', () => {
+    const { last, change } = C.clubLevelWeek([snap(2, null), snap(5, 100), snap(10, 100), snap(11, null)]);
+    assert.deepEqual(change, { delta: 0, since: at(5), from: at(5), points: [{ at: at(5), value: 100 }, last] });
+  });
+
+  test('con un solo dato entrega el nivel sin cambio', () => {
+    assert.deepEqual(C.clubLevelWeek([snap(5, 0), snap(6, null)]), { last: { at: at(5), value: 0 }, change: null });
+  });
+
+  test('sin registros válidos omite el nivel y el cambio', () => {
+    assert.deepEqual(C.clubLevelWeek([]), { last: undefined, change: null });
+    assert.deepEqual(C.clubLevelWeek([snap(7, null), snap(8, NaN), { snapshot_date: '', skill_rating: 100 }]), { last: undefined, change: null });
+  });
+});
+
 describe('Evaluación por puesto', () => {
   const synthetic = (line, count = 12) =>
     Array.from({ length: count }, (_, i) =>
