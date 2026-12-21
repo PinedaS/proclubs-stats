@@ -901,3 +901,7 @@ El dueño aprobó excluir el nombre de usuario de la huella de contenido y conse
 
 - **2026-12-21 (aprobado por el dueño, 0.108.0, #296).** «Tus clubes» conserva abierto el panel al cambiar de selección. El resumen muestra el balance de liga según EA, el cambio semanal del nivel y los tres partidos más recientes. La diferencia de nivel usa la captura más reciente que alcance siete días de antigüedad y, si no es exactamente la de ese día, indica su fecha. Avisos muestra la comparación de registros con EA.
 - **2026-12-21 (aprobado por el dueño, 0.108.1, #298).** La cabecera, el contenido y el pie se centran en el espacio que deja libre el menú lateral. Desde la 0.102.0 se centraban en la ventana completa con un margen derecho que compensaba el menú; a 1918 px quedaban unos 124 px a la izquierda y 354 px a la derecha.
+
+## 2026-12-21 · Huellas por páginas (0.108.2, #300)
+
+La primera ejecución de Huellas con la 041 falló por el límite de 3 s de la clave pública al coincidir con el colector. **Medido en producción con 307 partidos:** la consulta completa tarda unos 1,3 s (unos 4 ms por partido) y una página de 100, 0,23 s. Con unos 95 partidos nuevos por semana, la consulta completa superaría el límite sola en cerca de un mes. El dueño aprobó corregirlo. Se eligió pedir páginas en vez de acelerar la función, porque acelerarla solo aplazaba el problema. **Lección:** medir con el volumen real, y no solo con los datos de prueba, toda consulta pública que recorra todos los partidos.

@@ -41,7 +41,7 @@ Corre en tu PC, **no necesita ninguna clave** y no depende del colector ni del d
    - la del **JSON original completo** (`huellas.csv`): cambia sola cuando EA actualiza "hace N días" o el perfil de un club. Una diferencia ahí es una nota solo si está demostrado que cambiaron esos campos; si no, es un error. Las discrepancias históricas que no se pudieron demostrar se listan aparte, como "no resueltas";
    - la del **perfil** de los clubes (`huellas-perfil-v1.csv`): solo informativa. Avisa si un club cambió de nombre, equipación o escudo.
 
-   Si falta la RPC de la migración 041, la auditoría queda incompleta. Si falta el CSV v2, comprueba el historial de la rama: un primer arranque comprobado permite validar la transición con v1. Un archivo publicado que se perdió deja la auditoría incompleta.
+   Si falta la RPC de la migración 042 o falla una de sus páginas, la auditoría queda incompleta. Si falta el CSV v2, comprueba el historial de la rama: un primer arranque comprobado permite validar la transición con v1. Un archivo publicado que se perdió deja la auditoría incompleta.
 
    Cómo se calculan, qué campos se excluyen y por qué: [docs/huellas.md](huellas.md).
 
@@ -62,7 +62,7 @@ El código de salida indica el resultado:
 |---|---|
 | 0 | **Auditoría satisfactoria.** Se comparó al menos un partido guardado con EA, tanto en tablas como por su huella de contenido. También se comprobaron las huellas obligatorias publicadas. Las discrepancias históricas registradas siguen apareciendo aparte. |
 | 1 | **Discrepancia de integridad.** Se completaron las comprobaciones y se encontró una diferencia. La salida identifica el partido, el dato y los valores comparados. |
-| 2 | **Auditoría incompleta.** Faltó evidencia o falló una comprobación obligatoria. Por ejemplo, GitHub devolvió HTTP 404 para el CSV de contenido, se perdió el CSV v2, falta la migración 041 o no se pudo comparar ningún partido guardado con EA. Si además hubo discrepancias de integridad, también se muestran. |
+| 2 | **Auditoría incompleta.** Faltó evidencia o falló una comprobación obligatoria. Por ejemplo, GitHub devolvió HTTP 404 para el CSV de contenido, se perdió el CSV v2, falta la migración 042 o no se pudo comparar ningún partido guardado con EA. Si además hubo discrepancias de integridad, también se muestran. |
 
 **Notas que no son errores:**
 - *"todavía no capturado"* o *"falta normalizar el partido"*: el partido tiene menos de 45 minutos y aún faltan sus datos en las tablas. Si ya existe el crudo, se compara su huella. A partir de 45 minutos, la ausencia en las tablas se informa como discrepancia.

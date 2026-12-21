@@ -872,6 +872,7 @@ select pg_temp.assert_eq('037: el JSON original sigue sin ser legible para anon'
   has_table_privilege('anon', 'public.match_raw', 'SELECT'), false);
 
 \ir 41_content_hash_v2.sql
+\ir 42_content_hash_pages.sql
 
 rollback;
 

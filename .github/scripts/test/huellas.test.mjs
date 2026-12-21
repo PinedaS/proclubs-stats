@@ -44,6 +44,7 @@ async function simular({
   excepcionesContenido = registroVacio,
   arranqueV2 = true,
   errorRpc,
+  servidor,
   errorLectura,
   fechaPublicacion = fecha,
   escribirArchivos,
@@ -63,7 +64,9 @@ async function simular({
     async rpc(...args) {
       llamadas.push(args);
       if (errorRpc) throw errorRpc;
-      return Response.json(filas, { status: estado });
+      // Una sola página con las filas dadas y después una vacía, salvo que la prueba dé su propio servidor.
+      if (servidor) return servidor(args[1]);
+      return Response.json(args[1].p_despues === null ? filas : [], { status: estado });
     },
     conciliacion,
     excepcionesContenido,
@@ -115,7 +118,10 @@ test('registro de conciliación: 33 partidos, 1 no resuelto, huellas válidas', 
 test('una RPC y cuatro archivos, con las nuevas líneas ordenadas y ancladas a la misma captura', async () => {
   const r = await simular({ filas: [captura('c'), captura('a'), captura('b', { sha256_original: o2 })] });
   verificarConservacion(r, archivosPublicados);
-  assert.deepEqual(r.llamadas, [['raw_match_capture_hashes_v2', {}]]);
+  assert.deepEqual(r.llamadas, [
+    ['raw_match_capture_hashes_v2_page', { p_despues: null, p_limite: 100 }],
+    ['raw_match_capture_hashes_v2_page', { p_despues: 'b', p_limite: 100 }],
+  ]);
   assert.deepEqual(r.avisos, []);
   assert.deepEqual(r.noResueltas, []);
   assert.equal(r.escritos.get(O), archivosPublicados[O] + `${linea('b', o2, fecha)}\n${linea('c', o1, fecha)}\n`);
@@ -168,11 +174,42 @@ test('validación de los CSV: encabezados, ancla y duplicados', async () => {
 });
 
 test('RPC con HTTP 404, HTTP 500 o fallo de red impide cualquier escritura', async () => {
-  verificarFalla(await simular({ estado: 404 }), /HTTP 404.*falta aplicar la migración 041/);
+  verificarFalla(await simular({ estado: 404 }), /HTTP 404.*falta aplicar la migración 042/);
   const r = await simular({ estado: 500 });
   verificarFalla(r, /HTTP 500/);
   assert.doesNotMatch(r.fallas[0], /migración/);
   verificarFalla(await simular({ errorRpc: new Error('Conexión interrumpida') }), /Conexión interrumpida/);
+});
+
+test('recorre todas las páginas y una página fallida o repetida impide escribir', async () => {
+  const todas = ['a', ...Array.from({ length: 249 }, (_, i) => `b${String(i).padStart(3, '0')}`)].map((id) => captura(id));
+  const pagina = ({ p_despues, p_limite }) => todas.filter((f) => p_despues === null || f.match_id > p_despues).slice(0, p_limite);
+  const r = await simular({ servidor: (p) => Response.json(pagina(p)) });
+  verificarConservacion(r, archivosPublicados);
+  assert.equal(r.llamadas.length, 4);
+  assert.equal(r.escritos.get(V2).trimEnd().split('\n').length, 251);
+
+  // Un servidor que entrega páginas más cortas que las pedidas no recorta el resultado.
+  const cortas = await simular({ servidor: (p) => Response.json(pagina({ ...p, p_limite: 60 })) });
+  assert.deepEqual(cortas.escritos, r.escritos);
+
+  verificarFalla(await simular({ servidor: (p) => (p.p_despues === null ? Response.json(pagina(p)) : new Response(null, { status: 500 })) }), /HTTP 500/);
+  verificarFalla(await simular({ servidor: (p) => Response.json(pagina({ ...p, p_despues: null })) }), /match_id duplicado/);
+});
+
+test('un partido que entra detrás de una página ya leída se publica en la siguiente ejecución', async () => {
+  const base = [captura('a'), captura('b099'), captura('b110')];
+  const pagina = (filas, { p_despues }) => Response.json(filas.filter((f) => p_despues === null || f.match_id > p_despues).slice(0, 2));
+  const conNuevo = [...base, captura('b050')].sort((x, y) => (x.match_id < y.match_id ? -1 : 1));
+  const primera = await simular({ servidor: (p) => pagina(p.p_despues === null ? base : conNuevo, p) });
+  verificarConservacion(primera, archivosPublicados);
+  assert.doesNotMatch(primera.escritos.get(O), /^b050,/m);
+
+  const archivos = Object.fromEntries(primera.escritos);
+  const segunda = await simular({ archivos, arranqueV2: false, servidor: (p) => pagina(conNuevo, p) });
+  verificarConservacion(segunda, archivos);
+  assert.deepEqual(segunda.avisos, []);
+  for (const nombre of [O, C, V2, P]) assert.match(segunda.escritos.get(nombre), /^b050,/m);
 });
 
 test('perfil distinto de la última línea: avisa y agrega una línea sin cambiar las anteriores', async () => {

@@ -1,5 +1,5 @@
 // Implementación de referencia de las huellas de partido (docs/huellas.md), sin dependencias.
-// Calcula las mismas huellas que `raw_match_capture_hashes_v2` en Postgres. Así cualquiera puede calcular la huella de
+// Calcula las mismas huellas que `raw_match_capture_hashes_v2_page` en Postgres. Así cualquiera puede calcular la huella de
 // un partido descargado de EA y compararla con la publicada, sin acceso a la base.
 import crypto from 'node:crypto';
 

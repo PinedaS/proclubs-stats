@@ -47,7 +47,7 @@ const encabezado = 'match_id,club_id,sha256,publicada';
 const revision = 'a'.repeat(40);
 const publicada = (sha) => guardado.matchId + ',' + club.club_id + ',' + sha + ',2026-12-03';
 
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, opciones) => {
   const peticion = new URL(url);
   const ruta = peticion.pathname.split('/').at(-1);
   if (peticion.hostname === 'raw.githubusercontent.com' && !peticion.pathname.includes(`/${revision}/`)) {
@@ -62,8 +62,12 @@ globalThis.fetch = async (url) => {
       }
       if (caso === 'historial-503') return new Response(null, { status: 503 });
       return Response.json(caso === 'v2-perdida' ? [{ sha: revision }] : []);
-    case 'raw_match_capture_hashes_v2':
-      return caso === 'sin-rpc' ? new Response(null, { status: 404 }) : Response.json(capturas);
+    case 'raw_match_capture_hashes_v2_page': {
+      if (caso === 'sin-rpc') return new Response(null, { status: 404 });
+      const { p_despues } = JSON.parse(opciones.body);
+      if (caso === 'pagina-503' && p_despues !== null) return new Response(null, { status: 503 });
+      return Response.json(p_despues === null ? capturas : []);
+    }
     case 'clubs':
       return Response.json([club]);
     case 'matches': {

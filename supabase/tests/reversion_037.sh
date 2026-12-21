@@ -9,6 +9,7 @@ CLUB=-37101
 RIVAL=-37102
 VERSION=20261203000037
 VERSION_041=20261221000041
+VERSION_042=20261221000042
 VERSION_SUPABASE=20261203201706
 OTRA_VERSION=00000000000037
 OTRA_VERSION_041=00000000000041
@@ -17,6 +18,7 @@ registro_creado=false
 datos_creados=false
 fila_creada=
 fila_041_creada=
+fila_042_creada=
 otra_fila_creada=
 fila_supabase_creada=false
 otra_fila_041_creada=false
@@ -35,6 +37,9 @@ cleanup() {
   if $registro_creado; then
     q -c 'drop table supabase_migrations.schema_migrations' || estado=1
   else
+    if [[ -n "$fila_042_creada" ]]; then
+      q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION_042'" || estado=1
+    fi
     if $otra_fila_041_creada; then
       q -c "delete from supabase_migrations.schema_migrations where version = '$OTRA_VERSION_041'" || estado=1
     fi
@@ -122,6 +127,21 @@ fila_041_creada=$(q -c "insert into supabase_migrations.schema_migrations (versi
 original_antes=$(q -c "$original")
 huella_antes=$(huella_match_raw) || fail "huellas-tablas.sql antes de revertir"
 [[ -n "$captura_antes" ]] || fail "sin huellas de captura antes de revertir"
+
+# La 042 usa funciones de la 037 y la 041: hay que revertirla antes.
+paginas="select to_jsonb(h) from public.raw_match_capture_hashes_v2_page() h order by match_id"
+paginas_antes=$(q -c "$paginas")
+fila_042_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION_042') on conflict (version) do nothing returning version")
+for reversion in revertir-041.sql revertir-037.sql; do
+  if rechazo=$(q -f "/supabase/scripts/$reversion" 2>&1); then fail "$reversion se confirmó con la 042 aplicada"; fi
+  [[ "$rechazo" == *"ejecuta antes revertir-042.sql"* && "$(q -c "$paginas")" == "$paginas_antes" ]] || fail "$reversion no protegió la 042"
+done
+q -f /supabase/scripts/revertir-042.sql >/dev/null
+q -f /supabase/scripts/revertir-042.sql >/dev/null
+[[ -z "$(registro "$VERSION_042")" && "$(q -c "$captura_v2")" == "$captura_v2_antes" &&
+  "$(q -c "select to_regprocedure('public.raw_match_capture_hashes_v2_page(text, integer)') is null")" == t ]] ||
+  fail "revertir la 042 cambió la 041 o dejó la función o su registro"
+ok "la 042 se revierte primero y no cambia las huellas"
 
 if rechazo=$(q -f /supabase/scripts/revertir-037.sql 2>&1); then
   fail "se permitió revertir con un registro de producción distinto"
@@ -223,3 +243,7 @@ ok "la 037 se puede reaplicar y conserva las huellas de captura y de match_raw"
 q -f /supabase/migrations/20261221000041_content_hash_v2.sql >/dev/null
 [[ "$(q -c "$captura_v2")" == "$captura_v2_antes" ]] || fail "al volver a aplicar ambas migraciones, las huellas v2 cambiaron"
 ok "revertir la 037 con la 041 aplicada permite restaurar ambas sin cambiar las huellas"
+
+q -f /supabase/migrations/20261221000042_content_hash_pages.sql >/dev/null
+[[ "$(q -c "$paginas")" == "$paginas_antes" ]] || fail "al volver a aplicar la 042, sus páginas cambiaron"
+ok "la 042 se puede reaplicar y conserva las huellas"
