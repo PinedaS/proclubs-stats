@@ -6,26 +6,6 @@ export interface SeasonCounters {
   season_points: number | null;
 }
 
-/** Partidos máximos de la temporada nueva para aceptar un reinicio (un partido dura ~20 min). */
-export const SEASON_RESET_MAX_GAMES = 5;
-
-/**
- * Detección anterior, usada durante el despliegue si falta el esquema nuevo.
- * Da true si bajaron los partidos
- * de la temporada y los puntos no subieron. Exigir las dos cosas evita tomar
- * por reinicio un dato raro de un solo campo.
- */
-export function isSeasonReset(prev: SeasonCounters | null, curr: SeasonCounters): boolean {
-  if (!prev || prev.season_games == null || curr.season_games == null) return false;
-  if (curr.season_games >= prev.season_games) return false;
-  // 2026-11-29: el 26-nov EA devolvió una vez datos VIEJOS (FC Aston Huila 32 → 23 partidos,
-  // los del 24-nov) y se abrieron temporadas falsas. Un reinicio real deja los contadores en
-  // ~0 y se captura cada 15 min: la temporada nueva no puede traer más que unos pocos partidos.
-  if (curr.season_games > SEASON_RESET_MAX_GAMES) return false;
-  if (prev.season_points != null && curr.season_points != null && curr.season_points > prev.season_points) return false;
-  return true;
-}
-
 /** Un día de gracia después del fin esperado antes de avisar que EA no reinició. */
 export const SEASON_END_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -83,6 +63,11 @@ function isLower(previous: number | null, current: number | null): boolean {
   return previous != null && current != null && current < previous;
 }
 
+/** Si para decidir hacen falta los partidos propios: hay una transición en curso o empieza una. */
+export function needsOwnMatches(watch: SeasonWatch, capture: SeasonCapture): boolean {
+  return watch.last_valid_at != null && (watch.missing_since != null || classifyCapture(watch, capture) === 'posible_transicion');
+}
+
 export interface SeasonWitness {
   clubId: string;
   seasonGames: number;
@@ -128,7 +113,27 @@ function rememberValid(watch: SeasonWatch, capture: SeasonCapture): SeasonWatch 
   };
 }
 
-/** Las fechas de partidos se atribuyen al período [started_at, ended_at). */
+/**
+ * Inicio de la temporada nueva que cuadra con su contador: tantos partidos propios desde esa
+ * fecha como `games`. `until` es la primera captura en transición. Da null si los partidos
+ * ya jugados contradicen el contador o si no hay un único corte posible.
+ */
+function locateStart(games: number | null, own: number[], until: number): number | null {
+  const inside = own.filter((t) => t <= until);
+  const after = own.length - inside.length;
+  if (games == null) return inside.length ? null : until;
+  if (after > games) return null;
+  if (!inside.length) return until;
+  if (games > own.length) return null;
+  const start = after < games ? inside[inside.length - (games - after)]! : until;
+  return own.filter((t) => t >= start).length === games ? start : null;
+}
+
+/**
+ * Un reinicio exige siempre persistencia (SEASON_MIN_CAPTURES capturas en SEASON_PERSISTENCE_MS)
+ * y además un respaldo: partidos propios que cuadren con el contador, o clubes testigo.
+ * Las fechas de partidos se atribuyen al período [started_at, ended_at).
+ */
 export function nextWatch(previous: SeasonWatch, capture: SeasonCapture, context: SeasonContext): WatchDecision {
   const at = capture.captured_at;
   if (Date.parse(at) < Date.parse(previous.updated_at)) return { watch: previous };
@@ -137,49 +142,51 @@ export function nextWatch(previous: SeasonWatch, capture: SeasonCapture, context
   if (status === 'ea_no_disponible') {
     return { watch: { ...watch, missing_since: null, missing_count: 0, unavailable_since: previous.unavailable_since ?? at } };
   }
-  if (status === 'activa') {
-    return { watch: rememberValid({ ...watch, missing_since: null, missing_count: 0 }, capture) };
+  const total = capture.games_played;
+  const previousTotal = previous.last_valid_total_games;
+  if (previous.missing_since != null && (total == null || isLower(previousTotal, total))) {
+    // Datos viejos o incompletos de EA: no suman ni interrumpen la persistencia.
+    return { watch: { ...watch, status: 'posible_transicion' } };
   }
 
   const lastValidAt = previous.last_valid_at;
+  const time = Date.parse(at);
+  const from = lastValidAt == null ? time : Date.parse(lastValidAt);
+  const own = context.ownLeagueMatches.map(Date.parse).filter((t) => t > from && t <= time).sort((a, b) => a - b);
+  const games = capture.season_games;
+  // Un contador en 0 cuadra con cualquier lista de partidos: no cuenta como respaldo.
+  const matchesOwn = games != null && games > 0 && games <= own.length;
+  // La temporada nueva puede alcanzar el contador de una anterior muy corta mientras se confirma.
+  // En la anterior, el contador sumaría además los partidos que ya tenía.
+  const caughtUp = status === 'activa' && previous.missing_since != null && (previous.last_valid_games ?? 0) > 0 && matchesOwn;
+  if (status === 'activa' && !caughtUp) {
+    return { watch: rememberValid({ ...watch, missing_since: null, missing_count: 0 }, capture) };
+  }
+
   if (lastValidAt == null) {
     // Sin una captura válida de esta temporada, una fila ausente no prueba que terminó.
     return { watch: { ...watch, status: previous.status === 'reinicio_confirmado' ? 'reinicio_confirmado' : 'activa' } };
   }
+  // Sin totales comparables no empieza una transición.
+  if (total == null || previousTotal == null || total < previousTotal) return { watch: { ...watch, status: 'activa' } };
+  watch.status = 'posible_transicion';
   const since = previous.missing_since ?? at;
   watch.missing_since = since;
   watch.missing_count = previous.missing_count + Number(previous.missing_count === 0 || Date.parse(at) > Date.parse(previous.updated_at));
 
-  const lower = isLower(previous.last_valid_games, capture.season_games);
-  const total = capture.games_played;
-  const previousTotal = previous.last_valid_total_games;
-  if (total == null || previousTotal == null || total < previousTotal) return { watch };
-
-  const time = Date.parse(at);
-  const from = Date.parse(lastValidAt);
+  const restarted = caughtUp || isLower(previous.last_valid_games, games);
   const until = Date.parse(since);
   if (until <= from) return { watch };
 
-  const own = context.ownLeagueMatches.map(Date.parse).filter((t) => t > from && t <= time).sort((a, b) => a - b);
-  const games = capture.season_games;
-  const coherent = lower && games != null && games <= own.length;
+  const coherent = restarted && matchesOwn;
   const persistent = watch.missing_count >= SEASON_MIN_CAPTURES && time - until >= SEASON_PERSISTENCE_MS;
   const inWindow = context.expectedEndAt != null && Math.abs(until - Date.parse(context.expectedEndAt)) <= SEASON_CALENDAR_WINDOW_MS;
   const witnesses = new Set(context.witnesses.filter((w) => w.seasonGames >= 0 && w.leagueGames > 0 && w.seasonGames <= w.leagueGames).map((w) => w.clubId)).size;
-  const inside = own.filter((t) => t <= until);
-  if (!coherent && !(persistent && witnesses >= (inWindow ? 1 : 3))) {
-    return lower && inside.length ? { watch, ambiguous: true } : { watch };
-  }
+  const boundary = locateStart(games, own, until);
+  if (boundary == null) return restarted || persistent ? { watch, ambiguous: true } : { watch };
+  if (!persistent || !(coherent || witnesses >= (inWindow ? 1 : 3))) return { watch };
 
-  let boundary = until;
-  if (inside.length) {
-    if (games == null) return { watch, ambiguous: true };
-    const after = own.length - inside.length;
-    if (after > games || games > own.length) return { watch, ambiguous: true };
-    if (after < games) boundary = inside[inside.length - (games - after)]!;
-    if (own.filter((t) => t >= boundary).length !== games) return { watch, ambiguous: true };
-  }
-  const estimated = boundary === until && !inside.includes(until);
+  const estimated = boundary === until && !own.includes(until);
   const advance: SeasonAdvance = {
     startedAt: new Date(boundary).toISOString(),
     estimated,

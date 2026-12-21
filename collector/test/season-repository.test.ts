@@ -32,8 +32,11 @@ function mockRest(...responses: MockResponse[]) {
 
 const prior = { captured_at: since, season_games: 32, season_points: 33, games_played: 104 };
 const watch = initialWatch(since, prior);
-const capture: SeasonCapture = { captured_at: at, hasOverall: true, hasSeasonRow: true, season_games: 0, season_points: 0, games_played: 104 };
-const advance = nextWatch(watch, capture, { expectedEndAt: null, ownLeagueMatches: [], witnesses: [] }).advance!;
+const captureAt = (captured_at: string): SeasonCapture => ({ captured_at, hasOverall: true, hasSeasonRow: true, season_games: 1, season_points: 3, games_played: 105 });
+const context = { expectedEndAt: null, ownLeagueMatches: ['2026-12-03T07:45:00.000Z'], witnesses: [] };
+let decision = nextWatch(watch, captureAt(at), context);
+for (const time of ['2026-12-03T08:00:00.000Z', '2026-12-03T08:30:00.000Z']) decision = nextWatch(decision.watch, captureAt(time), context);
+const advance = decision.advance!;
 
 test('guarda el seguimiento y envía un avance idempotente con la evidencia completa', async () => {
   const { repo, requests } = mockRest({ data: [] }, { data: [] }, { data: [watch] }, { data: [] }, { data: 'ya_avanzada' });
@@ -125,15 +128,14 @@ test('lee solo partidos de liga del intervalo y limita los rivales a diez distin
 
 test('distingue una temporada cerrada de un club nuevo y lee la última foto válida', async () => {
   const first = { club_id: clubId, season_no: 2, started_at: since, detected_by: 'inicio del registro' } as const;
-  const { repo, requests } = mockRest({ data: [] }, { data: [{ season_no: 1 }] }, { data: [prior] }, { data: [prior] }, { data: [{ season_no: 2 }] }, { data: [] });
+  const { repo, requests } = mockRest({ data: [] }, { data: [{ season_no: 1 }] }, { data: [prior] }, { data: [{ season_no: 2 }] }, { data: [] });
   assert.equal(await repo.getOpenSeason(clubId), null);
   assert.equal(await repo.hasSeasons(clubId), true);
   assert.deepEqual(await repo.getLatestValidSeasonSnapshot(clubId, since), prior);
-  assert.deepEqual(await repo.getLatestClubSnapshot(clubId), prior);
   assert.equal(await repo.getGameSeasonNo('FC27'), 2);
   await repo.initializeSeason(first);
   assert.equal(requests[2]?.url.searchParams.get('captured_at'), `gte.${since}`);
   assert.equal(requests[2]?.url.searchParams.get('season_games'), 'not.is.null');
-  assert.match(requests[5]?.headers.get('prefer') ?? '', /resolution=ignore-duplicates/);
-  assert.deepEqual(requests[5]?.body, first);
+  assert.match(requests[4]?.headers.get('prefer') ?? '', /resolution=ignore-duplicates/);
+  assert.deepEqual(requests[4]?.body, first);
 });
