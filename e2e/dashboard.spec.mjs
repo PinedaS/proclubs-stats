@@ -145,6 +145,14 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
     await expect.poll(width).toBe(232);
     await expect(section).toHaveText('Contexto');
     expect(await page.locator('main').evaluate((node) => node.offsetWidth)).toBeGreaterThanOrEqual(1223);
+    // Centrados en el espacio que deja libre el menú, no en la ventana.
+    for (const block of ['.topbar-inner', 'main', '.foot']) {
+      const offset = await page.locator(block).evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        return Math.abs(left - 232 - (document.documentElement.clientWidth - right));
+      });
+      expect(offset).toBeLessThanOrEqual(1);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
 });

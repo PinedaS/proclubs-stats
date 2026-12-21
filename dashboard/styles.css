@@ -160,20 +160,18 @@ h2, h3 { letter-spacing: -.01em; }
 .small { font-size: var(--fs-sm); }
 
 /* ---------- Cabecera ---------- */
-/* --nav-w: ancho del menú lateral. --nav-balance: margen opuesto que mantiene el contenido
-   centrado en la ventana cuando sobra espacio. --safe-*: zonas que el celular reserva para la
-   cámara y la franja del sistema (viewport-fit=cover en index.html). */
+/* --nav-w: ancho del menú lateral; el contenido se centra en el espacio que deja libre.
+   --safe-*: zonas que el celular reserva para la cámara y la franja del sistema
+   (viewport-fit=cover en index.html). */
 body {
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --nav-w: calc(52px + var(--safe-l));
-  --side-r: calc(var(--nav-balance) + var(--safe-r));
   --topbar-h: 64px;
-  --nav-balance: clamp(0px, calc(100vw - 1257px - var(--nav-w)), var(--nav-w));
-  padding-left: var(--nav-w); padding-right: var(--side-r);
+  padding-left: var(--nav-w); padding-right: var(--safe-r);
 }
 .topbar {
-  position: sticky; top: 0; z-index: 12; margin-right: calc(-1 * var(--side-r)); padding-right: var(--side-r);
+  position: sticky; top: 0; z-index: 12; margin-right: calc(-1 * var(--safe-r)); padding-right: var(--safe-r);
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .topbar-inner { display: flex; align-items: center; gap: 10px; max-width: 1240px; height: var(--topbar-h); margin: 0 auto; padding: 0 16px; }

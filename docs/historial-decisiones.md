@@ -898,3 +898,7 @@ Candidatas fijadas el 2026-12-15. Dar peso 25 a los filtrados* dentro de Pase. D
 ## 2026-12-21 · Huella contenido-v2 (0.107.2, #295)
 
 El dueño aprobó excluir el nombre de usuario de la huella de contenido y conservar los IDs de cuenta. El respaldo del 13 de diciembre reproduce la v1 publicada del partido 246666161570485 y demuestra que la diferencia fue un nombre de usuario. El partido 246798352190300 ya traía otro contenido en ese respaldo y queda como discrepancia no resuelta. La migración 041 entrega las cuatro huellas de la misma captura. La transición conserva las líneas publicadas, exige comprobar la v1 o una excepción registrada y mantiene visibles las discrepancias históricas. [Método y procedimiento](huellas.md)
+
+## 2026-12-21 · Contenido centrado junto al menú (0.107.3, #298)
+
+El dueño aprobó centrar la cabecera, el contenido y el pie en el espacio que deja libre el menú lateral. Desde la 0.102.0 se centraban en la ventana completa con un margen derecho que compensaba el menú; a 1918 px quedaban unos 124 px a la izquierda y 354 px a la derecha. El ancho máximo sigue en 1240 px.
