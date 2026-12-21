@@ -175,7 +175,7 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
     await expect(toggle).toBeHidden();
     await expect.poll(width).toBe(232);
     await expect(section).toHaveText('Contexto');
-    expect(await page.locator('main').evaluate((node) => node.offsetWidth)).toBeGreaterThanOrEqual(1223);
+    expect(await page.locator('main').evaluate((node) => node.offsetWidth)).toBeGreaterThanOrEqual(size === 1488 ? 1223 : 1440);
     // Centrados en el espacio que deja libre el menú, no en la ventana.
     for (const block of ['.topbar-inner', 'main', '.foot']) {
       const offset = await page.locator(block).evaluate((node) => {
