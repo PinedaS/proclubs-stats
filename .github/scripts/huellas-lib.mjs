@@ -108,8 +108,11 @@ export function listarNoResueltas(conciliacion, excepciones) {
 export const AVISO_PERFIL = 'cambió el perfil del club: nombre, equipación o escudo';
 export const AVISO_NOMBRE = 'cambió, apareció o desapareció el nombre de usuario de un jugador';
 
-/** Compara las capturas validadas y propone líneas nuevas. */
-export function compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha, conciliacion, excepciones }) {
+/**
+ * Compara las capturas validadas y propone líneas nuevas. Después del primer arranque de v2, todo partido
+ * publicado tiene su línea v2: si falta, se perdió y no se puede volver a publicar como si fuera nueva.
+ */
+export function compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha, conciliacion, excepciones, arranqueV2 = false }) {
   const fallas = [];
   const faltanLineas = [];
   const avisos = [];
@@ -127,6 +130,8 @@ export function compararHuellas({ original, contenido, contenidoV2, perfil, capt
       faltanLineas.push(`Partido ${m}: falta su línea publicada de ${p ? 'contenido-v1' : 'original'}.`);
       continue;
     }
+
+    if (!v2 && !arranqueV2) faltanLineas.push(`Partido ${m}: falta su línea publicada de contenido-v2. Recupérala de la historia de la rama huellas.`);
 
     const excepcion = excepciones.get(m);
     const excepcionValida = excepcion?.sha256_contenido_v1_publicada === c.sha && excepcion.sha256_contenido_v2_al_conciliar === h.sha256_contenido_v2;
@@ -209,7 +214,7 @@ export async function ejecutar({ leerArchivo, escribirArchivos, rpc, conciliacio
     const contenidoV2 = await leer(ARCHIVO_CONTENIDO_V2, ENCABEZADO_CONTENIDO, { requerido: !arranqueV2 });
     const perfil = await leer(archivoPerfil(), ENCABEZADO_ORIGINAL, { historial: true });
     const capturas = await leerCapturas(await rpc(RPC_CAPTURAS, PARAMETROS_CAPTURAS));
-    const r = compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha, conciliacion: historicas, excepciones });
+    const r = compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha, conciliacion: historicas, excepciones, arranqueV2 });
     Object.assign(resultado, { avisos: r.avisos, fallas: [...r.fallas, ...r.faltanLineas] });
     if (resultado.fallas.length) return resultado;
 

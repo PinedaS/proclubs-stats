@@ -363,6 +363,17 @@ test('CSV v2 ausente: se exige evidencia de primer arranque antes de pedir las c
   assert.equal((await simular({ archivos: Object.fromEntries(arranque.escritos), arranqueV2: false })).codigo, 0);
 });
 
+test('línea v2 borrada: falla y no se vuelve a publicar como nueva', async () => {
+  const filas = [captura(), captura('b')];
+  const publicadas = Object.fromEntries((await simular({ filas })).escritos);
+  for (const v2 of [csv(ENCABEZADO_CONTENIDO), publicadas[V2].replace(/^b,.*\n/m, '')]) {
+    const r = await simular({ archivos: { ...publicadas, [V2]: v2 }, filas, arranqueV2: false });
+    verificarFalla(r, /Partido b: falta su línea publicada de contenido-v2/);
+  }
+  // Un partido que nunca se publicó sí recibe su primera línea.
+  assert.equal((await simular({ archivos: publicadas, filas: [...filas, captura('c')], arranqueV2: false })).codigo, 0);
+});
+
 test('v2 estable: conserva las conciliaciones y nunca cubre una diferencia de original sin evidencia', async () => {
   const v2 = csv(ENCABEZADO_CONTENIDO, `${linea('a', v1DeV2, fecha)},${o2}`);
   const archivos = { ...archivosAntiguos, [V2]: v2 };

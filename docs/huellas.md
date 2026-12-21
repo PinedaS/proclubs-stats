@@ -105,7 +105,7 @@ Cada partido nuevo recibe una línea en los cuatro archivos. Las líneas de cont
 
 Las conciliaciones de la original mantienen como referencia la v1 publicada cuando v2 ya coincide. Una huella de contenido cubre desde la fecha de su línea. Para las diferencias anteriores se conserva la evidencia registrada y las discrepancias `no-resuelta` se muestran aparte en cada ejecución.
 
-**Primer arranque.** El workflow consulta el historial completo de la rama `huellas` para el archivo `huellas-contenido-v2.csv`. Habilita el arranque solo cuando Git confirma que la rama todavía no existe o que el archivo nunca apareció en su historia. Si un commit lo borró, se exige recuperar el CSV publicado. La auditoría fija un commit de la rama y, si recibe un 404 para v2, consulta el historial de esa ruta hasta ese commit. Un error al consultar el historial deja la auditoría incompleta.
+**Primer arranque.** El workflow consulta el historial completo de la rama `huellas` para el archivo `huellas-contenido-v2.csv`. Habilita el arranque solo cuando Git confirma que la rama todavía no existe o que el archivo nunca apareció en su historia. Si un commit lo borró, se exige recuperar el CSV publicado. Después del primer arranque, todo partido publicado debe tener su línea v2: si falta, la publicación falla y la auditoría queda incompleta hasta recuperarla de la historia de la rama. La auditoría fija un commit de la rama y, si recibe un 404 para v2, consulta el historial de esa ruta hasta ese commit. Un error al consultar el historial deja la auditoría incompleta.
 
 Para preparar el lote en local, usa `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. El directorio padre de la salida debe existir. Usa `--arranque-v2` solo después de comprobar que el archivo nunca existió en el historial completo de la rama. Si el repositorio es superficial, completa su historia antes de ejecutar `git log --full-history origin/huellas -- huellas-contenido-v2.csv`.
 
@@ -164,7 +164,7 @@ La versión 0.107.2 usa `raw_match_capture_hashes_v2`. Al integrar el cambio, el
 
 ## 4. Reversión
 
-Para revertir la 041, restaura primero una versión de la publicación y la auditoría que use la RPC de la 037. Aplica el procedimiento de pausa y verificación del esquema. Compara `huellas-tablas.sql` antes y después de ejecutar [`revertir-041.sql`](../supabase/scripts/revertir-041.sql). El script restaura el despachador de la 037 en una transacción. El CSV v2 queda en la historia de la rama `huellas`. El workflow anterior vuelve a evaluar la v1 y fallará si sigue viendo las diferencias que motivaron las dos excepciones.
+Para revertir la 041, restaura primero una versión de la publicación y la auditoría que use la RPC de la 037. Aplica el procedimiento de pausa y verificación del esquema. Compara `huellas-tablas.sql` antes y después de ejecutar [`revertir-041.sql`](../supabase/scripts/revertir-041.sql). El script restaura el despachador de la 037 en una transacción y se cancela si el registro de migraciones tiene una entrada de la 041 con otro SQL. El CSV v2 queda en la historia de la rama `huellas`. El workflow anterior vuelve a evaluar la v1 y fallará si sigue viendo las diferencias que motivaron las dos excepciones.
 
 Para revertir también la 037, sigue el procedimiento siguiente. Si ejecutas `revertir-037.sql` con la 041 aplicada, quita ambas en la misma transacción.
 

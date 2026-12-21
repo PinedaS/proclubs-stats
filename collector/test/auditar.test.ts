@@ -22,6 +22,7 @@ for (const [caso, codigo, detalle] of [
   ['limite', 1, /EA lo muestra, pero NO está en la base/],
   ['transicion', 0, /transición pendiente/],
   ['v2-perdida', 2, /Falta huellas-contenido-v2.csv/],
+  ['v2-sin-fila', 2, /falta su línea publicada de contenido-v2/],
   ['historial-503', 2, /HTTP 503 al consultar el historial/],
   ['nombre', 0, /nombre de usuario de un jugador/],
   ['nombre-y-marcador', 1, /el JSON guardado NO coincide.*contenido-v2/],

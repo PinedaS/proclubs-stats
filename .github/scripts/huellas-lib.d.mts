@@ -58,6 +58,7 @@ export declare function compararHuellas(args: {
   fecha: string;
   conciliacion: Map<string, Conciliada>;
   excepciones: Map<string, ExcepcionContenido>;
+  arranqueV2?: boolean;
 }): {
   nuevasOriginal: string[];
   nuevasContenido: string[];

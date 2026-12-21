@@ -32,6 +32,10 @@ begin
             and cardinality(statements) = 1
             and encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') =
                 '1ab4b28c7136cdb3a4921db4ae59b1f854ae18c525b4c5e8e8327be30bc98ef7');
+
+    if exists (select 1 from supabase_migrations.schema_migrations where name = 'content_hash_v2') then
+      raise exception 'Queda una entrada de la 041 cuyo SQL no coincide con el publicado; reversión cancelada.';
+    end if;
   end if;
 end;
 $$;

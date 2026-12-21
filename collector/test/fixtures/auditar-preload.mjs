@@ -87,6 +87,7 @@ globalThis.fetch = async (url) => {
     }
     case 'huellas-contenido-v2.csv':
       if (['transicion', 'v2-perdida', 'historial-503'].includes(caso)) return new Response(null, { status: 404 });
+      if (caso === 'v2-sin-fila') return new Response(encabezado + ',sha256_original\n');
       return new Response(encabezado + ',sha256_original\n' + publicada(sha256_contenido_v2) + ',' + sha256_original + '\n');
     case 'huellas-perfil-v1.csv':
       return caso === 'perfil-404' ? new Response(null, { status: 404 }) : new Response(encabezado + '\n' + publicada(sha256_perfil) + '\n');

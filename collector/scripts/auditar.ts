@@ -177,6 +177,7 @@ try {
 } catch (err) {
   incomplete.push((err as Error).message);
 }
+let arranqueV2 = false; // true solo si el historial confirma que el CSV v2 nunca se publicó
 const unresolved = listarNoResueltas(conciliacion, excepciones ?? new Map());
 
 async function pedirGitHub(ruta: string) {
@@ -194,6 +195,7 @@ async function leerPublicadas(revision: string, nombre: string, encabezado: stri
   if (res.status === 404 && nombre === ARCHIVO_CONTENIDO_V2) {
     const historial = await pedirGitHub(`commits?sha=${revision}&path=${nombre}&per_page=1`);
     if (!Array.isArray(historial) || historial.length) throw new Error(`Falta ${nombre} y el historial no confirma un primer arranque.`);
+    arranqueV2 = true;
     notes.push(`${nombre}: transición pendiente. Se comprueban la v1 y las conciliaciones publicadas.`);
     return leerCsv(null, encabezado);
   }
@@ -211,7 +213,7 @@ try {
     leerPublicadas(sha, archivoPerfil(), ENCABEZADO_ORIGINAL),
   ]);
   if (capturas && excepciones) {
-    const r = compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha: '', conciliacion, excepciones });
+    const r = compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha: '', conciliacion, excepciones, arranqueV2 });
     const comparadas = (csv: CsvHuellas) => [...csv.publicadas.keys()].filter((id) => capturas.has(id)).length;
     checkedHashes = comparadas(original);
     checkedContentHashes = comparadas(contenido);

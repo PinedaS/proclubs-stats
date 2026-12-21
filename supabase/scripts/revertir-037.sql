@@ -44,6 +44,10 @@ begin
             and encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') =
                 '8a17949f3d7825f4447037aeb7a26d3ed355d1c94712eab94aeba71d23d1432e');
 
+    if exists (select 1 from supabase_migrations.schema_migrations where name = 'content_hash_v2') then
+      raise exception 'Queda una entrada de la 041 cuyo SQL no coincide con el publicado; reversión cancelada.';
+    end if;
+
     if exists (select 1 from supabase_migrations.schema_migrations where version = '20261203201706') then
       raise exception 'La entrada 20261203201706 no coincide con el SQL publicado de la 037; reversión cancelada.';
     end if;

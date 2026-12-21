@@ -11,6 +11,7 @@ VERSION=20261203000037
 VERSION_041=20261221000041
 VERSION_SUPABASE=20261203201706
 OTRA_VERSION=00000000000037
+OTRA_VERSION_041=00000000000041
 esquema_creado=false
 registro_creado=false
 datos_creados=false
@@ -18,6 +19,7 @@ fila_creada=
 fila_041_creada=
 otra_fila_creada=
 fila_supabase_creada=false
+otra_fila_041_creada=false
 fila_anterior=
 
 q() { docker exec -i "$CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
@@ -33,6 +35,9 @@ cleanup() {
   if $registro_creado; then
     q -c 'drop table supabase_migrations.schema_migrations' || estado=1
   else
+    if $otra_fila_041_creada; then
+      q -c "delete from supabase_migrations.schema_migrations where version = '$OTRA_VERSION_041'" || estado=1
+    fi
     if [[ -n "$fila_041_creada" ]]; then
       q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION_041'" || estado=1
     fi
@@ -126,6 +131,26 @@ fi
 [[ -n "$(registro "$VERSION")" && -n "$(registro "$VERSION_041")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] ||
   fail "el rechazo cambió el historial"
 ok "el SQL distinto en el identificador de producción cancela toda la reversión"
+
+# Una entrada de la 041 con otro identificador y otro SQL cancela las dos reversiones sin cambiar nada.
+q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION_SUPABASE'"
+fila_supabase_creada=false
+q -c "insert into supabase_migrations.schema_migrations (version, name, statements)
+  values ('$OTRA_VERSION_041', 'content_hash_v2', array['select 3;', 'select 4;'])"
+otra_fila_041_creada=true
+for reversion in revertir-041.sql revertir-037.sql; do
+  if rechazo=$(q -f "/supabase/scripts/$reversion" 2>&1); then
+    fail "$reversion se confirmó con una entrada de la 041 sin cotejar"
+  fi
+  [[ "$rechazo" == *"entrada de la 041"* && "$(q -c "$captura")" == "$captura_antes" && "$(q -c "$captura_v2")" == "$captura_v2_antes" &&
+    -n "$(registro "$VERSION")" && -n "$(registro "$VERSION_041")" ]] || fail "el rechazo de $reversion cambió las funciones o el historial"
+done
+q -c "delete from supabase_migrations.schema_migrations where version = '$OTRA_VERSION_041'"
+otra_fila_041_creada=false
+q -c "insert into supabase_migrations.schema_migrations (version, name, statements)
+  values ('$VERSION_SUPABASE', 'content_hashes', array['select 2;'])"
+fila_supabase_creada=true
+ok "una entrada de la 041 sin cotejar cancela las dos reversiones"
 
 q -f /supabase/scripts/revertir-041.sql >/dev/null
 q -f /supabase/scripts/revertir-041.sql >/dev/null
