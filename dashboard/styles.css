@@ -161,7 +161,8 @@ h2, h3 { letter-spacing: -.01em; }
 
 /* ---------- Cabecera ---------- */
 /* --nav-w: ancho del menú lateral; el contenido se centra en el espacio que deja libre.
-   --content-max: tope de la cabecera, el contenido y el pie; con más, las barras se estiran demasiado.
+   --content-max: tope de la cabecera, el contenido y el pie. Desde 1920 px mantiene la proporción
+   del espacio junto al menú (85 %), hasta 2000 px.
    --safe-*: zonas que el celular reserva para la cámara y la franja del sistema
    (viewport-fit=cover en index.html). */
 body {
@@ -169,7 +170,7 @@ body {
   --safe-r: env(safe-area-inset-right, 0px);
   --nav-w: calc(52px + var(--safe-l));
   --topbar-h: 64px;
-  --content-max: 1440px;
+  --content-max: clamp(1440px, calc((100vw - 232px) * .85), 2000px);
   padding-left: var(--nav-w); padding-right: var(--safe-r);
 }
 .topbar {
@@ -1515,6 +1516,17 @@ body.first-load .foot { visibility: hidden; }
 
 @media (min-width: 1280px) {
   .pairs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Monitores 1440p o mayores: el ancho extra va a otra columna, no a estirar barras y textos. */
+@media (min-width: 2200px) {
+  .best-row { grid-template-columns: 32px auto minmax(330px, 1fr) minmax(0, 860px) 80px; }
+  .find-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+  /* Con una sola ficha elegida, ocupa todo el ancho. */
+  .lineup-side:not(:has(> .lineup-why[hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lineup-side > :not(.lineup-why) { grid-column: 1 / -1; }
+  .h2h-body:has(> .h2h-fold) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+  .h2h-body > :not(.h2h-fold) { grid-column: 1 / -1; }
 }
 
 @media (max-width: 700px) {

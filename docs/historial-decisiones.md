@@ -906,3 +906,7 @@ El dueño aprobó excluir el nombre de usuario de la huella de contenido y conse
 ## 2026-12-21 · Huellas por páginas (0.108.3, #300)
 
 La primera ejecución de Huellas con la 041 falló por el límite de 3 s de la clave pública al coincidir con el colector. **Medido en producción con 307 partidos:** la consulta completa tarda unos 1,3 s (unos 4 ms por partido) y una página de 100, 0,23 s. Con unos 95 partidos nuevos por semana, la consulta completa superaría el límite sola en cerca de un mes. El dueño aprobó corregirlo. Se eligió pedir páginas en vez de acelerar la función, porque acelerarla solo aplazaba el problema. **Lección:** medir con el volumen real, y no solo con los datos de prueba, toda consulta pública que recorra todos los partidos.
+
+## 2026-12-21 · Espacio en monitores 1440p (0.108.4, #305)
+
+Pedido por el dueño. En monitores grandes, el ancho máximo conserva la proporción que tiene en 1080p: 85 % del espacio junto al menú, entre 1440 y 2000 px. A 2560 px son 1979 px (antes, 1440: el 62 %). Desde 2200 px de ventana, Cara a cara, los motivos de Alineación sugerida y las filas de Hallazgos pasan a dos columnas, y las barras de Mejor jugador tienen un largo máximo. Solo ensanchar estiraba las barras y dejaba media tarjeta vacía en los textos. Hasta 1920 px no cambia nada.

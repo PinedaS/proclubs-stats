@@ -3140,7 +3140,14 @@ function renderH2h() {
   const relA = state.relative.get(A.person_id) ?? {};
   const relB = B._team ? teamRelative(people) : (state.relative.get(B.person_id) ?? {});
   const score = { a: 0, b: 0, tie: 0 };
-  const previous = new Map([...box.querySelectorAll('details.h2h-fold')].map((d) => [d.getAttribute('data-group'), d.hasAttribute('open')]));
+  // En monitores grandes hay dos columnas: se abre la primera fila completa.
+  const openGroups = matchMedia('(min-width: 2200px)').matches ? 2 : 1;
+  // Solo se conserva lo que alguien abrió o cerró: lo demás sigue el ancho actual.
+  const previous = new Map(
+    [...box.querySelectorAll('details.h2h-fold')]
+      .filter((d) => d.hasAttribute('open') !== (d.getAttribute('data-default') === 'open'))
+      .map((d) => [d.getAttribute('data-group'), d.hasAttribute('open')]),
+  );
   const groups = H2H_GROUPS.filter((g) => state.showExp || !g.exp)
     .map((g, gi) => {
       const rows = g.rows
@@ -3183,7 +3190,7 @@ function renderH2h() {
       return rows.length
         ? el(
             'details',
-            { class: 'h2h-fold', 'data-group': g.title, open: (previous.get(g.title) ?? gi === 0) ? true : null },
+            { class: 'h2h-fold', 'data-group': g.title, 'data-default': gi < openGroups ? 'open' : 'closed', open: (previous.get(g.title) ?? gi < openGroups) ? true : null },
             el('summary', { class: 'section-title' }, g.title, el('span', { class: 'muted small' }, ` · ${rows.length} datos`)),
             el('div', { class: 'h2h-group' }, rows),
           )
