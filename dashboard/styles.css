@@ -1148,6 +1148,10 @@ select.on { border-color: var(--accent); background-color: var(--accent-soft); }
 .best-score { font-size: var(--fs-lg); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .best-detail { padding: 8px 12px 12px; }
 .best-name .best-sure-line { display: block; font-weight: 400; white-space: normal; }
+.best-missing { color: var(--ink-2); }
+p.best-missing { margin: 0 0 8px; }
+/* Destinos de enlace: el título queda debajo de la cabecera fija. */
+#con-y-sin, #partidos-sin-guardar { scroll-margin-top: 80px; }
 .best-tie { margin: -2px 0; padding: 4px 10px; border-radius: 8px; font-size: var(--fs-sm); font-weight: 600; text-align: center; color: var(--ink-2); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--warning) 45%, var(--border)); }
 .best-tie-group > .best-tie { margin: 0; }
 .best-leader-note { margin: 0 18px 8px; font-weight: 700; overflow-wrap: anywhere; }

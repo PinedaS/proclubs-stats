@@ -1672,6 +1672,18 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 //      criterio o un dato, su peso se reparte entre los demás (se avisa).
 // ---------------------------------------------------------------------------
 
+/**
+ * Partidos que EA sumó a cada persona y no están guardados, con las filas de v_reconciliation de un club.
+ * Suma las cuentas de la persona. Tener más partidos guardados en una cuenta no compensa lo que falta en otra.
+ */
+export function missingGamesByPerson(rows) {
+  const missing = new Map();
+  for (const { person_id, diff_games } of rows ?? []) {
+    if (person_id != null && diff_games < 0) missing.set(person_id, (missing.get(person_id) ?? 0) - diff_games);
+  }
+  return missing;
+}
+
 // 0.83.0 (aprobado por el usuario, 2026-12-09, #186): para entrar hace falta el 20 % de los
 // partidos del club en el rango filtrado y al menos 5 PJ (antes, solo el 30 %). El 20 % deja
 // entrar antes a quien llega a mitad de temporada; el piso evita que al inicio de una

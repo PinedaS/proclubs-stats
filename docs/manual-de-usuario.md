@@ -113,6 +113,8 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio del acumulado desde hace cinco partidos del club si ya clasificaba y la frecuencia del puesto en las pruebas. Abre la ficha para ver qué criterios aportan más o menos que una nota de 50 con los pesos efectivos. El detalle por posición y arquetipo muestra los registros sin ajustes.
 
+**Faltan N PJ según EA** indica que EA contó más partidos de ese jugador en el club de los que están guardados. Es el total del club, sin los filtros. Esos partidos no cuentan en el puntaje porque no hay datos por jugador de cada uno. En la ficha, el enlace abre los posibles partidos sin guardar.
+
 **Comparar jugadores por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. Encima de la tabla se indican los partidos equivalentes y el peso efectivo de Impacto para cada jugador. **Todas** muestra los puntos de la clasificación general. Al elegir un puesto, se recalculan los aportes en esa posición para todos los jugadores que alcanzan el mínimo del período en ese puesto. Los dos elegidos pueden haber jugado partidos distintos. Solo aparecen posiciones que ambos han jugado. Si alguno no llega al mínimo, el botón queda deshabilitado y se indican sus partidos y el mínimo. Si cambias de pareja y el puesto deja de estar disponible, vuelve a **Todas**. Jugar en otro puesto no cuenta como ausencia para Impacto. El filtro solo afecta a esta tabla.
 
 **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.

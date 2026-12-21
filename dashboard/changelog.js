@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.0',
+    date: '2026-12-21',
+    title: 'Partidos que faltan en Mejor jugador',
+    changes: ['Mejor jugador indica si a un jugador le faltan partidos según EA y enlaza a su detalle. Los puntajes no cambian.'],
+  },
+  {
     version: '0.108.4',
     date: '2026-12-21',
     title: 'Mejor uso del espacio en ventanas anchas',
