@@ -4,13 +4,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { METODO_CONTENIDO, METODO_PERFIL } from '../huella.mjs';
-import { ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL, archivoContenido, archivoPerfil, leerConciliacion, leerCsv } from '../huellas-lib.mjs';
+import { METODO_CONTENIDO, huellaContenido, huellaOriginal } from '../huella.mjs';
+import { ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL, archivoContenido, archivoPerfil, leerConciliacion, leerExcepcionesContenido, leerCsv } from '../huellas-lib.mjs';
 import { ejecutar, escribirLote } from '../huellas.mjs';
 
 const O = 'huellas.csv';
 const C = archivoContenido();
 const P = archivoPerfil();
+const V2 = archivoContenido('contenido-v2');
+const v1DeV2 = '1'.repeat(64);
+const v2Cambiada = '2'.repeat(64);
+const registroVacio = { conciliado_en: '2026-12-21', partidos: [] };
+const leerRegistro = (archivo) => JSON.parse(fs.readFileSync(new URL(archivo, import.meta.url), 'utf8'));
 const fechaVieja = '2026-12-02';
 const fecha = '2026-12-04';
 const [o1, c1, p1, o2, c2, p2] = [...'abcdef'].map((c) => c.repeat(64));
@@ -24,15 +29,25 @@ const archivosPublicados = {
 const captura = (match_id = 'a', cambios) => ({
   match_id,
   club_id: 7,
-  metodo_contenido: METODO_CONTENIDO,
-  metodo_perfil: METODO_PERFIL,
   sha256_original: o1,
-  sha256_contenido: c1,
+  sha256_contenido_v1: c1,
+  sha256_contenido_v2: v1DeV2,
   sha256_perfil: p1,
   ...cambios,
 });
 
-async function simular({ archivos = archivosPublicados, filas = [captura()], estado = 200, conciliacion, errorRpc, errorLectura, fechaPublicacion = fecha, escribirArchivos } = {}) {
+async function simular({
+  archivos = archivosPublicados,
+  filas = [captura()],
+  estado = 200,
+  conciliacion,
+  excepcionesContenido = registroVacio,
+  arranqueV2 = true,
+  errorRpc,
+  errorLectura,
+  fechaPublicacion = fecha,
+  escribirArchivos,
+} = {}) {
   const llamadas = [];
   let escritos = new Map();
   const r = await ejecutar({
@@ -51,6 +66,8 @@ async function simular({ archivos = archivosPublicados, filas = [captura()], est
       return Response.json(filas, { status: estado });
     },
     conciliacion,
+    excepcionesContenido,
+    arranqueV2,
     fecha: fechaPublicacion,
   });
   return { ...r, escritos, llamadas };
@@ -65,7 +82,7 @@ function verificarFalla(r, mensaje) {
 function verificarConservacion(r, archivos) {
   assert.equal(r.codigo, 0);
   assert.deepEqual(r.fallas, []);
-  assert.equal(r.escritos.size, 3);
+  assert.equal(r.escritos.size, 4);
   for (const [nombre, texto] of Object.entries(archivos)) assert.ok(r.escritos.get(nombre).startsWith(texto), nombre);
 }
 
@@ -95,19 +112,20 @@ test('registro de conciliación: 33 partidos, 1 no resuelto, huellas válidas', 
   assert.equal(leerConciliacion(null).size, 0);
 });
 
-test('una RPC y tres archivos, con las nuevas líneas ordenadas y ancladas a la misma captura', async () => {
+test('una RPC y cuatro archivos, con las nuevas líneas ordenadas y ancladas a la misma captura', async () => {
   const r = await simular({ filas: [captura('c'), captura('a'), captura('b', { sha256_original: o2 })] });
   verificarConservacion(r, archivosPublicados);
-  assert.deepEqual(r.llamadas, [['raw_match_capture_hashes', { p_metodo_contenido: 'contenido-v1', p_metodo_perfil: 'perfil-v1' }]]);
+  assert.deepEqual(r.llamadas, [['raw_match_capture_hashes_v2', {}]]);
   assert.deepEqual(r.avisos, []);
   assert.deepEqual(r.noResueltas, []);
   assert.equal(r.escritos.get(O), archivosPublicados[O] + `${linea('b', o2, fecha)}\n${linea('c', o1, fecha)}\n`);
   assert.equal(r.escritos.get(C), archivosPublicados[C] + `${linea('b', c1, fecha)},${o2}\n${linea('c', c1, fecha)},${o1}\n`);
   assert.equal(r.escritos.get(P), archivosPublicados[P] + `${linea('b', p1, fecha)}\n${linea('c', p1, fecha)}\n`);
+  assert.equal(r.escritos.get(V2), csv(ENCABEZADO_CONTENIDO, `${linea('a', v1DeV2, fecha)},${o1}`, `${linea('b', v1DeV2, fecha)},${o2}`, `${linea('c', v1DeV2, fecha)},${o1}`));
 });
 
-test('rama antigua: crea los CSV ausentes y conserva el final de línea publicado', async () => {
-  const archivos = { [O]: archivosPublicados[O].trimEnd().replaceAll('\n', '\r\n') };
+test('primer arranque de v2: crea los CSV ausentes y conserva el final de línea publicado', async () => {
+  const archivos = { [O]: archivosPublicados[O].trimEnd().replaceAll('\n', '\r\n'), [C]: archivosPublicados[C] };
   const r = await simular({ archivos, filas: [captura(), captura('b')] });
   verificarConservacion(r, archivos);
   assert.equal(r.escritos.get(O), archivos[O] + '\n' + linea('b', o1, fecha) + '\n');
@@ -115,13 +133,12 @@ test('rama antigua: crea los CSV ausentes y conserva el final de línea publicad
   assert.ok(r.escritos.get(P).startsWith(ENCABEZADO_ORIGINAL + '\n'));
 });
 
-test('validación de la RPC: cualquier fila inválida impide escribir los tres archivos', async () => {
+test('validación de la RPC: cualquier fila inválida impide escribir los cuatro archivos', async () => {
   for (const [filas, mensaje] of [
     [[captura(), captura()], /match_id duplicado/],
-    [[captura(), captura('b', { metodo_contenido: 'contenido-v2' })], /Métodos inesperados.*contenido-v2/],
-    [[captura(), captura('b', { metodo_perfil: undefined })], /Métodos inesperados/],
+    [[captura(), captura('b', { sha256_contenido_v2: undefined })], /sha256_contenido_v2 inválido/],
     [[captura(), captura('b', { sha256_original: '' })], /sha256_original inválido/],
-    [[captura(), captura('b', { sha256_contenido: 'abc' })], /sha256_contenido inválido/],
+    [[captura(), captura('b', { sha256_contenido_v1: 'abc' })], /sha256_contenido_v1 inválido/],
     [[captura(), captura('b', { sha256_perfil: 'z'.repeat(64) })], /sha256_perfil inválido/],
     [[captura(), captura('b', { sha256_perfil: null })], /sha256_perfil inválido/],
     [[captura(), captura('b', { club_id: null })], /club_id inválido/],
@@ -133,7 +150,7 @@ test('validación de la RPC: cualquier fila inválida impide escribir los tres a
 });
 
 test('validación de los CSV: encabezados, ancla y duplicados', async () => {
-  for (const nombre of [O, C, P]) {
+  for (const nombre of [O, C, P, V2]) {
     for (const texto of ['', 'encabezado incorrecto\n']) {
       const r = await simular({ archivos: { ...archivosPublicados, [nombre]: texto } });
       verificarFalla(r, /Encabezado inesperado/);
@@ -151,7 +168,7 @@ test('validación de los CSV: encabezados, ancla y duplicados', async () => {
 });
 
 test('RPC con HTTP 404, HTTP 500 o fallo de red impide cualquier escritura', async () => {
-  verificarFalla(await simular({ estado: 404 }), /HTTP 404.*falta aplicar la migración 037/);
+  verificarFalla(await simular({ estado: 404 }), /HTTP 404.*falta aplicar la migración 041/);
   const r = await simular({ estado: 500 });
   verificarFalla(r, /HTTP 500/);
   assert.doesNotMatch(r.fallas[0], /migración/);
@@ -183,31 +200,31 @@ test('original distinta con contenido anclado a esa misma original: aviso', asyn
 test('una base de contenido posterior a un cambio de la original no da evidencia retroactiva', async () => {
   for (const contenido of [undefined, csv(ENCABEZADO_CONTENIDO, `${linea('a', c1)},${o2}`)]) {
     const archivos = { ...archivosPublicados, [C]: contenido };
-    verificarFalla(await simular({ archivos, filas: [captura('a', { sha256_original: o2 }), captura('b')] }), /sin registrar/);
+    verificarFalla(await simular({ archivos, filas: [captura('a', { sha256_original: o2 }), captura('b')] }), contenido ? /sin registrar/ : /falta su línea publicada/);
   }
 });
 
 test('falla si falta el partido publicado o cambió su contenido, aunque haya líneas nuevas', async () => {
   const falta = await simular({ filas: [captura('b')] });
   verificarFalla(falta, /ya no está en la base/);
-  assert.equal(falta.fallas.length, 2);
-  const cambio = await simular({ filas: [captura('a', { sha256_original: o2, sha256_contenido: c2, sha256_perfil: p2 }), captura('b')] });
+  assert.equal(falta.fallas.length, 1);
+  const cambio = await simular({ filas: [captura('a', { sha256_original: o2, sha256_contenido_v1: c2, sha256_perfil: p2 }), captura('b')] });
   verificarFalla(cambio, /CONTENIDO del partido a cambió/);
   assert.equal(cambio.fallas.length, 1);
 });
 
 const explicada = { match_id: 'a', sha256_original_publicada: o1, estado: 'explicada', causa: 'timeAgo', sha256_contenido_al_conciliar: c1 };
 const noResuelta = { ...explicada, estado: 'no-resuelta', causa: 'Sin demostrar.' };
-const archivosAntiguos = { [O]: archivosPublicados[O] };
+const archivosAntiguos = { ...archivosPublicados, [C]: csv(ENCABEZADO_CONTENIDO, `${linea('a', c1)},${o2}`) };
 const originalNueva = captura('a', { sha256_original: o2 });
-const contenidoNuevo = { ...originalNueva, sha256_contenido: c2 };
+const contenidoNuevo = { ...originalNueva, sha256_contenido_v1: c2 };
 
 test('conciliación explicada: el aviso requiere la huella publicada y el contenido de entonces', async () => {
   const conciliacion = { partidos: [explicada] };
   const r = await simular({ archivos: archivosAntiguos, filas: [originalNueva], conciliacion });
   verificarConservacion(r, archivosAntiguos);
   assert.match(r.avisos[0], /demostrado en la conciliación/);
-  verificarFalla(await simular({ archivos: archivosAntiguos, filas: [contenidoNuevo], conciliacion }), /conciliación ya no vale/);
+  verificarFalla(await simular({ archivos: archivosAntiguos, filas: [contenidoNuevo], conciliacion }), /CONTENIDO del partido a cambió/);
   const ajena = { partidos: [{ ...explicada, sha256_original_publicada: o2 }] };
   verificarFalla(await simular({ archivos: archivosAntiguos, filas: [originalNueva], conciliacion: ajena }), /sin registrar/);
 });
@@ -218,10 +235,10 @@ test('no resuelta: se lista aparte incluso cuando falta el partido o cambia el c
     const r = await simular({ archivos, filas: [originalNueva], conciliacion });
     verificarConservacion(r, archivos);
     assert.deepEqual(r.avisos, []);
-    assert.match(r.noResueltas[0], /NO RESUELTA \(registrada\).*Sin demostrar\./);
+    assert.match(r.noResueltas[0], /NO RESUELTA \(registrada, original\).*Sin demostrar\./);
   }
   for (const [archivos, filas, motivo] of [
-    [archivosAntiguos, [contenidoNuevo], /conciliación ya no vale/],
+    [archivosAntiguos, [contenidoNuevo], /CONTENIDO del partido a cambió/],
     [archivosPublicados, [contenidoNuevo], /CONTENIDO del partido a cambió/],
     [archivosAntiguos, [], /ya no está en la base/],
     [{ ...archivosPublicados, [C]: csv(ENCABEZADO_CONTENIDO, `${linea('a', c2)},${o2}`) }, [contenidoNuevo], /conciliación ya no vale/],
@@ -232,10 +249,11 @@ test('no resuelta: se lista aparte incluso cuando falta el partido o cambia el c
   }
 });
 
-test('los tres CSV y la salida requieren fechas de calendario con formato exacto', async () => {
+test('los cuatro CSV y la salida requieren fechas de calendario con formato exacto', async () => {
   const invalidas = ['2026-2-01', '2026-02-1', '2026-02-29', '2024-02-30', '2026-04-31', '2026-13-01', '2026-00-01', '2026-02-00', '0000-01-01', '2026-02-01T00:00:00Z', ' 2026-02-01', '2026-02-01\n'];
   for (const invalida of invalidas) verificarFalla(await simular({ fechaPublicacion: invalida }), /Fecha de publicación inválida/);
-  for (const [nombre, original] of Object.entries(archivosPublicados)) {
+  const archivos = { ...archivosPublicados, [V2]: csv(ENCABEZADO_CONTENIDO, `${linea('a', v1DeV2)},${o1}`) };
+  for (const [nombre, original] of Object.entries(archivos)) {
     for (const invalida of invalidas) {
       const r = await simular({ archivos: { ...archivosPublicados, [nombre]: original.replace(fechaVieja, invalida) } });
       verificarFalla(r, /Línea de huellas inválida/);
@@ -257,12 +275,12 @@ test('el lote solo está disponible tras completarse y preserva la entrada si es
     writeFileSync(archivo, texto, opciones) {
       fs.writeFileSync(archivo, texto, opciones);
       assert.equal(fs.existsSync(destino), false);
-      if (++escritas === 2) throw new Error('Fallo en la segunda escritura');
+      if (++escritas === 4) throw new Error('Fallo en la cuarta escritura');
     },
   };
   const escribirCon = (operaciones) => (lote) => escribirLote(destino, lote, operaciones);
   for (const [operaciones, mensaje] of [
-    [disco, /Fallo en la segunda escritura/],
+    [disco, /Fallo en la cuarta escritura/],
     [
       {
         ...fs,
@@ -283,9 +301,136 @@ test('el lote solo está disponible tras completarse y preserva la entrada si es
   const filas = [captura(), captura('b')];
   const r = await simular({ filas, escribirArchivos: escribirCon(fs) });
   assert.equal(r.codigo, 0);
-  assert.deepEqual(fs.readdirSync(destino).sort(), Object.keys(archivosPublicados).sort());
+  assert.deepEqual(fs.readdirSync(destino).sort(), [...Object.keys(archivosPublicados), V2].sort());
   const listas = await simular({ filas });
   for (const [nombre, texto] of listas.escritos) assert.equal(fs.readFileSync(path.join(destino, nombre), 'utf8'), texto);
   verificarFalla(await simular({ escribirArchivos: escribirCon(fs) }), /carpeta de salida debe ser nueva/);
   for (const [nombre, texto] of listas.escritos) assert.equal(fs.readFileSync(path.join(destino, nombre), 'utf8'), texto);
+});
+
+test('nombre cambiado, quitado o agregado: aviso solo con v2 publicada', async () => {
+  const payload = { clubs: { 7: { goals: 1 } }, players: { 7: { 1: { playername: 'inicial', goals: 1 } } } };
+  const hashes = (p) =>
+    captura('a', {
+      sha256_original: huellaOriginal(p),
+      sha256_contenido_v1: huellaContenido(p),
+      sha256_contenido_v2: huellaContenido(p, 'contenido-v2'),
+    });
+  for (const cambiar of [
+    (p) => {
+      p.players[7][1].playername = 'cambio';
+    },
+    (p) => {
+      delete p.players[7][1].playername;
+    },
+  ]) {
+    const otro = structuredClone(payload);
+    cambiar(otro);
+    for (const [antes, hoy] of [
+      [payload, otro],
+      [otro, payload],
+    ]) {
+      const base = await simular({ archivos: {}, filas: [hashes(antes)] });
+      const publicadas = Object.fromEntries(base.escritos);
+      const r = await simular({ archivos: publicadas, filas: [hashes(hoy)] });
+      verificarConservacion(r, publicadas);
+      assert.match(r.avisos.join('\n'), /nombre de usuario/);
+      assert.doesNotMatch(r.avisos.join('\n'), /inicial|cambio;/);
+      assert.deepEqual(r.escritos, base.escritos);
+      const { [V2]: omitido, ...soloV1 } = publicadas;
+      assert.ok(omitido);
+      verificarFalla(await simular({ archivos: soloV1, filas: [hashes(hoy), captura('b')] }), /contenido-v1/);
+    }
+  }
+  const base = await simular({ archivos: {}, filas: [hashes(payload)] });
+  const publicadas = Object.fromEntries(base.escritos);
+  const marcador = structuredClone(payload);
+  marcador.players[7][1].playername = 'cambio';
+  marcador.clubs[7].goals = 2;
+  const cuenta = structuredClone(payload);
+  cuenta.players[7] = { 2: cuenta.players[7][1] };
+  for (const p of [marcador, cuenta]) {
+    verificarFalla(await simular({ archivos: publicadas, filas: [hashes(p)] }), /contenido-v2/);
+  }
+});
+
+test('CSV v2 ausente: se exige evidencia de primer arranque antes de pedir las capturas', async () => {
+  const perdido = await simular({ arranqueV2: false });
+  verificarFalla(perdido, /huellas-contenido-v2.csv: Falta el CSV publicado/);
+  assert.equal(perdido.llamadas.length, 0);
+  const arranque = await simular();
+  assert.equal(arranque.codigo, 0);
+  assert.equal((await simular({ archivos: Object.fromEntries(arranque.escritos), arranqueV2: false })).codigo, 0);
+});
+
+test('v2 estable: conserva las conciliaciones y nunca cubre una diferencia de original sin evidencia', async () => {
+  const v2 = csv(ENCABEZADO_CONTENIDO, `${linea('a', v1DeV2, fecha)},${o2}`);
+  const archivos = { ...archivosAntiguos, [V2]: v2 };
+  const filas = [contenidoNuevo];
+  for (const p of [explicada, noResuelta]) {
+    const r = await simular({ archivos, filas, conciliacion: { partidos: [p] } });
+    verificarConservacion(r, archivos);
+    assert.match(r.avisos[0], /nombre de usuario/);
+    if (p === explicada) assert.match(r.avisos[1], /demostrado en la conciliación/);
+    else assert.match(r.noResueltas[0], /NO RESUELTA/);
+    verificarFalla(await simular({ archivos, filas, conciliacion: { partidos: [{ ...p, sha256_contenido_al_conciliar: c2 }] } }), /conciliación ya no vale/);
+  }
+  verificarFalla(await simular({ archivos, filas }), /sin registrar/);
+
+  const conciliacion = leerRegistro('../huellas-conciliacion.json');
+  const r = await simular({ conciliacion, estado: 404 });
+  assert.match(r.noResueltas.join('\n'), /212042828170461/);
+  const siguiente = await simular({ archivos, filas, conciliacion });
+  assert.match(siguiente.noResueltas.join('\n'), /212042828170461/);
+});
+
+test('las dos excepciones requieren la v1 publicada y la v2 de hoy, antes y después de la transición', async () => {
+  const excepcionesContenido = leerRegistro('../huellas-excepciones-contenido.json');
+  for (const p of excepcionesContenido.partidos) {
+    const id = p.match_id;
+    const archivos = {
+      [O]: csv(ENCABEZADO_ORIGINAL, linea(id, o1)),
+      [C]: csv(ENCABEZADO_CONTENIDO, `${linea(id, p.sha256_contenido_v1_publicada)},${o1}`),
+    };
+    const h = captura(id, {
+      sha256_original: o2,
+      sha256_contenido_v1: p.sha256_contenido_v1_al_conciliar,
+      sha256_contenido_v2: p.sha256_contenido_v2_al_conciliar,
+    });
+    const opciones = { archivos, filas: [h], excepcionesContenido };
+    const r = await simular(opciones);
+    verificarConservacion(r, archivos);
+    if (p.estado === 'explicada') assert.match(r.avisos.join('\n'), /explicada/);
+    else assert.match(r.noResueltas.join('\n'), new RegExp(id));
+    const publicadas = Object.fromEntries(r.escritos);
+    const siguiente = await simular({ ...opciones, archivos: publicadas, filas: [{ ...h, sha256_contenido_v1: c2 }] });
+    assert.equal(siguiente.codigo, 0);
+    assert.match(siguiente.avisos.join('\n'), /nombre de usuario/);
+    assert.match(siguiente.noResueltas.join('\n'), /246798352190300/);
+    for (const previas of [archivos, publicadas]) {
+      const alteradas = { ...previas, [C]: csv(ENCABEZADO_CONTENIDO, `${linea(id, c1)},${o1}`) };
+      verificarFalla(await simular({ ...opciones, archivos: alteradas }), /excepción de contenido/);
+      const cambio = await simular({ ...opciones, archivos: previas, filas: [{ ...h, sha256_contenido_v2: v2Cambiada }] });
+      verificarFalla(cambio, /excepción de contenido/);
+      if (p.estado === 'no-resuelta') assert.match(cambio.noResueltas.join('\n'), new RegExp(id));
+    }
+  }
+});
+
+test('registro de excepciones inválido impide publicar', async () => {
+  const registro = leerRegistro('../huellas-excepciones-contenido.json');
+  const [p] = registro.partidos;
+  assert.equal(leerExcepcionesContenido(registro).size, 2);
+  for (const excepcionesContenido of [
+    null,
+    { ...registro, conciliado_en: '2026-02-30' },
+    { ...registro, partidos: null },
+    { ...registro, partidos: [p, p] },
+    ...[null, { match_id: 'no' }, { estado: 'otra' }, { causa: 1 }, { causa: '' }, { sha256_contenido_v1_al_conciliar: '' }].map((cambio) => ({
+      ...registro,
+      partidos: [cambio && { ...p, ...cambio }],
+    })),
+  ]) {
+    verificarFalla(await simular({ excepcionesContenido }), /registro de excepciones de contenido/i);
+  }
 });

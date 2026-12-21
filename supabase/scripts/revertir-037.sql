@@ -11,6 +11,7 @@
 --   3. Correr supabase/scripts/huellas-tablas.sql antes y después: las huellas de las
 --      tablas de datos deben ser idénticas (la 037 solo agrega funciones; no guarda datos).
 --
+-- Si la 041 sigue aplicada, también se revierte en la misma transacción.
 -- Qué deja: el esquema exactamente como antes de la 037. La 032 (huella original) no se
 -- toca. Las líneas de contenido y perfil ya publicadas en la rama `huellas` quedan como
 -- historia: esa rama no se puede reescribir y sus métodos siguen documentados.
@@ -19,19 +20,25 @@
 
 begin;
 
+drop function if exists public.raw_match_capture_hashes_v2(bigint);
 drop function if exists public.raw_match_capture_hashes(bigint, text, text);
 drop function if exists public.match_payload_profile(jsonb, text);
 drop function if exists public.match_payload_profile_v1(jsonb);
 drop function if exists public.match_payload_content(jsonb, text);
+drop function if exists public.match_payload_content_v2(jsonb);
 drop function if exists public.match_payload_content_v1(jsonb);
 
--- Quitar solo el archivo 037 o una entrada del conector con su nombre y SQL exactos.
+-- Quitar las entradas de los archivos 037 y 041 o las del conector con su nombre y SQL exactos.
 -- En producción el conector asignó 20261203201706 a este archivo.
 do $$
 begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     delete from supabase_migrations.schema_migrations
-     where version = '20261203000037'
+     where version in ('20261203000037', '20261221000041')
+        or (name = 'content_hash_v2'
+            and cardinality(statements) = 1
+            and encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') =
+                '1ab4b28c7136cdb3a4921db4ae59b1f854ae18c525b4c5e8e8327be30bc98ef7')
         or (name = 'content_hashes'
             and cardinality(statements) = 1
             and encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') =

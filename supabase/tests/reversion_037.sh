@@ -8,12 +8,14 @@ SCRIPTS="$(cd "$(dirname "$0")/../scripts" && pwd)"
 CLUB=-37101
 RIVAL=-37102
 VERSION=20261203000037
+VERSION_041=20261221000041
 VERSION_SUPABASE=20261203201706
 OTRA_VERSION=00000000000037
 esquema_creado=false
 registro_creado=false
 datos_creados=false
 fila_creada=
+fila_041_creada=
 otra_fila_creada=
 fila_supabase_creada=false
 fila_anterior=
@@ -31,6 +33,9 @@ cleanup() {
   if $registro_creado; then
     q -c 'drop table supabase_migrations.schema_migrations' || estado=1
   else
+    if [[ -n "$fila_041_creada" ]]; then
+      q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION_041'" || estado=1
+    fi
     if [[ -n "$fila_creada" ]]; then
       q -c "delete from supabase_migrations.schema_migrations where version = '$VERSION'" || estado=1
     fi
@@ -106,6 +111,9 @@ huella_match_raw() {
 
 datos_antes=$(q -c "$datos")
 captura_antes=$(q -c "$captura")
+captura_v2="select to_jsonb(h) from public.raw_match_capture_hashes_v2() h order by match_id"
+captura_v2_antes=$(q -c "$captura_v2")
+fila_041_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION_041') on conflict (version) do nothing returning version")
 original_antes=$(q -c "$original")
 huella_antes=$(huella_match_raw) || fail "huellas-tablas.sql antes de revertir"
 [[ -n "$captura_antes" ]] || fail "sin huellas de captura antes de revertir"
@@ -113,11 +121,26 @@ huella_antes=$(huella_match_raw) || fail "huellas-tablas.sql antes de revertir"
 if rechazo=$(q -f /supabase/scripts/revertir-037.sql 2>&1); then
   fail "se permitió revertir con un registro de producción distinto"
 fi
-[[ "$rechazo" == *"reversión cancelada"* && "$(q -c "$captura")" == "$captura_antes" ]] ||
+[[ "$rechazo" == *"reversión cancelada"* && "$(q -c "$captura")" == "$captura_antes" && "$(q -c "$captura_v2")" == "$captura_v2_antes" ]] ||
   fail "el rechazo no dejó las funciones de la 037 intactas"
-[[ -n "$(registro "$VERSION")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] ||
+[[ -n "$(registro "$VERSION")" && -n "$(registro "$VERSION_041")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] ||
   fail "el rechazo cambió el historial"
 ok "el SQL distinto en el identificador de producción cancela toda la reversión"
+
+q -f /supabase/scripts/revertir-041.sql >/dev/null
+q -f /supabase/scripts/revertir-041.sql >/dev/null
+[[ -z "$(registro "$VERSION_041")" && "$(q -c "$captura")" == "$captura_antes" ]] ||
+  fail "revertir solo la 041 cambió la RPC de la 037 o dejó su registro"
+[[ "$(q -c "select to_regprocedure('public.raw_match_capture_hashes_v2(bigint)') is null")" == t ]] ||
+  fail "revertir solo la 041 dejó la RPC v2"
+if rechazo=$(q -c "select public.match_payload_content('{}', 'contenido-v2')" 2>&1); then
+  fail "revertir solo la 041 dejó disponible contenido-v2"
+fi
+[[ "$rechazo" == *"método de huella desconocido"* ]] || fail "la reversión de la 041 no restauró el despachador"
+q -f /supabase/migrations/20261221000041_content_hash_v2.sql >/dev/null
+[[ "$(q -c "$captura_v2")" == "$captura_v2_antes" ]] || fail "reaplicar la 041 cambió sus huellas"
+fila_041_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION_041') returning version")
+ok "se puede revertir y reaplicar la 041 por separado"
 
 # El conector almacena el archivo como una sola sentencia. Conservar sus bytes y el salto final.
 {
@@ -128,8 +151,9 @@ ok "el SQL distinto en el identificador de producción cancela toda la reversió
 q -f /supabase/scripts/revertir-037.sql >/dev/null
 [[ $(q -c "select not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname in ('raw_match_capture_hashes', 'match_payload_content',
-    'match_payload_content_v1', 'match_payload_profile', 'match_payload_profile_v1'))") == t ]] || fail "quedan funciones de la 037"
-[[ -z "$(registro "$VERSION")" && -z "$(registro "$VERSION_SUPABASE")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] || fail "la reversión debe quitar solo la versión 037 del registro"
+    'match_payload_content_v1', 'match_payload_profile', 'match_payload_profile_v1',
+    'raw_match_capture_hashes_v2', 'match_payload_content_v2'))") == t ]] || fail "quedan funciones de la 037"
+[[ -z "$(registro "$VERSION")" && -z "$(registro "$VERSION_041")" && -z "$(registro "$VERSION_SUPABASE")" && "$(registro "$OTRA_VERSION")" == "$otra_fila_antes" ]] || fail "la reversión debe quitar solo las entradas de la 037 y la 041"
 ok "esquema sin las funciones ni el registro de la 037"
 [[ "$(q -c "$datos")" == "$datos_antes" ]] || fail "la reversión cambió los datos"
 [[ "$(q -c "$original")" == "$original_antes" ]] || fail "la reversión cambió la huella original (032)"
@@ -170,3 +194,7 @@ q -f /supabase/migrations/20261203000037_content_hashes.sql >/dev/null
 huella_reaplicada=$(huella_match_raw) || fail "huellas-tablas.sql después de reaplicar"
 [[ "$huella_reaplicada" == "$huella_antes" ]] || fail "cambió la huella de match_raw después de reaplicar"
 ok "la 037 se puede reaplicar y conserva las huellas de captura y de match_raw"
+
+q -f /supabase/migrations/20261221000041_content_hash_v2.sql >/dev/null
+[[ "$(q -c "$captura_v2")" == "$captura_v2_antes" ]] || fail "al volver a aplicar ambas migraciones, las huellas v2 cambiaron"
+ok "revertir la 037 con la 041 aplicada permite restaurar ambas sin cambiar las huellas"

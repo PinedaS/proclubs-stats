@@ -34,13 +34,14 @@ Abre **Verificar los datos** al pie del dashboard.
 
 Corre en tu PC, **no necesita ninguna clave** y no depende del colector ni del dueño del repo. Hace dos cosas:
 
-1. **EA en vivo:** pide a EA, directamente, los últimos partidos de cada club y compara cada dato de cada jugador con lo que muestra el dashboard (marcador, resultado, posición, calificación, goles, asistencias, tiros, pases, entradas, MVP, rojas, atajadas, goles recibidos y minutos). Además calcula la huella del contenido del partido que manda EA y la compara con la del JSON guardado: así comprueba el propio JSON guardado, no solo las tablas.
-2. **Huellas:** cada día se publica la **huella** (SHA-256) de cada partido nuevo en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas) del repo. Esa rama no se puede borrar ni reescribir, y una huella publicada no se cambia nunca. Hay tres:
-   - la del **contenido** del partido (`huellas-contenido-v1.csv`): si el contenido de un partido viejo cambió después de publicarse esa línea, aunque ya no esté en la web de EA, aparece como error. Solo prueba algo desde su fecha, no antes;
+1. **EA en vivo:** pide a EA, directamente, los últimos partidos de cada club y compara cada dato de cada jugador con lo que muestra el dashboard (marcador, resultado, posición, calificación, goles, asistencias, tiros, pases, entradas, MVP, rojas, atajadas, goles recibidos y minutos). Además compara el JSON que manda EA con el guardado mediante `contenido-v2`. Si v2 coincide y solo difiere el nombre de usuario, muestra una nota sin nombres.
+2. **Huellas:** cada día se publica la **huella** (SHA-256) de cada partido nuevo en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas) del repo. Esa rama no se puede borrar ni reescribir, y una huella publicada no se cambia nunca. Hay cuatro:
+   - la de **contenido-v2** (`huellas-contenido-v2.csv`), que excluye el nombre de usuario y detecta cambios en los datos del partido desde que se publicó su línea;
+   - la de **contenido-v1** (`huellas-contenido-v1.csv`), que valida la transición a v2 y conserva la referencia de las conciliaciones anteriores. Las excepciones registradas y las discrepancias no resueltas se muestran aparte;
    - la del **JSON original completo** (`huellas.csv`): cambia sola cuando EA actualiza "hace N días" o el perfil de un club. Una diferencia ahí es una nota solo si está demostrado que cambiaron esos campos; si no, es un error. Las discrepancias históricas que no se pudieron demostrar se listan aparte, como "no resueltas";
    - la del **perfil** de los clubes (`huellas-perfil-v1.csv`): solo informativa. Avisa si un club cambió de nombre, equipación o escudo.
 
-   Si el script no puede leer alguna huella, no dice "Todo coincide": avisa que la auditoría quedó incompleta y termina con error.
+   Si falta la RPC de la migración 041, la auditoría queda incompleta. Si falta el CSV v2, comprueba el historial de la rama: un primer arranque comprobado permite validar la transición con v1. Un archivo publicado que se perdió deja la auditoría incompleta.
 
    Cómo se calculan, qué campos se excluyen y por qué: [docs/huellas.md](huellas.md).
 
@@ -61,13 +62,13 @@ El código de salida indica el resultado:
 |---|---|
 | 0 | **Auditoría satisfactoria.** Se comparó al menos un partido guardado con EA, tanto en tablas como por su huella de contenido. También se comprobaron las huellas obligatorias publicadas. Las discrepancias históricas registradas siguen apareciendo aparte. |
 | 1 | **Discrepancia de integridad.** Se completaron las comprobaciones y se encontró una diferencia. La salida identifica el partido, el dato y los valores comparados. |
-| 2 | **Auditoría incompleta.** Faltó evidencia o falló una comprobación obligatoria. Por ejemplo, GitHub devolvió HTTP 404 para el CSV de contenido, el CSV no cubre todos los partidos publicados en el original o no se pudo comparar ningún partido guardado con EA. Si además hubo discrepancias de integridad, también se muestran. |
+| 2 | **Auditoría incompleta.** Faltó evidencia o falló una comprobación obligatoria. Por ejemplo, GitHub devolvió HTTP 404 para el CSV de contenido, se perdió el CSV v2, falta la migración 041 o no se pudo comparar ningún partido guardado con EA. Si además hubo discrepancias de integridad, también se muestran. |
 
 **Notas que no son errores:**
 - *"todavía no capturado"* o *"falta normalizar el partido"*: el partido tiene menos de 45 minutos y aún faltan sus datos en las tablas. Si ya existe el crudo, se compara su huella. A partir de 45 minutos, la ausencia en las tablas se informa como discrepancia.
 - Un HTTP 404 del CSV de perfil se informa como nota. Esa huella es informativa.
 - *"EA no lo encontró por nombre"* o *"EA lo identifica ahora como…"*: pasa con los clubes de un juego anterior (EA cambia los IDs cada año).
-- *"partido(s) con el JSON original cambiado solo en campos volátiles…"*: EA actualizó "hace N días" o el perfil de un club; el contenido del partido es el mismo.
+- *"partido(s) con el JSON original cambiado solo en campos volátiles…"*: EA actualizó "hace N días", el perfil de un club o un nombre de usuario. La huella de contenido aplicable coincide.
 
 ### Antes de correrlo
 

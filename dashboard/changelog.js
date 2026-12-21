@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.107.2',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Nueva huella de contenido de partidos',
+    changes: ['La publicación y la auditoría usan contenido-v2 (migración 041). Un cambio de nombre de usuario se informa como aviso.'],
+  },
+  {
     version: '0.107.1',
     date: '2026-12-17',
     title: 'Nuevo tema en evaluación',

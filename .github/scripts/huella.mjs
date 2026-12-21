@@ -1,10 +1,11 @@
 // Implementación de referencia de las huellas de partido (docs/huellas.md), sin dependencias.
-// Calcula las mismas huellas que `raw_match_capture_hashes` en Postgres. Así cualquiera puede calcular la huella de
+// Calcula las mismas huellas que `raw_match_capture_hashes_v2` en Postgres. Así cualquiera puede calcular la huella de
 // un partido descargado de EA y compararla con la publicada, sin acceso a la base.
 import crypto from 'node:crypto';
 
 export const METODO_ORIGINAL = 'original-v1';
 export const METODO_CONTENIDO = 'contenido-v1';
+export const METODO_CONTENIDO_V2 = 'contenido-v2';
 export const METODO_PERFIL = 'perfil-v1';
 
 /** Orden de claves de jsonb en Postgres: por longitud en bytes UTF-8 y luego byte a byte. */
@@ -71,8 +72,29 @@ function contenidoV1(payload) {
   return { ...resto, clubs };
 }
 
-/** Métodos de contenido conocidos (los mismos que match_payload_content en SQL, migración 037). */
-export const METODOS_CONTENIDO = Object.freeze({ [METODO_CONTENIDO]: contenidoV1 });
+/** Método contenido-v2: contenido-v1 sin el nombre de usuario de cada jugador. */
+function contenidoV2(payload) {
+  const contenido = contenidoV1(payload);
+  if (!esObjeto(contenido) || !esObjeto(contenido.players)) return contenido;
+  const players = Object.fromEntries(
+    Object.entries(contenido.players).map(([id, club]) => {
+      if (!esObjeto(club)) return [id, club];
+      const jugadores = Object.fromEntries(
+        Object.entries(club).map(([cuenta, jugador]) => {
+          if (!esObjeto(jugador)) return [cuenta, jugador];
+          const datos = { ...jugador };
+          delete datos.playername;
+          return [cuenta, datos];
+        }),
+      );
+      return [id, jugadores];
+    }),
+  );
+  return { ...contenido, players };
+}
+
+/** Métodos de contenido conocidos (los mismos que match_payload_content en SQL). */
+export const METODOS_CONTENIDO = Object.freeze({ [METODO_CONTENIDO]: contenidoV1, [METODO_CONTENIDO_V2]: contenidoV2 });
 
 /** El partido sin sus campos volátiles, según el método. Un método desconocido es un error. */
 export function contenidoDe(payload, metodo = METODO_CONTENIDO) {

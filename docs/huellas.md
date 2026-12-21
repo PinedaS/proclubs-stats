@@ -9,19 +9,20 @@ Hay dos familias de huellas:
 
 ## 1. Huellas de partido
 
-El JSON de cada partido se guarda **tal cual llega de EA** en `match_raw.payload`, y ninguna huella lo modifica. De él se calculan tres huellas:
+El JSON de cada partido se guarda **tal cual llega de EA** en `match_raw.payload`, y ninguna huella lo modifica. De él se calculan cuatro huellas:
 
 | Método | Qué se hashea | Dónde se publica | Para qué |
 |---|---|---|---|
 | `original-v1` | El JSON completo | `huellas.csv` (desde el 2-dic-2026) | Trazabilidad del JSON tal como estaba al publicarse |
-| `contenido-v1` | El JSON sin los campos volátiles | `huellas-contenido-v1.csv` | Detectar cambios del partido **desde** la fecha de cada línea, no antes. Un cambio hace **fallar** el workflow |
+| `contenido-v1` | El JSON sin los campos volátiles | `huellas-contenido-v1.csv` | Comprobar los partidos que todavía no tienen v2 y conservar la referencia histórica |
+| `contenido-v2` | El contenido v1 sin `players.<club>.<jugador>.playername` | `huellas-contenido-v2.csv` | Detectar cambios desde la fecha de cada línea. Un cambio hace **fallar** el workflow |
 | `perfil-v1` | Solo el perfil de cada club (`clubs.<id>.details`: nombre, equipación, escudo, estadio) | `huellas-perfil-v1.csv` | **Informativa**: avisa cuando un club cambia de nombre, equipación o escudo, sin hacer fallar nada. Un partido puede tener varias líneas; la última es la vigente |
 
-Las tres se publican en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas), que no se puede borrar ni reescribir. Una línea publicada no se cambia nunca.
+Las cuatro se publican en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas), que no se puede borrar ni reescribir. Una línea publicada no se cambia nunca.
 
-Las tres huellas de un partido salen de **la misma versión** del JSON: la RPC pública `raw_match_capture_hashes` las calcula en una sola consulta sobre la misma fila. La auditoría independiente demostró que con dos consultas separadas el colector podía recapturar el partido entre una y otra, y se anclaba una original vieja a un contenido nuevo.
+Las cuatro huellas de un partido salen de **la misma versión** del JSON: la RPC pública `raw_match_capture_hashes_v2` las calcula en una sola consulta sobre la misma fila. La auditoría independiente demostró que con dos consultas separadas el colector podía recapturar el partido entre una y otra, y se anclaba una original vieja a un contenido nuevo.
 
-Las tres son SHA-256, en hexadecimal, del texto UTF-8 del JSON tal como lo escribe Postgres para `jsonb` (`payload::text`):
+Las cuatro son SHA-256, en hexadecimal, del texto UTF-8 del JSON tal como lo escribe Postgres para `jsonb` (`payload::text`):
 
 - las claves de cada objeto se ordenan **por longitud en bytes** (UTF-8) y, a igual longitud, **byte a byte**;
 - los separadores son `": "` entre clave y valor y `", "` entre elementos;
@@ -55,16 +56,20 @@ Dos partes del JSON describen **el momento de la consulta**, no el partido:
   No entra en ninguna estadística ni en la fórmula del mejor jugador.
 - Los partidos se identifican por `matchId`, y el rival por su ID (la clave dentro de `clubs`). Los dos sí están en la huella de contenido, y el chequeo de integridad compara el ID del rival.
 
-Todo lo demás está en la huella de contenido: identificador, fecha y hora, marcador y resultado de cada club, `TEAM`, cada dato de cada jugador, los contadores (`aggregate`) y las etiquetas que agrega el SDK (`derivedLabels`).
+Todo lo demás está en la huella `contenido-v1`: identificador, fecha y hora, marcador y resultado de cada club, `TEAM`, cada dato de cada jugador, los contadores (`aggregate`) y las etiquetas que agrega el SDK (`derivedLabels`).
 
 **Límite:** un cambio dentro de `clubs.<id>.details` no hace fallar la huella de contenido. Lo registra la huella de perfil, como aviso. El chequeo de integridad todavía no compara `matches.opponent_name` con el JSON. La [propuesta para comprobarlo](auditoria.md#propuesta-independiente-para-comprobar-el-nombre-del-rival) se puede evaluar por separado.
 
+### Nombre de usuario en `contenido-v2`
+
+EA puede actualizar el nombre de usuario de un jugador al volver a entregar un partido. `contenido-v2` toma el resultado de v1 y quita `playername` de cada objeto de jugador en `players.<club>.<jugador>`, incluso si el valor del campo es nulo. Conserva el ID de cuenta (la clave del jugador) y sus datos de juego. Si falta `players` o algún nivel tiene otro tipo de valor, se conserva la estructura recibida. Los objetos que quedan vacíos conservan su clave.
+
 ### Versionado del método
 
-- Cada método tiene nombre y versión (`contenido-v1`, `perfil-v1`) y su propia implementación, que **no se modifica nunca**:
-  - en SQL, `public.match_payload_content_v1(jsonb)` y `public.match_payload_profile_v1(jsonb)`;
+- Cada método tiene nombre y versión (`contenido-v1`, `contenido-v2`, `perfil-v1`) y su propia implementación, que **no se modifica nunca**:
+  - en SQL, `public.match_payload_content_v1(jsonb)`, `public.match_payload_content_v2(jsonb)` y `public.match_payload_profile_v1(jsonb)`;
   - en JavaScript, las entradas de `METODOS_CONTENIDO` y `METODOS_PERFIL` en [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs).
-- La RPC pública `raw_match_capture_hashes(club, método de contenido, método de perfil)` devuelve, para cada partido, las tres huellas de la misma versión del JSON junto a sus métodos. Si se le pide un método que no conoce, da error aunque no haya partidos.
+- La RPC pública `raw_match_capture_hashes_v2(p_club_id)` devuelve las cuatro huellas de la misma captura. La RPC de la 037 sigue disponible para pedir métodos explícitos. Si se le pide un método desconocido, da error aunque no haya partidos.
 - Cada método publica en su propio archivo (`huellas-<método>.csv`).
 - **Para cambiar el método** (por ejemplo, para excluir otro campo) hace falta:
   1. evidencia como la de la tabla anterior;
@@ -75,38 +80,55 @@ Todo lo demás está en la huella de contenido: identificador, fecha y hora, mar
 
 ### Implementaciones de referencia y pruebas comunes
 
-- **SQL:** migración 037 (funciones `_v1`, sus despachadores y `raw_match_capture_hashes`). La 032 (`raw_match_hashes`) sigue igual. La RPC pública devuelve solo IDs, métodos y huellas, nunca el JSON.
+- **SQL:** migraciones 037 (métodos v1) y [041](../supabase/migrations/20261221000041_content_hash_v2.sql) (v2 y nueva RPC). La 032 (`raw_match_hashes`) sigue disponible. Las RPC de huellas devuelven IDs y huellas. El JSON queda en `match_raw`.
 - **JavaScript (sin dependencias):** [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs) (`jsonbText`, `contenidoDe`, `perfilDe`, `huellaOriginal`, `huellaContenido`, `huellaPerfil`).
 - **Pruebas comunes:**
-  - Las pruebas SQL y las de JavaScript calculan las tres huellas del mismo JSON inventado y exigen el mismo resultado (`2b1393d7…` la original, `1a9a0963…` la de contenido y `ad0820da…` la de perfil).
+  - Las pruebas SQL y las de JavaScript calculan las cuatro huellas del mismo JSON de prueba (`2b1393d7…` original, `1a9a0963…` contenido-v1, `729e145e…` contenido-v2 y `ad0820da…` perfil). También cubren claves ausentes y tipos inesperados dentro de `players`.
   - Además se prueban 35 casos límite de escritura, verificados contra Postgres 17 en Supabase: números grandes y pequeños, `-0`, `NaN`, `Infinity`, caracteres de control, emojis, claves vacías, numéricas o multibyte, `__proto__` y orden por bytes. Están en [`.github/scripts/test/casos-jsonb.json`](../.github/scripts/test/casos-jsonb.json).
   - Contra EA real: en 40 partidos, la huella calculada en JavaScript sobre el JSON de EA coincidió con la de la base en los 40.
 - **Límites de la referencia en JavaScript:** reproduce lo que guarda el colector, es decir, valores que ya pasaron por `JSON.stringify`. Si alguien la usa con un JSON escrito a mano con números como `7.40`, o con más de unas 17 cifras, puede obtener otra huella. Un texto con `\u0000` no se puede guardar en `jsonb`.
 
 ### Cómo se comparan (workflow `huellas.yml` y `npm run auditar`)
 
-Cada día se agregan los partidos nuevos a los archivos. Cada línea de contenido guarda también la huella original que tenía el partido en ese momento (`sha256_original`).
+Cada partido nuevo recibe una línea en los cuatro archivos. Las líneas de contenido guardan la huella original de la misma captura (`sha256_original`).
 
-**Primero se valida todo y después se escribe.** Se comprueban encabezados, fechas de calendario en formato AAAA-MM-DD, métodos, duplicados, huellas SHA-256 y anclas. Una falla de lectura, validación o comparación impide preparar un lote. Los tres CSV se escriben en un directorio temporal privado. La ruta de salida aparece de una vez al terminar las tres escrituras. Si falla una escritura o el renombrado, la ruta de salida queda sin crear y los archivos de entrada se conservan. El workflow solo publica desde esa salida si la comprobación terminó bien.
-
-Para preparar el lote en local, ejecutar `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. La segunda carpeta debe ser nueva y su directorio padre debe existir.
-
-Si la llamada a `raw_match_capture_hashes` responde 404, el script indica que falta la migración 037 y detiene la publicación.
-
-Para cada partido publicado se decide así:
+**Primero se valida todo y después se escribe.** Se comprueban encabezados, fechas, duplicados, huellas y anclas. Cualquier falla bloquea el lote completo. Los cuatro CSV se escriben en un directorio temporal privado, que se renombra al terminar. El workflow publica los cuatro en un solo commit.
 
 | Caso | Resultado |
 |---|---|
-| El contenido de hoy es distinto de su línea publicada, o el partido ya no está | **Falla** |
-| La original cambió y la línea de contenido se publicó con esa misma original publicada (y el contenido coincide) | **Aviso**: desde que existe la línea de contenido, solo cambiaron campos volátiles |
-| La original cambió **antes** de que existiera su línea de contenido, y está conciliada como `explicada` | **Aviso**, si el contenido no cambió desde la conciliación; si cambió, **falla** |
-| La original cambió y está registrada como `no-resuelta` | **Discrepancia no resuelta**: se lista en cada ejecución, aparte, y nunca como falso positivo. Si además el contenido cambió desde la conciliación, **falla** |
-| La original cambió y no hay ninguna evidencia (ni línea base con esa original ni conciliación) | **Falla** (discrepancia no resuelta sin registrar) |
-| El perfil de un club cambió (nombre, equipación, escudo) | **Aviso** y una línea nueva en `huellas-perfil-v1.csv`. Nunca falla |
+| El partido desapareció o cambió su contenido-v2 publicado | **Falla** |
+| V2 coincide y v1 difiere de la referencia del partido | **Aviso** de cambio, aparición o desaparición del nombre de usuario, sin mostrarlo |
+| Todavía no hay línea v2 | La v1 de hoy debe coincidir con la publicada, salvo una excepción válida. También se comprueban la original y la conciliación anterior. La v2 se agrega solo si pasa todo el lote |
+| La original cambió y una línea de contenido está anclada a esa original | **Aviso** si se mantiene la huella de contenido aplicable |
+| La original cambió antes del ancla | La conciliación registrada debe corresponder a esa original y a la v1 publicada. Sin evidencia válida, **falla**, aunque v2 coincida |
+| Cambió el perfil | **Aviso** y línea nueva en `huellas-perfil-v1.csv` |
 
-`npm run auditar` aplica las mismas reglas y distingue una auditoría satisfactoria, una discrepancia de integridad y una auditoría incompleta. Los CSV de huellas originales y de contenido son obligatorios. El CSV de perfil es informativo. Los criterios y códigos de salida están en la [guía de auditoría](auditoria.md#cómo-correrlo).
+Las conciliaciones de la original mantienen como referencia la v1 publicada cuando v2 ya coincide. Una huella de contenido cubre desde la fecha de su línea. Para las diferencias anteriores se conserva la evidencia registrada y las discrepancias `no-resuelta` se muestran aparte en cada ejecución.
 
-**La huella de contenido no es evidencia retroactiva.** Solo prueba que el contenido no cambió **desde el día en que se publicó su línea**. Lo anterior a esa fecha solo lo cubren la huella original y, si cambió, la conciliación con su evidencia.
+**Primer arranque.** El workflow consulta el historial completo de la rama `huellas` para el archivo `huellas-contenido-v2.csv`. Habilita el arranque solo cuando Git confirma que la rama todavía no existe o que el archivo nunca apareció en su historia. Si un commit lo borró, se exige recuperar el CSV publicado. La auditoría fija un commit de la rama y, si recibe un 404 para v2, consulta el historial de esa ruta hasta ese commit. Un error al consultar el historial deja la auditoría incompleta.
+
+Para preparar el lote en local, usa `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. El directorio padre de la salida debe existir. Usa `--arranque-v2` solo después de comprobar que el archivo nunca existió en el historial completo de la rama. Si el repositorio es superficial, completa su historia antes de ejecutar `git log --full-history origin/huellas -- huellas-contenido-v2.csv`.
+
+Si la nueva RPC responde 404, el script indica que falta aplicar la migración 041. La publicación se detiene y la auditoría queda incompleta. Consulta los códigos de salida en la [guía de auditoría](auditoria.md#cómo-correrlo).
+
+### Excepciones de contenido de la transición
+
+El [registro del 2026-12-21](../.github/scripts/huellas-excepciones-contenido.json) guarda la v1 publicada y las dos huellas de contenido al conciliar. Una excepción vale mientras coincidan la v1 publicada y la v2 de hoy con las del registro. Para detectar cambios de nombre posteriores en estos dos partidos se usa la v1 de la conciliación.
+
+| Partido | Estado | Evidencia |
+|---|---|---|
+| 246666161570485 | `explicada` | El respaldo del 2026-12-13 reproduce la v1 publicada. La única diferencia es el nombre de usuario de un jugador rival. |
+| 246798352190300 | `no-resuelta` | El respaldo del 2026-12-13 ya tenía el contenido cambiado. Sin una copia anterior, la causa sigue sin demostrar. |
+
+### Cómo comparar respaldos
+
+En una terminal, trae las referencias con `git fetch origin backups huellas`. Guarda dos archivos cifrados `.gpg` de la [rama de respaldos](https://github.com/PinedaS/proclubs-stats/tree/backups), uno anterior y otro posterior al cambio. Usa el más antiguo primero:
+
+```bash
+node .github/scripts/comparar-respaldos.mjs antes.gpg despues.gpg <match_id>...
+```
+
+GPG pide la contraseña en la terminal. El script compara las capturas en memoria con la v1 publicada y oculta nombres de usuario e IDs de cuenta por defecto. El informe indica si el respaldo anterior reproduce la huella publicada y qué campos cambiaron. Si ambos respaldos ya traían la diferencia, se registra como pendiente de explicar. Mantén en privado cualquier salida generada con `--mostrar-nombres`.
 
 ### Conciliación de las huellas originales anteriores a `contenido-v1`
 
@@ -134,13 +156,17 @@ Antes y después de una operación sensible (una migración que toca datos, una 
 
 Dos agentes que corran el script sobre la misma base en el mismo momento obtienen exactamente los mismos valores. Si una huella cambia sin que la operación debiera tocar esa tabla, se detiene la operación.
 
-## 3. Despliegue de la 037 y del workflow nuevo
+## 3. Despliegue
 
 El cambio de la tarea #103 se dividió en dos versiones. La 0.73.2 (PR A) incorporó las funciones de la migración 037 y sus pruebas. La 0.73.3 (PR B) incorporó el consumidor en `huellas.mjs`, la auditoría y el registro de conciliación. Se separaron porque en Supabase solo se aplican migraciones que ya están en `main`, y el código que usa una migración no puede activarse antes de que esa migración exista.
 
-El workflow y la auditoría leen `raw_match_capture_hashes` para los métodos de contenido y perfil. La 037 agrega funciones sin modificar los datos ni las huellas originales de la 032. Si falta la función, la publicación falla y la auditoría informa que quedó incompleta. [Publicación](../.github/scripts/huellas.mjs) · [Auditoría](../collector/scripts/auditar.ts) · [Migración 037](../supabase/migrations/20261203000037_content_hashes.sql)
+La versión 0.107.2 usa `raw_match_capture_hashes_v2`. Al integrar el cambio, el dueño aplica la 041 según [el procedimiento de despliegue](../CONTRIBUTING.md#base-de-datos). Después se puede ejecutar el workflow para publicar la primera v2. La migración agrega funciones y mantiene intactas las capturas y las huellas publicadas.
 
 ## 4. Reversión
+
+Para revertir la 041, restaura primero una versión de la publicación y la auditoría que use la RPC de la 037. Aplica el procedimiento de pausa y verificación del esquema. Compara `huellas-tablas.sql` antes y después de ejecutar [`revertir-041.sql`](../supabase/scripts/revertir-041.sql). El script restaura el despachador de la 037 en una transacción. El CSV v2 queda en la historia de la rama `huellas`. El workflow anterior vuelve a evaluar la v1 y fallará si sigue viendo las diferencias que motivaron las dos excepciones.
+
+Para revertir también la 037, sigue el procedimiento siguiente. Si ejecutas `revertir-037.sql` con la 041 aplicada, quita ambas en la misma transacción.
 
 Se revierte en el orden inverso, y cada paso por separado:
 

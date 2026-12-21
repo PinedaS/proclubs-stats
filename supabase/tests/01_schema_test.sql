@@ -858,7 +858,7 @@ reset role;
 
 select pg_temp.assert_eq('037: columnas y tipos exactos, en el orden de la RPC',
   (select array_agg(parameter_name || ' ' || data_type order by ordinal_position) from information_schema.parameters
-    where specific_schema = 'public' and specific_name like 'raw_match_capture_hashes%' and parameter_mode = 'OUT'),
+    where specific_schema = 'public' and specific_name ~ '^raw_match_capture_hashes_[0-9]+$' and parameter_mode = 'OUT'),
   array['match_id text', 'club_id bigint', 'sha256_original text', 'metodo_contenido text',
         'sha256_contenido text', 'metodo_perfil text', 'sha256_perfil text']);
 select pg_temp.assert_eq('037: solo service_role tiene EXECUTE entre los roles de la API para las cuatro funciones internas',
@@ -870,6 +870,8 @@ select pg_temp.assert_eq('037: solo service_role tiene EXECUTE entre los roles d
   null::text[]);
 select pg_temp.assert_eq('037: el JSON original sigue sin ser legible para anon',
   has_table_privilege('anon', 'public.match_raw', 'SELECT'), false);
+
+\ir 41_content_hash_v2.sql
 
 rollback;
 

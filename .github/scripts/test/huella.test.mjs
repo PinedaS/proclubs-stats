@@ -15,10 +15,11 @@ const ORIGINAL_REF = '2b1393d7df7d38119d0d93e135348902b8b991042557ebc00bc30b51bc
 const CONTENIDO_REF = '1a9a0963962244a13c8e8fcf6ab782e0339d723b3473993e41a0a90ba7282ecc';
 const copia = () => structuredClone(REFERENCIA);
 
-test('referencia común: las tres huellas coinciden con Postgres', () => {
+test('referencia común: las cuatro huellas coinciden con Postgres', () => {
   assert.equal(huellaOriginal(REFERENCIA), ORIGINAL_REF);
   assert.equal(huellaContenido(REFERENCIA), CONTENIDO_REF);
   assert.equal(huellaContenido(REFERENCIA, 'contenido-v1'), CONTENIDO_REF);
+  assert.equal(huellaContenido(REFERENCIA, 'contenido-v2'), '729e145e87ac0c276e2e797ed58905323713a3169b270964d2787285d20f31d4');
   assert.equal(huellaPerfil(REFERENCIA), 'ad0820da53e6c91e10b6eb07b15e2e7e6b0490c280e953417ecdbf67a60d6df4');
 });
 
@@ -50,7 +51,7 @@ test('jsonbText: orden de claves, anidados y escapes', () => {
 });
 
 test('versionado: método conocido, desconocido y registro congelado', () => {
-  assert.deepEqual(Object.keys(METODOS_CONTENIDO), [METODO_CONTENIDO]);
+  assert.deepEqual(Object.keys(METODOS_CONTENIDO), [METODO_CONTENIDO, 'contenido-v2']);
   assert.ok(Object.isFrozen(METODOS_CONTENIDO));
   assert.throws(() => contenidoDe(REFERENCIA, 'contenido-v9'), /desconocido/);
   assert.throws(() => contenidoDe(REFERENCIA, '__proto__'), /desconocido/);
@@ -121,4 +122,17 @@ test('los datos del partido sí cambian la huella de contenido', () => {
     cambiar(p);
     assert.notEqual(huellaContenido(p), CONTENIDO_REF, String(cambiar));
   }
+});
+
+test('contenido-v2: mismos casos límite que las pruebas SQL de la 041', () => {
+  for (const payload of [null, [], 1, {}, { players: [] }, { players: null }, { players: 1 }, { players: {} }]) {
+    assert.deepEqual(contenidoDe(payload, 'contenido-v2'), payload);
+  }
+  const entrada = JSON.parse(
+    '{"playername":1,"players":{"__proto__":{"__proto__":{"playername":null,"otro":{"playername":1}},"a":[],"b":null,"c":2,"d":{"playername":[]}},"a":[],"b":null,"c":2,"d":{}}}',
+  );
+  const esperado = JSON.parse('{"playername":1,"players":{"__proto__":{"__proto__":{"otro":{"playername":1}},"a":[],"b":null,"c":2,"d":{}},"a":[],"b":null,"c":2,"d":{}}}');
+  const copia = structuredClone(entrada);
+  assert.deepEqual(contenidoDe(entrada, 'contenido-v2'), esperado);
+  assert.deepEqual(entrada, copia);
 });
