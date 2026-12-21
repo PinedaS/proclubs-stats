@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.108.1',
+    date: '2026-12-21',
+    title: 'Contenido centrado en PC',
+    changes: ['En pantallas anchas, el contenido queda centrado en el espacio libre junto al menú lateral.'],
+  },
+  {
     version: '0.108.0',
     date: '2026-12-21',
     title: 'Nuevo panel del club',
