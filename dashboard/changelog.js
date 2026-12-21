@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.108.2',
+    date: '2026-12-21',
+    title: 'Más ancho en monitores grandes',
+    changes: ['En monitores grandes el contenido usa más ancho: las tablas de Compañeros y Partidos se ven completas y Ranking muestra más columnas.'],
+  },
+  {
     version: '0.108.1',
     date: '2026-12-21',
     title: 'Contenido centrado en PC',
