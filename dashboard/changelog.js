@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.108.4',
+    date: '2026-12-21',
+    title: 'Mejor uso del espacio en ventanas anchas',
+    changes: [
+      'En ventanas de más de 1920 px de ancho, el contenido usa más espacio y Ranking muestra más columnas.',
+      'Desde 2200 px, como en un monitor 1440p sin escala, Cara a cara, Hallazgos y los motivos de Alineación sugerida se ven en dos columnas.',
+    ],
+  },
+  {
     version: '0.108.3',
     date: '2026-12-21',
     internal: true,

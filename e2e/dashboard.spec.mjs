@@ -52,7 +52,6 @@ const panelSnapshots = [4, 12, 16, 19].map((day, i) => ({
 const recentRequest = (url) => url.pathname.endsWith('/matches') && url.searchParams.get('limit') === '30';
 const snapshotRequest = (url) => url.pathname.endsWith('/club_snapshots') && url.searchParams.get('select')?.includes('season_games');
 
-
 test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -112,7 +111,10 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   const extras = page.locator('#nav-extras');
   for (const size of [375, 1366]) {
     await page.setViewportSize({ width: size, height: 700 });
-    for (const [button, dialog] of [['#open-guide', '#guide'], ['#open-changelog', '#changelog']]) {
+    for (const [button, dialog] of [
+      ['#open-guide', '#guide'],
+      ['#open-changelog', '#changelog'],
+    ]) {
       if (size === 375) await page.locator('#open-club').click();
       await expect(extras).toBeVisible();
       await page.locator(button).click();
@@ -183,7 +185,8 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
         return Math.abs(left - 232 - (document.documentElement.clientWidth - right));
       });
       expect(offset).toBeLessThanOrEqual(1);
-      if (size > 1488) expect(await page.locator(block).evaluate((node) => node.offsetWidth)).toBe(1440);
+      // Desde 1920 px conserva la proporción del espacio junto al menú.
+      if (size > 1488) expect(await page.locator(block).evaluate((node) => node.offsetWidth)).toBe(size === 1920 ? 1440 : 1979);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
@@ -496,7 +499,10 @@ test('Mejor jugador enmarca los empates técnicos en cualquier puesto', async ({
     const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
     return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
   });
-  for (const [id, original, leads] of [[4, 'Jugador D', false], [1, 'Jugador A', true]]) {
+  for (const [id, original, leads] of [
+    [4, 'Jugador D', false],
+    [1, 'Jugador A', true],
+  ]) {
     timeline = withDouble(id);
     await page.goto('/');
     const notice = page.locator('#dismiss-release-update');
@@ -627,6 +633,15 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   }
   await expect(cards).toHaveCount(2);
   await expect(cards.filter({ visible: true })).toHaveCount(phone ? 1 : 2);
+  if (!phone) {
+    // En un monitor 1440p, las fichas van en dos columnas.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 2560, height: 1300 });
+    const [first, second] = await Promise.all([0, 1].map((i) => cards.nth(i).boundingBox()));
+    expect(second.y).toBe(first.y);
+    expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+    await page.setViewportSize(size);
+  }
   await page.locator('.pitch-spot.human').filter({ hasText: 'Jugador 2' }).click();
   await expect(cards.filter({ hasText: 'Jugador 2' })).toBeVisible();
   await expect(cards.filter({ visible: true })).toHaveCount(phone ? 1 : 2);
