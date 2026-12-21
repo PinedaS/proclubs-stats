@@ -103,27 +103,16 @@ test('reintenta la foto sin los contadores de temporada si falta una columna de 
   assert.equal(unrelated.requests.length, 1);
 });
 
-test('temporadas: abierta, del juego y avance de compatibilidad sin la función atómica', async () => {
+test('temporadas: la abierta y la del juego', async () => {
   const open = { season_no: 2, started_at: '2026-10-22T07:00:00Z', expected_end_at: null };
-  const { repo, requests } = mockRest(
+  const { repo } = mockRest(
     ok([open]), ok([]), // getOpenSeason con y sin temporada
     ok([{ season_no: 2 }]), ok([]), // getGameSeasonNo
-    ok([{ season_no: 2 }]), ok(), // startSeasonLegacy: cierra la 2 y abre la 3
-    ok([]), // startSeasonLegacy: no había nada que cerrar, no abre
   );
   assert.deepEqual(await repo.getOpenSeason(1), open);
   assert.equal(await repo.getOpenSeason(1), null);
   assert.equal(await repo.getGameSeasonNo('FC27'), 2);
   assert.equal(await repo.getGameSeasonNo('FC27'), null);
-  const row = { club_id: 1, season_no: 3, started_at: '2026-12-03T06:55:00Z', detected_by: 'reinicio de EA' } as never;
-  await repo.startSeasonLegacy(row);
-  await repo.startSeasonLegacy(row);
-  const close = requests[4]!;
-  assert.equal(close.method, 'PATCH');
-  assert.equal(close.url.searchParams.get('season_no'), 'eq.2');
-  assert.equal(close.url.searchParams.get('ended_at'), 'is.null');
-  assert.equal(requests[5]?.method, 'POST');
-  assert.equal(requests.length, 7, 'sin temporada que cerrar no inserta ninguna');
 });
 
 test('un error de la base se informa con la operación y el código', async () => {

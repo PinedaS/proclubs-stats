@@ -26,8 +26,6 @@ export interface StatsRepository {
   setOpponentDivision(matchId: string, division: number): Promise<void>;
   /** JSON completo de endpoints de EA (upsert por club de captura, club consultado, endpoint y día). */
   saveEaSnapshots(rows: EaSnapshotRow[]): Promise<void>;
-  /** Última foto del club (para comparar los contadores de la temporada). */
-  getLatestClubSnapshot(clubId: number): Promise<SeasonCounters | null>;
   getLatestValidSeasonSnapshot(clubId: number, since: string): Promise<ValidSeasonSnapshot | null>;
   getSeasonWatch(clubId: number): Promise<SeasonWatch | null>;
   saveSeasonWatch(clubId: number, watch: SeasonWatch, previous: SeasonWatch | null): Promise<void>;
@@ -40,8 +38,6 @@ export interface StatsRepository {
   getOpenSeason(clubId: number): Promise<{ season_no: number; started_at: string; expected_end_at: string | null } | null>;
   /** Temporada en curso del juego según los otros clubes del mismo juego (las temporadas son globales), o null. */
   getGameSeasonNo(game: string): Promise<number | null>;
-  /** Detección anterior, disponible aunque falten migraciones de seguimiento. */
-  startSeasonLegacy(row: ClubSeasonRow): Promise<void>;
   /** Media del Pro observada después de cada partido (022). Solo llena donde está vacía. */
   setPlayerOverall(rows: { match_id: string; player_id: string; pro_overall: number }[]): Promise<void>;
   /** Escudo del club según EA (teamId y crestAssetId). */
@@ -238,17 +234,6 @@ export class SupabaseStatsRepository implements StatsRepository {
     check('setClubCrest', error);
   }
 
-  async getLatestClubSnapshot(clubId: number): Promise<SeasonCounters | null> {
-    const { data, error } = await this.#db
-      .from('club_snapshots')
-      .select('captured_at, season_games, season_points')
-      .eq('club_id', clubId)
-      .order('captured_at', { ascending: false })
-      .limit(1);
-    check('getLatestClubSnapshot', error);
-    return ((data ?? []) as SeasonCounters[])[0] ?? null;
-  }
-
   async getLatestValidSeasonSnapshot(clubId: number, since: string): Promise<ValidSeasonSnapshot | null> {
     const { data, error } = await this.#db.from('club_snapshots')
       .select('captured_at, season_games, season_points, games_played')
@@ -359,22 +344,6 @@ export class SupabaseStatsRepository implements StatsRepository {
       .limit(1);
     check('getGameSeasonNo', error);
     return ((data ?? []) as { season_no: number }[])[0]?.season_no ?? null;
-  }
-
-  async startSeasonLegacy(row: ClubSeasonRow): Promise<void> {
-    // Cierra y abre con las columnas del esquema anterior a la 035.
-    const closed = await this.#db
-      .from('club_seasons')
-      .update({ ended_at: row.started_at })
-      .eq('club_id', row.club_id)
-      .eq('season_no', row.season_no - 1)
-      .lt('started_at', row.started_at)
-      .is('ended_at', null)
-      .select('season_no');
-    check('startSeasonLegacy (cerrar)', closed.error);
-    if (!closed.data?.length) return;
-    const { error } = await this.#db.from('club_seasons').insert(row);
-    check('startSeasonLegacy (abrir)', error);
   }
 
   async setClubDivision(matchIds: string[], division: number): Promise<void> {

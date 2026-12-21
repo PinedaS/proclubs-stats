@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.1',
+    date: '2026-12-21',
+    title: 'Cambio de temporada más seguro',
+    changes: ['Un dato suelto de EA con la temporada en cero ya no abre una temporada nueva: el cambio se confirma durante al menos una hora.'],
+  },
+  {
     version: '0.109.0',
     date: '2026-12-21',
     title: 'Partidos que faltan en Mejor jugador',

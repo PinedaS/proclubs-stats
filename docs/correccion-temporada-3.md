@@ -37,7 +37,7 @@ npm --prefix collector run check-schema &&
 
 ## Fase A: publicación del código (autorización 1)
 
-Solo código: colector y dashboard 0.73.0, migraciones y scripts en el repositorio, **sin aplicarlos** en Supabase. El código nuevo funciona sin el esquema nuevo: el colector usa la detección anterior (que no puede abrir la temporada 3 por su cuenta) y el dashboard la cabecera anterior.
+Solo código: colector y dashboard 0.73.0, migraciones y scripts en el repositorio, **sin aplicarlos** en Supabase. El código nuevo funciona sin el esquema nuevo: el colector usa la detección anterior (que no puede abrir la temporada 3 por su cuenta; retirada en la 0.109.1: sin el esquema, el colector no evalúa la temporada) y el dashboard la cabecera anterior.
 
 Comprobaciones después de publicar (al menos 2 ejecuciones del colector):
 

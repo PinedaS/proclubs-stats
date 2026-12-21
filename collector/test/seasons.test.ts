@@ -1,41 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { classifyCapture, initialWatch, isSeasonOverdue, isSeasonReset, nextWatch, type SeasonCapture, type SeasonContext } from '../src/seasons.ts';
-
-const at = '2026-12-03T06:50:00Z';
-const c = (games: number | null, points: number | null) => ({ captured_at: at, season_games: games, season_points: points });
-
-describe('temporadas: reinicio de EA', () => {
-  test('bajan partidos y puntos: temporada nueva', () => {
-    assert.equal(isSeasonReset(c(30, 50), c(0, 0)), true);
-    assert.equal(isSeasonReset(c(30, 50), c(2, 3)), true, 'ya jugaron 2 partidos de la nueva antes de la captura');
-  });
-  test('sube o se mantiene: misma temporada', () => {
-    assert.equal(isSeasonReset(c(12, 12), c(13, 15)), false);
-    assert.equal(isSeasonReset(c(12, 12), c(12, 12)), false);
-  });
-  test('bajan los partidos pero suben los puntos: dato raro, no se toma como reinicio', () => {
-    assert.equal(isSeasonReset(c(12, 12), c(5, 20)), false);
-  });
-  test('sin foto anterior o sin dato: no hay reinicio', () => {
-    assert.equal(isSeasonReset(null, c(0, 0)), false);
-    assert.equal(isSeasonReset(c(null, null), c(0, 0)), false);
-    assert.equal(isSeasonReset(c(12, 12), c(null, null)), false);
-  });
-  test('si no hay puntos, basta con que bajen los partidos', () => {
-    assert.equal(isSeasonReset(c(12, null), c(1, null)), true);
-  });
-  test('EA devuelve datos viejos (caso real del 26-nov-2026): no es reinicio', () => {
-    // FC Aston Huila: 32 partidos / 33 pts, y una captura trajo los del 24-nov (23 / 20).
-    assert.equal(isSeasonReset(c(32, 33), c(23, 20)), false);
-    // 100 D CILANTRO: 64 / 50 y una captura con datos viejos.
-    assert.equal(isSeasonReset(c(64, 50), c(59, 50)), false);
-  });
-  test('reinicio real con hasta 5 partidos ya jugados de la temporada nueva', () => {
-    assert.equal(isSeasonReset(c(64, 50), c(5, 9)), true);
-    assert.equal(isSeasonReset(c(64, 50), c(6, 9)), false);
-  });
-});
+import { classifyCapture, initialWatch, isSeasonOverdue, nextWatch, type SeasonCapture, type SeasonContext } from '../src/seasons.ts';
 
 describe('temporadas: aviso de fin esperado', () => {
   test('avisa solo después de un día de gracia', () => {
@@ -74,6 +39,81 @@ describe('seguimiento de temporada', () => {
       assert.equal(result.watch.missing_count, 0);
       assert.equal(result.watch.missing_since, null);
       assert.equal(result.watch.last_valid_games, games);
+    }
+  });
+
+  test('un contador en 0 aislado no abre temporada y la siguiente captura válida lo descarta', () => {
+    const zero = nextWatch(initial(), snapshot(15, 0, 104), ctx());
+    assert.equal(zero.advance, undefined);
+    assert.equal(zero.watch.status, 'posible_transicion');
+    assert.equal(zero.watch.last_valid_games, 32);
+    const back = nextWatch(zero.watch, snapshot(30, 32, 104), ctx());
+    assert.equal(back.watch.status, 'activa');
+    assert.equal(back.watch.missing_count, 0);
+  });
+
+  test('ceros persistentes sin testigos: espera al primer partido y conserva el inicio', () => {
+    let watch = initial();
+    for (const n of [15, 45, 75, 105]) {
+      const decision = nextWatch(watch, snapshot(n, 0, 104), ctx());
+      assert.equal(decision.advance, undefined);
+      watch = decision.watch;
+    }
+    const result = nextWatch(watch, snapshot(135, 1), ctx({ ownLeagueMatches: [minute(120)] }));
+    assert.equal(result.advance?.startedAt, minute(15));
+    assert.equal(result.advance?.estimated, true);
+  });
+
+  test('ceros persistentes con testigo: valen si los partidos propios son anteriores al primer 0', () => {
+    const run = (match: number) => {
+      const context = ctx({ ownLeagueMatches: [minute(match)], witnesses: [witness('1')] });
+      let decision = nextWatch(initial(), snapshot(15, 0), context);
+      for (const n of [45, 75]) decision = nextWatch(decision.watch, snapshot(n, 0), context);
+      return decision;
+    };
+    assert.equal(run(10).advance?.startedAt, minute(15));
+    assert.equal(run(40).advance, undefined, 'el partido posterior al primer 0 contradice el contador');
+    assert.equal(run(40).ambiguous, true);
+  });
+
+  test('un contador bajo aislado no abre temporada aunque cuadre con los partidos propios', () => {
+    const context = ctx({ ownLeagueMatches: [minute(10)] });
+    const low = nextWatch(initial(), snapshot(15, 1), context);
+    assert.equal(low.advance, undefined);
+    assert.equal(nextWatch(low.watch, snapshot(30, 33), context).watch.status, 'activa');
+  });
+
+  test('la temporada nueva alcanza el contador de una anterior corta antes de confirmarse', () => {
+    let watch = initialWatch(minute(0), { ...snapshot(0, 2, 104), season_points: 3 });
+    const matches = [minute(28), minute(58), minute(88)];
+    for (const [n, games] of [[30, 1], [45, 1], [60, 2]] as const) {
+      const decision = nextWatch(watch, snapshot(n, games, 104 + games), ctx({ ownLeagueMatches: matches }));
+      assert.equal(decision.advance, undefined);
+      assert.equal(decision.watch.status, 'posible_transicion');
+      watch = decision.watch;
+    }
+    const result = nextWatch(watch, snapshot(90, 3, 107), ctx({ ownLeagueMatches: matches }));
+    assert.equal(result.advance?.startedAt, minute(28));
+    assert.equal(result.advance?.prevGames, 2);
+    // Un fallo pasajero: la temporada anterior sigue y suma el partido jugado mientras tanto.
+    const low = nextWatch(initialWatch(minute(0), snapshot(0, 2, 104)), snapshot(15, 0, 104), ctx()).watch;
+    assert.equal(nextWatch(low, snapshot(30, 3), ctx({ ownLeagueMatches: [minute(28)] })).watch.status, 'activa');
+  });
+
+  test('una captura con el total general viejo o ausente no suma ni interrumpe la persistencia', () => {
+    const context = ctx({ ownLeagueMatches: [minute(70)] });
+    let watch = initial();
+    for (const n of [15, 45]) watch = nextWatch(watch, snapshot(n, 0, 103), context).watch;
+    assert.equal(watch.status, 'activa');
+    assert.equal(watch.missing_since, null);
+    const first = nextWatch(watch, snapshot(75, 1), context);
+    assert.equal(first.advance, undefined);
+    assert.equal(first.watch.missing_since, minute(75));
+    for (const games of [1, 32]) {
+      const stale = nextWatch(first.watch, { ...snapshot(90, games), games_played: null }, context).watch;
+      assert.equal(stale.status, 'posible_transicion');
+      assert.equal(stale.missing_since, minute(75));
+      assert.equal(stale.missing_count, 1);
     }
   });
 
@@ -123,7 +163,7 @@ describe('seguimiento de temporada', () => {
   });
 
   test('reaparece con 2 partidos de liga después de una hora', () => {
-    const result = nextWatch(steps([10]).watch, snapshot(60, 2, 106), ctx({ ownLeagueMatches: [minute(20), minute(40)] }));
+    const result = nextWatch(steps([10, 40]).watch, snapshot(70, 2, 106), ctx({ ownLeagueMatches: [minute(20), minute(40)] }));
     assert.equal(result.advance?.startedAt, minute(10));
     assert.equal(result.advance?.prevGames, 32);
     assert.equal(result.advance?.prevPoints, 33);
@@ -134,14 +174,20 @@ describe('seguimiento de temporada', () => {
     const unavailable = { ...snapshot(15), hasOverall: false };
     const lost = nextWatch(initial(), unavailable, ctx()).watch;
     const matches = [30, 60, 90, 120, 150, 180, 210, 240].map(minute);
-    const result = nextWatch(lost, snapshot(615, 8, 112), ctx({ ownLeagueMatches: matches }));
+    const recover = (ownLeagueMatches: string[]) => {
+      const context = ctx({ ownLeagueMatches });
+      const pending = nextWatch(nextWatch(lost, snapshot(615, 8, 112), context).watch, snapshot(645, 8, 112), context);
+      assert.equal(pending.advance, undefined);
+      return nextWatch(pending.watch, snapshot(675, 8, 112), context);
+    };
+    const result = recover(matches);
     assert.equal(result.advance?.startedAt, minute(30));
     assert.equal(result.watch.last_valid_games, 8);
-    assert.equal(nextWatch(lost, snapshot(615, 8, 112), ctx({ ownLeagueMatches: matches.slice(0, 3) })).advance, undefined);
+    assert.equal(recover(matches.slice(0, 3)).advance, undefined);
   });
 
   test('ajusta el inicio al partido propio que cuadra con el contador de la temporada nueva', () => {
-    const result = nextWatch(steps([30]).watch, snapshot(60, 2), ctx({ ownLeagueMatches: [minute(5), minute(15), minute(45)] }));
+    const result = nextWatch(steps([30, 60]).watch, snapshot(90, 2), ctx({ ownLeagueMatches: [minute(5), minute(15), minute(45)] }));
     assert.equal(result.advance?.startedAt, minute(15));
     assert.equal(result.advance?.estimated, false);
     assert.equal(result.advance?.evidence.partidos_liga_propios, 3);
