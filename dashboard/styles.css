@@ -161,6 +161,7 @@ h2, h3 { letter-spacing: -.01em; }
 
 /* ---------- Cabecera ---------- */
 /* --nav-w: ancho del menú lateral; el contenido se centra en el espacio que deja libre.
+   --content-max: tope de la cabecera, el contenido y el pie; con más, las barras se estiran demasiado.
    --safe-*: zonas que el celular reserva para la cámara y la franja del sistema
    (viewport-fit=cover en index.html). */
 body {
@@ -168,13 +169,14 @@ body {
   --safe-r: env(safe-area-inset-right, 0px);
   --nav-w: calc(52px + var(--safe-l));
   --topbar-h: 64px;
+  --content-max: 1440px;
   padding-left: var(--nav-w); padding-right: var(--safe-r);
 }
 .topbar {
   position: sticky; top: 0; z-index: 12; margin-right: calc(-1 * var(--safe-r)); padding-right: var(--safe-r);
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
-.topbar-inner { display: flex; align-items: center; gap: 10px; max-width: 1240px; height: var(--topbar-h); margin: 0 auto; padding: 0 16px; }
+.topbar-inner { display: flex; align-items: center; gap: 10px; max-width: var(--content-max); height: var(--topbar-h); margin: 0 auto; padding: 0 16px; }
 .topbar svg, .tab svg, .quick-views svg, .icon-btn svg, .search-option svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .club-btn {
   position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; padding: 6px 8px; margin-left: -8px;
@@ -331,7 +333,7 @@ a.status:hover { border-color: var(--warning); }
 
 /* ---------- Navegación ----------
    Hasta 700 px: barra inferior y hoja «Más». De 701 a 1487 px: iconos que se abren encima del
-   contenido. Desde 1488 px (232 del menú + 1240 del contenido + barra de desplazamiento): menú
+   contenido. Desde 1488 px (232 del menú + 1240 para el contenido + barra de desplazamiento): menú
    abierto. navigation.js usa los mismos anchos. */
 .tabs {
   position: fixed; inset: 0 auto 0 0; z-index: 14; width: var(--nav-w); padding: 0 5px 0 calc(5px + var(--safe-l));
@@ -424,7 +426,7 @@ dialog#view-search { width: min(540px, calc(100vw - 24px)); max-height: min(560p
 
 
 /* ---------- Tarjetas y filtros ---------- */
-main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+main { max-width: var(--content-max); margin: 0 auto; padding: 18px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 main > *, .view > * { min-width: 0; }
 .view { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .view[hidden] { display: none; }
@@ -719,7 +721,7 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 }
 .season-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; padding: 4px 18px 18px; }
 
-.foot { max-width: 1240px; margin: 0 auto; padding: 0 16px 28px; color: var(--ink-3); font-size: var(--fs-xs); }
+.foot { max-width: var(--content-max); margin: 0 auto; padding: 0 16px 28px; color: var(--ink-3); font-size: var(--fs-xs); }
 .foot p { margin: 0 0 6px; }
 
 /* Con y sin / posición recomendada (011) */

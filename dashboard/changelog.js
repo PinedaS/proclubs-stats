@@ -15,11 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.108.2',
+    version: '0.108.3',
     date: '2026-12-21',
     internal: true,
     title: 'Huellas por páginas',
     changes: ['La publicación y la auditoría piden las huellas en páginas de 100 partidos (migración 042), para no superar el límite de tiempo de la base.'],
+  },
+  {
+    version: '0.108.2',
+    date: '2026-12-21',
+    title: 'Más ancho en monitores grandes',
+    changes: ['En monitores grandes el contenido usa más ancho: las tablas de Compañeros y Partidos se ven completas y Ranking muestra más columnas.'],
   },
   {
     version: '0.108.1',

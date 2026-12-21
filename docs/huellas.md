@@ -162,7 +162,7 @@ El cambio de la tarea #103 se dividió en dos versiones. La 0.73.2 (PR A) incorp
 
 La versión 0.107.2 usa `raw_match_capture_hashes_v2`. Al integrar el cambio, el dueño aplica la 041 según [el procedimiento de despliegue](../CONTRIBUTING.md#base-de-datos). Después se puede ejecutar el workflow para publicar la primera v2. La migración agrega funciones y mantiene intactas las capturas y las huellas publicadas.
 
-La versión 0.108.2 usa `raw_match_capture_hashes_v2_page` (migración 042), que se aplica igual. No publica archivos nuevos ni cambia ninguna huella.
+La versión 0.108.3 usa `raw_match_capture_hashes_v2_page` (migración 042), que se aplica igual. No publica archivos nuevos ni cambia ninguna huella.
 
 ## 4. Reversión
 
