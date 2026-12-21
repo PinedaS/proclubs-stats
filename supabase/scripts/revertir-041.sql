@@ -2,6 +2,14 @@
 -- Ver docs/huellas.md. Solo cambia funciones y el registro de migraciones.
 begin;
 
+do $$
+begin
+  if to_regprocedure('public.raw_match_capture_hashes_v2_page(text, integer)') is not null then
+    raise exception 'La 042 sigue aplicada y usa funciones de la 041: ejecuta antes revertir-042.sql; reversión cancelada.';
+  end if;
+end;
+$$;
+
 drop function if exists public.raw_match_capture_hashes_v2(bigint);
 
 create or replace function public.match_payload_content(p_payload jsonb, p_metodo text)

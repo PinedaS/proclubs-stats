@@ -7,8 +7,9 @@ export const ENCABEZADO_CONTENIDO = 'match_id,club_id,sha256,publicada,sha256_or
 export const archivoContenido = (metodo = METODO_CONTENIDO) => `huellas-${metodo}.csv`;
 export const archivoPerfil = (metodo = METODO_PERFIL) => `huellas-${metodo}.csv`;
 
-export const RPC_CAPTURAS = 'raw_match_capture_hashes_v2';
-export const PARAMETROS_CAPTURAS = Object.freeze({});
+export const RPC_CAPTURAS = 'raw_match_capture_hashes_v2_page';
+// Máximo de la RPC (042). Una consulta con todos los partidos superaría el límite de 3 s de la clave pública.
+export const PARTIDOS_POR_PAGINA = 100;
 export const ARCHIVO_CONTENIDO_V2 = archivoContenido(METODO_CONTENIDO_V2);
 
 const HEX = /^[0-9a-f]{64}$/i;
@@ -46,15 +47,14 @@ export function leerCsv(texto, encabezado, { historial = false, requerido = fals
   return { texto, publicadas };
 }
 
-/** Valida la respuesta completa de la RPC y conserva juntas las cuatro huellas de cada captura. */
-export async function leerCapturas(res) {
+/** Valida una página de la RPC y agrega sus capturas, con las cuatro huellas de cada una. */
+async function leerPagina(res, capturas) {
   if (!res.ok) {
-    const falta = res.status === 404 ? ' (falta aplicar la migración 041)' : '';
+    const falta = res.status === 404 ? ' (falta aplicar la migración 042)' : '';
     throw new Error(`No se pudieron leer las huellas (${RPC_CAPTURAS}): HTTP ${res.status}${falta}.`);
   }
   const filas = await res.json();
   if (!Array.isArray(filas)) throw new Error('La RPC de huellas no devolvió una lista de capturas.');
-  const capturas = new Map();
   for (const fila of filas) {
     if (!esId(fila?.match_id) || !esClub(fila.club_id)) throw new Error('La RPC devolvió un match_id o club_id inválido.');
     const { match_id } = fila;
@@ -66,6 +66,21 @@ export async function leerCapturas(res) {
     }
     capturas.set(match_id, captura);
   }
+  return filas.at(-1)?.match_id;
+}
+
+/**
+ * Recorre todas las páginas de la RPC. Termina solo con una página vacía: así una página más corta
+ * que la pedida no se confunde con la última. Una página repetida falla por match_id duplicado.
+ * Las páginas no comparten instantánea: un partido guardado durante el recorrido puede quedar para la
+ * siguiente ejecución, igual que si se hubiera guardado al terminar. Los ya publicados se comprueban todos.
+ */
+export async function leerCapturas(rpc) {
+  const capturas = new Map();
+  let ultimo = null;
+  do {
+    ultimo = await leerPagina(await rpc(RPC_CAPTURAS, { p_despues: ultimo, p_limite: PARTIDOS_POR_PAGINA }), capturas);
+  } while (ultimo !== undefined);
   return capturas;
 }
 
@@ -213,7 +228,7 @@ export async function ejecutar({ leerArchivo, escribirArchivos, rpc, conciliacio
     const contenido = await leer(archivoContenido(), ENCABEZADO_CONTENIDO);
     const contenidoV2 = await leer(ARCHIVO_CONTENIDO_V2, ENCABEZADO_CONTENIDO, { requerido: !arranqueV2 });
     const perfil = await leer(archivoPerfil(), ENCABEZADO_ORIGINAL, { historial: true });
-    const capturas = await leerCapturas(await rpc(RPC_CAPTURAS, PARAMETROS_CAPTURAS));
+    const capturas = await leerCapturas(rpc);
     const r = compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha, conciliacion: historicas, excepciones, arranqueV2 });
     Object.assign(resultado, { avisos: r.avisos, fallas: [...r.fallas, ...r.faltanLineas] });
     if (resultado.fallas.length) return resultado;

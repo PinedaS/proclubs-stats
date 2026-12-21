@@ -20,7 +20,7 @@ El JSON de cada partido se guarda **tal cual llega de EA** en `match_raw.payload
 
 Las cuatro se publican en la rama [`huellas`](https://github.com/PinedaS/proclubs-stats/tree/huellas), que no se puede borrar ni reescribir. Una línea publicada no se cambia nunca.
 
-Las cuatro huellas de un partido salen de **la misma versión** del JSON: la RPC pública `raw_match_capture_hashes_v2` las calcula en una sola consulta sobre la misma fila. La auditoría independiente demostró que con dos consultas separadas el colector podía recapturar el partido entre una y otra, y se anclaba una original vieja a un contenido nuevo.
+Las cuatro huellas de un partido salen de **la misma versión** del JSON: la RPC pública `raw_match_capture_hashes_v2_page` las calcula en una sola consulta sobre la misma fila. La auditoría independiente demostró que con dos consultas separadas el colector podía recapturar el partido entre una y otra, y se anclaba una original vieja a un contenido nuevo.
 
 Las cuatro son SHA-256, en hexadecimal, del texto UTF-8 del JSON tal como lo escribe Postgres para `jsonb` (`payload::text`):
 
@@ -69,7 +69,7 @@ EA puede actualizar el nombre de usuario de un jugador al volver a entregar un p
 - Cada método tiene nombre y versión (`contenido-v1`, `contenido-v2`, `perfil-v1`) y su propia implementación, que **no se modifica nunca**:
   - en SQL, `public.match_payload_content_v1(jsonb)`, `public.match_payload_content_v2(jsonb)` y `public.match_payload_profile_v1(jsonb)`;
   - en JavaScript, las entradas de `METODOS_CONTENIDO` y `METODOS_PERFIL` en [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs).
-- La RPC pública `raw_match_capture_hashes_v2(p_club_id)` devuelve las cuatro huellas de la misma captura. La RPC de la 037 sigue disponible para pedir métodos explícitos. Si se le pide un método desconocido, da error aunque no haya partidos.
+- La RPC pública `raw_match_capture_hashes_v2_page(p_despues, p_limite)` devuelve las cuatro huellas de cada captura en páginas de hasta 100 partidos, ordenadas por `match_id`. Se pide la siguiente con el último `match_id` recibido, hasta que llega una página vacía. Así el tiempo de cada consulta no crece con el total de partidos: la clave pública tiene un límite de 3 s. Un partido guardado mientras se leen las páginas puede quedar para la siguiente ejecución, sin falla ni pérdida. La RPC de la 041, `raw_match_capture_hashes_v2(p_club_id)`, da lo mismo en una sola consulta y ya no se usa. La RPC de la 037 sigue disponible para pedir métodos explícitos. Si se le pide un método desconocido, da error aunque no haya partidos.
 - Cada método publica en su propio archivo (`huellas-<método>.csv`).
 - **Para cambiar el método** (por ejemplo, para excluir otro campo) hace falta:
   1. evidencia como la de la tabla anterior;
@@ -80,7 +80,7 @@ EA puede actualizar el nombre de usuario de un jugador al volver a entregar un p
 
 ### Implementaciones de referencia y pruebas comunes
 
-- **SQL:** migraciones 037 (métodos v1) y [041](../supabase/migrations/20261221000041_content_hash_v2.sql) (v2 y nueva RPC). La 032 (`raw_match_hashes`) sigue disponible. Las RPC de huellas devuelven IDs y huellas. El JSON queda en `match_raw`.
+- **SQL:** migraciones 037 (métodos v1) y [041](../supabase/migrations/20261221000041_content_hash_v2.sql) (v2) y [042](../supabase/migrations/20261221000042_content_hash_pages.sql) (RPC por páginas). La 032 (`raw_match_hashes`) sigue disponible. Las RPC de huellas devuelven IDs y huellas. El JSON queda en `match_raw`.
 - **JavaScript (sin dependencias):** [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs) (`jsonbText`, `contenidoDe`, `perfilDe`, `huellaOriginal`, `huellaContenido`, `huellaPerfil`).
 - **Pruebas comunes:**
   - Las pruebas SQL y las de JavaScript calculan las cuatro huellas del mismo JSON de prueba (`2b1393d7…` original, `1a9a0963…` contenido-v1, `729e145e…` contenido-v2 y `ad0820da…` perfil). También cubren claves ausentes y tipos inesperados dentro de `players`.
@@ -109,7 +109,7 @@ Las conciliaciones de la original mantienen como referencia la v1 publicada cuan
 
 Para preparar el lote en local, usa `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. El directorio padre de la salida debe existir. Usa `--arranque-v2` solo después de comprobar que el archivo nunca existió en el historial completo de la rama. Si el repositorio es superficial, completa su historia antes de ejecutar `git log --full-history origin/huellas -- huellas-contenido-v2.csv`.
 
-Si la nueva RPC responde 404, el script indica que falta aplicar la migración 041. La publicación se detiene y la auditoría queda incompleta. Consulta los códigos de salida en la [guía de auditoría](auditoria.md#cómo-correrlo).
+Si la RPC responde 404, el script indica que falta aplicar la migración 042. Si falla una página o llega repetida, se descarta todo: nunca se compara ni se publica una parte. La publicación se detiene y la auditoría queda incompleta. Consulta los códigos de salida en la [guía de auditoría](auditoria.md#cómo-correrlo).
 
 ### Excepciones de contenido de la transición
 
@@ -162,7 +162,11 @@ El cambio de la tarea #103 se dividió en dos versiones. La 0.73.2 (PR A) incorp
 
 La versión 0.107.2 usa `raw_match_capture_hashes_v2`. Al integrar el cambio, el dueño aplica la 041 según [el procedimiento de despliegue](../CONTRIBUTING.md#base-de-datos). Después se puede ejecutar el workflow para publicar la primera v2. La migración agrega funciones y mantiene intactas las capturas y las huellas publicadas.
 
+La versión 0.108.3 usa `raw_match_capture_hashes_v2_page` (migración 042), que se aplica igual. No publica archivos nuevos ni cambia ninguna huella.
+
 ## 4. Reversión
+
+Para revertir la 042, restaura primero una versión de la publicación y la auditoría que use la RPC de la 041 y ejecuta [`revertir-042.sql`](../supabase/scripts/revertir-042.sql). Hay que hacerlo antes de revertir la 041 o la 037: sus scripts se cancelan si la 042 sigue aplicada.
 
 Para revertir la 041, restaura primero una versión de la publicación y la auditoría que use la RPC de la 037. Aplica el procedimiento de pausa y verificación del esquema. Compara `huellas-tablas.sql` antes y después de ejecutar [`revertir-041.sql`](../supabase/scripts/revertir-041.sql). El script restaura el despachador de la 037 en una transacción y se cancela si el registro de migraciones tiene una entrada de la 041 con otro SQL. El CSV v2 queda en la historia de la rama `huellas`. El workflow anterior vuelve a evaluar la v1 y fallará si sigue viendo las diferencias que motivaron las dos excepciones.
 

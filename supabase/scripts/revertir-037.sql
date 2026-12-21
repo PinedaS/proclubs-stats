@@ -20,6 +20,14 @@
 
 begin;
 
+do $$
+begin
+  if to_regprocedure('public.raw_match_capture_hashes_v2_page(text, integer)') is not null then
+    raise exception 'La 042 sigue aplicada y usa funciones de la 037 y la 041: ejecuta antes revertir-042.sql; reversión cancelada.';
+  end if;
+end;
+$$;
+
 drop function if exists public.raw_match_capture_hashes_v2(bigint);
 drop function if exists public.raw_match_capture_hashes(bigint, text, text);
 drop function if exists public.match_payload_profile(jsonb, text);

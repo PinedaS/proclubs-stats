@@ -13,7 +13,7 @@ import { ClubNotFoundError, EaMatchSource } from '../src/ea-source.ts';
 import type { MatchType } from '../src/domain.ts';
 import { METODO_CONTENIDO_V2, huellaContenido, huellaPerfil } from '../../.github/scripts/huella.mjs';
 import {
-  ARCHIVO_CONTENIDO_V2, AVISO_NOMBRE, AVISO_PERFIL, ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL, PARAMETROS_CAPTURAS, RPC_CAPTURAS,
+  ARCHIVO_CONTENIDO_V2, AVISO_NOMBRE, AVISO_PERFIL, ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL,
   archivoContenido, archivoPerfil, compararHuellas, leerCapturas, leerConciliacion, leerCsv, leerExcepcionesContenido, listarNoResueltas,
   type Captura, type CsvHuellas,
 } from '../../.github/scripts/huellas-lib.mjs';
@@ -67,8 +67,7 @@ const incomplete: string[] = [];
 const notes: string[] = [];
 let checkedMatches = 0, checkedPlayers = 0, checkedContent = 0;
 
-const capturas = await pedirDb(`rpc/${RPC_CAPTURAS}`, PARAMETROS_CAPTURAS)
-  .then(leerCapturas)
+const capturas = await leerCapturas((nombre, parametros) => pedirDb(`rpc/${nombre}`, parametros))
   .catch((err: Error) => {
     incomplete.push(err.message);
     return undefined;
