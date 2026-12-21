@@ -898,3 +898,5 @@ Candidatas fijadas el 2026-12-15. Dar peso 25 a los filtrados* dentro de Pase. D
 ## 2026-12-21 · Huella contenido-v2 (0.107.2, #295)
 
 El dueño aprobó excluir el nombre de usuario de la huella de contenido y conservar los IDs de cuenta. El respaldo del 13 de diciembre reproduce la v1 publicada del partido 246666161570485 y demuestra que la diferencia fue un nombre de usuario. El partido 246798352190300 ya traía otro contenido en ese respaldo y queda como discrepancia no resuelta. La migración 041 entrega las cuatro huellas de la misma captura. La transición conserva las líneas publicadas, exige comprobar la v1 o una excepción registrada y mantiene visibles las discrepancias históricas. [Método y procedimiento](huellas.md)
+
+- **2026-12-21 (aprobado por el dueño, 0.108.0, #296).** «Tus clubes» conserva abierto el panel al cambiar de selección. El resumen muestra el balance de liga según EA, el cambio semanal del nivel y los tres partidos más recientes. La diferencia de nivel usa la captura más reciente que alcance siete días de antigüedad y, si no es exactamente la de ese día, indica su fecha. Avisos muestra la comparación de registros con EA.

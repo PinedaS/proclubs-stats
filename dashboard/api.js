@@ -270,7 +270,7 @@ export function getClubs() {
 
 export function getClubSnapshots(clubId) {
   return requestClubSnapshots(
-    'snapshot_date,captured_at,skill_rating,current_division,best_division,season_points,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak',
+    'snapshot_date,captured_at,skill_rating,current_division,best_division,season_games,season_wins,season_draws,season_losses,season_goals,season_goals_against,games_played,wins,draws,losses,promotions,relegations,win_streak,unbeaten_streak',
     `&order=snapshot_date.asc${clubParam(clubId)}`,
   );
 }

@@ -1,5 +1,5 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { setupSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
+import { renderClubSummary, resetClubSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
@@ -130,6 +130,7 @@ import {
   SEASON_MIN_PJ,
   seasonBreakdown,
   seasonHeaderText,
+  headerMatchCount,
   POS_LABEL,
   shortDay,
   fmtSigned,
@@ -141,7 +142,6 @@ import {
   CREST_URL,
   divisionTitle,
   seasonLabel,
-  streakText,
   archLevelsByPerson,
   archLevelText,
   archLevelTitle,
@@ -310,15 +310,18 @@ function divisionBadge(apiDiv) {
   return box;
 }
 
-function renderCrest(club) {
-  const box = document.querySelector('.crest');
+function renderCrest(box, club) {
+  box.querySelector('span').textContent = initials(club.name);
   box.querySelector('img')?.remove();
   box.classList.remove('has-img');
   const ids = [club.crest_asset_id, club.team_id].filter((v) => v != null);
   if (!ids.length) return;
-  const img = el('img', { src: CREST_URL(ids[0]), alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
-  img.addEventListener('load', () => box.classList.add('has-img'));
+  const img = el('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer' });
+  img.addEventListener('load', () => {
+    if (img.parentElement === box) box.classList.add('has-img');
+  });
   img.addEventListener('error', () => {
+    if (img.parentElement !== box) return;
     ids.shift();
     if (ids.length) img.src = CREST_URL(ids[0]);
     else {
@@ -327,6 +330,7 @@ function renderCrest(club) {
     }
   });
   box.append(img);
+  img.src = CREST_URL(ids[0]);
 }
 
 // v2.49: desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
@@ -375,14 +379,13 @@ let seasonsRequestId = 0;
 async function loadSeasons() {
   const requestId = ++seasonsRequestId;
   const seasons = await api.getSeasons(state.clubId).catch(() => []);
-  if (requestId !== seasonsRequestId) return false;
+  if (requestId !== seasonsRequestId) return;
   state.seasons = seasons;
   if (!state.seasons.some((s) => s.season_no === state.seasonNo)) state.seasonNo = null;
   const sel = $('#season-select');
   sel.replaceChildren(el('option', { value: '' }, 'Todas'), ...state.seasons.map((s) => el('option', { value: s.season_no }, seasonLabel(s))));
   sel.value = state.seasonNo == null ? '' : String(state.seasonNo);
   for (const id of ['#from', '#to']) $(id).disabled = state.seasonNo != null;
-  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -470,103 +473,54 @@ async function renderStatus() {
   }
 }
 
-function kpi(label, value, hint, deltaClass) {
-  return el(
-    'div',
-    { class: 'kpi' },
-    el('div', { class: 'label' }, label),
-    el('div', { class: 'value' }, value),
-    hint ? el('div', { class: `hint ${deltaClass ? `delta ${deltaClass}` : ''}` }, hint) : null,
-  );
+// clubs.season es el juego. La temporada va aparte, en club_seasons.
+const clubGame = (club) => String(club?.season ?? '').replace(/^FC\s*(\d+)$/i, 'FC $1') || 'FC';
+
+function renderClubIdentity(club) {
+  $('#club-name').textContent = club.name;
+  const game = clubGame(club);
+  $('#club-season').textContent = game;
+  $('#club-season').title = game;
+  renderCrest($('#open-club .crest'), club);
+  document.title = `${club.name} · Estadísticas de ${game}`;
 }
 
-const clubSummary = setupSummary();
-
 async function renderHeader(requestId) {
-  const club = state.clubs.find((c) => c.club_id === state.clubId) ?? null;
+  const clubId = state.clubId;
+  const club = state.clubs.find((c) => c.club_id === clubId);
   const [snaps, recent, seasonStatus] = await Promise.all([
-    api.getClubSnapshots(state.clubId).catch(() => []),
-    api.getRecentMatches(state.clubId).catch(() => null),
-    api.getSeasonStatus(state.clubId).catch(() => null),
+    api.getClubSnapshots(clubId).catch(() => []),
+    api.getRecentMatches(clubId).catch(() => null),
+    api.getSeasonStatus(clubId).catch(() => null),
   ]);
   if (requestId !== state.requestId) return;
-  clubSummary.update(recent);
+
   state.clubSnaps = snaps;
-  // clubs.season es el JUEGO ("FC27" -> "FC 27"); la temporada va aparte (club_seasons).
-  const game = String(club?.season ?? '').replace(/^FC\s*(\d+)$/i, 'FC $1') || 'FC';
-  const current = state.seasons.find((s) => s.ended_at == null) ?? state.seasons[0] ?? null;
+  const openSeason = state.seasons.find((s) => s.ended_at == null);
+  const current = openSeason ?? state.seasons[0];
   const last = snaps.at(-1);
-  const started = Date.parse(current?.started_at ?? '');
-  const snapshotGames = Date.parse(last?.captured_at ?? '') >= started ? last?.season_games : null;
-  const seasonEmpty = recent != null && !snapshotGames && !recent.some((m) => m.match_type === 'leagueMatch' && Date.parse(m.played_at) >= started);
-  const seasonText = seasonHeaderText(
-    state.seasonNo,
-    current?.season_no ?? null,
-    current != null && current.ended_at == null,
-    seasonStatus == null ? null : (seasonStatus[0]?.status ?? 'activa'),
-    seasonEmpty,
-  );
+  const started = Date.parse(openSeason?.started_at ?? '');
+  const snapshot = Date.parse(last?.captured_at ?? '') >= started ? last : null;
+  const seasonEmpty = snapshot?.season_games === 0 && recent != null && !recent.some((m) => m.match_type === 'leagueMatch' && Date.parse(m.played_at) >= started);
+  const seasonText = seasonHeaderText(state.seasonNo, current?.season_no ?? null, openSeason != null, seasonStatus == null ? null : (seasonStatus[0]?.status ?? 'activa'), seasonEmpty);
   if (club) {
-    $('#club-name').textContent = club.name;
-    $('#current-club').textContent = club.name;
-    $('#crest-initials').textContent = initials(club.name);
-    renderCrest(club);
-    document.title = `${club.name} · Estadísticas de ${game}`;
+    const filters = activeFilters();
+    const seasonOnly = filters.length === 1 && state.seasonNo != null && filters.some((filter) => filter && filter.clear === clearPeriod);
+    // Si falló la carga, el ranking en memoria es de otro club: se omite el recuento.
+    const count = state.dataClubId === clubId ? headerMatchCount(state.ranking[0]?.club_matches ?? 0, filters.length, seasonOnly) : null;
+    const subtitle = [clubGame(club), seasonText, count].filter(Boolean).join(' · ');
+    $('#club-season').textContent = subtitle;
+    $('#club-season').title = subtitle;
   }
-  const first = snaps[0];
-  const delta = last && first && last.skill_rating != null && first.skill_rating != null ? last.skill_rating - first.skill_rating : null;
-  const capturedMatches = state.ranking[0]?.club_matches;
-  if (club) {
-    $('#club-season').textContent = [game, seasonText, `${fmtNum(capturedMatches ?? 0)} partido${capturedMatches === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-    $('#club-season').title = 'Juego, temporada y partidos con los filtros actuales.';
-  }
-  const form = recentForm(recent);
-  // Lo que más cambia queda a la vista junto al club; el resto, en su panel.
+
+  const division = last?.current_division;
+  const divisionLabel = divisionTitle(division) ?? '';
   const glance = $('#club-glance');
-  glance.hidden = last?.current_division == null && !recent?.length;
+  glance.hidden = division == null && !recent?.length;
   glance.replaceChildren(
-    ...[
-      last?.current_division != null ? el('span', { class: 'glance-division', title: divisionTitle(last.current_division) ?? '' }, divisionBadge(last.current_division)) : null,
-      recent?.length ? recentForm(recent) : null,
-    ].filter(Boolean),
+    ...[division != null ? el('span', { class: 'glance-division', title: divisionLabel }, divisionBadge(division)) : null, recent?.length ? recentForm(recent) : null].filter(Boolean),
   );
-  $('#club-kpis').replaceChildren(
-    kpi(
-      'Nivel del club',
-      fmtNum(last?.skill_rating),
-      delta == null || snaps.length < 2 ? 'Puntos de nivel del club según EA' : `${fmtSigned(delta)} desde ${fmtDate(`${first.snapshot_date}T12:00:00Z`, false)}`,
-      delta > 0 ? 'up' : delta < 0 ? 'down' : null,
-    ),
-    // Sin repetir: el ícono ya trae el número (el texto queda para lectores de pantalla
-    // y por si el ícono no carga). "Mejor" solo si es distinta de la actual.
-    Object.assign(
-      kpi(
-        'División',
-        divisionBadge(last?.current_division),
-        last?.best_division != null && last.best_division !== last.current_division
-          ? `Mejor: ${gameDivision(last.best_division)}`
-          : last?.current_division != null
-            ? 'Su mejor división hasta ahora'
-            : null,
-      ),
-      { title: divisionTitle(last?.current_division) ?? '' },
-    ),
-    // EA da los números de la temporada EN CURSO (no de la elegida en el filtro).
-    Object.assign(
-      kpi(
-        current ? `Temporada ${current.season_no} (en curso)` : 'Temporada',
-        last?.season_wins != null ? `${last.season_wins}-${last.season_draws}-${last.season_losses}` : '—',
-        [
-          last?.season_points != null ? `${fmtNum(last.season_points)} pts · goles ${last.season_goals ?? '—'} : ${last.season_goals_against ?? '—'}` : 'V-E-D',
-          current?.expected_end_at ? `termina ~${shortDay(current.expected_end_at)}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      ),
-      { title: current?.expected_end_at ? 'Fecha estimada según el calendario del juego.' : '' },
-    ),
-    kpi('Últimos 5 resultados del club', form, streakText(recent ?? [])),
-  );
+  renderClubSummary(openSeason, snapshot, snaps, recent, division != null ? el('div', { title: divisionLabel }, divisionBadge(division)) : null);
 }
 
 // ---------------------------------------------------------------------------
@@ -3733,7 +3687,7 @@ const RECON_STATUS = {
   sin_datos: { icon: '–', label: 'Sin datos' },
 };
 
-/** Aviso discreto en la cabecera: solo aparece si algún miembro tiene partidos sin capturar. */
+/** Compara con EA y muestra un aviso si algún miembro tiene datos sin capturar. */
 async function renderReconAlert(requestId) {
   const rows = await api.getReconciliation(state.clubId).catch(() => null);
   if (requestId !== state.requestId) return;
@@ -4051,8 +4005,7 @@ function renderClub() {
   const last = (state.clubSnaps ?? []).at(-1);
   $('#club-season-card').replaceChildren(
     last
-      ? // Sin lo que ya está en la cabecera (división, V-E-D y puntos de la temporada).
-        el(
+      ? el(
           'div',
           { class: 'season-grid' },
           tile('Partidos de temporada', fmtNum(last.season_games)),
@@ -7377,6 +7330,7 @@ async function refreshData() {
     );
     Object.assign(state, {
       dataRequestId: requestId,
+      dataClubId: clubId,
       baseFilters: base,
       // Lo que de verdad se aplicó: si el corte de "Últimos N" falló, no se menciona.
       shareFilters: { types: base.types, dates: datesFilterLabel(lastFailed ? { ...dates, lastN: null } : dates), minMatches, excludeIncomplete: base.excludeIncomplete },
@@ -7421,12 +7375,22 @@ async function refreshData() {
     if (state.personId != null) tasks.push(renderPerson(filters, requestId));
     await Promise.all(tasks);
     if (!isCurrent()) return false;
+    document.body.classList.remove('club-pending');
     // La referencia avanza solo cuando la vista activa terminó de cargar bien: si algo falla,
     // la próxima revisión vuelve a intentar.
     rememberLatest(clubId, latest, fresh);
     return true;
   } catch (err) {
-    if (isCurrent()) showError(err);
+    if (!isCurrent()) return false;
+    showError(err);
+    if (state.dataClubId === state.clubId) document.body.classList.remove('club-pending');
+    else {
+      // El resumen del club no depende de las consultas que fallaron.
+      renderReconAlert(requestId).catch(() => {});
+      loadSeasons()
+        .then(() => (isCurrent() ? renderHeader(requestId) : null))
+        .catch(() => {});
+    }
     return false;
   }
 }
@@ -8057,30 +8021,54 @@ async function initClubs() {
   const known = (id) => state.clubs.some((c) => c.club_id === id);
   state.clubId = known(fromUrl) ? fromUrl : known(remembered) ? remembered : (state.clubs[0]?.club_id ?? null);
   if (state.clubId) rememberClub(state.clubId);
-  const select = $('#club-select');
-  select.replaceChildren(...state.clubs.map((c) => el('option', { value: c.club_id }, `${c.name} · ${c.season}`)));
-  select.value = String(state.clubId ?? '');
-  $('#club-select-wrap').hidden = state.clubs.length < 2;
-  select.addEventListener('change', () => {
-    ++state.requestId;
-    api.invalidateReadCache();
-    state.clubId = Number(select.value);
-    clubSummary.reset();
-    renderClubNotice(null);
-    checkClubNotices();
-    // Lo que depende del club se vuelve a pedir.
-    state.members = null;
-    state.personId = null;
-    $('#person-detail').hidden = true;
-    rememberClub(state.clubId);
-    state.seasonNo = null;
-    state.seasons = [];
-    loadSeasons().then((loaded) => {
-      if (!loaded) return;
-      updateFiltersSummary();
-      refresh();
-    });
-  });
+  const choices = $('#club-choices');
+  choices.hidden = state.clubs.length < 2;
+  if (!choices.hidden) {
+    choices.replaceChildren(
+      ...state.clubs.map((club) => {
+        const crest = /** @type {HTMLElement} */ ($('#open-club .crest').cloneNode(true));
+        renderCrest(crest, club);
+        return el(
+          'button',
+          { type: 'button', class: 'club-choice', 'aria-pressed': String(club.club_id === state.clubId), onclick: () => switchClub(club) },
+          crest,
+          el('span', {}, club.name),
+          el('span', { class: 'club-check', 'aria-hidden': 'true' }, '✓'),
+        );
+      }),
+    );
+  }
+  const club = state.clubs.find((c) => c.club_id === state.clubId);
+  if (club) renderClubIdentity(club);
+}
+
+let updateNotices = () => {};
+
+function switchClub(club) {
+  if (club.club_id === state.clubId) return;
+  api.invalidateReadCache();
+  state.clubId = club.club_id;
+  for (const [i, button] of [...$('#club-choices').children].entries()) {
+    button.setAttribute('aria-pressed', String(state.clubs[i].club_id === state.clubId));
+  }
+  // Hasta que lleguen sus datos, no se ven los del club anterior bajo el nombre del nuevo.
+  document.body.classList.add('club-pending');
+  renderClubIdentity(club);
+  resetClubSummary();
+  renderClubNotice(null);
+  updateNotices();
+  $('#new-matches').hidden = true;
+  state.clubSnaps = null;
+  state.members = null;
+  state.personId = null;
+  $('#person-detail').hidden = true;
+  rememberClub(state.clubId);
+  state.seasonNo = null;
+  state.seasons = [];
+  for (const id of ['#from', '#to']) $(id).disabled = false;
+  updateFiltersSummary();
+  refresh();
+  checkClubNotices();
 }
 
 /**
@@ -8486,7 +8474,12 @@ async function init() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   setupNavigation(selectView);
-  setupTopbar({ prefs, onSelect: selectView });
+  updateNotices = setupTopbar({ prefs, onSelect: selectView, club: () => String(state.clubId ?? '') });
+  $('#see-all-matches').addEventListener('click', () => {
+    closePanels();
+    selectView('matches');
+    $('#current-view').focus({ preventScroll: true });
+  });
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     if (!location.hash && event?.oldURL.endsWith('#con-y-sin')) await setView('best');

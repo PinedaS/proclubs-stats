@@ -43,13 +43,12 @@ function setupPanels() {
  * Cuenta los avisos que el equipo no ha marcado como leídos. Un aviso vuelve a contar
  * si cambia su texto. La última captura solo cuenta cuando está atrasada o falló.
  */
-function setupNotices(prefs) {
+function setupNotices(prefs, club) {
   const panel = $('#notices-panel');
   const button = $('#open-notices');
   const count = $('#notices-count');
   const mark = $('#read-notices');
   const status = $('#collector-status');
-  const club = () => /** @type {HTMLSelectElement} */ ($('#club-select')).value;
 
   const active = () => {
     const keys = [...panel.querySelectorAll('[data-notice]:not([hidden])')].map((notice) => notice.textContent.trim());
@@ -72,8 +71,8 @@ function setupNotices(prefs) {
     button.focus({ preventScroll: true });
   });
   new MutationObserver(update).observe(panel.querySelector('.notice-list'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  $('#club-select').addEventListener('change', update);
   update();
+  return update;
 }
 
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -148,8 +147,8 @@ function setupSearch(onSelect) {
   });
 }
 
-export function setupTopbar({ prefs, onSelect }) {
+export function setupTopbar({ prefs, onSelect, club }) {
   setupPanels();
-  setupNotices(prefs);
   setupSearch(onSelect);
+  return setupNotices(prefs, club);
 }
