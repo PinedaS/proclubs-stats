@@ -2941,6 +2941,41 @@ export function seasonHeaderText(selected, season, open, status, empty) {
   return base;
 }
 
+/** Texto del recuento de partidos guardados en la cabecera. */
+export function headerMatchCount(count, filterCount, seasonOnly) {
+  const noun = Number(count) === 1 ? 'partido' : 'partidos';
+  const suffix = filterCount === 0 ? ' en total' : seasonOnly ? '' : ' con filtros';
+  return `${fmtNum(count)} ${noun}${suffix}`;
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Nivel observado y cambio semanal, con solo los registros del intervalo para la gráfica.
+ * Compara por fecha y no por hora: hay un registro por día y su hora de captura varía.
+ * @param {{snapshot_date: string, skill_rating: number | null}[]} snapshots
+ */
+export function clubLevelWeek(snapshots) {
+  const points = snapshots
+    .map((s) => ({ at: Date.parse(`${s.snapshot_date}T12:00:00Z`), value: s.skill_rating }))
+    .filter((p) => Number.isFinite(p.at) && p.value != null && Number.isFinite(p.value))
+    .sort((a, b) => a.at - b.at);
+  const last = points.at(-1);
+  if (points.length < 2) return { last, change: null };
+  const cutoff = last.at - WEEK_MS;
+  const baseline = points.findLast((p) => p.at <= cutoff);
+  const start = baseline ?? points[0];
+  return {
+    last,
+    change: {
+      delta: last.value - start.value,
+      since: start.at === cutoff ? null : start.at,
+      from: start.at,
+      points: points.filter((p) => p.at >= start.at),
+    },
+  };
+}
+
 // Cálculos de las tablas, el historial y los hallazgos del dashboard.
 
 export const POS_LABEL = { forward: 'Delantero', midfielder: 'Mediocampista', defender: 'Defensa', goalkeeper: 'Arquero' };

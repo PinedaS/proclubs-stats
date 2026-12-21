@@ -287,14 +287,14 @@ flowchart LR
   A --> MM["missing-matches.js<br/>posibles faltantes"]
   A --> CH["changelog.js<br/>versiones"]
   A --> V["views/matches.js<br/>vista Partidos"]
-  A --> R["views/summary.js<br/>resultados y comparación con EA"]
+  A --> R["views/summary.js<br/>resumen del club y comparación con EA"]
   A --> UI["ui.js<br/>utilidades de dibujo"]
   V --> UI
   V --> P
   P --> CF["config.js<br/>URL y clave publicable"]
 ```
 
-- **Navegación:** `navigation.js` coordina el menú lateral de escritorio, la barra inferior y Más en el celular, y las secciones de cada vista. `topbar.js` gestiona los paneles de club, filtros y avisos y la búsqueda directa de vistas y secciones. La cabecera muestra la división y los últimos cinco resultados en ventanas de más de 1100 px.
+- **Navegación:** `navigation.js` coordina el menú lateral de escritorio, la barra inferior y Más en el celular, y las secciones de cada vista. `topbar.js` gestiona los paneles de club, filtros y avisos y la búsqueda directa de vistas y secciones. La cabecera muestra la división y los últimos cinco resultados en ventanas de más de 1100 px. Hasta ese ancho, el panel muestra la división y la racha. La lista de clubes actualiza la selección desde `state.clubId`, que también identifica los avisos leídos. El panel reutiliza los partidos de la cabecera y calcula el cambio semanal del nivel con las capturas diarias en `calc.js`. Avisos muestra el resumen de la comparación con EA junto a sus alertas.
 - **Revisión de la fórmula:** `review-topics.js` define la lista de temas y el intervalo de revisión de la interfaz.
 - **Encuentros sospechosos:** `missing-matches.js` registra discrepancias investigadas con rival probable, intervalo y marcador deducido de los acumulados de EA. En la verificación, se oculta un caso si ya existe un partido guardado que coincide en club, rival, tipo, marcador e intervalo. La consulta no depende de los filtros del ranking.
 - **Estado:** un objeto `state`. Cada cambio de filtro llama a `refresh()`. `loadRefreshData()` carga primero el contexto de división y resuelve el corte de «Últimos N». Luego pide en paralelo el ranking, los récords, los índices, la línea de tiempo, las fotos y las actuaciones rivales. `app.js` aplica los datos y dibuja la vista activa. `requestId` descarta respuestas viejas.

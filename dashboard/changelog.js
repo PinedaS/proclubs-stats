@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.108.0',
+    date: '2026-12-21',
+    title: 'Nuevo panel del club',
+    changes: [
+      'Cambia de club desde la lista y consulta el balance de liga y la evolución reciente del nivel.',
+      'Mira los últimos partidos y abre la vista Partidos desde el panel.',
+      'La comparación de los registros con EA pasa a Avisos.',
+    ],
+  },
+  {
     version: '0.107.2',
     date: '2026-12-21',
     internal: true,
