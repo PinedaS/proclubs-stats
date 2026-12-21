@@ -1,0 +1,21 @@
+{
+  "conciliado_en": "2026-12-21",
+  "partidos": [
+    {
+      "match_id": "246666161570485",
+      "estado": "explicada",
+      "sha256_contenido_v1_publicada": "d69c7d713e97a4866523331b673d292cee4dd57a51fbd3a14a925a7ad310c87d",
+      "sha256_contenido_v1_al_conciliar": "90f186c4dc4746b59b7bb900b285f047db1c8994a8a645e1077dcaa22ca21b5f",
+      "sha256_contenido_v2_al_conciliar": "34050456aa75f8edb87053e7230f10e3b8142d354fa346cbfa29dc27702b7076",
+      "causa": "El respaldo del 2026-12-13 reproduce la huella publicada y solo difiere en el nombre de usuario de un jugador rival."
+    },
+    {
+      "match_id": "246798352190300",
+      "estado": "no-resuelta",
+      "sha256_contenido_v1_publicada": "e65cd766a5f4c697d842e7d146df81674415d36e02e30a520fc7ab51c22a7212",
+      "sha256_contenido_v1_al_conciliar": "7b5c69886b61e377ba07845350dd88de8a17cc2b99e646d52eef1b8b271710f0",
+      "sha256_contenido_v2_al_conciliar": "a2134bcd8f3bd88e5155980b1820efd36b1a960fc5973973cf98dca66d80c81c",
+      "causa": "Sin demostrar. El respaldo del 2026-12-13 ya traía la versión cambiada y no hay una copia anterior."
+    }
+  ]
+}

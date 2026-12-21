@@ -894,3 +894,7 @@ Candidatas fijadas el 2026-12-15. Dar peso 25 a los filtrados* dentro de Pase. D
   - **Motivo.** El 2 a 1 es un criterio de fútbol que no salió de una medición. Cada dato ya se compara con los demás de la misma posición, así que el arquetipo añade un segundo ajuste.
   - **Simulación inicial** con 178 partidos del Club A y 114 del Club B: los totales cambian entre −0,4 y +0,6 puntos y nadie cambia de puesto. Tampoco cambian los puestos con 15/15 ni con 22/8. Al dueño le cambia +0,1 en el Club A y −0,1 en el Club B.
   - **Cuándo se propone.** Solo si cumple la regla de evidencia de `tools/evaluar-formula/README.md`.
+
+## 2026-12-21 · Huella contenido-v2 (0.107.2, #295)
+
+El dueño aprobó excluir el nombre de usuario de la huella de contenido y conservar los IDs de cuenta. El respaldo del 13 de diciembre reproduce la v1 publicada del partido 246666161570485 y demuestra que la diferencia fue un nombre de usuario. El partido 246798352190300 ya traía otro contenido en ese respaldo y queda como discrepancia no resuelta. La migración 041 entrega las cuatro huellas de la misma captura. La transición conserva las líneas publicadas, exige comprobar la v1 o una excepción registrada y mantiene visibles las discrepancias históricas. [Método y procedimiento](huellas.md)

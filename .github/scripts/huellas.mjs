@@ -1,5 +1,5 @@
 // Publica las huellas de cada captura en la rama huellas. Ver docs/huellas.md.
-// Uso: node .github/scripts/huellas.mjs <carpeta-de-la-rama-huellas> <carpeta-nueva-de-salida>
+// Uso: node .github/scripts/huellas.mjs <carpeta-de-la-rama-huellas> <carpeta-nueva-de-salida> [--arranque-v2]
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,8 +21,9 @@ export function escribirLote(salida, archivos, disco = fs) {
   }
 }
 
-async function main(dir, salida) {
+async function main(dir, salida, opcion) {
   if (!dir || !salida) throw new Error('Indica la carpeta de la rama huellas y una carpeta nueva de salida.');
+  if (opcion !== undefined && opcion !== '--arranque-v2') throw new Error(`Opción desconocida: ${opcion}.`);
   const cfg = fs.readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
   const url = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
   const key = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
@@ -45,12 +46,14 @@ async function main(dir, salida) {
         body: JSON.stringify(cuerpo),
       }),
     conciliacion: JSON.parse(fs.readFileSync(new URL('./huellas-conciliacion.json', import.meta.url), 'utf8')),
+    excepcionesContenido: JSON.parse(fs.readFileSync(new URL('./huellas-excepciones-contenido.json', import.meta.url), 'utf8')),
+    arranqueV2: opcion === '--arranque-v2',
     fecha: new Date().toISOString().slice(0, 10),
   });
   for (const linea of r.resumen) console.log(linea);
   for (const aviso of r.avisos) console.log(`AVISO: ${aviso}`);
   if (r.noResueltas.length) {
-    console.log('\nDiscrepancias históricas NO RESUELTAS registradas en huellas-conciliacion.json:');
+    console.log('\nDiscrepancias históricas NO RESUELTAS registradas en los archivos de conciliación:');
     for (const linea of r.noResueltas) console.log(`  - ${linea}`);
   }
   for (const falla of r.fallas) console.error(`PROBLEMA: ${falla}`);
@@ -61,7 +64,7 @@ async function main(dir, salida) {
 // en versiones de Node 22 anteriores vale undefined y el script terminaría "bien" sin hacer nada.
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    process.exitCode = await main(process.argv[2], process.argv[3]);
+    process.exitCode = await main(...process.argv.slice(2));
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;

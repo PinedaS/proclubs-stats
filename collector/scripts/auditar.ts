@@ -11,16 +11,17 @@
 import fs from 'node:fs';
 import { ClubNotFoundError, EaMatchSource } from '../src/ea-source.ts';
 import type { MatchType } from '../src/domain.ts';
-import { huellaContenido, huellaPerfil } from '../../.github/scripts/huella.mjs';
+import { METODO_CONTENIDO_V2, huellaContenido, huellaPerfil } from '../../.github/scripts/huella.mjs';
 import {
-  AVISO_PERFIL, ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL, PARAMETROS_CAPTURAS, RPC_CAPTURAS,
-  archivoContenido, archivoPerfil, compararHuellas, leerCapturas, leerConciliacion, leerCsv,
+  ARCHIVO_CONTENIDO_V2, AVISO_NOMBRE, AVISO_PERFIL, ENCABEZADO_CONTENIDO, ENCABEZADO_ORIGINAL, PARAMETROS_CAPTURAS, RPC_CAPTURAS,
+  archivoContenido, archivoPerfil, compararHuellas, leerCapturas, leerConciliacion, leerCsv, leerExcepcionesContenido, listarNoResueltas,
   type Captura, type CsvHuellas,
 } from '../../.github/scripts/huellas-lib.mjs';
 
 type Row = Record<string, unknown>;
 const TYPES: MatchType[] = ['leagueMatch', 'playoffMatch', 'friendlyMatch'];
-const HUELLAS_BASE = 'https://raw.githubusercontent.com/PinedaS/proclubs-stats/huellas';
+const REPOSITORIO = 'PinedaS/proclubs-stats';
+const GITHUB_API = `https://api.github.com/repos/${REPOSITORIO}`;
 const RECENT_MS = 45 * 60 * 1000; // un partido de los últimos 45 min puede no estar capturado todavía
 
 // Clave pública del dashboard (solo lectura), la misma que usa cualquier visitante.
@@ -122,7 +123,11 @@ async function comprobarEa(capturas: Map<string, Captura> | undefined) {
       if (guardada) {
         const payload = JSON.parse(JSON.stringify(m));
         if (row) checkedContent++;
-        if (guardada.sha256_contenido !== huellaContenido(payload)) discrepancies.push(`${label}: el JSON guardado NO coincide con el que manda EA (huella de contenido).`);
+        if (guardada.sha256_contenido_v2 !== huellaContenido(payload, METODO_CONTENIDO_V2)) {
+          discrepancies.push(`${label}: el JSON guardado NO coincide con el que manda EA (contenido-v2).`);
+        } else if (guardada.sha256_contenido_v1 !== huellaContenido(payload)) {
+          notes.push(`${label}: ${AVISO_NOMBRE} (EA frente a la captura guardada).`);
+        }
         if (guardada.sha256_perfil !== huellaPerfil(payload)) notes.push(`${label}: ${AVISO_PERFIL} (EA frente a la captura guardada).`);
       } else if (capturas && row) {
         incomplete.push(`${label}: falta la huella guardada del partido ${id} que muestra EA.`);
@@ -164,51 +169,64 @@ if (checkedMatches === 0 || checkedContent === 0) {
 // Mismas reglas que el workflow huellas.yml (docs/huellas.md): un contenido distinto, un partido
 // que falta o un cambio del JSON original sin evidencia es un problema; un cambio demostrado solo
 // en campos volátiles es una nota; las discrepancias históricas no resueltas se listan aparte.
-let checkedHashes = 0, checkedContentHashes = 0, checkedProfileHashes = 0;
-const unresolved: string[] = [];
+let checkedHashes = 0, checkedContentHashes = 0, checkedContentV2Hashes = 0, checkedProfileHashes = 0;
+const conciliacion = leerConciliacion(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/huellas-conciliacion.json', import.meta.url), 'utf8')));
+let excepciones: ReturnType<typeof leerExcepcionesContenido> | undefined;
+try {
+  excepciones = leerExcepcionesContenido(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/huellas-excepciones-contenido.json', import.meta.url), 'utf8')));
+} catch (err) {
+  incomplete.push((err as Error).message);
+}
+let arranqueV2 = false; // true solo si el historial confirma que el CSV v2 nunca se publicó
+const unresolved = listarNoResueltas(conciliacion, excepciones ?? new Map());
 
-async function leerPublicadas(nombre: string, encabezado: string, { opcional = false, historial = false } = {}): Promise<CsvHuellas | undefined> {
-  try {
-    const res = await fetch(`${HUELLAS_BASE}/${nombre}`);
-    if (res.status === 404 && opcional) {
-      notes.push(`${nombre}: HTTP 404, la rama huellas todavía no tiene este archivo.`);
-      return leerCsv(null, encabezado, { historial });
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return leerCsv(await res.text(), encabezado, { historial });
-  } catch (err) {
-    incomplete.push(`No se pudo leer ${nombre} (${(err as Error).message}).`);
-  }
+async function pedirGitHub(ruta: string) {
+  const res = await fetch(`${GITHUB_API}/${ruta}`);
+  if (!res.ok) throw new Error(`GitHub: HTTP ${res.status} al consultar el historial de huellas.`);
+  return res.json();
 }
 
-const [original, contenido, perfil] = await Promise.all([
-  leerPublicadas('huellas.csv', ENCABEZADO_ORIGINAL),
-  leerPublicadas(archivoContenido(), ENCABEZADO_CONTENIDO),
-  leerPublicadas(archivoPerfil(), ENCABEZADO_ORIGINAL, { opcional: true, historial: true }),
-]);
-if (capturas && original && contenido && perfil) {
-  try {
-    const conciliacion = leerConciliacion(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/huellas-conciliacion.json', import.meta.url), 'utf8')));
-    const r = compararHuellas({ original, contenido, perfil, capturas, fecha: '', conciliacion });
+async function leerPublicadas(revision: string, nombre: string, encabezado: string): Promise<CsvHuellas> {
+  const res = await fetch(`https://raw.githubusercontent.com/${REPOSITORIO}/${revision}/${nombre}`);
+  if (res.status === 404 && nombre === archivoPerfil()) {
+    notes.push(`${nombre}: HTTP 404, falta el archivo de perfil.`);
+    return leerCsv(null, encabezado);
+  }
+  if (res.status === 404 && nombre === ARCHIVO_CONTENIDO_V2) {
+    const historial = await pedirGitHub(`commits?sha=${revision}&path=${nombre}&per_page=1`);
+    if (!Array.isArray(historial) || historial.length) throw new Error(`Falta ${nombre} y el historial no confirma un primer arranque.`);
+    arranqueV2 = true;
+    notes.push(`${nombre}: transición pendiente. Se comprueban la v1 y las conciliaciones publicadas.`);
+    return leerCsv(null, encabezado);
+  }
+  if (!res.ok) throw new Error(`No se pudo leer ${nombre} (HTTP ${res.status}).`);
+  return leerCsv(await res.text(), encabezado, { historial: nombre === archivoPerfil() });
+}
+
+try {
+  const { sha } = await pedirGitHub('commits/huellas') as { sha?: unknown };
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('GitHub no devolvió una revisión válida de la rama huellas.');
+  const [original, contenido, contenidoV2, perfil] = await Promise.all([
+    leerPublicadas(sha, 'huellas.csv', ENCABEZADO_ORIGINAL),
+    leerPublicadas(sha, archivoContenido(), ENCABEZADO_CONTENIDO),
+    leerPublicadas(sha, ARCHIVO_CONTENIDO_V2, ENCABEZADO_CONTENIDO),
+    leerPublicadas(sha, archivoPerfil(), ENCABEZADO_ORIGINAL),
+  ]);
+  if (capturas && excepciones) {
+    const r = compararHuellas({ original, contenido, contenidoV2, perfil, capturas, fecha: '', conciliacion, excepciones, arranqueV2 });
     const comparadas = (csv: CsvHuellas) => [...csv.publicadas.keys()].filter((id) => capturas.has(id)).length;
     checkedHashes = comparadas(original);
     checkedContentHashes = comparadas(contenido);
+    checkedContentV2Hashes = comparadas(contenidoV2);
     checkedProfileHashes = comparadas(perfil);
-    const sinContenidoPublicado = [...original.publicadas.keys()].filter((id) => !contenido.publicadas.has(id));
-    if (sinContenidoPublicado.length) {
-      incomplete.push(`Falta la huella de contenido publicada de ${sinContenidoPublicado.length} partido(s) con huella original: ${sinContenidoPublicado.join(', ')}.`);
-    }
     discrepancies.push(...r.fallas);
-    unresolved.push(...r.noResueltas);
+    incomplete.push(...r.faltanLineas);
     notes.push(...r.avisos);
-  } catch (err) {
-    incomplete.push(`No se pudieron comparar las huellas publicadas: ${(err as Error).message}`);
+    if (checkedHashes === 0) incomplete.push('No se comparó ninguna huella original publicada.');
+    if (checkedContentHashes === 0) incomplete.push('No se comparó ninguna huella de contenido-v1 publicada.');
   }
-}
-
-if (original && contenido && capturas) {
-  if (checkedHashes === 0) incomplete.push('No se comparó ninguna huella original publicada.');
-  if (checkedContentHashes === 0) incomplete.push('No se comparó ninguna huella de contenido publicada.');
+} catch (err) {
+  incomplete.push(`No se pudieron comparar las huellas publicadas: ${(err as Error).message}`);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -216,7 +234,7 @@ console.log('\nAuditoría de los datos del dashboard');
 console.log('=====================================');
 console.log(`EA en vivo: ${checkedMatches} partidos y ${checkedPlayers} actuaciones de jugadores comparados dato por dato.`);
 console.log(`JSON guardado frente a EA (huella de contenido): ${checkedContent} partidos.`);
-console.log(`Huellas publicadas en la rama "huellas": ${checkedHashes} originales, ${checkedContentHashes} de contenido y ${checkedProfileHashes} de perfil comparadas.`);
+console.log(`Huellas publicadas en la rama "huellas": ${checkedHashes} originales, ${checkedContentHashes} contenido-v1, ${checkedContentV2Hashes} contenido-v2 y ${checkedProfileHashes} de perfil comparadas.`);
 for (const n of notes) console.log(`  Nota: ${n}`);
 if (unresolved.length) {
   console.log(`\n⚠ ${unresolved.length} discrepancia(s) histórica(s) NO RESUELTA(S) (registradas; ver docs/huellas.md):`);

@@ -1,5 +1,5 @@
 # Publica a diario las huellas SHA-256 de cada partido nuevo en la rama `huellas` (protegida:
-# no se puede borrar ni reescribir): la del JSON original, la del contenido y la del perfil.
+# no se puede borrar ni reescribir): JSON original, contenido v1 y v2, y perfil.
 # Una huella publicada no se cambia nunca: si el contenido de un
 # partido viejo cambiara, este workflow sale en rojo, y cualquiera lo detecta con
 # collector/scripts/auditar.ts. Ver docs/huellas.md y docs/auditoria.md.
@@ -29,15 +29,29 @@ jobs:
           node-version: '22.x'
       - name: Traer las huellas ya publicadas
         run: |
-          if git fetch --depth=1 origin huellas; then
-            git worktree add --detach "$RUNNER_TEMP/huellas" FETCH_HEAD
+          if git ls-remote --exit-code --heads origin refs/heads/huellas; then
+            opciones=()
+            if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              opciones+=(--unshallow)
+            fi
+            git fetch "${opciones[@]}" origin "$GITHUB_REF" +refs/heads/huellas:refs/remotes/origin/huellas
+            test "$(git rev-parse --is-shallow-repository)" = false
+            git worktree add --detach "$RUNNER_TEMP/huellas" origin/huellas
             echo "HAS_BRANCH=1" >> "$GITHUB_ENV"
+            ultima=$(git log -1 --full-history --format=%H origin/huellas -- huellas-contenido-v2.csv)
+            if [ -z "$ultima" ]; then echo "ARRANQUE_V2=1" >> "$GITHUB_ENV"; fi
           else
+            estado=$?
+            if [ "$estado" -ne 2 ]; then exit "$estado"; fi
             mkdir -p "$RUNNER_TEMP/huellas"
+            echo "ARRANQUE_V2=1" >> "$GITHUB_ENV"
           fi
       - name: Agregar las nuevas y comprobar las publicadas
         id: check
-        run: node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas"
+        run: |
+          opciones=()
+          if [ "${ARRANQUE_V2:-}" = 1 ]; then opciones+=(--arranque-v2); fi
+          node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas" "${opciones[@]}"
       - name: Publicar en la rama huellas (commit nuevo, sin reescribir la historia)
         if: steps.check.outcome == 'success'
         working-directory: ${{ runner.temp }}/huellas
@@ -48,12 +62,15 @@ jobs:
           cat > "$salida/README.md" <<'EOF'
           # Huellas de los partidos
 
-          Tres archivos con huellas SHA-256 y su fecha de publicación.
+          Cuatro archivos con huellas SHA-256 y su fecha de publicación.
 
           - `huellas-contenido-v1.csv`: huella del contenido del partido (marcador, jugadores y
             todos sus datos), sin los campos que EA cambia solos con el tiempo ("hace N días" y el
             perfil actual de cada club), y la huella original que tenía ese día. Permite comprobar
-            el contenido a partir de la fecha de cada línea. El workflow falla si detecta un cambio.
+            el contenido a partir de la fecha de cada línea.
+          - `huellas-contenido-v2.csv`: también excluye el nombre de usuario de cada jugador.
+            Conserva el ID de cuenta y todos los datos del partido. El workflow falla si cambia
+            esta huella y avisa si solo cambia un nombre de usuario.
           - `huellas.csv`: huella del JSON original completo. Cambia cuando EA actualiza esos campos;
             se conserva para la trazabilidad.
           - `huellas-perfil-v1.csv`: huella informativa del perfil de los clubes (nombre, equipación
@@ -63,7 +80,7 @@ jobs:
           [Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/huellas.md).
           EOF
           if [ -z "${HAS_BRANCH:-}" ]; then git init -q -b huellas; fi
-          git --work-tree="$salida" add -- README.md huellas.csv huellas-contenido-v1.csv huellas-perfil-v1.csv
+          git --work-tree="$salida" add -- README.md huellas.csv huellas-contenido-v1.csv huellas-perfil-v1.csv huellas-contenido-v2.csv
           if git diff --cached --quiet; then echo "Sin huellas nuevas."; exit 0; fi
           git --work-tree="$salida" -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
