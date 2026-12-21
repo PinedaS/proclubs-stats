@@ -485,6 +485,73 @@ test('la comparación solo habilita posiciones compartidas con suficientes parti
   await expect(box.locator('.compare-sample')).toContainText('No han jugado');
 });
 
+test('Mejor jugador avisa de los partidos sin guardar y enlaza a su detalle', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const recon = [
+    { status: 'faltan', person_id: 1, member_name: 'JugadorA', first_date: '2026-11-16', diff_games: -2 },
+    { status: 'faltan', person_id: 2, member_name: 'JugadorB', first_date: '2026-11-16', diff_games: -1 },
+    { status: 'ok', person_id: 3, member_name: 'JugadorC', first_date: '2026-11-16', diff_games: 0 },
+  ];
+  let mode = 'missing';
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').pop();
+    if (name === 'v_reconciliation') {
+      if (mode === 'error') return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: mode === 'missing' && url.searchParams.get('club_id') === 'eq.1' ? recon : [] });
+    }
+    return route.fulfill({ json: { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline }[name] ?? [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await chooseView(page, 'best');
+  const item = (name) => page.locator('.best-item').filter({ hasText: name });
+  await expect(item('Jugador A').locator('.best-row')).toContainText('Faltan 2 PJ según EA');
+  await expect(item('Jugador B').locator('.best-row')).toContainText('Falta 1 PJ según EA');
+  await expect(page.locator('.best-row .best-missing')).toHaveCount(2);
+  await expect(page.locator('#best-leader-note')).not.toContainText('Comprobando');
+  const scores = await page.locator('.best-score').allTextContents();
+
+  await item('Jugador A').locator('.best-row').click();
+  const note = item('Jugador A').locator('.best-detail .best-missing');
+  await expect(note).toContainText('faltan 2 partidos');
+  await expect(note).toContainText('No cuentan en el puntaje');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await note.getByRole('link').click();
+  await expect(page.locator('#current-view')).toHaveText('Verificación');
+  const heading = page.locator('#partidos-sin-guardar');
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  // Visible de verdad: debajo de la cabecera fija.
+  const top = (locator) => locator.evaluate((node) => node.getBoundingClientRect());
+  await expect.poll(async () => (await top(heading)).top - (await top(page.locator('.topbar'))).bottom).toBeGreaterThanOrEqual(0);
+  await page.goBack();
+  await expect(page.locator('#current-view')).toHaveText('Mejor jugador');
+
+  // El enlace también funciona al abrirlo directamente.
+  await page.goto('/#partidos-sin-guardar');
+  await page.reload();
+  await expect(heading).toBeFocused();
+
+  // Tocar a un jugador en la tabla abre su ficha en Ranking, sin saltar a Mejor jugador.
+  await page.locator('#recon-table tbody tr').first().click();
+  await expect(page.locator('#person-detail')).toBeVisible();
+  await expect(page).not.toHaveURL(/#/);
+  await expect(page.locator('#current-view')).toHaveText('Ranking');
+
+  // Sin faltantes o sin respuesta, el ranking es el mismo y no hay nota.
+  for (mode of ['none', 'error']) {
+    await page.goto('/');
+    await page.reload();
+    await chooseView(page, 'best');
+    await expect(page.locator('#best-leader-note')).not.toContainText('Comprobando');
+    await expect(page.locator('.best-missing')).toHaveCount(0);
+    expect(await page.locator('.best-score').allTextContents()).toEqual(scores);
+  }
+});
+
 test('Mejor jugador enmarca los empates técnicos en cualquier puesto', async ({ page, baseURL }) => {
   // Un doble con las mismas actuaciones empata siempre con el original.
   let timeline;

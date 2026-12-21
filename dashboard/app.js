@@ -119,6 +119,7 @@ import {
   BEST_TITLE_MIN_SHARE,
   bestUncertainty,
   bestLeaderStatus,
+  missingGamesByPerson,
   bestTieGroups,
   SUB,
   ARCH_SPLIT,
@@ -3687,6 +3688,9 @@ async function renderPositions(filters, requestId) {
 // Miembros (members/stats de EA)
 // ---------------------------------------------------------------------------
 
+/** Secciones que se abren con un enlace desde Mejor jugador, y su vista. Al volver atrás se regresa a Mejor jugador. */
+const SECTION_VIEWS = { '#con-y-sin': 'pairs', '#partidos-sin-guardar': 'members' };
+
 const RECON_STATUS = {
   ok: { icon: '✓', label: 'Coincide con EA' },
   faltan: { icon: '⚠', label: 'Faltan' },
@@ -3694,9 +3698,17 @@ const RECON_STATUS = {
   sin_datos: { icon: '–', label: 'Sin datos' },
 };
 
+let recon = { requestId: null, rows: null };
+
+/** Comparación con EA del club abierto. El aviso, la tabla y Mejor jugador comparten una consulta por carga. */
+function loadRecon(requestId) {
+  if (recon.requestId !== requestId) recon = { requestId, rows: api.getReconciliation(state.clubId) };
+  return recon.rows;
+}
+
 /** Compara con EA y muestra un aviso si algún miembro tiene datos sin capturar. */
 async function renderReconAlert(requestId) {
-  const rows = await api.getReconciliation(state.clubId).catch(() => null);
+  const rows = await loadRecon(requestId).catch(() => null);
   if (requestId !== state.requestId) return;
   showCoverage(rows);
 }
@@ -3738,7 +3750,8 @@ function renderRecon(rows) {
                 ? {
                     class: 'clickable',
                     ...onActivate(() => {
-                      location.hash = '';
+                      // Sin evento hashchange: al salir del enlace no se vuelve a Mejor jugador.
+                      history.replaceState(null, '', location.pathname + location.search);
                       setView('ranking');
                       openPerson(r.person_id);
                     }),
@@ -3881,9 +3894,9 @@ async function renderMissingMatchIncidents(requestId) {
 async function renderMembers(requestId) {
   renderIntegrity(requestId); // en paralelo: no espera a la conciliación
   const incidents = renderMissingMatchIncidents(requestId);
-  const recon = await api.getReconciliation(state.clubId);
+  const rowsVsEa = await loadRecon(requestId);
   if (requestId !== state.requestId) return;
-  renderRecon(recon);
+  renderRecon(rowsVsEa);
   const cols = [
     ['Miembro', 'left'],
     ['Personaje', 'left'],
@@ -6845,6 +6858,24 @@ function bestTrend(rows, matches) {
   return panel;
 }
 
+/** Avisa en la fila y en el desglose. No cambia el puntaje: de esos partidos no hay datos por jugador. */
+function addMissingGamesNote(item, games) {
+  const one = games === 1;
+  item
+    .querySelector('.best-name .best-sure-line')
+    .after(el('span', { class: 'best-sure-line best-missing small' }, el('span', { 'aria-hidden': 'true' }, '⚠ '), `${one ? 'Falta' : 'Faltan'} ${games} PJ según EA`));
+  item
+    .querySelector('.best-detail')
+    .prepend(
+      el(
+        'p',
+        { class: 'best-missing small' },
+        `Según EA, ${one ? 'falta 1 partido' : `faltan ${games} partidos`} de este jugador en los datos guardados. No ${one ? 'cuenta' : 'cuentan'} en el puntaje. Es el total del club, sin los filtros. `,
+        el('a', { href: '#partidos-sin-guardar' }, 'Ver los posibles partidos sin guardar'),
+      ),
+    );
+}
+
 async function renderBest(requestId) {
   const box = $('#best-body');
   if (state.timelineFailed) {
@@ -7084,6 +7115,17 @@ async function renderBest(requestId) {
       return el('div', { class: 'best-item' }, head, detail);
     }),
   );
+  const items = [...list.children];
+  loadRecon(requestId)
+    .then((reconRows) => {
+      if (requestId !== state.requestId) return;
+      const missing = missingGamesByPerson(reconRows);
+      rows.forEach((r, i) => {
+        const games = missing.get(r.p.person_id);
+        if (games) addMissingGamesNote(items[i], games);
+      });
+    })
+    .catch(() => {}); // Sin la comparación con EA, el ranking se muestra igual.
   const leaderNote = el('p', { id: 'best-leader-note', class: 'best-leader-note', 'aria-live': 'polite' }, 'Comprobando el liderato…');
   const sureState = el('span', { class: 'muted small' }, ' Calculando…');
   const sure = el(
@@ -7113,7 +7155,6 @@ async function renderBest(requestId) {
       if (!u) return;
       const leader = rows[0].p;
       const { ties, tiedLeaders, leaderShare, hasTitle } = bestLeaderStatus(u.runs, u.place.get(leader.person_id)[0], u.pairs);
-      const items = [...list.children];
       if (tiedLeaders) {
         const names = new Intl.ListFormat('es-CO').format(rows.slice(0, tiedLeaders).map((r) => r.p.person_name));
         leaderNote.classList.add('best-tie');
@@ -8489,12 +8530,15 @@ async function init() {
   });
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
-    if (!location.hash && event?.oldURL.endsWith('#con-y-sin')) await setView('best');
+    const oldHash = event ? new URL(event.oldURL).hash : '';
+    if (!location.hash && SECTION_VIEWS[oldHash]) await setView('best');
     if (location.hash === '#verificacion') await setView('members');
-    if (location.hash === '#con-y-sin') {
-      await setView('pairs');
-      if (location.hash !== '#con-y-sin' || state.view !== 'pairs') return;
-      const heading = $('#con-y-sin');
+    const { hash } = location;
+    const view = SECTION_VIEWS[hash];
+    if (view) {
+      await setView(view);
+      if (location.hash !== hash || state.view !== view) return;
+      const heading = $(hash);
       revealSection(heading);
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: 'start' });
@@ -8615,7 +8659,7 @@ async function init() {
   renderStatus();
   setInterval(renderStatus, 60_000);
   startNewMatchesWatch();
-  if (location.hash === '#verificacion' || location.hash === '#con-y-sin') await route();
+  if (location.hash === '#verificacion' || SECTION_VIEWS[location.hash]) await route();
   else if (startH2h) setView('h2h');
   else await refresh();
 }

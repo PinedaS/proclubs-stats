@@ -960,3 +960,16 @@ test('Compañeros separa partidos previos al debut y cuenta ausencias comunes so
     [],
   );
 });
+
+test('partidos sin guardar: suma las cuentas de cada persona y omite a quien no le falta ninguno', () => {
+  const rows = [
+    { person_id: 1, diff_games: -2 },
+    { person_id: 1, diff_games: -1 },
+    { person_id: 1, diff_games: 4 },
+    { person_id: 2, diff_games: 0, diff_goals: -1 },
+    { person_id: 3, diff_games: null },
+    { person_id: null, diff_games: -5 },
+  ];
+  assert.deepEqual([...C.missingGamesByPerson(rows)], [[1, 3]]);
+  assert.equal(C.missingGamesByPerson(null).size, 0);
+});
