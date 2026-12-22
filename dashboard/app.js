@@ -2601,6 +2601,8 @@ function renderLineup(box) {
     'div',
     {
       class: 'pitch',
+      'data-share-part': 'Cancha',
+      'data-share-width': '480',
       role: 'group',
       'aria-label': `Alineación sugerida: ${
         picks
@@ -2816,7 +2818,7 @@ function renderLineup(box) {
   const left = picks.filter((p) => !p.slot);
   const side = el(
     'div',
-    { class: 'lineup-side' },
+    { class: 'lineup-side', 'data-share-part': 'Motivos' },
     tooFew
       ? el('p', { class: 'lineup-warn' }, `El juego solo deja jugar con ${LINEUP_MIN_HUMANS} humanos o más: elige al menos ${LINEUP_MIN_HUMANS} en "Juegan".`)
       : cards.length
@@ -2955,7 +2957,7 @@ function lineupOutcomeSection(placed, expected, nameOf) {
   const few = exact.n < OUTCOME_MIN;
   return el(
     'section',
-    { class: 'lineup-outcomes', 'aria-labelledby': 'lineup-outcomes-title' },
+    { class: 'lineup-outcomes', 'data-share-part': 'Cómo nos fue', 'data-share-width': '480', 'aria-labelledby': 'lineup-outcomes-title' },
     el('h3', { id: 'lineup-outcomes-title' }, 'Cómo nos fue con esta alineación'),
     el('p', { class: 'small muted' }, exact.n ? 'Partidos con los mismos humanos en las posiciones de la cancha.' : 'Con estos filtros, los mismos humanos aún no han jugado en esas posiciones.'),
     exact.n
@@ -6234,7 +6236,7 @@ function renderHeatmap(rows) {
     ),
   );
   box.replaceChildren(
-    el('div', { class: 'table-wrap' }, el('table', { class: 'data heatmap' }, el('thead', {}, head), el('tbody', {}, body))),
+    el('div', { class: 'table-wrap' }, el('table', { class: 'data heatmap', 'data-share-cols': '' }, el('thead', {}, head), el('tbody', {}, body))),
     el(
       'p',
       { class: 'muted small heat-legend' },
@@ -8337,12 +8339,79 @@ async function shareImageData(url) {
 }
 
 function shareScrollAreas(card) {
-  return [...card.querySelectorAll('*')].flatMap((part, index) => {
+  return [...card.querySelectorAll('*')].flatMap((part) => {
     const width = part.clientWidth;
     const overflow = part.scrollWidth - width;
-    if (width === 0 || overflow <= 1 || part.closest(`details:not([open]), ${SHARE_SKIP}`) || !part.getClientRects().length) return [];
-    return /auto|scroll/.test(getComputedStyle(part).overflowX) ? [{ index, width, overflow }] : [];
+    if (width === 0 || overflow <= 1 || part.closest('details:not([open])') || !part.getClientRects().length) return [];
+    return /auto|scroll/.test(getComputedStyle(part).overflowX) ? [{ part, width, overflow }] : [];
   });
+}
+
+const SHARE_ROWS = [5, 10];
+const SHARE_COLS = 8;
+
+/**
+ * Lo que se puede elegir en la vista previa de una tarjeta, según lo que se ve en ella:
+ * - data-share-part: sus partes. Empieza la primera, o la que tenga data-share-main.
+ * - data-share-rows: tabla de la que se eligen cuántas filas salen.
+ * - data-share-cols: tabla de la que se eligen las columnas.
+ * @typedef {{ names: string[], fixed: Set<number>, on: Set<number> }} ShareCols
+ * @typedef {{ all: string[], parts: Set<string>, rows: { shown: number, total: number, count: number } | null, cols: ShareCols | null }} ShareChoice
+ * @returns {ShareChoice}
+ */
+function shareChoice(card) {
+  const visible = (part) => part.getClientRects().length > 0;
+  const parts = /** @type {HTMLElement[]} */ ([...card.querySelectorAll('[data-share-part]')]).filter((part) => visible(part) && !part.querySelector(':scope > .chart-empty'));
+  const all = [...new Set(parts.map((part) => part.dataset.sharePart))];
+  const main = parts.find((part) => part.matches('[data-share-main]')) ?? parts[0];
+
+  let rows = null;
+  const list = card.querySelector('table[data-share-rows]');
+  if (list) {
+    const items = [...list.tBodies[0].rows].filter((row) => row.matches('.clickable'));
+    const shown = items.filter((row) => !row.hidden).length;
+    rows = { shown, total: items.length, count: Math.min(shown, SHARE_ROWS[0]) };
+  }
+
+  let cols = null;
+  const table = card.querySelector('table[data-share-cols]');
+  if (table && visible(table)) {
+    const heads = [...table.tHead.rows[0].cells];
+    const names = heads.map((th) => (th.querySelector('button') ?? th).textContent.replace(/ [▲▼]$/, ''));
+    // El jugador, lo que va antes y el dato que ordena la tabla salen siempre: sin ellos no se entiende.
+    const fixed = new Set(heads.flatMap((th, i) => (i <= names.indexOf('Jugador') || th.matches('[aria-sort]') ? [i] : [])));
+    const on = names.map((_, i) => i).filter((i) => !fixed.has(i));
+    if (on.length > SHARE_COLS) cols = { names, fixed, on: new Set(on.slice(0, SHARE_COLS)) };
+  }
+  return { all, parts: new Set(main ? [main.dataset.sharePart] : []), rows, cols };
+}
+
+const hasShareOptions = (choice) => choice.all.length > 1 || choice.cols != null || (choice.rows?.shown ?? 0) > SHARE_ROWS[0];
+
+/** Aplica a la copia lo elegido. Si una tabla sale recortada, la imagen lo dice. */
+function applyShareChoice(source, { parts, rows, cols }) {
+  for (const part of source.querySelectorAll('[data-share-part]')) if (!parts.has(part.dataset.sharePart)) part.remove();
+  const note = (table, text) => table.closest('.table-wrap').before(el('p', { class: 'share-note muted small' }, text));
+
+  const list = source.querySelector('table[data-share-rows]');
+  if (list && rows) {
+    let n = 0;
+    for (const row of [...list.tBodies[0].rows]) {
+      if (row.matches('.clickable')) n++;
+      if (n > rows.count) row.remove();
+    }
+    if (rows.count < rows.total) note(list, `Últimos ${rows.count} de ${rows.total} partidos.`);
+  }
+
+  const table = source.querySelector('table[data-share-cols]');
+  if (table && cols) {
+    const keep = (i) => cols.fixed.has(i) || cols.on.has(i);
+    for (const row of [...table.tHead.rows, ...table.tBodies[0].rows]) {
+      if (row.cells.length === cols.names.length) [...row.cells].forEach((cell, i) => keep(i) || cell.remove());
+    }
+    const left = cols.names.filter((_, i) => !keep(i)).length;
+    if (left) note(table, left === 1 ? 'Hay 1 columna más en el tablero.' : `Hay ${left} columnas más en el tablero.`);
+  }
 }
 
 /** Deja en la copia solo lo que se lee en una imagen: sin controles, y cada lista con su valor elegido. */
@@ -8352,32 +8421,40 @@ function trimShareSource(source, card) {
   for (const part of source.querySelectorAll(SHARE_SKIP)) part.remove();
 }
 
-async function cardToPng(card, clubName, { filters: withFilters = true } = {}) {
-  const baseWidth = Math.ceil(card.getBoundingClientRect().width);
-  const areas = shareScrollAreas(card);
-  const extra = Math.max(0, ...areas.map((area) => area.overflow));
-  let width = baseWidth + extra;
+/**
+ * @param {any} card
+ * @param {string} clubName
+ * @param {{ filters?: boolean, choice?: ShareChoice }} [options]
+ */
+async function cardToPng(card, clubName, { filters: withFilters = true, choice } = {}) {
   const images = [];
   let clone;
   // Se trabaja sobre una copia fuera de la vista: el navegador recalcula la distribución sin
   // los controles y con el ancho completo de las tablas antes de fijar los estilos.
   const source = card.cloneNode(true);
+  trimShareSource(source, card);
+  if (choice) applyShareChoice(source, choice);
+  // Las partes angostas, como la cancha, no necesitan el ancho de toda la tarjeta.
+  const widths = [...source.querySelectorAll('[data-share-part]')].map((part) => Number(part.dataset.shareWidth) || Infinity);
+  const baseWidth = Math.min(Math.ceil(card.getBoundingClientRect().width), widths.length ? Math.max(...widths) : Infinity);
+  let width = baseWidth;
   Object.assign(source.style, { position: 'fixed', inset: '0 auto auto -100000px', width: `${width}px`, maxWidth: 'none' });
   source.setAttribute('inert', '');
   source.setAttribute('aria-hidden', 'true');
-  const parts = [...source.querySelectorAll('*')]; // antes de recortar: mismos índices que la tarjeta
-  trimShareSource(source, card);
   card.before(source);
   try {
+    const areas = shareScrollAreas(source);
+    const extra = Math.max(0, ...areas.map((area) => area.overflow));
     if (extra > 0) {
+      width += extra;
+      source.style.width = `${width}px`;
       // Al compartir dos tablas lado a lado, cada una recibe solo parte del ancho adicional.
       // Medir cuánto ganó cada una permite calcular el ancho que todavía necesita.
-      const remaining = areas.map((area) => {
-        const part = parts[area.index];
+      const remaining = areas.map(({ part, width: before }) => {
         const overflow = part.scrollWidth - part.clientWidth;
-        const gained = part.clientWidth - area.width;
+        const gained = part.clientWidth - before;
         if (overflow <= 1 || gained <= 1) return 0;
-        const share = Math.max(gained / extra, area.width / baseWidth);
+        const share = Math.max(gained / extra, before / baseWidth);
         return Math.ceil(overflow / share);
       });
       width += Math.max(0, ...remaining);
@@ -8463,42 +8540,182 @@ async function cardToPng(card, clubName, { filters: withFilters = true } = {}) {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No se pudo crear la imagen'))), 'image/png'));
 }
 
-function showShareImage(file, title, trigger) {
+/** Controles de la vista previa: qué partes, cuántas filas y qué columnas salen. */
+function renderShareOptions(choice, onChange) {
+  const box = $('#share-options');
+  box.hidden = !choice || !hasShareOptions(choice);
+  if (box.hidden) return box.replaceChildren();
+  const syncs = [];
+  const sync = () => syncs.forEach((fn) => fn());
+  const changed = () => {
+    sync();
+    onChange();
+  };
+  const button = (label, onclick, isOn, isLocked = () => false) => {
+    const btn = /** @type {HTMLButtonElement} */ (el('button', { type: 'button', onclick }, label));
+    syncs.push(() => {
+      btn.setAttribute('aria-pressed', String(isOn()));
+      btn.disabled = isLocked();
+    });
+    return btn;
+  };
+  // Siempre queda al menos una opción: la última marcada no se puede quitar.
+  const toggles = (set, options) =>
+    options.map(([key, label]) =>
+      button(
+        label,
+        () => {
+          if (!set.delete(key)) set.add(key);
+          changed();
+        },
+        () => set.has(key),
+        () => set.size === 1 && set.has(key),
+      ),
+    );
+  const group = (label, buttons) => el('div', { class: 'share-option', role: 'group', 'aria-label': label }, el('span', { class: 'muted small' }, label), el('div', { class: 'chips-btn' }, buttons));
+
+  const { all, parts, rows, cols } = choice;
+  const out = [];
+  if (all.length > 1) {
+    out.push(
+      group(
+        'Incluir',
+        toggles(
+          parts,
+          all.map((name) => [name, name]),
+        ),
+      ),
+    );
+  }
+  if (rows && rows.shown > SHARE_ROWS[0]) {
+    const pick = (count) => () => {
+      if (rows.count === count) return;
+      rows.count = count;
+      changed();
+    };
+    const counts = [...SHARE_ROWS.filter((n) => n < rows.shown), rows.shown];
+    const box = group(
+      'Partidos',
+      counts.map((n) => button(n === rows.shown ? `Los ${n} de la lista` : `Últimos ${n}`, pick(n), () => rows.count === n)),
+    );
+    syncs.push(() => {
+      box.hidden = !parts.has('Lista');
+    });
+    out.push(box);
+  }
+  if (cols) {
+    const free = cols.names.flatMap((name, i) => (cols.fixed.has(i) ? [] : [[i, name]]));
+    const summary = el('summary', {});
+    syncs.push(() => {
+      summary.textContent = `Columnas · ${cols.on.size} de ${free.length}`;
+    });
+    const setAll = (indexes) => () => {
+      cols.on.clear();
+      for (const [i] of indexes) cols.on.add(i);
+      changed();
+    };
+    out.push(
+      el(
+        'details',
+        { class: 'fold share-cols' },
+        summary,
+        el(
+          'div',
+          { class: 'share-cols-actions' },
+          el('button', { type: 'button', class: 'link-btn', onclick: setAll(free) }, 'Marcar todas'),
+          el('button', { type: 'button', class: 'link-btn', onclick: setAll(free.slice(0, SHARE_COLS)) }, `Solo las ${SHARE_COLS} primeras`),
+        ),
+        el('div', { class: 'chips-btn', role: 'group', 'aria-label': 'Columnas' }, toggles(cols.on, free)),
+      ),
+    );
+  }
+  box.replaceChildren(...out);
+  sync();
+}
+
+/** @param {{ file: File, title: string, trigger: HTMLElement, choice?: ShareChoice, redraw: () => Promise<File> }} options */
+function showShareImage({ file, title, trigger, choice, redraw }) {
   const dialog = /** @type {HTMLDialogElement} */ ($('#share-image'));
   const preview = /** @type {HTMLImageElement} */ ($('#share-preview'));
   const download = /** @type {HTMLAnchorElement} */ ($('#share-download'));
   const send = /** @type {HTMLButtonElement} */ ($('#share-send'));
   const status = $('#share-status');
-  const shareData = { files: [file], title };
-  const url = URL.createObjectURL(file);
-  preview.src = url;
+  let current = file;
+  let url = '';
+  let closed = false;
+  // Deja tiempo al navegador para iniciar una descarga hecha justo antes de cerrar o de cambiar la imagen.
+  const release = (old) => old && setTimeout(() => URL.revokeObjectURL(old), 30_000);
+  const show = (next) => {
+    release(url);
+    current = next;
+    url = URL.createObjectURL(next);
+    preview.src = url;
+    download.href = url;
+  };
+  // Mientras se rehace, no se puede enviar ni descargar una imagen que ya no es la elegida.
+  const setReady = (ready) => {
+    preview.setAttribute('aria-busy', String(!ready));
+    send.disabled = !ready;
+    if (ready) download.href = url;
+    else download.removeAttribute('href');
+  };
   preview.alt = title;
-  download.href = url;
   download.download = file.name;
   status.textContent = '';
-  send.disabled = false;
+  show(file);
+  setReady(true);
   send.hidden = !(typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }));
-  const isCurrent = () => dialog.open && preview.src === url;
+
+  let pending = false;
+  let drawing = false;
+  const update = async () => {
+    pending = true;
+    if (drawing) return; // al terminar la actual se dibuja la última selección
+    drawing = true;
+    setReady(false);
+    status.textContent = 'Actualizando imagen…';
+    let failed = false;
+    while (pending && !closed) {
+      pending = false;
+      failed = false;
+      try {
+        const next = await redraw();
+        if (!pending && !closed) show(next);
+      } catch (error) {
+        console.error(error);
+        failed = true;
+      }
+    }
+    drawing = false;
+    if (closed) return;
+    status.textContent = failed ? 'No se pudo crear la imagen con esa selección. Prueba otra.' : '';
+    if (!failed) setReady(true);
+  };
+  renderShareOptions(choice, update);
+
   send.onclick = async () => {
+    const sent = url;
+    const isCurrent = () => !closed && url === sent;
     status.textContent = '';
     send.disabled = true;
     try {
-      await navigator.share(shareData);
+      await navigator.share({ files: [current], title });
       if (isCurrent()) dialog.close();
     } catch (error) {
       if (isCurrent() && error?.name !== 'AbortError') status.textContent = 'El navegador no pudo compartir la imagen. Puedes descargarla.';
     } finally {
-      if (isCurrent()) send.disabled = false;
+      if (isCurrent() && !drawing) send.disabled = false;
     }
   };
   dialog.addEventListener(
     'close',
     () => {
+      closed = true;
       preview.removeAttribute('src');
       download.removeAttribute('href');
       send.onclick = null;
-      // Deja tiempo al navegador para iniciar una descarga hecha justo antes de cerrar.
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      $('#share-options').replaceChildren();
+      release(url);
       trigger.focus();
     },
     { once: true },
@@ -8525,8 +8742,11 @@ function pieceToPng({ origin, content, heading, filters }, clubName) {
 }
 
 let creatingShareImage = false;
-/** @param {(clubName: string) => Promise<Blob>} draw */
-async function shareImage(btn, title, draw) {
+/**
+ * @param {(clubName: string) => Promise<Blob>} draw
+ * @param {ShareChoice} [choice]
+ */
+async function shareImage(btn, title, draw, choice) {
   if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open) return;
   const clubName = $('#club-name').textContent.trim();
   const name = `${title} - ${clubName}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
@@ -8535,12 +8755,12 @@ async function shareImage(btn, title, draw) {
   label.textContent = 'Creando imagen…';
   btn.disabled = true;
   try {
-    const blob = await draw(clubName);
-    const file = new File([blob], name, { type: 'image/png' });
-    if (matchMedia('(pointer: coarse)').matches) {
+    const create = async () => new File([await draw(clubName)], name, { type: 'image/png' });
+    const file = await create();
+    if (matchMedia('(pointer: coarse)').matches || (choice && hasShareOptions(choice))) {
       // El envío nativo requiere un gesto reciente. Se inicia al tocar
       // Compartir imagen, cuando el archivo ya está listo.
-      showShareImage(file, title, btn);
+      showShareImage({ file, title, trigger: btn, choice, redraw: create });
     } else {
       const url = URL.createObjectURL(file);
       el('a', { href: url, download: name }).click();
@@ -8589,7 +8809,9 @@ const headingText = (heading) => heading.firstChild?.textContent.trim() || 'Secc
 function addShareButton(card, heading) {
   heading.append(
     newShareButton('Descargar o compartir esta sección como imagen', (btn) => {
-      if (cardHasShareContent(card)) shareImage(btn, headingText(heading), (clubName) => cardToPng(card, clubName));
+      if (!cardHasShareContent(card)) return;
+      const choice = shareChoice(card);
+      shareImage(btn, headingText(heading), (clubName) => cardToPng(card, clubName, { choice }), choice);
     }),
   );
 }

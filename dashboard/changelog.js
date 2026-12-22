@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.112.0',
+    date: '2026-12-21',
+    title: 'Elige qué sale al compartir',
+    changes: [
+      'Al compartir una sección con varias partes, la vista previa permite elegir cuáles salen: por ejemplo, solo la cancha de la alineación.',
+      'En Partidos eliges si salen los últimos 5, los últimos 10 o todos los de la lista. En la tabla del Ranking y el Mapa de calor eliges las columnas.',
+      'Si la tabla sale recortada, la imagen lo indica.',
+    ],
+  },
+  {
     version: '0.111.4',
     date: '2026-12-21',
     internal: true,

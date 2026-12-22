@@ -1289,3 +1289,103 @@ test('Compartir crea la imagen de una sola parte, sin controles ni instrucciones
   await noOverflow();
   expect(errors).toEqual([]);
 });
+
+test('Compartir deja elegir partes, partidos y columnas', async ({ page, baseURL }, testInfo) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const ids = [...new Set(timeline.map((t) => t.match_id))].slice(0, 12);
+  const matches = ids.map((match_id, i) => ({
+    match_id,
+    played_at: new Date(Date.UTC(2026, 10, 20 - i, 4)).toISOString(),
+    match_type: 'leagueMatch',
+    opponent_club_id: 70 + i,
+    opponent_name: 'Rival número ' + (i + 1) + '.',
+    outcome: 'win',
+    goals_for: 3,
+    goals_against: 1,
+    opponent_skill_rating: 1000 + 10 * i,
+  }));
+  const data = { clubs, matches, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const original = XMLSerializer.prototype.serializeToString;
+    XMLSerializer.prototype.serializeToString = function (node) {
+      window['sharedText'] = node.textContent;
+      return original.call(this, node);
+    };
+  });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    // El nivel del club llega en su propia consulta, como en la API.
+    if (url.searchParams.get('select') === 'match_id,club_skill_rating') return route.fulfill({ json: matches.map(({ match_id }) => ({ match_id, club_skill_rating: 1050 })) });
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  const dialog = page.locator('#share-image');
+  const option = (name) => dialog.locator('#share-options').getByRole('button', { name, exact: true });
+  const text = async () => {
+    await expect(dialog.locator('#share-preview')).toHaveAttribute('aria-busy', 'false');
+    return page.evaluate(() => window['sharedText']);
+  };
+  const close = async (button) => {
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(button).toBeFocused();
+  };
+
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await chooseView(page, 'matches');
+  await expect(page.locator('#matches-table > tbody > tr.clickable')).toHaveCount(12);
+  const shareMatches = page.locator('#view-matches [data-section="Historial"] .card-head .share-btn');
+  await shareMatches.click();
+  await expect(dialog).toBeVisible();
+  // Empieza solo con la lista, que es la última parte marcada y no se puede quitar.
+  await expect(option('Lista')).toHaveAttribute('aria-pressed', 'true');
+  await expect(option('Lista')).toBeDisabled();
+  await expect(option('Gráfica')).toHaveAttribute('aria-pressed', 'false');
+  let shared = await text();
+  expect(shared).toContain('Últimos 5 de 12 partidos.');
+  expect(shared).toContain('Rival número 5.');
+  expect(shared).not.toContain('Rival número 6.');
+  expect(shared).not.toContain('Nivel del rival menos el nuestro');
+  // Toques seguidos: vale la última selección.
+  await page.evaluate(() => {
+    const buttons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('#share-options button')]);
+    for (const label of ['Últimos 10', 'Los 12 de la lista', 'Últimos 10', 'Gráfica']) buttons.find((button) => button.textContent === label).click();
+  });
+  shared = await text();
+  expect(shared).toContain('Últimos 10 de 12 partidos.');
+  expect(shared).toContain('Rival número 10.');
+  expect(shared).not.toContain('LigaRival número 11.');
+  expect(shared).toContain('Nivel del rival menos el nuestro');
+  await option('Lista').click();
+  await expect(dialog.getByRole('group', { name: 'Partidos' })).toBeHidden();
+  shared = await text();
+  expect(shared).not.toContain('LigaRival número 1.');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('link', { name: 'Descargar imagen' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Partidos - .*\.png$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await close(shareMatches);
+
+  if (testInfo.project.name === '1280') {
+    await chooseView(page, 'ranking');
+    const shareRanking = page.locator('#view-ranking .table-card .card-head .share-btn').first();
+    await shareRanking.click();
+    await expect(dialog).toBeVisible();
+    const summary = dialog.locator('.share-cols > summary');
+    await expect(summary).toHaveText(/^Columnas · 8 de \d+$/);
+    expect(await text()).toMatch(/Hay \d+ columnas más en el tablero\./);
+    await summary.click();
+    // La columna que ordena la tabla sale siempre: no aparece entre las opciones.
+    await expect(option('Calif.')).toHaveCount(0);
+    expect(await text()).toContain('Calif.');
+    await expect(option('PJ')).toHaveAttribute('aria-pressed', 'true');
+    await option('Marcar todas').click();
+    expect(await text()).not.toContain('en el tablero.');
+    await close(shareRanking);
+  }
+  expect(errors).toEqual([]);
+});

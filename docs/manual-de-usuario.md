@@ -282,8 +282,11 @@ Cualquiera puede poner, cambiar o quitar la foto de cualquier jugador.
 
 ### Compartir como imagen
 
-- El botón **Compartir** crea una imagen de una sección. En el celular la muestra primero y ahí eliges enviarla o descargarla. En el computador se descarga.
+- El botón **Compartir** crea una imagen de una sección. En el celular la muestra primero y ahí eliges enviarla o descargarla. En el computador se descarga, salvo que haya algo que elegir.
 - Para compartir solo una parte, usa el botón de esa parte: un partido abierto en Partidos, un jugador abierto en Mejor jugador, o la ficha y cada bloque del detalle de un jugador.
+- Si la sección tiene varias partes, la vista previa abre con la principal y con **Incluir** agregas o quitas las demás. Pasa en Alineación, Rendimiento por posición, Comparar, Compañeros, Partidos y Cómo está cambiando el equipo.
+- En Partidos eliges cuántos salen: los últimos 5, los últimos 10 o los que se ven en la lista. En la tabla del Ranking (en pantallas anchas) y el Mapa de calor, abre **Columnas** para elegirlas. El jugador y la columna que ordena la tabla salen siempre.
+- Si la tabla sale recortada, la imagen lo indica.
 - La imagen lleva arriba los filtros usados, y conserva los datos elegidos en cada lista. La de un partido va sin filtros, porque no cambia con ellos.
 - Los botones, las instrucciones, «¿Cómo se calcula?» y los desplegables cerrados quedan fuera. Si quieres que un desplegable salga, ábrelo antes. En la imagen de un jugador de Mejor jugador va la nota de cada criterio, sin el dato por dato.
 
