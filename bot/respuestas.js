@@ -19,24 +19,48 @@ const bloques = (...partes) =>
     .filter(Boolean)
     .join('\n\n');
 
-export const AYUDA = [
-  '*Puedes preguntarme:*',
-  '• último partido',
-  '• últimos 5 partidos',
-  '• mejor jugador, también en los últimos 20 partidos',
-  '• goleadores',
-  '• más asistencias, mejor precisión de pase, peor % de entradas ganadas…',
-  '• datos de A',
-  '• datos de A en los últimos 5 partidos',
-  '• comparar A con B',
-  '• qué hizo bien y mal A en el último partido, o cada jugador',
-].join('\n');
+/** Los comandos, en el orden de la ayuda. "que" completa la frase «uso: qué». */
+export const COMANDOS = [
+  { nombre: 'ultimo', uso: '/ultimo 5', que: 'los últimos partidos; sin número, el último', ejemplos: ['/ultimo', '/ultimo 5'] },
+  { nombre: 'mejor', uso: '/mejor 20', que: 'la clasificación de Mejor jugador', ejemplos: ['/mejor', '/mejor 20'] },
+  { nombre: 'top', uso: '/top asistencias 10', que: 'la tabla de un dato', ejemplos: ['/top asistencias', '/top menos faltas 10'] },
+  { nombre: 'jugador', uso: '/jugador A 5', que: 'los datos de un jugador', ejemplos: ['/jugador A', '/jugador A 5'] },
+  { nombre: 'comparar', uso: '/comparar A B 10', que: 'dos jugadores frente a frente', ejemplos: ['/comparar A B', '/comparar A B 10'] },
+  { nombre: 'bienmal', uso: '/bienmal A 3', que: 'qué hizo bien y mal; sin nombre, todos', ejemplos: ['/bienmal', '/bienmal A 3'] },
+  { nombre: 'datos', uso: '/datos', que: 'los nombres que acepta /top', ejemplos: ['/datos'] },
+  { nombre: 'ayuda', uso: '/ayuda', que: 'esta lista', ejemplos: ['/ayuda'] },
+];
+const NUMERO_FINAL = cursiva('El número del final son los últimos partidos.');
+const listaDeAyuda = (nota) =>
+  [
+    '*Comandos:*',
+    ...(nota ? [nota, ''] : []),
+    ...COMANDOS.map(({ uso, que }) => `• ${uso}: ${que}`),
+    '',
+    NUMERO_FINAL,
+    '',
+    '*También entiendo frases:*',
+    '• quién tiene más goles en los últimos 10 partidos',
+    '• qué hizo mal A en el último partido',
+  ].join('\n');
+export const AYUDA = listaDeAyuda(cursiva('Funcionan siempre. Son más útiles cuando el agente que entiende las frases libres se queda sin cuota, que vuelve a las 7 p. m.'));
+/** Cómo se escribe un comando, o cuáles hay si no existe. */
+export function textoUso(nombre) {
+  const comando = COMANDOS.find((c) => c.nombre === nombre);
+  if (!comando) return `No conozco ese comando.\n\n${AYUDA}`;
+  const nota = nombre === 'top' ? 'Escribe /datos para ver los nombres de los datos.' : null;
+  return bloques(
+    [`*Así se usa /${nombre}:* ${comando.que}`],
+    comando.ejemplos.map((e) => `• ${e}`),
+    [comando.ejemplos.length > 1 && NUMERO_FINAL, nota && cursiva(nota)],
+  );
+}
 export const ERROR = 'No pude leer los datos en este momento. Intenta de nuevo en unos minutos.';
 export const TARDA = 'Estoy tardando más de lo normal. Intenta de nuevo en un minuto.';
 export const LARGA = 'La pregunta es muy larga. Escríbela en menos de 300 caracteres.';
 export const SIN_AGENTE = `Ahora mismo solo entiendo las preguntas de esta lista.\n\n${AYUDA}`;
-export const SIN_CUOTA = `Por hoy se me acabó la cuota para entender preguntas libres. Vuelve a las 7 p. m.; mientras tanto, sigo con las de esta lista.\n\n${AYUDA}`;
-const VER_AYUDA = 'Escribe "ayuda" para ver qué puedes preguntar.';
+export const SIN_CUOTA = `Por hoy se me acabó la cuota para entender preguntas libres. Vuelve a las 7 p. m.; mientras tanto, usa los comandos o frases como estas.\n\n${listaDeAyuda(null)}`;
+const VER_AYUDA = 'Escribe /ayuda para ver qué puedes preguntar.';
 /** Qué contestar cuando la pregunta se entiende, pero no hay una consulta para ella. */
 export const AVISOS = {
   saludo: `¡Hola! Respondo con los stats del equipo.\n\n${AYUDA}`,
@@ -306,6 +330,79 @@ const OTROS = [
 ];
 /** Los datos por los que se puede preguntar: los que el ranking muestra por defecto y algunos más. */
 export const COLUMNAS = RANKING_COLUMNS.filter((c) => c.important || OTROS.includes(c.key));
+/** Nombres cortos para /top. Una prueba exige que estén todos los datos. @type {Record<string, Record<string, string>>} */
+export const NOMBRES_CORTOS = {
+  General: {
+    matches: 'partidos',
+    minutes_played: 'minutos',
+    avg_rating: 'calificación',
+    form_rating: 'forma',
+    mom_count: 'mvp',
+    mom_pct: '% mvp',
+    win_pct: '% victorias',
+    attendance_pct: 'presencia',
+    goal_diff: 'diferencia de gol',
+  },
+  Ataque: {
+    goals: 'goles',
+    assists: 'asistencias',
+    goal_contributions: 'g+a',
+    goal_participation_pct: 'participación en goles',
+    second_assists_exp: 'segundas asistencias',
+    shots: 'tiros',
+    shots_missed: 'tiros sin gol',
+    shot_conversion_pct: 'conversión',
+    shot_accuracy_exp_pct: 'puntería',
+    outside_goals_exp: 'goles de afuera',
+    weak_foot_goals_exp: 'goles pierna mala',
+    dribbles_exp: 'regates',
+    beats_exp: 'rivales superados',
+  },
+  Pases: {
+    pass_accuracy_pct: 'precisión',
+    passes_made: 'pases',
+    passes_failed: 'pases fallados',
+    through_passes_exp: 'filtrados',
+    cross_pct_exp: '% centros',
+    possession_lost_exp: 'balones perdidos',
+  },
+  Defensa: {
+    tackles_made: 'entradas',
+    tackle_success_pct: '% entradas',
+    interceptions_exp: 'intercepciones',
+    possession_won_exp: 'recuperaciones',
+    aerial_duels_won_exp: 'duelos aéreos',
+    clean_sheets: 'vallas invictas',
+    saves: 'atajadas',
+    save_pct: '% atajadas',
+  },
+  Disciplina: {
+    fouls_exp: 'faltas',
+    yellow_cards_exp: 'amarillas',
+    red_cards: 'rojas',
+    penalties_conceded_exp: 'penales cometidos',
+    offsides_exp: 'fuera de juego',
+    out_of_position_pct_exp: 'fuera de posición',
+    oop_sev3_p90_exp: 'avisos graves',
+  },
+  'Por 90 minutos': {
+    goals_per90: 'goles por 90',
+    assists_per90: 'asistencias por 90',
+    ga_per90: 'g+a por 90',
+    dribbles_exp_p90: 'regates por 90',
+    possession_lost_exp_p90: 'balones perdidos por 90',
+    tackles_made_p90: 'entradas por 90',
+    interceptions_exp_p90: 'intercepciones por 90',
+    possession_won_exp_p90: 'recuperaciones por 90',
+    fouls_exp_p90: 'faltas por 90',
+  },
+};
+export const textoNombres = () =>
+  bloques(
+    [negrita('Datos para /top')],
+    Object.entries(NOMBRES_CORTOS).map(([grupo, nombres]) => campo(grupo, Object.values(nombres).join(', '))),
+    [cursiva('Por ejemplo: /top menos faltas 10')],
+  );
 export const columnaDe = (dato) => COLUMNAS.find((c) => c.key === dato);
 const valorDe = (fila, columna) => (columna.key.includes('pct') ? fmtPct(fila[columna.key], columna.digits ?? 1) : fmtNum(fila[columna.key], columna.digits ?? 0));
 /** "*Precisión de pase:* 88,1 %" */

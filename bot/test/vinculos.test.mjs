@@ -74,14 +74,39 @@ describe('reconocer en la pregunta', () => {
         ['10002@lid', 3],
       ]),
     );
-    for (const p of ['datos de @10002', 'comparar @10001 con @57002', 'mis datos en el último partido', 'comparar Ana_Dos conmigo', 'compararme con @10002', 'goleadores']) await decir(p);
-    assert.deepEqual(visto.preguntas, ['datos de Beto.7', 'comparar Ana con Beto.7', 'datos de Ana en el último partido', 'comparar Ana_Dos con Ana', 'comparar Ana con Beto.7', 'goleadores']);
+    for (const p of [
+      'datos de @10002',
+      'comparar @10001 con @57002',
+      'mis datos en el último partido',
+      'comparar Ana_Dos conmigo',
+      'compararme con @10002',
+      'goleadores',
+      '/jugador yo 5',
+      '/comparar yo @10002',
+    ])
+      await decir(p);
+    assert.deepEqual(visto.preguntas, [
+      'datos de Beto.7',
+      'comparar Ana con Beto.7',
+      'datos de Ana en el último partido',
+      'comparar Ana_Dos con Ana',
+      'comparar Ana con Beto.7',
+      'goleadores',
+      '/jugador Ana 5',
+      '/comparar Ana Beto.7',
+    ]);
+  });
+  test('un jugador llamado "Yo-Yo" no es quien pregunta', async (t) => {
+    const { decir, visto } = escenario(t);
+    for (const p of ['/jugador Yo-Yo', '/top yo']) await decir(p);
+    assert.deepEqual(visto.preguntas, ['/jugador Yo-Yo', '/top yo']);
   });
   test('sin vínculo explica cómo hacerlo y no calcula nada', async (t) => {
     const { decir, visto } = escenario(t);
     assert.match(await decir('mis datos'), /administrador/);
     assert.match(await decir('datos de @10002'), /esa persona/);
     assert.match(await decir('mis datos', []), /administrador/);
+    assert.match(await decir('/jugador yo'), /administrador/);
     assert.deepEqual(visto.preguntas, []);
   });
   test('la mención respeta los símbolos y las palabras del nombre', async (t) => {

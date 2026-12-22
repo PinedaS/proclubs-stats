@@ -162,7 +162,7 @@ const RELLENO = new Set(
 const DE_UNO = /\b(?:como (?:le )?(?:va|fue|viene|anda|juega|jugo|esta|ha jugado|ha ido)(?: a)?|que tal(?: (?:va|juega|jugo|anda|estuvo))?|numeros|datos|stats|estadisticas)\b/;
 const ENTRE_DOS = /\b(?:vs|versus|contra|entre|comp\w*|contraste|duelo|(?:que )?(?:tanta )?diferencia hay|al lado de|ponga|rinde|mejor|hay|por)\b/g;
 
-const limpiar = (texto) =>
+export const limpiar = (texto) =>
   String(texto)
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -174,7 +174,7 @@ const limpiar = (texto) =>
 
 const JUGADOR = (i) => `\ue000${i}\ue000`;
 /** Cambia cada nombre del club por una marca. Las palabras del bot nunca se toman por un nombre incompleto. */
-function marcarNombres(texto, nombres) {
+export function marcarNombres(texto, nombres) {
   const personas = nombres.map((nombre) => ({ person_name: nombre }));
   const palabras = texto.split(' ');
   const hallados = [];
@@ -212,7 +212,7 @@ function sacarPeriodo(texto) {
 }
 
 /** Los datos que nombra, con el orden que los acompaña: el que va justo antes o, si no hay, el que queda después. */
-function sacarDatos(texto) {
+export function sacarDatos(texto) {
   const hallados = [];
   let resto = texto;
   for (const { dato, patron } of DATOS) {
