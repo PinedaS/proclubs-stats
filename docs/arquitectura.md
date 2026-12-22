@@ -237,7 +237,7 @@ erDiagram
 | `integrity_report(p_club_id)` | Comparación entre las filas normalizadas y el JSON guardado, con caché en `integrity_cache`. |
 | `dispatch_status()` | Estado del disparo desde Supabase (sin exponer el token). |
 
-`pair_stats` y `with_without_stats` siguen en la base, pero desde la v0.11.0 (antes v2.7) la pestaña Compañeros (antes "Duplas") se calcula en el navegador a partir de `v_player_match_stats`. La auditoría y la publicación de huellas consultan `raw_match_capture_hashes()` (037). `raw_match_hashes()` (032) sigue disponible para la huella original. [Métodos de huellas](huellas.md)
+Compañeros se calcula en el navegador a partir de `v_player_match_stats`; la 046 retiró las funciones y vistas que ya nadie usaba. La auditoría y la publicación de huellas consultan `raw_match_capture_hashes()` (037). `raw_match_hashes()` (032) sigue disponible para la huella original. [Métodos de huellas](huellas.md)
 
 ## 4. Seguridad
 

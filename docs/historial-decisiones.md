@@ -984,3 +984,7 @@ Lote de la auditoría, pedido por el usuario. En el Ranking, los botones «Datos
 ## 2026-12-21 · El bot se conecta a WhatsApp (#358)
 
 Pedido por el usuario, que quiere consultar los datos desde el grupo del equipo. El número de prueba de Meta no sirvió: Meta restringió la cuenta y exige verificar un negocio para enviar o responder. Se usa Baileys con una cuenta aparte, y el usuario aceptó que WhatsApp la pueda bloquear. **Excepción al costo cero, decidida por el usuario:** un pago único por la línea del bot. Contesta solo menciones en grupos autorizados y corre en la PC mientras esté encendida. Se descartó desactivar toda la sincronización inicial porque Baileys advierte que daña el reconocimiento de las cuentas. Ese mismo día contestó preguntas reales en el grupo del equipo. **Sin verificar:** cuánto dura la cuenta sin bloqueo. Codex no lo contrastó por falta de cuota.
+
+## 2026-12-21 · Funciones y vistas sin uso (0.116.2, #369)
+
+Aprobado por el usuario como limpieza de la auditoría; la migración 046 se aplica con una aprobación aparte. Se retiran `pair_stats`, `with_without_stats`, `v_person_totals` y `v_member_career`. En el repositorio solo aparecían en pruebas y en migraciones, nada en la base depende de ellas y en las 24 horas anteriores no recibieron ninguna consulta (`person_stats`, como control, recibió 531). No guardan datos. Sin contrastar con Codex.

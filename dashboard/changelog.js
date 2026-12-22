@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.116.2',
+    date: '2026-12-21',
+    title: 'Limpieza de la base',
+    internal: true,
+    changes: ['La base retira dos funciones y dos vistas que nadie usaba. Los datos y el dashboard no cambian.'],
+  },
+  {
     version: '0.116.1',
     date: '2026-12-21',
     title: 'Menos controles antes de la tabla',
