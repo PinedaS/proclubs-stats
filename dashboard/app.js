@@ -13,7 +13,7 @@ import * as api from './api.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { RANKING_COLUMNS } from './metrics.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
-import { readLink, withoutLink } from './links.js?v=__V__';
+import { readFilterLink, readLink, withFilters, withoutLink } from './links.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { loadRefreshData, withMatchCutoff } from './refresh-data.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
@@ -264,6 +264,7 @@ const state = {
   roleGroup: 'position',
   roleMode: 'relative', // 'relative' (índices vs. la posición) | 'real' (valores por posición)
   h2h: { a: null, b: null }, // Cara a cara: person_id de cada lado
+  h2hLinked: false, // la pareja viene de un enlace y aún no se ha podido mostrar
   trend: new Map(), // person_id -> calificaciones por partido (de más vieja a más nueva)
   personTab: 'resumen', // pestaña abierta en el detalle del jugador
   photos: new Map(), // person_id -> URL de su foto
@@ -2889,8 +2890,9 @@ function fillH2hPickers() {
   const people = state.ranking.filter((r) => r.matches >= state.minMatches).sort((x, y) => x.person_name.localeCompare(y.person_name, 'es'));
   const ids = people.map((p) => p.person_id);
   const byMatches = [...people].sort((x, y) => y.matches - x.matches);
-  if (!ids.includes(state.h2h.a)) state.h2h.a = byMatches[0]?.person_id ?? null;
-  if (state.h2h.b !== TEAM && (!ids.includes(state.h2h.b) || state.h2h.b === state.h2h.a)) state.h2h.b = byMatches.find((p) => p.person_id !== state.h2h.a)?.person_id ?? null;
+  // La pareja de un enlace no se cambia por otra: si alguien no aparece, se avisa.
+  if (!state.h2hLinked && !ids.includes(state.h2h.a)) state.h2h.a = byMatches[0]?.person_id ?? null;
+  if (!state.h2hLinked && state.h2h.b !== TEAM && (!ids.includes(state.h2h.b) || state.h2h.b === state.h2h.a)) state.h2h.b = byMatches.find((p) => p.person_id !== state.h2h.a)?.person_id ?? null;
   for (const [sel, key] of [
     ['#h2h-a', 'a'],
     ['#h2h-b', 'b'],
@@ -2912,6 +2914,14 @@ function renderH2h() {
   const people = state.ranking.filter((r) => r.matches >= state.minMatches);
   const A = state.ranking.find((r) => r.person_id === state.h2h.a);
   const B = state.h2h.b === TEAM ? (people.length ? teamAverageRow(people) : null) : state.ranking.find((r) => r.person_id === state.h2h.b);
+  const listed = (row) => row?._team || people.includes(row);
+  if (state.h2hLinked && state.h2h.a !== state.h2h.b && !(listed(A) && listed(B))) {
+    box.replaceChildren(
+      el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, 'Esta comparación incluye a alguien que no aparece con los filtros actuales. Cambia los filtros o elige a otra persona.'),
+    );
+    return;
+  }
+  state.h2hLinked = false;
   if (!A || !B || A === B) {
     box.replaceChildren(el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, 'Elige dos jugadores distintos o usa «Promedio del equipo» como segundo. Si no aparece nadie, revisa los filtros.'));
     return;
@@ -3050,6 +3060,7 @@ function renderH2h() {
 /** Abre Cara a cara con este jugador como A (botón del detalle). */
 function compareWith(personId) {
   state.h2h.a = personId;
+  state.h2hLinked = false;
   if (state.h2h.b === personId) state.h2h.b = null;
   setView('h2h');
   window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -7627,19 +7638,54 @@ function viewFromUrl() {
   return isView(view) ? view : 'ranking';
 }
 
-/** Prepara el ranking, el partido y los filtros que pide un enlace (links.js), antes de cargar. */
+// Antes de aplicar los filtros de la dirección no se escriben en ella: se perderían.
+let filtersApplied = false;
+
+/** Pone los filtros de la dirección, antes de cargar. Necesita las temporadas del club. */
+function applyFilterLink() {
+  const filters = readFilterLink(location.search);
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]'))) input.checked = filters.types.includes(input.value);
+  const known = filters.seasonNo == null || state.seasons.some((s) => s.season_no === filters.seasonNo);
+  state.seasonNo = known ? filters.seasonNo : null;
+  $('#season-select').value = String(state.seasonNo ?? '');
+  const notice = $('#link-season-missing');
+  notice.hidden = known;
+  if (!known) notice.textContent = `No pudimos aplicar la temporada ${filters.seasonNo} del enlace. Los datos incluyen todas las temporadas.`;
+  for (const [id, value] of [
+    ['#from', filters.from],
+    ['#to', filters.to],
+  ]) {
+    $(id).value = value;
+    $(id).disabled = state.seasonNo != null;
+  }
+  const last = $('#last-n');
+  const value = String(filters.lastN ?? '');
+  if (![...last.options].some((o) => o.value === value)) last.append(el('option', { value }, value));
+  last.value = value;
+  state.lastN = filters.lastN;
+  $('#min-matches').value = String(filters.minMatches);
+  state.minMatches = filters.minMatches;
+  $('#exclude-incomplete').checked = filters.excludeIncomplete;
+  filtersApplied = true;
+}
+
+/** La dirección lleva los filtros en uso, para recargar o compartir lo que se ve. */
+function saveFilterLink() {
+  if (!filtersApplied) return;
+  const href = withFilters(location.href, {
+    types: [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]:checked'))].map((input) => input.value),
+    seasonNo: state.seasonNo,
+    from: dateValue('#from'),
+    to: dateValue('#to'),
+    lastN: state.lastN,
+    minMatches: state.minMatches,
+    excludeIncomplete: $('#exclude-incomplete').checked,
+  });
+  if (href !== location.href) history.replaceState(null, '', href);
+}
+
+/** Prepara el ranking y el partido que pide un enlace (links.js), antes de cargar. */
 function prepareLink(link) {
-  if (link.ultimos) {
-    const select = $('#last-n');
-    const value = String(link.ultimos);
-    if (![...select.options].some((o) => o.value === value)) select.append(el('option', { value }, value));
-    select.value = value;
-    state.lastN = link.ultimos;
-  }
-  if (link.minimo) {
-    $('#min-matches').value = String(link.minimo);
-    state.minMatches = link.minimo;
-  }
   const column = RANKING_COLUMNS.find((c) => c.key === link.dato && !c.text);
   if (column) {
     state.linkedCol = column.key;
@@ -7996,6 +8042,7 @@ function clearPeriod() {
   }
   state.seasonNo = null;
   $('#season-select').value = '';
+  $('#link-season-missing').hidden = true;
 }
 function clearLastN() {
   state.lastN = null;
@@ -8041,6 +8088,7 @@ function resetFilters() {
 
 /** Resume los filtros en el panel, los cuenta en el botón de la cabecera y los muestra sobre el contenido. */
 function updateFiltersSummary() {
+  saveFilterLink();
   const [from, to] = [dateValue('#from'), dateValue('#to')];
   $('#dates-inverted').hidden = state.seasonNo != null || !from || !to || from <= to;
   const active = activeFilters();
@@ -8222,6 +8270,8 @@ function switchClub(club) {
   $('#person-detail').hidden = true;
   rememberClub(state.clubId);
   state.seasonNo = null;
+  state.h2hLinked = false;
+  $('#link-season-missing').hidden = true;
   state.seasons = [];
   for (const id of ['#from', '#to']) $(id).disabled = false;
   updateFiltersSummary();
@@ -8858,8 +8908,10 @@ async function init() {
   document.querySelector('.filters').addEventListener('change', updateFiltersSummary);
   document.querySelector('.filters').addEventListener('input', updateFiltersSummary);
   await loadSeasons();
+  applyFilterLink();
   $('#season-select').addEventListener('change', (e) => {
     state.seasonNo = e.target.value === '' ? null : Number(e.target.value);
+    $('#link-season-missing').hidden = true;
     for (const id of ['#from', '#to']) $(id).disabled = state.seasonNo != null;
     updateFiltersSummary();
     refresh();
@@ -8915,6 +8967,7 @@ async function init() {
   }
   $('#min-matches').addEventListener('input', (e) => {
     state.minMatches = Math.max(1, Number(e.target.value) || 1);
+    updateFiltersSummary();
     refresh();
   });
   setupNavigation(openView);
@@ -9031,7 +9084,11 @@ async function init() {
   // Enlace compartido de Cara a cara: …/?a=ID&b=ID (b=team: promedio del equipo)
   const qs = new URLSearchParams(location.search);
   const startH2h = qs.has('a') && qs.has('b');
-  if (startH2h) state.h2h = { a: Number(qs.get('a')), b: pickerValue(qs.get('b')) };
+  if (startH2h) {
+    state.h2h = { a: Number(qs.get('a')), b: pickerValue(qs.get('b')) };
+    state.h2hLinked = true;
+    history.replaceState(null, '', withoutLink(location.href));
+  }
   $('#pairs-person').addEventListener('change', (e) => {
     state.pairsPerson = Number(e.target.value);
     renderPairs();

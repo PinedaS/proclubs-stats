@@ -1658,7 +1658,7 @@ test('un enlace abre el dato, la ficha, el partido o los últimos partidos', asy
     if (await news.isVisible()) await news.click();
     await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
     // El destino ya se abrió: no queda en la dirección, para que recargar no lo repita.
-    await expect(page).not.toHaveURL(/dato=|jugador=|partido=|ultimos=|minimo=/);
+    await expect(page).not.toHaveURL(/dato=|jugador=|partido=/);
     await expect(page).toHaveURL(/club=2/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   };
@@ -1768,4 +1768,97 @@ test('las gráficas de Partidos y Comparar se dibujan a su tamaño al abrir por 
     const [drawn, box] = await chart.evaluate((node) => [node.querySelector('svg').viewBox.baseVal.width, node.clientWidth]);
     expect(drawn, view).toBe(Math.max(280, box));
   }
+});
+
+test('la dirección conserva los filtros al recargar, compartir y comparar', async ({ page, context, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const [first, second, third] = [...new Set(timeline.map((t) => t.person_id))];
+  const seasons = [
+    { club_id: 1, season_no: 2, started_at: '2026-10-01T00:00:00Z', ended_at: null },
+    { club_id: 1, season_no: 1, started_at: '2026-09-01T00:00:00Z', ended_at: '2026-10-01T00:00:00Z' },
+  ];
+  const games = [...new Map(timeline.map((t) => [t.match_id, t])).values()].sort((a, b) => b.played_at.localeCompare(a.played_at));
+  const errors = [];
+  let absent = null;
+  const route = (r) => {
+    const url = new URL(r.request().url());
+    if (url.origin === baseURL) return r.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return r.abort();
+    const name = url.pathname.split('/').pop();
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const data = {
+      clubs,
+      club_seasons: seasons,
+      matches: games.slice(offset, offset + Number(url.searchParams.get('limit') ?? 1000)),
+      person_stats: rankingOf(timeline).filter((r) => r.person_id !== absent),
+      v_player_match_stats: timeline,
+    };
+    return r.fulfill({ json: data[name] ?? [] });
+  };
+  await context.route('**/*', route);
+  page.on('pageerror', (error) => errors.push(error.message));
+  const ready = async (p) => {
+    await expect(p.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+    const news = p.locator('#dismiss-release-update');
+    if (await news.isVisible()) await news.click();
+  };
+  await page.goto('/?club=1');
+  await ready(page);
+  await expect(page).not.toHaveURL(/tipos|temporada|desde|hasta|ultimos|minimo|abandonos/);
+
+  await page.locator('#open-filters').click();
+  await page.locator('label.chip', { hasText: 'Amistoso' }).click();
+  await page.locator('#season-select').selectOption('2');
+  await page.locator('#last-n').selectOption('10');
+  await page.locator('#min-matches').fill('2');
+  await page.locator('label.switch', { hasText: 'Excluir partidos abandonados' }).click();
+  await expect(page).toHaveURL(/tipos=liga%2Cplayoff&temporada=2&ultimos=10&minimo=2&abandonos=no/);
+  const summary = await page.locator('#filters-summary').textContent();
+
+  // Recargar y abrir la dirección en otra pestaña muestran los mismos filtros.
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  for (const p of [page, other]) {
+    await ready(p);
+    await expect(p.locator('#filters-summary')).toHaveText(summary);
+    await expect(p.locator('#last-n')).toHaveValue('10');
+    await expect(p.locator('#season-select')).toHaveValue('2');
+    await expect(p.locator('#from')).toBeDisabled();
+    await expect(p.locator('input[value="friendlyMatch"]')).not.toBeChecked();
+  }
+  await other.close();
+  // No quedan como preferencia.
+  await page.goto('/?club=1');
+  await ready(page);
+  await expect(page.locator('#filters-summary')).toHaveText('Todos los partidos');
+
+  await page.goto('/?club=1&desde=2026-10-05&hasta=2026-10-20&ultimos=7');
+  await ready(page);
+  await expect(page.locator('#from')).toHaveValue('2026-10-05');
+  await page.locator('#clear-all-filters').click();
+  await expect(page).not.toHaveURL(/desde|hasta|ultimos/);
+
+  await page.goto('/?club=1&temporada=9&minimo=2');
+  await ready(page);
+  await expect(page.locator('#link-season-missing')).toContainText('temporada 9');
+  await expect(page).toHaveURL(/minimo=2/);
+  await expect(page).not.toHaveURL(/temporada/);
+
+  // Cara a cara lleva los filtros y no cambia a quien falta.
+  const pair = '/?club=1&a=' + first + '&b=' + second + '&ultimos=8&dato=goals';
+  await page.goto(pair);
+  await ready(page);
+  await expect(page.locator('#h2h-body details').first()).toBeVisible();
+  await expect(page.locator('#last-n')).toHaveValue('8');
+  await expect(page).toHaveURL(new RegExp('a=' + first + '&b=' + second));
+  await expect(page).not.toHaveURL(/dato=/);
+  absent = second;
+  await page.goto(pair);
+  await ready(page);
+  await expect(page.locator('#h2h-body')).toContainText('alguien que no aparece');
+  await expect(page).toHaveURL(new RegExp('a=' + first + '&b=' + second));
+  await page.locator('#h2h-b').selectOption(String(third));
+  await expect(page.locator('#h2h-body details').first()).toBeVisible();
+  expect(errors).toEqual([]);
 });

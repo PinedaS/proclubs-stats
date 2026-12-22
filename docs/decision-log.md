@@ -1077,3 +1077,7 @@ Los puntajes no cambian: 320 cálculos con datos reales, en todos los modos y po
 ## 2026-12-22 · Uso diario: gráficas y textos (0.119.5, #413)
 
 Auditoría de uso diario en 375 y 1280 px, acordada con Codex y aprobada por el dueño. Las gráficas de Partidos y Comparar se dibujaban con la sección oculta al abrir por enlace, y su letra bajaba de 11,4 a 6,5 px. Ahora esperan a tener ancho, como las demás. Hallazgos explica los colores una vez y pliega los datos sin diferencia clara. Queda por decidir si los enlaces conservan filtros y apartado: cambia lo que ve quien los recibe.
+
+## 2026-12-22 · Filtros en la dirección (0.120.0, #417)
+
+El dueño aprobó que la dirección lleve los filtros generales, con el acuerdo de Codex. Se escriben al cambiarlos y no se guardan como preferencias. `dato`, `orden`, `jugador` y `partido` se siguen quitando al abrirlos, porque son destinos y no filtros. La pareja de un enlace de Cara a cara no se reemplaza si falta alguien: antes salía otra persona sin aviso. Los apartados de cada vista quedan para otra tarea.

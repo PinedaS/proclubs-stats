@@ -67,7 +67,7 @@ Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en
   - excluir partidos abandonados;
   - mostrar u ocultar los datos experimentales en las tablas. Los puntajes y los análisis los siguen usando.
 
-  El navegador recuerda qué mostrar. Los filtros de partidos vuelven a su valor inicial al recargar la página.
+  El navegador recuerda qué mostrar. Los filtros de partidos quedan en la dirección de la página: se conservan al recargar y quien abra el enlace ve lo mismo. «Últimos» se cuenta desde el día en que se abre.
 
 ## 4. Áreas y vistas
 
@@ -231,7 +231,7 @@ Toca un punto para ver las tasas del jugador y de la referencia con sus recuento
 - Arriba, un marcador cuenta cuántos datos gana cada uno, incluidos los de grupos cerrados que puntúan. Usa los botones para saltar a un grupo y abrirlo.
 - Solo se comparan tasas (por partido, por 90 min, %), nunca totales.
 - Primero va el rendimiento y después los índices relativos a la posición.
-- El enlace de la página sirve para compartir la comparación.
+- El enlace de la página sirve para compartir la comparación, con los filtros en uso. Si alguien no aparece con esos filtros, se avisa.
 
 ### Comparar
 

@@ -10,6 +10,13 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[], fixes?: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.10.2',
+    date: '2026-12-22',
+    title: 'Enlace de las comparaciones',
+    internal: true,
+    changes: ['El enlace de una comparación abre los mismos partidos de la respuesta.'],
+  },
+  {
     version: '0.10.1',
     date: '2026-12-22',
     title: 'Una sola tabla con pocos partidos',
