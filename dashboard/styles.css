@@ -90,6 +90,10 @@
   --pitch-pos-shadow: rgb(0 0 0 / .6);
   --pitch-ai-border: rgb(255 255 255 / .6);
   --pitch-ai-bg: rgb(0 0 0 / .15);
+  --zone-low: #12301d;
+  --zone-high: #4fd07a;
+  --zone-ink: #06170c;
+  --zone-bar: #0a9a3c;
   --integrity-ok-fallback: #3fb950;
   --integrity-bad-fallback: #f85149;
   color-scheme: dark;
@@ -1783,12 +1787,26 @@ body.first-load .foot { visibility: hidden; }
 }
 body:not(.no-charts) .charts-off, .charts-off[hidden] { display: none; }
 
-/* Las tres zonas caben juntas en el celular. */
-.recovery-zones :is(th, td) { padding-inline: 6px; }
-@media (max-width: 700px) {
-  .recovery-zones :is(th, td) { padding-inline: 3px; }
-  .recovery-zones td .muted { display: block; }
-}
+/* Dónde recupera el balón*: una cancha por posición. */
+.recovery-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
+.recovery-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.recovery-scale { display: inline-flex; }
+.recovery-scale i { width: 16px; height: 12px; }
+.recovery-mark { width: 2px; height: 12px; background: var(--ink); }
+.recovery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+.recovery-item { max-width: 420px; min-width: 0; }
+.recovery-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 6px; }
+.recovery-item svg { display: block; width: 100%; height: auto; }
+.recovery-lines { fill: none; stroke: var(--contrast-light); stroke-opacity: .8; stroke-width: 1.5; }
+.recovery-cut { stroke: var(--surface); stroke-width: 5; }
+.recovery-name { font-size: 13px; }
+.recovery-value { font-size: 18px; font-weight: 600; }
+.recovery-bars { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-xs); }
+.recovery-bars li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 40px; align-items: center; gap: 8px; }
+.recovery-bars li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.recovery-bar { position: relative; height: 12px; background: var(--surface-3); }
+.recovery-bar i:first-child { display: block; height: 100%; background: var(--zone-bar); border-radius: 0 4px 4px 0; }
+.recovery-bar .recovery-mark { position: absolute; top: -3px; height: 18px; margin-left: -1px; }
 
 /* Selectores compactos de «Con balón» y «Sin balón». */
 .ball-compact { align-items: end; margin-bottom: 10px; }

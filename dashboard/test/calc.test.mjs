@@ -271,6 +271,21 @@ describe('Defensa sin balón', () => {
     assert.equal(point.refAttempts, 15);
   });
 
+  test('la cancha usa tasas por 90 min, compara con los demás en su posición y no divide por cero', () => {
+    const rows = (n, person_id, position, [d, m, a], over = {}) =>
+      Array.from({ length: n }, () => ({ person_id, position, seconds_played: 5400, possession_won_def_exp: d, possession_won_mid_exp: m, possession_won_att_exp: a, ...over }));
+    const own = [...rows(5, 1, 'midfielder', [2, 1, 1]), ...rows(8, 1, 'forward', [0, 0, 0]), ...rows(4, 1, 'defender', [9, 0, 0])];
+    const extra = [...rows(9, 1, 'midfielder', [9, 9, 9], { incomplete: true }), ...rows(9, 1, 'goalkeeper', [9, 0, 0]), ...rows(5, 2, 'midfielder', [1, 2, 3])];
+    const { positions, max } = C.recoveryZonesData([...own, ...extra], rows(5, null, 'midfielder', [3, 0, 1]), 1);
+    // La referencia junta a compañeros y rivales sin el propio jugador, y con menos de cinco partidos no hay cancha.
+    assert.deepEqual(positions, [
+      { position: 'forward', n: 8, values: [0, 0, 0], share: [null, null, null], others: null },
+      { position: 'midfielder', n: 5, values: [2, 1, 1], share: [50, 25, 25], others: [2, 1, 2] },
+    ]);
+    assert.equal(max, 2);
+    assert.deepEqual(C.recoveryZonesData(rows(9, 1, 'midfielder', [null, null, null]), [], 1), { positions: [], max: 0 });
+  });
+
   test('las recuperaciones por zona exigen muestra y distinguen cero de un dato ausente', () => {
     const row = { person_id: 1, position: 'midfielder', seconds_played: 5400, tackle_attempts: 2, tackles_made: 1, interceptions_exp: 1 };
     const rows = (n, id, zones) => Array.from({ length: n }, () => ({ ...row, person_id: id, ...zones }));

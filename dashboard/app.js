@@ -60,6 +60,7 @@ import {
   PROFILE_MIN,
   DEFENSE_MIN_TACKLES,
   RECOVERY_ZONES,
+  recoveryZonesData,
   defenseProfileData,
   ballTouches,
   ballDanger,
@@ -5611,53 +5612,102 @@ function contributionSection(personId) {
   );
 }
 
-/** Recuperaciones por zona* del jugador en cada posición, frente a compañeros y rivales de esa posición. */
+/** Una cancha de 105 × 68 m (3 unidades por metro) con el ataque a la derecha y un color por tercio. */
+function recoveryPitch({ position, values }, fill) {
+  const s = svg('svg', {
+    viewBox: '-8 -2 331 208',
+    role: 'img',
+    'aria-label': `${POS_LABEL[position]}: ${RECOVERY_ZONES.map((z, i) => `${z.label.toLowerCase()} ${fmtNum(values[i], 2)}`).join(', ')} recuperaciones por 90 min`,
+  });
+  s.append(...values.map((v, i) => svg('rect', { x: i * 105, y: 0, width: 105, height: 204, style: `fill:${fill(v).color}` })));
+  const half = () => [
+    svg('rect', { x: 0, y: 41.5, width: 49.5, height: 121 }),
+    svg('rect', { x: 0, y: 74.5, width: 16.5, height: 55 }),
+    svg('path', { d: 'M49.5 80.1A27.5 27.5 0 0 1 49.5 123.9' }),
+    svg('rect', { x: -6, y: 91, width: 6, height: 22 }),
+  ];
+  const lines = svg('g', { class: 'recovery-lines' });
+  const right = svg('g', { transform: 'translate(315 0) scale(-1 1)' });
+  right.append(...half());
+  lines.append(svg('rect', { x: 0, y: 0, width: 315, height: 204 }), svg('path', { d: 'M157.5 30V74.5M157.5 129.5V204' }), svg('circle', { cx: 157.5, cy: 102, r: 27.5 }), ...half(), right);
+  s.append(lines, svg('path', { class: 'recovery-cut', d: 'M105 -2V206M210 -2V206' }));
+  RECOVERY_ZONES.forEach((z, i) => {
+    const style = `fill:${fill(values[i]).ink}`;
+    s.append(
+      svgText(52.5 + i * 105, 19, z.label, { class: 'recovery-name', 'text-anchor': 'middle', style }),
+      svgText([82, 157.5, 233][i], 102, fmtNum(values[i], 2), { class: 'recovery-value', 'text-anchor': 'middle', 'dominant-baseline': 'central', style }),
+    );
+  });
+  return s;
+}
+
+/** Dónde recupera el balón*: una cancha por posición, con la misma escala, y el promedio de los demás en su posición. */
 function recoveryZonesSection(personId) {
-  const rows = defenseProfileData(state.timeline, state.oppPlayers ?? [])
-    .filter((d) => d.id === personId && d.rates.zoneDef.n >= PROFILE_MIN)
-    .sort((a, b) => b.rates.zoneDef.n - a.rates.zoneDef.n);
-  if (!rows.length) return null;
+  const { positions, max } = recoveryZonesData(state.timeline, state.oppPlayers ?? [], personId);
+  if (!positions.length) return null;
+  const mix = (k) => `color-mix(in srgb, var(--zone-high) ${Math.round(100 * k)}%, var(--zone-low))`;
+  const fill = (v) => {
+    const k = max ? v / max : 0;
+    return { color: mix(k), ink: k > 0.55 ? 'var(--zone-ink)' : 'var(--contrast-light)' };
+  };
+  // Los demás pueden recuperar más que su mejor zona: la barra los incluye para que la marca no se salga.
+  const top = Math.max(max, ...positions.flatMap((p) => p.others ?? [])) || 1;
+  const at = (v) => `${(100 * v) / top}%`;
   return el(
     'div',
     { class: 'recovery-zones' },
     el(
-      'div',
-      { class: 'table-wrap' },
+      'p',
+      { class: 'recovery-legend small muted' },
       el(
-        'table',
-        { class: 'data' },
+        'span',
+        {},
+        'Menos ',
         el(
-          'thead',
-          {},
-          el(
-            'tr',
-            {},
-            ['Posición', 'PJ', ...RECOVERY_ZONES.map((z) => z.short)].map((h, i) => el('th', { scope: 'col', class: i ? null : 'left' }, h)),
-          ),
+          'span',
+          { class: 'recovery-scale', 'aria-hidden': 'true' },
+          [0, 0.25, 0.5, 0.75, 1].map((k) => el('i', { style: `background:${mix(k)}` })),
         ),
+        ' Más por 90 min',
+      ),
+      positions.some((p) => p.others) ? el('span', {}, el('i', { class: 'recovery-mark', 'aria-hidden': 'true' }), ' Los demás en su posición') : null,
+    ),
+    el(
+      'div',
+      { class: 'recovery-grid' },
+      positions.map((p) =>
         el(
-          'tbody',
-          {},
-          rows.map((d) =>
-            el(
-              'tr',
-              {},
-              el('td', { class: 'left' }, posBadge(d.position)),
-              el('td', {}, fmtNum(d.rates.zoneDef.n)),
-              RECOVERY_ZONES.map(({ key }) => {
-                const { actual, index } = d.rates[key];
-                return el('td', {}, fmtNum(actual, 2), index == null ? null : el('span', { class: 'muted' }, ` (${fmtNum(index, 0)})`));
-              }),
+          'div',
+          { class: 'recovery-item' },
+          el('p', { class: 'recovery-head' }, el('strong', {}, POS_LABEL[p.position]), el('span', { class: 'muted small' }, `${fmtNum(p.n)} partidos · ataca →`)),
+          recoveryPitch(p, fill),
+          el(
+            'ul',
+            { class: 'recovery-bars' },
+            RECOVERY_ZONES.map((z, i) =>
+              el(
+                'li',
+                {},
+                el('span', {}, z.short),
+                el(
+                  'span',
+                  {
+                    class: 'recovery-bar',
+                    role: 'img',
+                    'aria-label': `${fmtNum(p.values[i], 2)} por 90 min${p.others ? `; los demás en su posición, ${fmtNum(p.others[i], 2)}` : ''}`,
+                    title: p.others ? `Los demás en su posición: ${fmtNum(p.others[i], 2)} por 90 min` : null,
+                  },
+                  el('i', { style: `width:${at(p.values[i])}` }),
+                  p.others ? el('i', { class: 'recovery-mark', style: `left:${at(p.others[i])}` }) : null,
+                ),
+                el('span', {}, p.share[i] == null ? '—' : fmtPct(p.share[i], 0)),
+              ),
             ),
           ),
         ),
       ),
     ),
-    el(
-      'p',
-      { class: 'muted small' },
-      'Recuperaciones por zona del campo, por 90 min. Entre paréntesis, frente a los demás de su posición: 100 es igual. Sin paréntesis, faltan partidos. Depende de cuánto le toca defender.',
-    ),
+    el('p', { class: 'muted small' }, 'El porcentaje es el reparto de sus recuperaciones. La cantidad depende de cuánto le toca defender.'),
   );
 }
 
