@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.3',
+    date: '2026-12-22',
+    title: 'Apertura más rápida',
+    changes: ['El dashboard abre más rápido. Los datos de los rivales se cargan solo en las secciones que los usan.'],
+  },
+  {
     version: '0.119.2',
     date: '2026-12-22',
     title: 'Enlace a la guía de auditoría',

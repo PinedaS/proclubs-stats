@@ -85,10 +85,10 @@ test('lee schema_features y apaga el seguimiento si la respuesta falta o es inv√
     { data: { season_watch: 'true' } },
     { data: { season_watch: true, otra_funcion: null } },
   );
-  assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: true, clubSkill: false });
+  assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: true, clubSkill: false, captureHash: false });
   // assert.deepEqual(warnings, []) estrechar√≠a el tipo a never[] para TypeScript.
   assert.equal(warnings.length, 0);
-  for (let i = 0; i < 7; i++) assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: false, clubSkill: false });
+  for (let i = 0; i < 7; i++) assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: false, clubSkill: false, captureHash: false });
   assert.equal(requests.length, 8);
   assert.ok(requests.every(({ url }) => url.pathname === '/rest/v1/rpc/schema_features'));
   assert.match(warnings[0]!, /funci√≥n no disponible.*42883/);
@@ -99,7 +99,7 @@ test('lee schema_features y apaga el seguimiento si la respuesta falta o es inv√
 test('apaga el seguimiento si se cumple el tiempo de espera de schema_features', async (t) => {
   const timeout = t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
   const { repo, warnings } = mockRest({ data: { season_watch: true } });
-  assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: false, clubSkill: false });
+  assert.deepEqual(await repo.getSchemaFeatures(), { seasonWatch: false, clubSkill: false, captureHash: false });
   assert.equal(timeout.mock.callCount(), 1);
   assert.match(warnings[0]!, /tiempo de espera agotado/);
 });

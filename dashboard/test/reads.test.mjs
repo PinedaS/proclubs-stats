@@ -329,6 +329,28 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.deepEqual(failed.members, []);
 });
 
+test('la recarga solo lee a los jugadores rivales si se piden', async (t) => {
+  const fetch = mockFetch(t, () => Response.json([]));
+  const read = () => fetch.mock.calls.filter(({ arguments: [url] }) => new URL(url).pathname.endsWith('/v_opponent_player_stats')).length;
+  const without = await loadRefreshData(api, previous, () => true, { rivals: false });
+  assert.equal(without.oppPlayers, undefined, 'undefined = sin pedir; null = la lectura falló');
+  assert.equal(read(), 0);
+  assert.deepEqual((await loadRefreshData(api, previous, () => true)).oppPlayers, []);
+  assert.equal(read(), 1);
+});
+
+test('las lecturas adelantadas del club se reutilizan y no cambian el contexto en uso', async (t) => {
+  const fetch = mockFetch(t, (url) => Response.json(url.pathname.endsWith('/club_seasons') ? [{ season_no: 3 }] : []));
+  api.preloadClub(101);
+  await api.loadDivisionContext(101);
+  assert.deepEqual(await api.getSeasons(101), [{ season_no: 3 }]);
+  assert.equal(fetch.mock.callCount(), 4);
+  // Otro club candidato, que resulta no ser el elegido, tiene sus propias lecturas.
+  api.preloadClub(999);
+  await api.loadDivisionContext(101);
+  assert.equal(fetch.mock.callCount(), 8);
+});
+
 test('la carga normal entrega los datos del ajuste por el pase de sus compañeros', async (t) => {
   const passing = {
     match_id: 'inventado',

@@ -2,7 +2,7 @@
 // (inyección de dependencias), así que se prueba sin red ni base de datos.
 import { ProClubsError } from 'proclubs-sdk';
 import type { Config } from './config.ts';
-import { EXTRA_ENDPOINTS, type EaSnapshotRow, type MemberSnapshotRow, type RunResult } from './domain.ts';
+import { EXTRA_ENDPOINTS, type AccountRow, type EaSnapshotRow, type MemberSnapshotRow, type NormalizedMatch, type RunResult } from './domain.ts';
 import { divisionOf, skillRatingOf, type FoundClub, type MatchSource } from './ea-source.ts';
 import {
   initialWatch, isSeasonOverdue, needsOwnMatches, nextWatch,
@@ -12,7 +12,7 @@ import {
 import type { SchemaFeatures, StatsRepository } from './repository.ts';
 import { crestOf, toClubSnapshotRow } from './club.ts';
 import { toMemberSnapshotRows } from './members.ts';
-import { TransformError, matchIdOf, matchPlayedAt, normalizeMatch, toRawRow } from './transform.ts';
+import { TransformError, captureHashOf, matchIdOf, matchPlayedAt, normalizeMatch, toRawRow } from './transform.ts';
 
 export interface Logger {
   info(msg: string): void;
@@ -92,6 +92,7 @@ export async function collectClubs(deps: Omit<CollectDeps, 'config' | 'schemaFea
 /**
  * Una ejecución completa. Reglas:
  *  - Falla de EA en un tipo de partido: se registra y se siguen los demás.
+ *  - Partido igual al que ya se guardó completo: no se vuelve a escribir.
  *  - Partido que no se puede normalizar: su JSON crudo ya quedó guardado; se registra y se sigue.
  *  - Ventana llena que no enlaza con lo guardado: se guarda todo y se registra, porque pudo perderse algún partido.
  *  - Falla al comprobar la ventana: se registra y se siguen los demás tipos.
@@ -111,6 +112,8 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
   let firstPlayedAt: string | null = null;
   const latestByPlayer = new Map<string, { matchId: string; playedAt: string; playername: string }>(); // partido más viejo visto (inicio de la 1.ª temporada de un club nuevo)
   const recentNew: string[] = [];
+  // Cada cuenta según su partido más reciente: uno viejo que se vuelva a guardar no le devuelve un nombre anterior.
+  const latestAccounts = new Map<string, { playedAt: string; account: AccountRow }>();
 
   const finish = async (fatal?: unknown): Promise<RunResult> => {
     const all = fatal === undefined ? failures : [...failures, { code: errorCodeOf(fatal), message: messageOf(fatal) }];
@@ -154,24 +157,43 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
         }
       }
 
-      const existing = await repo.findExistingMatchIds(raws.map((r) => r.row.match_id));
+      const ids = raws.map((r) => r.row.match_id);
+      const existing = await repo.findExistingMatchIds(ids);
+      const { captureHash } = deps.schemaFeatures;
+      const savedHashes = captureHash ? await repo.findCaptureHashes(ids) : new Map<string, string>();
+      let unchanged = 0;
       let newHere = 0;
       let oldest = Infinity;
 
       for (const { source: m, row } of raws) {
-        await repo.saveRawMatch(row);
         matchesSeen++;
-        let normalized;
+        let normalized: NormalizedMatch | null = null;
+        let problem: unknown;
         try {
           oldest = Math.min(oldest, matchPlayedAt(m).getTime());
           normalized = normalizeMatch(m, ctx);
-          await repo.saveNormalizedMatch(normalized);
         } catch (err) {
-          if (!(err instanceof TransformError)) throw err;
-          const message = err.matchId == null ? new TransformError(err.message, row.match_id).message : err.message;
-          failures.push({ code: 'TRANSFORM', message });
-          log.error(message);
-          continue;
+          problem = err;
+        }
+        const hash = normalized && captureHashOf(row, normalized);
+        if (normalized && existing.has(row.match_id) && savedHashes.get(row.match_id) === hash) {
+          unchanged++;
+        } else {
+          // El crudo va primero y al escribirlo la base borra su huella: si algo falla después, la próxima captura repite el partido.
+          await repo.saveRawMatch(row);
+          if (!normalized || !hash) {
+            if (!(problem instanceof TransformError)) throw problem;
+            const message = problem.matchId == null ? new TransformError(problem.message, row.match_id).message : problem.message;
+            failures.push({ code: 'TRANSFORM', message });
+            log.error(message);
+            continue;
+          }
+          await repo.saveNormalizedMatch(normalized);
+          if (captureHash) await repo.setCaptureHash(row.match_id, hash);
+        }
+        for (const account of normalized.accounts) {
+          const prev = latestAccounts.get(account.player_id);
+          if (!prev || normalized.match.played_at > prev.playedAt) latestAccounts.set(account.player_id, { playedAt: normalized.match.played_at, account });
         }
         if (firstPlayedAt == null || normalized.match.played_at < firstPlayedAt) firstPlayedAt = normalized.match.played_at;
         const recent = !existing.has(row.match_id) && now().getTime() - Date.parse(normalized.match.played_at) <= DIVISION_MAX_AGE_MS;
@@ -194,7 +216,7 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
       }
 
       matchesNew += newHere;
-      log.info(`${matchType}: ${matches.length} recibidos, ${newHere} nuevos`);
+      log.info(`${matchType}: ${matches.length} recibidos, ${newHere} nuevos, ${unchanged} sin cambios`);
 
       // El solapamiento se lee antes de escribir y la búsqueda excluye el empate en fecha.
       if (raws.length >= EA_MATCH_WINDOW && existing.size === 0 && Number.isFinite(oldest)) {
@@ -217,6 +239,7 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
       }
     }
 
+    await repo.saveAccounts([...latestAccounts.values()].map(({ account }) => account));
     await fillOpponentInfo(deps, clubId, opponents, now());
     const members = await captureMembers(deps, club.clubId, now(), failures);
     await notePlayerOverall(deps, members, latestByPlayer);
