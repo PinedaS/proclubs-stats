@@ -92,9 +92,30 @@ describe('seguimiento de temporada', () => {
       assert.equal(decision.watch.status, 'posible_transicion');
       watch = decision.watch;
     }
-    const result = nextWatch(watch, snapshot(90, 3, 107), ctx({ ownLeagueMatches: matches }));
+    const capture = snapshot(90, 3, 107);
+    const context = ctx({ ownLeagueMatches: matches });
+    const pending = nextWatch(watch, capture, context);
+    assert.equal(pending.advance, undefined);
+    assert.equal(pending.watch.status, 'posible_transicion');
+    assert.equal(pending.needsWitnesses, true);
+    const result = nextWatch(watch, capture, { ...context, witnesses: [witness('1')] });
     assert.equal(result.advance?.startedAt, minute(28));
     assert.equal(result.advance?.prevGames, 2);
+    const outside = { ...context, expectedEndAt: null, witnesses: [witness('1'), witness('2')] };
+    assert.equal(nextWatch(watch, capture, outside).advance, undefined);
+    assert.equal(nextWatch(watch, capture, { ...outside, witnesses: [...outside.witnesses, witness('3')] }).advance?.evidence.clubes_testigo, 3);
+
+    const unclear = nextWatch(pending.watch, snapshot(120, 4, 108), context);
+    assert.equal(unclear.watch.status, 'posible_transicion');
+    assert.equal(unclear.watch.missing_since, minute(30));
+    const continued = nextWatch(unclear.watch, snapshot(150, 5, 109), context);
+    assert.equal(continued.watch.status, 'activa');
+    assert.equal(continued.watch.last_valid_games, 5);
+    assert.equal(continued.watch.missing_count, 0);
+    // EA dejó un partido sin contar: no cabe en una temporada nueva, así que sigue la anterior.
+    const dip = nextWatch(initialWatch(minute(0), snapshot(0, 20, 104)), snapshot(15, 3, 104), ctx()).watch;
+    assert.equal(dip.status, 'posible_transicion');
+    assert.equal(nextWatch(dip, snapshot(60, 21, 105), ctx({ ownLeagueMatches: [minute(20), minute(50)] })).watch.status, 'activa');
     // Un fallo pasajero: la temporada anterior sigue y suma el partido jugado mientras tanto.
     const low = nextWatch(initialWatch(minute(0), snapshot(0, 2, 104)), snapshot(15, 0, 104), ctx()).watch;
     assert.equal(nextWatch(low, snapshot(30, 3), ctx({ ownLeagueMatches: [minute(28)] })).watch.status, 'activa');
@@ -117,7 +138,7 @@ describe('seguimiento de temporada', () => {
     }
   });
 
-  test('requiere tres capturas seguidas y una hora desde la primera', () => {
+  test('requiere tres capturas válidas y una hora desde la primera', () => {
     const context = ctx({ witnesses: [witness('1')] });
     assert.equal(steps([15, 30, 45], context).advance, undefined);
     assert.equal(steps([15, 75], context).advance, undefined);
@@ -206,21 +227,24 @@ describe('seguimiento de temporada', () => {
     assert.equal(tied.ambiguous, true);
   });
 
-  test('EA no disponible interrumpe la persistencia y conserva la última captura válida', () => {
+  test('EA no disponible conserva la persistencia pero no suma capturas ni prueba el reinicio', () => {
     const context = ctx({ witnesses: [witness('1')] });
-    const before = steps([15, 45], context).watch;
+    const before = steps([15, 55, 70], context).watch;
     assert.equal(classifyCapture(before, snapshot(60, 33)), 'activa');
-    const failed = { ...snapshot(60, 1), hasOverall: false };
+    const failed = { ...snapshot(80, 1), hasOverall: false };
     assert.equal(classifyCapture(before, failed), 'ea_no_disponible');
-    const lost = nextWatch(before, failed, context).watch;
+    const decision = nextWatch(before, failed, context);
+    const lost = decision.watch;
     assert.equal(lost.last_valid_at, minute(0));
-    assert.equal(lost.missing_count, 0);
-    assert.equal(lost.unavailable_since, minute(60));
-    assert.equal(nextWatch(lost, { ...failed, captured_at: minute(65) }, context).watch.unavailable_since, minute(60));
-    const result = nextWatch(lost, snapshot(75), context);
-    assert.equal(result.watch.missing_since, minute(75));
-    assert.equal(result.watch.missing_count, 1);
-    assert.equal(result.advance, undefined);
+    assert.equal(lost.missing_count, 3);
+    assert.equal(lost.missing_since, minute(15));
+    assert.equal(lost.unavailable_since, minute(80));
+    assert.equal(decision.advance, undefined);
+    assert.equal(decision.needsWitnesses, undefined);
+    assert.equal(nextWatch(lost, { ...failed, captured_at: minute(85) }, context).watch.unavailable_since, minute(80));
+    const result = nextWatch(lost, snapshot(90), context);
+    assert.equal(result.advance?.evidence.capturas_en_transicion, 4);
+    assert.equal(result.advance?.startedAt, minute(15));
     assert.deepEqual(nextWatch(lost, snapshot(30), context).watch, lost);
     assert.equal(nextWatch(initialWatch(minute(60), null), snapshot(60), context).watch.status, 'activa');
   });

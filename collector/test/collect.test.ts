@@ -722,11 +722,57 @@ describe('ventana de partidos de EA', () => {
     }
   });
 
-  test('el aviso queda registrado aunque después falle la base', async () => {
+  test('guarda el tipo antes de consultar la ventana y sigue si falla la consulta', async (t) => {
     const repo = new FakeRepo();
     await run(repo, { leagueMatch: windowOf(0, 10) });
-    repo.failOnNormalized = true;
-    await assert.rejects(run(repo, { leagueMatch: windowOf(12, 10) }), RepositoryError);
-    assert.equal((repo.runs.get(2) as RunResult).errorCode, 'WINDOW_GAP');
+    const check = t.mock.method(repo, 'hasMatchesBefore', async () => {
+      assert.equal(repo.matches.size, 20);
+      throw new RepositoryError('consulta fallida');
+    });
+    const result = await run(repo, { leagueMatch: windowOf(12, 10), friendlyMatch: windowOf(32, 1) });
+    assert.equal(check.mock.callCount(), 1);
+    assert.equal(result.errorCode, 'RepositoryError');
+    assert.match(result.errorMessage!, /consulta fallida/);
+    assert.equal(result.matchesNew, 11);
+    assert.equal(repo.matches.size, 21);
+  });
+
+  test('una fecha inválida conserva su crudo y no bloquea la ventana ni los otros tipos', async () => {
+    for (const timestamp of [Number.NaN, Number.MAX_SAFE_INTEGER]) {
+      const repo = new FakeRepo();
+      await run(repo, { leagueMatch: windowOf(0, 10) });
+      const league = windowOf(12, 10);
+      league[0]!.timestamp = timestamp;
+      const result = await run(repo, { leagueMatch: league, friendlyMatch: windowOf(32, 1) });
+      assert.equal(result.errorCode, 'TRANSFORM');
+      assert.match(result.errorMessage!, new RegExp(String(league[0]!.matchId)));
+      assert.match(result.errorMessage!, /\[WINDOW_GAP\]/);
+      assert.equal(repo.raw.size, 21);
+      assert.equal(result.matchesNew, 10);
+    }
+  });
+
+  test('si no se puede comprobar la ventana, también avisa de un posible hueco', async (t) => {
+    const repo = new FakeRepo();
+    await run(repo, { leagueMatch: windowOf(0, 10) });
+    t.mock.method(repo, 'hasMatchesBefore', async () => { throw new RepositoryError('consulta fallida'); });
+    const d = deps(new FakeSource({ leagueMatch: windowOf(12, 10) }), repo);
+    const onWindowGap = t.mock.fn();
+    assert.equal(await collectClubs({ ...d, config: { ...d.config, clubNames: [d.config.clubName] }, onWindowGap }), false);
+    assert.equal(onWindowGap.mock.callCount(), 1);
+  });
+
+  test('varios huecos disparan un solo aviso inmediato y el siguiente recorrido no lo repite', async (t) => {
+    const repo = new FakeRepo();
+    await run(repo, { leagueMatch: windowOf(0, 10), friendlyMatch: windowOf(40, 10) });
+    const d = deps(new FakeSource({ leagueMatch: windowOf(12, 10), friendlyMatch: windowOf(52, 10) }), repo);
+    const onWindowGap = t.mock.fn();
+    const all = { ...d, config: { ...d.config, clubNames: [d.config.clubName] }, onWindowGap };
+    assert.equal(await collectClubs(all), false);
+    assert.equal(onWindowGap.mock.callCount(), 1);
+    const result = repo.runs.get(2) as RunResult;
+    assert.equal(result.errorMessage?.match(/\[WINDOW_GAP\]/g)?.length, 2);
+    assert.equal(await collectClubs(all), true);
+    assert.equal(onWindowGap.mock.callCount(), 1);
   });
 });

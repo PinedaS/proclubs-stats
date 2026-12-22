@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { alertMessage, decideAlert, type RunStatus } from '../src/alerts.ts';
+import { alertMessage, decideAlert, windowGapMessage, type RunStatus } from '../src/alerts.ts';
 
 const runs = (s: string): RunStatus[] => [...s].map((c) => (c === 'E' ? 'error' : c === 'R' ? 'running' : 'success'));
 
@@ -39,4 +39,11 @@ describe('alertMessage', () => {
     assert.match(m, /actions\/runs\/1/);
     assert.ok(m.length < 600);
   });
+});
+
+test('el aviso por hueco solo añade el enlace público cuando está disponible', () => {
+  const message = windowGapMessage(null);
+  const url = 'https://github.com/example/example/actions/runs/1';
+  assert.match(message, /Pudo perderse algún partido anterior/);
+  assert.equal(windowGapMessage(url), `${message}\n${url}`);
 });

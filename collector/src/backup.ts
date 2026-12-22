@@ -82,8 +82,8 @@ export async function exportTables(db: SupabaseClient, dir: string, tables = BAC
 }
 
 /**
- * Lo que impediría restaurar los archivos de `dir`: llaves primarias repetidas y llaves
- * foráneas sin su fila. Los mensajes solo llevan tablas, columnas y cantidades, nunca valores:
+ * Comprueba llaves repetidas, llaves foráneas sin su fila y partidos sin su crudo.
+ * Los mensajes solo llevan tablas, columnas y cantidades, nunca valores:
  * el registro de la ejecución es público.
  */
 export async function findBackupProblems(dir: string, tables = BACKUP_TABLES): Promise<string[]> {
@@ -115,6 +115,14 @@ export async function findBackupProblems(dir: string, tables = BACKUP_TABLES): P
     keys.set(name, seen);
     if (repeated) problems.push(`${name}: ${repeated} filas con la llave repetida`);
     for (const [column, count] of orphans) problems.push(`${name}.${column}: ${count} filas sin su fila en ${references[column]}`);
+  }
+  if (tables.some(({ name }) => name === 'match_raw')) {
+    const rawIds = keys.get('match_raw');
+    let missingRaw = 0;
+    for (const id of keys.get('matches') ?? []) {
+      if (!rawIds?.has(id)) missingRaw++;
+    }
+    if (missingRaw) problems.push(`matches.match_id: ${missingRaw} filas sin su fila en match_raw`);
   }
   return problems;
 }

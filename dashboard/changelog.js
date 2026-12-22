@@ -25,6 +25,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.118.2',
+    date: '2026-12-21',
+    title: 'Ajustes de captura y respaldo',
+    internal: true,
+    changes: ['Mejora la captura de partidos, la comprobación de respaldos y la revisión del nivel rival.'],
+  },
+  {
     version: '0.118.1',
     date: '2026-12-21',
     title: 'Comparaciones con los rivales más justas',
