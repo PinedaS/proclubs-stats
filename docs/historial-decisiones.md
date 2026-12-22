@@ -957,6 +957,10 @@ Primer lote de la auditoría, aprobado por el usuario para integrarse con la CI 
 
 Segundo lote de la auditoría, aprobado por el usuario para integrarse con la CI en verde. Los campos tienen un borde con contraste de al menos 3:1 y el quinto color claro sube a ese mínimo. Desde el sexto jugador se mantiene el gris (regla del usuario) y en la evolución del puntaje se distinguen por el trazo. Con las gráficas ocultas se conserva la tabla semanal de Club. La fórmula no cambia. Sin contrastar con Codex.
 
-## 2026-12-21 · Velocidad de Mejor jugador y limpieza (0.114.1, #354)
+## 2026-12-21 · Plan de equipo en la alineación (0.115.0, #351)
+
+Pedido por el dueño, que revisó varios prototipos. Decisiones suyas: es una sugerencia según la formación, la alineación y los datos del equipo; no separa por tipo de rival, porque su nivel no se conoce antes de jugar; el interruptor viene apagado; y los nombres de las instalaciones quedan en inglés hasta confirmar los oficiales. Solo la formación mueve la altura. Se quitó el ajuste por recuperaciones arriba porque no había evidencia de que ayudara. **Sin verificar:** el catálogo y los costos (Pro Clubs HQ, casi todo de FC 26), si hay un máximo de instalaciones activas y si el plan mejora los resultados. EA no informa la táctica ni las instalaciones, así que no se puede medir con los datos guardados. Codex no lo contrastó por falta de cuota.
+
+## 2026-12-21 · Velocidad de Mejor jugador y limpieza (0.115.1, #354)
 
 Cuarto lote de la auditoría, aprobado por el usuario para integrarse con la CI en verde. Las pruebas del orden y la evolución de un jugador ceden el hilo cuando un tramo pasa de 24 ms, y los valores en evaluación se calculan después de pintar el ranking. La semilla y los resultados son los mismos. Los comentarios de `dashboard/` ya no dicen quién pidió cada cambio ni en qué versión: eso vive aquí. El código se comparó sin comentarios y es idéntico. Quedan para otro PR los nombres en español de los programas de huellas y auditoría. Sin contrastar con Codex.

@@ -15,10 +15,19 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.114.1',
+    version: '0.115.1',
     date: '2026-12-21',
     title: 'Mejor jugador ya no congela la página',
     changes: ['Puedes desplazarte y cambiar de vista mientras se calculan las pruebas, la evolución de un jugador y los valores en evaluación. Los puntajes no cambian.'],
+  },
+  {
+    version: '0.115.0',
+    date: '2026-12-21',
+    title: 'Plan de equipo en la alineación',
+    changes: [
+      'En Alineación, activa «Plan de equipo*» para ver una altura de línea de partida, sus pros y contras, y qué instalaciones priorizar según tu formación y la reputación del club. Viene apagado.',
+      'Es experimental: las instalaciones y sus costos vienen de la comunidad, no de EA, y no se ha comprobado que el plan mejore los resultados.',
+    ],
   },
   {
     version: '0.114.0',
