@@ -381,7 +381,7 @@ export const EXTRA_COUNTERS = [
   'cross_saves',
   'ball_dive_saves',
   'good_direction_saves',
-  // 024 (verificados contra los datos oficiales el 2026-11-22; ver docs/datos-ea.md)
+  // 024 (verificados contra los datos oficiales el 2026-11-22; ver docs/ea-data.md)
   'outside_goals_exp',
   'first_time_goals_exp',
   'corner_assists_exp',

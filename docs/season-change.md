@@ -19,7 +19,7 @@ El paso del club de prueba al real ya se hizo: el de prueba se borró el 15 de n
 2. **Ejecutar el colector a mano** después del primer partido: *Actions → Colector → Run workflow*. Un club aparece en la búsqueda de EA solo después de jugar su primer partido. Hasta entonces, el colector indica que no lo encontró.
 3. **Comprobar la captura** en la campana **Avisos** del dashboard.
 4. **Unir las cuentas de una misma persona**, si juega con varias. La consulta está en [supabase/README.md](../supabase/README.md#tareas-de-administración-sql-editor).
-5. Actualizar `CLAUDE.md`, sección "Clubes seguidos", y anotar el cambio en `docs/historial-decisiones.md`.
+5. Actualizar `CLAUDE.md`, sección "Clubes seguidos", y anotar el cambio en `docs/decision-log.md`.
 
 ## B. De FC 27 a FC 28
 
@@ -49,7 +49,7 @@ El paso del club de prueba al real ya se hizo: el de prueba se borró el 15 de n
    - **El título** dice "EA SPORTS FC 28", porque sale de la temporada.
    - **Las personas son globales:** las uniones de cuentas se conservan y cada juego se ve por separado con el selector.
 8. **No borrar FC 27.** Allí queda el historial del juego.
-9. Anotar en `docs/historial-decisiones.md` lo que se haya verificado de FC 28 (plataforma, SDK, campos nuevos o eliminados) y actualizar `CLAUDE.md` si cambia algo vigente.
+9. Anotar en `docs/decision-log.md` lo que se haya verificado de FC 28 (plataforma, SDK, campos nuevos o eliminados) y actualizar `CLAUDE.md` si cambia algo vigente.
 
 ## Temporadas de liga dentro de un juego
 

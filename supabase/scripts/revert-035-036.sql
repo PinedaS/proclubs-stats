@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Reversión del ESQUEMA de las migraciones 035 y 036 (tarea #7). NO es una migración.
 --
--- Requisitos previos, en este orden (ver docs/correccion-temporada-3.md):
+-- Requisitos previos, en este orden (ver docs/season-3-correction.md):
 --   1. Colector en pausa (gh workflow disable "Colector") y sin ejecuciones en curso
 --      ni en cola (gh run list --workflow collect.yml --status in_progress / queued).
 --   2. Datos ya revertidos: select public.revert_season_reset('036'); y validados.

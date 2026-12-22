@@ -57,7 +57,7 @@ Las variantes de dos datos promedian sus valores estandarizados por posición y 
 
 Para la revisión de daños ejecuta `node tools/evaluate-formula/measure.mjs /tmp/ev --desde FECHA_ISO`. Usa como corte la fecha y hora de cierre de la captura de referencia, con su zona (por ejemplo `2026-12-15T18:52:35Z`). El informe toma los primeros 30 partidos posteriores de cada club y los divide en dos bloques de 15. Al cierre de cada bloque compara el puntaje por posición entre las personas que jugaron en esa posición durante el bloque, usando el historial acumulado. Para la escala y el pase de sus compañeros compara 0.105.0 con la que conserva solamente el otro componente. Para la diferencia de nivel compara 0.106.0 con 0.105.0. Para Impacto compara la fórmula vigente con 0.106.0. La predicción de cada bloque usa exclusivamente los partidos anteriores para calcular el puntaje, lo esperado por nivel rival y la relación entre puntaje y rendimiento. El error cuadrático se compara sobre las mismas actuaciones, con una diferencia media por partido. El estadístico t divide el cambio medio por su error típico entre partidos.
 
-A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si, en los dos bloques de 15, el puntaje medio de una misma posición cae al menos 1 punto y más de dos errores típicos, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar la relación en otra muestra. Los filtrados* surgieron al comparar 14 datos en una misma muestra y el desmarque propio puede facilitar que lleguen. Los balones recibidos (estimados)* también dependen del propio jugador. [Mediciones de la tarea 274](../../docs/historial-decisiones.md#2026-12-15--mejor-jugador-01040-274).
+A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si, en los dos bloques de 15, el puntaje medio de una misma posición cae al menos 1 punto y más de dos errores típicos, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar la relación en otra muestra. Los filtrados* surgieron al comparar 14 datos en una misma muestra y el desmarque propio puede facilitar que lleguen. Los balones recibidos (estimados)* también dependen del propio jugador. [Mediciones de la tarea 274](../../docs/decision-log.md#2026-12-15--mejor-jugador-01040-274).
 
 Candidatas fijadas el 2026-12-15 para simular en la revisión:
 
@@ -117,7 +117,7 @@ const a = S.SUB.attack, copia = a.slice(); a.splice(a.findIndex((x) => /Regates/
 S.SUB.attack.push({ label: 'prueba', w: 5, kind: 'p90', num: S.n('passes_made') }); ver(); S.SUB.attack.pop();
 ```
 
-Ataque y defensa toman su peso del arquetipo (no de `weight`). Para probar otro reparto, pasa la opción `archSplit` a `computeBest`. `measure.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
+Ataque y defensa toman su peso del arquetipo (no de `weight`). Para probar otro reparto, pasa la opción `archSplit` a `computeBest`. `measure.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/decision-log.md`.
 
 ## 3. Decidir si algo cambia: la regla de evidencia
 
@@ -129,12 +129,12 @@ Decisión del dueño (2026-12-08, #149). La fórmula se **evalúa** en cada revi
 
 **Las cuatro condiciones.** Agregar, quitar o cambiar el peso de un dato o criterio solo se propone si se cumplen las cuatro:
 
-1. **Se repite:** misma dirección y |t| ≥ 2 con los dos clubes juntos, en esta revisión y en la anterior, **y** la misma dirección en los partidos nuevos (elegibles: completos y de 45+ min) desde la fecha de corte de la revisión anterior. La captura es acumulada: sin esa comprobación, una señal podría "repetirse" con las mismas actuaciones. Cada revisión anota en `docs/historial-decisiones.md` su fecha de corte y el estadístico exacto (coeficiente, error típico y t) de cada señal.
+1. **Se repite:** misma dirección y |t| ≥ 2 con los dos clubes juntos, en esta revisión y en la anterior, **y** la misma dirección en los partidos nuevos (elegibles: completos y de 45+ min) desde la fecha de corte de la revisión anterior. La captura es acumulada: sin esa comprobación, una señal podría "repetirse" con las mismas actuaciones. Cada revisión anota en `docs/decision-log.md` su fecha de corte y el estadístico exacto (coeficiente, error típico y t) de cada señal.
 2. **Aparece en los dos clubes:** misma dirección en cada club y en cada mitad cronológica de cada club. No se exige |t| ≥ 2 en cada uno: con tan pocos partidos sería imposible.
 3. **Tiene un mecanismo creíble:** se puede explicar en una frase de fútbol por qué ese dato ayuda o perjudica.
 4. **No se explica al revés:** se revisa con lo disponible si el resultado puede causar el dato (p. ej., si el dato sube en los partidos perdidos frente a los ganados). Si la explicación al revés es al menos igual de creíble, no se cambia.
 
-**Si no se cumplen,** se anota como pista en `docs/historial-decisiones.md` y se vuelve a medir en la siguiente revisión. Los cambios que pasan la regla se aplican con moderación (como máximo 5 puntos de peso por dato en cada revisión) y siempre se simulan antes.
+**Si no se cumplen,** se anota como pista en `docs/decision-log.md` y se vuelve a medir en la siguiente revisión. Los cambios que pasan la regla se aplican con moderación (como máximo 5 puntos de peso por dato en cada revisión) y siempre se simulan antes.
 
 **Fuera de la regla:** los errores de cálculo y los datos mal leídos se corrigen siempre. La regla no quita la decisión al dueño: puede aprobar un cambio por principio (p. ej., "no premiar lo que no ayuda a ganar"), pero la propuesta debe decir cuáles condiciones no se cumplen.
 
@@ -155,4 +155,4 @@ Resultado: ningún cambio de la fórmula en esta revisión; los puntajes no camb
 
 ## 4. Proponer
 
-Al dueño, en simple: qué se midió, qué cambiaría en los puntajes de cada uno y la recomendación. Si un cambio favorece o perjudica al dueño, decirlo. Después del OK: tarea, rama, PR, versión (ver `CONTRIBUTING.md`), y anotar la revisión en `docs/historial-decisiones.md` (y en `CLAUDE.md` si cambia una regla vigente).
+Al dueño, en simple: qué se midió, qué cambiaría en los puntajes de cada uno y la recomendación. Si un cambio favorece o perjudica al dueño, decirlo. Después del OK: tarea, rama, PR, versión (ver `CONTRIBUTING.es.md`), y anotar la revisión en `docs/decision-log.md` (y en `CLAUDE.md` si cambia una regla vigente).

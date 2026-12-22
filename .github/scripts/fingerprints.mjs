@@ -1,4 +1,4 @@
-// Publica las huellas de cada captura en la rama huellas. Ver docs/huellas.md.
+// Publica las huellas de cada captura en la rama huellas. Ver docs/fingerprints.md.
 // Uso: node .github/scripts/fingerprints.mjs <carpeta-de-la-rama-huellas> <carpeta-nueva-de-salida> [--arranque-v2]
 import fs from 'node:fs';
 import path from 'node:path';

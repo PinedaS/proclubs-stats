@@ -1,13 +1,13 @@
 -- =============================================================================
 -- Huellas de tablas: procedimiento estándar para comprobar que una operación sobre la base
--- (una migración que toca datos, una corrección) no cambió lo que no debía (docs/huellas.md §2).
+-- (una migración que toca datos, una corrección) no cambió lo que no debía (docs/fingerprints.md §2).
 --
 -- Se corre ANTES y DESPUÉS de la operación, con un rol que lea todas las tablas (SQL Editor
 -- de Supabase, psql con la conexión del proyecto o la herramienta de SQL de un agente), y se
 -- comparan las dos salidas. Dos personas o agentes que lo corran sobre la misma base en el
 -- mismo momento obtienen exactamente los mismos valores.
 --
--- Reglas del método (no cambiarlas sin actualizar docs/huellas.md):
+-- Reglas del método (no cambiarlas sin actualizar docs/fingerprints.md):
 --   - transacción de SOLO LECTURA y zona horaria UTC (la zona cambia cómo se escriben las
 --     fechas, y con ello la huella);
 --   - md5 del jsonb_agg de las filas ORDENADAS por su llave primaria;

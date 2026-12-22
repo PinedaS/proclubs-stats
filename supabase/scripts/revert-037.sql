@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Reversión de la migración 037 (huellas de captura, issue #103). NO es una migración.
 --
--- Requisitos previos, en este orden (docs/huellas.md → "Reversión"):
+-- Requisitos previos, en este orden (docs/fingerprints.md → "Reversión"):
 --   1. Revertir primero el código que usa la 037 (fingerprints.mjs, fingerprints.yml, audit.ts) con
 --      un PR de reversión ya integrado en main. Si no, el workflow de huellas fallará al no
 --      encontrar la RPC.

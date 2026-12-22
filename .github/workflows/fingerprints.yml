@@ -2,7 +2,7 @@
 # no se puede borrar ni reescribir): JSON original, contenido v1 y v2, y perfil.
 # Una huella publicada no se cambia nunca: si el contenido de un
 # partido viejo cambiara, este workflow sale en rojo, y cualquiera lo detecta con
-# collector/scripts/audit.ts. Ver docs/huellas.md y docs/auditoria.md.
+# collector/scripts/audit.ts. Ver docs/fingerprints.md y docs/data-audit.md.
 # Solo usa la clave pública del dashboard: no necesita secretos.
 name: Huellas
 
@@ -77,7 +77,7 @@ jobs:
             y escudo, entre otros datos). Cada cambio genera un aviso y agrega una línea.
 
           Una línea publicada no se cambia nunca, y esta rama no se puede borrar ni reescribir.
-          [Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/huellas.md).
+          [Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/fingerprints.md).
           EOF
           if [ -z "${HAS_BRANCH:-}" ]; then git init -q -b huellas; fi
           git --work-tree="$output" add -- README.md huellas.csv huellas-contenido-v1.csv huellas-perfil-v1.csv huellas-contenido-v2.csv

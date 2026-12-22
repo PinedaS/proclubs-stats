@@ -1,5 +1,5 @@
 -- Reversión de la 041. Primero restaura los consumidores de la RPC de la 037.
--- Ver docs/huellas.md. Solo cambia funciones y el registro de migraciones.
+-- Ver docs/fingerprints.md. Solo cambia funciones y el registro de migraciones.
 begin;
 
 do $$

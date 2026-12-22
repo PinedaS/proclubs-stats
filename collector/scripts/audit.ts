@@ -7,7 +7,7 @@
 //   2. Compara las huellas de hoy de cada partido con las publicadas en la rama `huellas` del
 //      repo (no se puede borrar ni reescribir): si el contenido de un partido viejo cambió, se nota.
 // Uso (desde collector/): npm ci && npm run auditar
-// Ver docs/auditoria.md y docs/huellas.md.
+// Ver docs/data-audit.md y docs/fingerprints.md.
 import fs from 'node:fs';
 import { ClubNotFoundError, EaMatchSource } from '../src/ea-source.ts';
 import type { MatchType } from '../src/domain.ts';
@@ -165,7 +165,7 @@ if (checkedMatches === 0 || checkedContent === 0) {
 // ---------------------------------------------------------------------------------------
 // 2. Huellas de hoy frente a las publicadas
 // ---------------------------------------------------------------------------------------
-// Mismas reglas que el workflow fingerprints.yml (docs/huellas.md): un contenido distinto, un partido
+// Mismas reglas que el workflow fingerprints.yml (docs/fingerprints.md): un contenido distinto, un partido
 // que falta o un cambio del JSON original sin evidencia es un problema; un cambio demostrado solo
 // en campos volátiles es una nota; las discrepancias históricas no resueltas se listan aparte.
 let checkedHashes = 0, checkedContentHashes = 0, checkedContentV2Hashes = 0, checkedProfileHashes = 0;
@@ -236,7 +236,7 @@ console.log(`JSON guardado frente a EA (huella de contenido): ${checkedContent} 
 console.log(`Huellas publicadas en la rama "huellas": ${checkedHashes} originales, ${checkedContentHashes} contenido-v1, ${checkedContentV2Hashes} contenido-v2 y ${checkedProfileHashes} de perfil comparadas.`);
 for (const n of notes) console.log(`  Nota: ${n}`);
 if (unresolved.length) {
-  console.log(`\n⚠ ${unresolved.length} discrepancia(s) histórica(s) NO RESUELTA(S) (registradas; ver docs/huellas.md):`);
+  console.log(`\n⚠ ${unresolved.length} discrepancia(s) histórica(s) NO RESUELTA(S) (registradas; ver docs/fingerprints.md):`);
   for (const u of unresolved) console.log(`  - ${u}`);
 }
 if (discrepancies.length) {

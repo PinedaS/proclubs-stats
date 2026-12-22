@@ -1,5 +1,5 @@
 // Dice qué cambió en un partido cuya huella de contenido ya no coincide con la publicada
-// (docs/huellas.md), comparando su JSON en dos respaldos cifrados de la rama `backups`.
+// (docs/fingerprints.md), comparando su JSON en dos respaldos cifrados de la rama `backups`.
 //
 // Se corre en la PC del dueño, en una terminal: gpg pide la contraseña directamente y este script
 // nunca la recibe. Lo descifrado queda solo en memoria. No usa la red ni escribe en ninguna parte.

@@ -794,7 +794,7 @@ const lineupRatingGap = (acc) => Math.max(-30, Math.min(30, acc.idx - 100));
 // Datos de cada puesto.
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
 // k intentos de "peso"; low: menos es mejor; w: importancia. * = experimental (contador
-// sin documentar, ver docs/datos-ea.md).
+// sin documentar, ver docs/ea-data.md).
 const lineupNumber = (value) => (value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
 const sumOf =
   (...keys) =>

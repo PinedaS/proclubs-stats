@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.2',
+    date: '2026-12-22',
+    title: 'Enlace a la guía de auditoría',
+    internal: true,
+    changes: ['El enlace a la guía para auditar los datos apunta a su nueva dirección.'],
+  },
+  {
     version: '0.119.1',
     date: '2026-12-22',
     title: 'Nombres de archivos en inglés',

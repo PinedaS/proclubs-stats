@@ -1,5 +1,5 @@
 -- =============================================================================
--- Conciliación de huellas ORIGINALES que ya no coinciden (docs/huellas.md → Conciliación).
+-- Conciliación de huellas ORIGINALES que ya no coinciden (docs/fingerprints.md → Conciliación).
 -- Solo lectura. Intenta reconstruir EXACTAMENTE la huella publicada desde el JSON guardado,
 -- cambiando solo campos volátiles:
 --   1. `timeAgo` (minutos, horas o días de 0 a 400);

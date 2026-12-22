@@ -25,7 +25,7 @@ gh run list --repo PinedaS/proclubs-stats --workflow collect.yml --status in_pro
 gh run list --repo PinedaS/proclubs-stats --workflow collect.yml --status queued
 ```
 
-Seguir solo cuando **G** confirme que el workflow está deshabilitado manualmente y que no quedan ejecuciones activas ni pendientes. Mientras dure la pausa, pg_cron no puede disparar el workflow y la cabecera del dashboard muestra que el disparo falló: es lo esperado. Para reanudar desde la raíz del repo, usa las variables de entorno indicadas en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos):
+Seguir solo cuando **G** confirme que el workflow está deshabilitado manualmente y que no quedan ejecuciones activas ni pendientes. Mientras dure la pausa, pg_cron no puede disparar el workflow y la cabecera del dashboard muestra que el disparo falló: es lo esperado. Para reanudar desde la raíz del repo, usa las variables de entorno indicadas en [CONTRIBUTING.es.md](../CONTRIBUTING.es.md#base-de-datos):
 
 ```bash
 npm --prefix collector run check-schema &&

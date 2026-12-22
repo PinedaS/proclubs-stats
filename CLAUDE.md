@@ -1,8 +1,8 @@
 # Stats de Clubes FC 27 — contexto del proyecto
 
-> Antes de trabajar, lee [CONTRIBUTING.md](CONTRIBUTING.md) (flujo, pruebas y reglas resumidas).
-> Este archivo tiene solo lo **vigente**. El historial completo (cada versión, medición y simulación, con fechas) está en [docs/historial-decisiones.md](docs/historial-decisiones.md): ábrelo cuando la tarea lo necesite, no en cada sesión.
-> Detalle técnico: [docs/arquitectura.md](docs/arquitectura.md). Datos de EA: [docs/datos-ea.md](docs/datos-ea.md).
+> Antes de trabajar, lee [CONTRIBUTING.es.md](CONTRIBUTING.es.md) (flujo, pruebas y reglas resumidas).
+> Este archivo tiene solo lo **vigente**. El historial completo (cada versión, medición y simulación, con fechas) está en [docs/decision-log.md](docs/decision-log.md): ábrelo cuando la tarea lo necesite, no en cada sesión.
+> Detalle técnico: [docs/architecture.es.md](docs/architecture.es.md). Datos de EA: [docs/ea-data.md](docs/ea-data.md).
 
 ## 1. Objetivo
 
@@ -40,7 +40,7 @@ API no oficial de EA ──► Colector (GitHub Actions) ──► Supabase (Pos
 No se cambian sin que el usuario lo pida. El origen y la fecha de cada una están en el historial.
 
 1. **Todo cambio pasa por tarea y PR, también los del agente.** Issue (`gh issue create`) → rama `task-<N>-<topic>` → commits en inglés (también los PR y los nombres de archivos) → PR con `Closes #N` (en inglés: GitHub no reconoce "Cierra") → CI en verde (`gh pr checks <PR> --watch`) → `gh pr merge <PR> --squash --admin --delete-branch` (nunca con la CI en rojo) → si es versión, etiqueta anotada `vX.Y.Z` en el commit de `main`. No hay push directo a `main`. Pedir autorización al dueño antes de crear tareas, hacer commits, subir cambios, abrir PR o hacer merge, si no la dio ya para esa tarea.
-2. **Versionado semántico** (`CONTRIBUTING.md` → "Versiones"): en beta `0.MENOR.PARCHE`; MENOR = función o sección nueva o cambio de la fórmula o de los datos que se muestran; PARCHE = arreglos, textos, diseño, rendimiento. El bot usa su propia versión en `bot/novedades.js` y `bot/package.json`, sin etiqueta. La versión de `dashboard/changelog.js` es la del dashboard, el colector y la base y coincide con `collector/package.json`; si un PR cambia `dashboard/`, `collector/src/` o `supabase/migrations/`, la versión sube (lo exige la CI). Una versión solo técnica va con `internal: true`; si mezcla, en `changes` solo lo que nota el equipo.
+2. **Versionado semántico** (`CONTRIBUTING.es.md` → "Versiones"): en beta `0.MENOR.PARCHE`; MENOR = función o sección nueva o cambio de la fórmula o de los datos que se muestran; PARCHE = arreglos, textos, diseño, rendimiento. El bot usa su propia versión en `bot/novedades.js` y `bot/package.json`, sin etiqueta. La versión de `dashboard/changelog.js` es la del dashboard, el colector y la base y coincide con `collector/package.json`; si un PR cambia `dashboard/`, `collector/src/` o `supabase/migrations/`, la versión sube (lo exige la CI). Una versión solo técnica va con `internal: true`; si mezcla, en `changes` solo lo que nota el equipo.
 3. **Datos tal cual los da EA.** No ajustarlos ni ponderarlos al guardarlos o mostrarlos; lo especial (abandonos, entró/salió, parcial) se señala con etiquetas.
 4. **Nunca escribir en el código datos medidos que deberían ser dinámicos.** Lo medido se calcula en vivo con los datos y los filtros; en el código solo van parámetros **decididos** (pesos, topes, mínimos). Los textos tampoco citan cifras fijas medidas.
 5. **El dashboard de un club nunca hace referencia al otro**, en ninguna parte; única excepción, el selector de club. En textos, Novedades y comentarios de `dashboard/`, no nombrar clubes ni jugadores concretos.
@@ -70,7 +70,7 @@ Principios decididos (el porqué y las mediciones, en el historial):
 
 ## 6. Datos de EA: lo esencial
 
-Detalle, endpoints y verificaciones en `docs/datos-ea.md`.
+Detalle, endpoints y verificaciones en `docs/ea-data.md`.
 
 - No hay API oficial: `https://proclubs.ea.com/api/fc/`, GET sin clave, plataforma `common-gen5` (PS5, Xbox Series y PC juntos). Desde servidores se usa `proclubs-sdk` (con `curl` EA responde 403).
 - **⚠️ Máximo 10 partidos por tipo:** lo que sale de esa ventana sin guardarse se pierde para siempre.
@@ -78,7 +78,7 @@ Detalle, endpoints y verificaciones en `docs/datos-ea.md`.
 - El `playerId` (ID de cuenta) es la llave, no el nombre. Varias cuentas de una persona se unen en `persons` (`merge_persons`); las personas son globales y se filtran por club.
 - Casi todos los números llegan como texto. El resultado sale de `wins`/`losses`/`ties`. `secondsPlayed` y `gameTime` permiten deducir quién entró tarde o salió antes (no documentado por EA).
 - EA solo da estadísticas de los humanos; goles de la IA = goles del equipo − goles humanos. El MVP se elige entre los humanos de los dos equipos.
-- `match_event_aggregate_*`: contadores `código:cantidad` sin documentar; el mapeo es de la comunidad (Interactive-63). Son **experimentales**: aproximaciones verificadas una por una (`docs/datos-ea.md` §2c).
+- `match_event_aggregate_*`: contadores `código:cantidad` sin documentar; el mapeo es de la comunidad (Interactive-63). Son **experimentales**: aproximaciones verificadas una por una (`docs/ea-data.md` §2c).
 - **Divisiones:** división del juego = número de la API − 1 (API 1 = División Élite). Desde el 26-nov-2026 EA mezcla dos escalas: algunos valores llegan ×2 y otros en la original (también los del propio club desde la temporada 3), y un mismo número puede leerse en las dos. Nunca interpretar el número solo: la división se resuelve con los ascensos y descensos de la temporada (`resolveDivision` en `api.js`; `best_division` en `collector/src/club.ts`). Al empezar cada temporada **todos los clubes vuelven a la 5ª** (verificado el 2026-11-30).
 - **Temporadas:** por fecha e iguales para todos; EA no da su número. La detección (`collector/src/seasons.ts`) exige persistencia y confirmación independiente: **nunca "vacío = reinicio"** (EA ya devolvió una vez datos viejos). La temporada 3 empezó el 2026-12-03 (hora estimada).
 - **Escudo:** con `customKit.dCustomKit` 0 se usa el escudo del `teamId`; si no, el propio (`crestAssetId`).
@@ -102,7 +102,7 @@ Detalle, endpoints y verificaciones en `docs/datos-ea.md`.
 - **FC Aston Huila** (`clubId` 2171706) y **100 D CILANTRO** (`clubId` 2240695), los dos en `common-gen5`. El dashboard muestra un selector de club y recuerda el último abierto.
 - Jugadores conocidos: PinedaDS (el usuario, juega en los dos clubes), Henoxerwtf, Hecodes98 (dos cuentas, PC y PS5), X_The_Unlucky_X, Andresjimene, AlxCampu, entre otros.
 - El club de prueba "Aston Huila" (1330384) es de terceros y se borró: no poner datos de terceros en el repo (los *fixtures* se anonimizan con `scripts/anonymize.ts`).
-- **Cambio de club o de juego (FC 28):** `docs/cambio-de-temporada.md`. Activar el colector antes de que el club nuevo juegue.
+- **Cambio de club o de juego (FC 28):** `docs/season-change.md`. Activar el colector antes de que el club nuevo juegue.
 
 ## 9. Pendientes abiertos
 
@@ -113,6 +113,7 @@ La lista viva está en el tablero y en `REVIEW_TOPICS`. Además:
 
 ## 10. Dónde anotar
 
-- **Decisiones y mediciones nuevas:** al final de `docs/historial-decisiones.md` ("Anotaciones desde el 2026-12-08"), con fecha, qué se decidió, quién lo aprobó y los datos.
-- **Este archivo** solo cambia cuando cambia una regla o una decisión vigente; si es una regla para aportantes, actualizar también `CONTRIBUTING.md`.
+- **Decisiones y mediciones nuevas:** al final de `docs/decision-log.md` ("Anotaciones desde el 2026-12-08"), con fecha, qué se decidió, quién lo aprobó y los datos.
+- **Este archivo** solo cambia cuando cambia una regla o una decisión vigente; si es una regla para aportantes, actualizar también `CONTRIBUTING.es.md`.
 - **Antes de una revisión de la fórmula,** leer en el historial la sección 7 (punto 2 y 2b: fórmula y revisión de los 50 partidos) y las entradas del dashboard de la sección 3 que tocan la fórmula.
+- **Documentos en dos idiomas:** solo `README`, `CONTRIBUTING` y `docs/architecture`, con el inglés en `archivo.md` y el español en `archivo.es.md`. Todo cambio actualiza los dos. Lo demás va en español, con nombre de archivo en inglés.
