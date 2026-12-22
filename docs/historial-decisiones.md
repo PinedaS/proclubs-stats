@@ -926,3 +926,13 @@ Pedido por el dueño: las imágenes de Compartir traían demasiado contenido o c
 Aprobado por el dueño. Alineación sale de «Por posición», que queda con Rendimiento, Con balón, Sin balón y Rotación. Los resultados de cada línea pasan a «Todos los datos», las parejas se limitan a tres y las columnas de otro arquetipo en Rotación solo aparecen si alguien lo usó en 5 partidos o más.
 
 La migración 044 separa las recuperaciones* por zona: 108 defensiva, 109 media y 110 de ataque. El significado viene de la comunidad. **Medido:** por 90 min, los defensores rivales hacen 0,61 y 1,22 en la zona defensiva (uno por club) y 0 en la de ataque; los delanteros, entre 0,18 y 0,34 en la defensiva y entre 0,56 y 0,76 en la media. El índice por zona exige que la referencia haga al menos 5 recuperaciones en los minutos del jugador, porque son pocas por partido. La fórmula de Mejor jugador no cambia.
+
+## 2026-12-21 · Recuperaciones por zona: pista, la fórmula no cambia (#339)
+
+Decisión del dueño. Se midió separar `possession_won_exp` en zona defensiva (108), media (109) y de ataque (110) para Mejor jugador. Captura de 307 partidos; corte: último partido del 2026-12-21 22:08 UTC.
+
+- **Señal.** 252 partidos completos, 161 de un club y 91 del otro. Efecto por desviación estándar, con controles por diferencia de nivel, humanos de los dos equipos y pases rivales, y error agrupado por partido. Goles recibidos: zona defensiva −0,31 ± 0,10 (t −3,2), media −0,03 ± 0,09, ataque +0,05 ± 0,09. La defensiva por club: −0,24 ± 0,13 y −0,42 ± 0,16, negativa en las cuatro mitades.
+- **Regla de evidencia.** Cumple «dos clubes» y «mecanismo». No cumple «se repite», porque es la primera medición. Tampoco se descarta la explicación al revés: se recupera más atrás en las victorias, la relación no aparece en los humanos rivales (r +0,06 frente a −0,18 en los nuestros) y la tasa previa de la alineación no anticipa los goles recibidos (+0,25 ± 0,29).
+- **Simulación.** Zona defensiva (peso 10) en vez del total (peso 10): de −0,5 a +1,2 puntos, sin cambios de puesto. Al dueño lo favorece un poco (+0,4 y +0,1). Hacia adelante no mejora con claridad la predicción de puntos ni de goles recibidos.
+- **Próxima revisión.** Medir solo esa variante, fijada desde hoy, con partidos nuevos de los dos clubes.
+- **Límite.** Codex no lo contrastó por falta de cuota.
