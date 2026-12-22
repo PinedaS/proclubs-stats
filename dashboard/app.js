@@ -186,6 +186,9 @@ import {
   lowNote,
   rivalGames,
   weekKey,
+  colDay,
+  addDays,
+  dayStart,
   IMPROVE_MIN,
   improveValue,
   perMatchRows,
@@ -368,19 +371,16 @@ function readFilters() {
   return withMatchCutoff(state.baseFilters ?? readBaseFilters(), state.lastFrom);
 }
 
+/** Fecha de un campo del filtro; '' si no es válida (p. ej., un año de cinco cifras). */
+const dateValue = (id) => (dayStart($(id).value) ? $(id).value : '');
+
 function readBaseFilters() {
   const types = [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="type"]:checked'))].map((i) => i.value);
-  const day = (value, addDays = 0) => {
-    if (!value) return null;
-    const d = new Date(`${value}T00:00:00`); // medianoche local
-    d.setDate(d.getDate() + addDays);
-    return d.toISOString();
-  };
   const season = state.seasons.find((s) => s.season_no === state.seasonNo);
   // Una temporada es un rango de fechas: se filtra con los mismos p_from/p_to (fin exclusivo).
   if (season) return { types, from: season.started_at, to: season.ended_at ?? null, excludeIncomplete: $('#exclude-incomplete').checked, clubId: state.clubId };
   // "Hasta" es inclusivo para el usuario; en la API p_to es exclusivo (+1 día).
-  return { types, from: day($('#from').value), to: day($('#to').value, 1), excludeIncomplete: $('#exclude-incomplete').checked, clubId: state.clubId };
+  return { types, from: dayStart(dateValue('#from')), to: dayStart(dateValue('#to'), 1), excludeIncomplete: $('#exclude-incomplete').checked, clubId: state.clubId };
 }
 
 let seasonsRequestId = 0;
@@ -3989,12 +3989,12 @@ function renderClub() {
   drawLineChart(weeklyBox, weeklyAverages(state.timeline), {
     label: 'Calificación media del equipo por semana',
     value: (w) => w.avg,
-    date: (w) => `${w.week}T12:00:00`,
+    date: (w) => `${w.week}T12:00:00Z`,
     min: 0,
     max: 10,
     pad: 0.5,
     emptyText: 'Sin partidos en este rango.',
-    tooltip: (w) => [el('div', {}, el('strong', {}, fmtNum(w.avg, 2)), ` · ${w.n} PJ`), el('div', { class: 'muted' }, `Semana del ${fmtDate(`${w.week}T12:00:00`, false)}`)],
+    tooltip: (w) => [el('div', {}, el('strong', {}, fmtNum(w.avg, 2)), ` · ${w.n} PJ`), el('div', { class: 'muted' }, `Semana del ${fmtDate(`${w.week}T12:00:00Z`, false)}`)],
   });
   const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
   renderResultsByWeek($('#club-results'), games);
@@ -4613,18 +4613,18 @@ function renderResultsByWeek(box, games) {
   box.replaceChildren(
     el(
       'div',
-      { class: 'vcols', role: 'img', 'aria-label': list.map(([k, w]) => `Semana del ${fmtDate(`${k}T12:00:00`, false)}: ${w.win} V, ${w.draw} E, ${w.loss} D`).join('; ') },
+      { class: 'vcols', role: 'img', 'aria-label': list.map(([k, w]) => `Semana del ${fmtDate(`${k}T12:00:00Z`, false)}: ${w.win} V, ${w.draw} E, ${w.loss} D`).join('; ') },
       list.map(([k, w]) =>
         el(
           'div',
-          { class: 'vcol', title: `Semana del ${fmtDate(`${k}T12:00:00`, false)}: ${w.win} victorias, ${w.draw} empates, ${w.loss} derrotas` },
+          { class: 'vcol', title: `Semana del ${fmtDate(`${k}T12:00:00Z`, false)}: ${w.win} victorias, ${w.draw} empates, ${w.loss} derrotas` },
           el('span', { class: 'vcol-total' }, String(w.win + w.draw + w.loss)),
           el(
             'div',
             { class: 'vcol-stack', style: `height:${(100 * (w.win + w.draw + w.loss)) / max}%` },
             ['loss', 'draw', 'win'].map((o) => (w[o] ? el('i', { class: `seg-${o}`, style: `flex:${w[o]}` }) : null)),
           ),
-          el('span', { class: 'vcol-label' }, shortDay(`${k}T12:00:00`)),
+          el('span', { class: 'vcol-label' }, shortDay(`${k}T12:00:00Z`)),
         ),
       ),
     ),
@@ -5276,27 +5276,19 @@ function chartCalendar(rows) {
   const days = new Map();
   for (const r of rows) {
     if (r.rating == null) continue;
-    const d = new Date(r.played_at);
-    d.setHours(0, 0, 0, 0);
-    const key = d.getTime();
-    if (!days.has(key)) days.set(key, { d, ratings: [] });
-    days.get(key).ratings.push(r.rating);
+    const day = colDay(r.played_at);
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(r.rating);
   }
   if (!days.size) return chartCard('Calendario', null, el('p', { class: 'muted' }, 'Sin partidos en este rango.'));
-  const monday = (d) => {
-    const x = new Date(d);
-    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-    return x;
-  };
-  const keys = [...days.keys()].sort((a, b) => a - b);
+  const noon = (day) => new Date(`${day}T12:00:00Z`);
+  const dayText = (day, options) => noon(day).toLocaleDateString('es-CO', { timeZone: 'UTC', ...options });
+  const played = [...days.keys()].sort();
   const MAX_WEEKS = 26;
-  let start = monday(new Date(keys[0]));
-  const end = monday(new Date(keys.at(-1)));
-  const weeksAll = Math.round((end.getTime() - start.getTime()) / (7 * 864e5)) + 1;
-  if (weeksAll > MAX_WEEKS) {
-    start = new Date(end);
-    start.setDate(start.getDate() - 7 * (MAX_WEEKS - 1));
-  }
+  const end = weekKey(noon(played.at(-1)));
+  let start = weekKey(noon(played[0]));
+  const weeksAll = (Date.parse(end) - Date.parse(start)) / (7 * 864e5) + 1;
+  if (weeksAll > MAX_WEEKS) start = addDays(end, -7 * (MAX_WEEKS - 1));
   const weeks = Math.min(weeksAll, MAX_WEEKS);
   const C = 18,
     G = 4,
@@ -5313,31 +5305,30 @@ function chartCalendar(rows) {
     'aria-label': `Calendario de ${days.size} días con partidos`,
   });
   ['L', '', 'X', '', 'V', '', 'D'].forEach((l, i) => l && s.append(svgText(0, T + i * (C + G) + 13, l, { class: 'axis' })));
-  let lastMonth = -1;
+  let lastMonth = '';
   for (let w = 0; w < weeks; w++) {
-    const wd = new Date(start);
-    wd.setDate(wd.getDate() + w * 7);
-    if (wd.getMonth() !== lastMonth) {
-      lastMonth = wd.getMonth();
-      s.append(svgText(L + w * (C + G), 11, wd.toLocaleDateString('es-CO', { month: 'short' }), { class: 'axis' }));
+    const monday = addDays(start, w * 7);
+    const month = dayText(monday, { month: 'short' });
+    if (month !== lastMonth) {
+      lastMonth = month;
+      s.append(svgText(L + w * (C + G), 11, month, { class: 'axis' }));
     }
     for (let i = 0; i < 7; i++) {
-      const d = new Date(wd);
-      d.setDate(d.getDate() + i);
-      const e = days.get(d.getTime());
+      const day = addDays(monday, i);
+      const ratings = days.get(day);
       const x = L + w * (C + G),
         y = T + i * (C + G);
-      if (!e) {
+      if (!ratings) {
         s.append(svg('rect', { x, y, width: C, height: C, rx: 4, class: 'cal-empty' }));
         continue;
       }
-      const avg = e.ratings.reduce((a, b) => a + b, 0) / e.ratings.length;
+      const avg = ratings.reduce((a, b) => a + b, 0) / ratings.length;
       // Escala de un solo tono: 5,5 o menos = tenue; 8,5 o más = acento pleno.
       const pct = Math.round(25 + 75 * Math.min(1, Math.max(0, (avg - 5.5) / 3)));
       s.append(
         svgTitle(
           svg('rect', { x, y, width: C, height: C, rx: 4, style: `fill: color-mix(in srgb, var(--accent) ${pct}%, var(--surface-2))` }),
-          `${d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })} · ${e.ratings.length} partido${e.ratings.length === 1 ? '' : 's'} · calificación ${fmtNum(avg, 2)}`,
+          `${dayText(day, { weekday: 'long', day: 'numeric', month: 'long' })} · ${ratings.length} partido${ratings.length === 1 ? '' : 's'} · calificación ${fmtNum(avg, 2)}`,
         ),
       );
     }
@@ -5451,7 +5442,7 @@ function careerTiles(rows) {
       tile('Calif. media', fmtNum(rating, 1)),
       tile('Partidos como MVP', fmtNum(s('man_of_the_match'))),
     ),
-    el('p', { class: 'muted small' }, `Totales de EA en el club. Incluyen partidos fuera del registro del dashboard. Actualizados el ${fmtDate(`${rows[0].snapshot_date}T12:00:00`, false)}.`),
+    el('p', { class: 'muted small' }, `Totales de EA en el club. Incluyen partidos fuera del registro del dashboard. Actualizados el ${fmtDate(`${rows[0].snapshot_date}T12:00:00Z`, false)}.`),
   );
 }
 
@@ -5854,14 +5845,14 @@ async function drawPerson(box, personId, filters, isCurrent) {
     drawLineChart(weeklyBox, weeklyAverages(state.timeline, personId), {
       label: 'Calificación media por semana',
       value: (w) => w.avg,
-      date: (w) => `${w.week}T12:00:00`,
+      date: (w) => `${w.week}T12:00:00Z`,
       min: 0,
       max: 10,
       pad: 0.5,
       emptyText: 'Sin partidos en este rango.',
       tooltip: (w) => [
         el('div', {}, el('strong', {}, fmtNum(w.avg, 2)), ` · ${w.n} PJ`),
-        el('div', { class: 'muted' }, `Semana del ${fmtDate(`${w.week}T12:00:00`, false)}`),
+        el('div', { class: 'muted' }, `Semana del ${fmtDate(`${w.week}T12:00:00Z`, false)}`),
         team.get(w.week) ? el('div', {}, `Equipo: ${fmtNum(team.get(w.week).avg, 2)}`) : null,
       ],
     });
@@ -6600,7 +6591,7 @@ function bestHistoryChart(personId) {
   requestAnimationFrame(() =>
     drawLineChart(holder, pts, {
       value: (p) => p.score,
-      date: (p) => `${p.date}T12:00:00`,
+      date: (p) => `${p.date}T12:00:00Z`,
       min: 0,
       max: 100,
       pad: 3,
@@ -6608,7 +6599,7 @@ function bestHistoryChart(personId) {
       label: 'Puntaje de mejor jugador por día',
       tooltip: (p) => [
         el('div', {}, el('strong', {}, fmtNum(p.score, 1)), ` · ${p.place}.º de ${p.n}`),
-        el('div', { class: 'muted' }, `${fmtDate(`${p.date}T12:00:00`, false)} · ${p.matches} PJ de ${p.clubMatches}`),
+        el('div', { class: 'muted' }, `${fmtDate(`${p.date}T12:00:00Z`, false)} · ${p.matches} PJ de ${p.clubMatches}`),
       ],
     }),
   );
@@ -7439,7 +7430,7 @@ async function refreshData() {
   try {
     const base = readBaseFilters();
     // Fechas pedidas en esta recarga, para el pie de las imágenes de Compartir.
-    const dates = { lastN: state.lastN, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value };
+    const dates = { lastN: state.lastN, seasonNo: state.seasonNo, from: dateValue('#from'), to: dateValue('#to') };
     const minMatches = state.minMatches;
     const previousPhotos = state.photos;
     // #7: las temporadas se vuelven a leer con los datos (lectura en caché 5 min), para que una
@@ -7785,7 +7776,7 @@ function renderRelease(release, open) {
       {},
       el('span', { class: 'release-version' }, `v${release.version}`),
       el('span', { class: 'release-title' }, release.title),
-      el('span', { class: 'muted small' }, fmtDate(`${release.date}T12:00:00`, false), release.formerly ? ` · antes v${release.formerly}` : ''),
+      el('span', { class: 'muted small' }, fmtDate(`${release.date}T12:00:00Z`, false), release.formerly ? ` · antes v${release.formerly}` : ''),
     ),
     el(
       'ul',
@@ -8060,7 +8051,7 @@ function clearIncomplete() {
 function activeFilters() {
   const types = /** @type {HTMLInputElement[]} */ ([...document.querySelectorAll('input[name="type"]')]);
   const checked = types.filter((input) => input.checked);
-  const period = datesFilterLabel({ lastN: null, seasonNo: state.seasonNo, from: $('#from').value, to: $('#to').value });
+  const period = datesFilterLabel({ lastN: null, seasonNo: state.seasonNo, from: dateValue('#from'), to: dateValue('#to') });
   const last = datesFilterLabel({ lastN: state.lastN, seasonNo: null, from: '', to: '' });
   return [
     checked.length < types.length && { text: checked.map((input) => TYPE_LABEL[input.value]).join(' + ') || 'Ningún tipo de partido', clear: clearTypes },
@@ -8085,6 +8076,8 @@ function resetFilters() {
 
 /** Resume los filtros en el panel, los cuenta en el botón de la cabecera y los muestra sobre el contenido. */
 function updateFiltersSummary() {
+  const [from, to] = [dateValue('#from'), dateValue('#to')];
+  $('#dates-inverted').hidden = state.seasonNo != null || !from || !to || from <= to;
   const active = activeFilters();
   $('#rank-role').hidden = state.view !== 'ranking';
   const role = state.view === 'ranking' ? activeRankRole() : null;
@@ -8411,7 +8404,7 @@ async function cardToPng(card, clubName, { filters: withFilters = true } = {}) {
   const foot = el(
     'div',
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
-    `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
+    `${clubName} · ${new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
   );
   const filters = withFilters ? shareFiltersRow(card) : null;
   if (filters) wrap.append(filters);

@@ -3020,7 +3020,7 @@ export const fmtSigned = (v) => (v == null ? '—' : v > 0 ? `+${fmtNum(v)}` : f
 
 // Una instancia por formato, sin guardar fechas ni resultados de los jugadores.
 function dateFormatter(/** @type {Intl.DateTimeFormatOptions} */ options) {
-  const formatter = new Intl.DateTimeFormat('es-CO', options);
+  const formatter = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', ...options });
   return (value) => {
     const date = new Date(value);
     // Intl.format lanza RangeError donde toLocaleString devolvía «Invalid Date».
@@ -3515,17 +3515,14 @@ export function trendByPerson(rows) {
 }
 
 /**
- * Calificación media por semana (lunes a domingo, hora local), del equipo o de
+ * Calificación media por semana (lunes a domingo, hora de Colombia), del equipo o de
  * una persona. Devuelve [{ week: 'YYYY-MM-DD' (lunes), avg, n }] en orden.
  */
 export function weeklyAverages(rows, personId = null) {
   const weeks = new Map();
   for (const r of rows) {
     if (r.rating == null || (personId != null && r.person_id !== personId)) continue;
-    const d = new Date(r.played_at);
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lunes
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const key = weekKey(r.played_at);
     if (!weeks.has(key)) weeks.set(key, { week: key, sum: 0, n: 0, matches: new Set() });
     const w = weeks.get(key);
     w.sum += Number(r.rating);
@@ -3865,12 +3862,10 @@ const KEY_METRICS = [
   { label: 'Faltas*', kind: 'p90', low: true, num: (t) => Number(t.fouls_exp ?? 0), ok: (t) => t.fouls_exp != null },
 ];
 
-/** Lunes (hora local) de la semana de una fecha, como 'YYYY-MM-DD'. */
+/** Lunes de la semana de una fecha, en hora de Colombia, como 'YYYY-MM-DD'. */
 export function weekKey(iso) {
-  const d = new Date(iso);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const day = colDay(iso);
+  return addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 
 export const IMPROVE_MIN = 5;
@@ -3980,7 +3975,17 @@ export const FIND_FDR = 0.1; // filtro de casualidades (Benjamini-Hochberg)
 
 export const FIND_COMBO_MIN = 3; // partidos de una combinación de humanos
 
-const colDay = (iso) => new Date(new Date(iso).getTime() - 5 * 3600e3).toISOString().slice(0, 10);
+/** Día en hora de Colombia (UTC−5 todo el año), como 'YYYY-MM-DD'. */
+export const colDay = (iso) => new Date(new Date(iso).getTime() - 5 * 3600e3).toISOString().slice(0, 10);
+
+/** Suma días a un 'YYYY-MM-DD'. */
+export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/** Instante en que empieza un día en Colombia, para los filtros de fecha; null si está vacío o no es válido. */
+export function dayStart(day, plusDays = 0) {
+  const start = Date.parse(`${day}T00:00:00-05:00`);
+  return Number.isNaN(start) ? null : new Date(start + plusDays * 864e5).toISOString();
+}
 
 const pOf = (b, se) => {
   const z = Math.abs(b / se);
@@ -4277,14 +4282,9 @@ export function playerContributionData(timeline, personId, expected) {
 
 export function findTrendsData() {
   const games = findGames();
-  const wk = (iso) => {
-    const d = new Date(colDay(iso) + 'T00:00:00Z');
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    return d.toISOString().slice(0, 10);
-  };
   const by = new Map();
   for (const g of games) {
-    const k = wk(g.at);
+    const k = weekKey(g.at);
     if (!by.has(k)) by.set(k, []);
     by.get(k).push(g);
   }
@@ -4647,7 +4647,7 @@ export function evalItems() {
 
 /** Lo elegido en el menú "Fechas" ("Últimos 10 · Temporada 2"); null si no hay filtro de fechas. */
 export function datesFilterLabel({ lastN, seasonNo, from, to }) {
-  const short = (v) => shortDay(`${v}T12:00:00`);
+  const short = (v) => shortDay(`${v}T12:00:00Z`);
   const period = seasonNo != null ? `Temporada ${seasonNo}` : from || to ? `${from ? short(from) : '…'} – ${to ? short(to) : 'hoy'}` : null;
   return [lastN ? `Últimos ${lastN}` : null, period].filter(Boolean).join(' · ') || null;
 }
