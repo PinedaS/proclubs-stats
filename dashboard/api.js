@@ -141,10 +141,9 @@ function lookup(map, id, day, allowLater = true) {
   }
   return best;
 }
-export async function loadDivisionContext(clubId) {
-  if (!clubId) return;
-  const generation = cacheGeneration;
-  const [own, opp, noted] = await Promise.all([
+/** Lecturas del contexto de división y nivel de un club. No cambia el contexto en uso. */
+function readDivisionContext(clubId) {
+  return Promise.all([
     requestClubSnapshots('club_id,snapshot_date,captured_at,skill_rating,promotions,relegations', `&order=snapshot_date.asc${clubParam(clubId)}`).catch(() => []),
     requestAll(
       'v_opponent_snapshots',
@@ -153,6 +152,18 @@ export async function loadDivisionContext(clubId) {
     // Sin la migración 040 la columna no existe (400): quedan las fotos diarias.
     requestAll('matches', `select=match_id,first_collected_at,club_skill_rating&club_skill_rating=not.is.null&order=played_at.asc,match_id.asc${clubParam(clubId)}`).catch(() => []),
   ]);
+}
+
+/** Adelanta a la caché las lecturas del arranque que solo dependen del club. Quien las necesite después las reutiliza. */
+export function preloadClub(clubId) {
+  getSeasons(clubId).catch(() => {});
+  readDivisionContext(clubId).catch(() => {});
+}
+
+export async function loadDivisionContext(clubId) {
+  if (!clubId) return;
+  const generation = cacheGeneration;
+  const [own, opp, noted] = await readDivisionContext(clubId);
   if (generation !== cacheGeneration) return;
   skillCtx.readings = clubSkillReadings(own, noted);
   skillCtx.notedSince = clubSkillReadings([], noted)[0]?.at ?? Infinity;

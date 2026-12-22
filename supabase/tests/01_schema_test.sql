@@ -1178,6 +1178,19 @@ select pg_temp.assert_eq('039: seguimiento disponible con todas las migraciones'
   public.schema_features()->>'season_watch', 'true'::text);
 select pg_temp.assert_eq('040: nivel del club disponible para el colector',
   public.schema_features()->>'club_skill', 'true'::text);
+select pg_temp.assert_eq('048 schema_features confirma la huella de captura',
+  public.schema_features()->>'capture_hash', 'true'::text);
+select pg_temp.assert_eq('048 anon no lee la huella de captura',
+  has_column_privilege('anon', 'public.match_raw', 'capture_hash', 'SELECT'), false);
+savepoint p048;
+insert into public.clubs (club_id, name, platform, season) values (4801, 'Prueba 048', 'common-gen5', 'FC27');
+insert into public.match_raw (match_id, club_id, match_type, payload, capture_hash) values ('048', 4801, 'leagueMatch', '{"a": 1}', repeat('a', 64));
+select pg_temp.assert_eq('048 la huella se conserva al insertar', (select capture_hash from public.match_raw where match_id = '048'), repeat('a', 64));
+update public.match_raw set payload = '{"a": 2}' where match_id = '048';
+select pg_temp.assert_eq('048 escribir el JSON borra la huella', (select capture_hash from public.match_raw where match_id = '048'), null::text);
+update public.match_raw set capture_hash = repeat('b', 64) where match_id = '048';
+select pg_temp.assert_eq('048 la huella se puede escribir sola', (select capture_hash from public.match_raw where match_id = '048'), repeat('b', 64));
+rollback to savepoint p048;
 reset role;
 
 drop function public.fix_season_reset(text, integer, timestamptz, timestamptz, jsonb);

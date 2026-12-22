@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { ProClubsError, type ClubMatch } from 'proclubs-sdk';
 import { collect, collectClubs, type CollectDeps } from '../src/collect.ts';
-import type { ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MatchType, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from '../src/domain.ts';
+import type { AccountRow, ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MatchType, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from '../src/domain.ts';
 import { ClubNotFoundError, type FoundClub, type MatchSource } from '../src/ea-source.ts';
 import { createServiceClient, RepositoryError, SupabaseStatsRepository, type StatsRepository } from '../src/repository.ts';
 
@@ -25,7 +25,7 @@ class FakeRepo implements StatsRepository {
   failOnNormalized = false;
 
   async getSchemaFeatures() {
-    return { seasonWatch: true, clubSkill: true };
+    return { seasonWatch: true, clubSkill: true, captureHash: true };
   }
 
   async startRun(): Promise<number> {
@@ -45,12 +45,27 @@ class FakeRepo implements StatsRepository {
   async hasMatchesBefore(clubId: number, matchType: MatchType, before: string): Promise<boolean> {
     return [...this.matches.values()].some(({ match: m }) => m.club_id === clubId && m.match_type === matchType && m.played_at < before);
   }
+  writes: string[] = [];
+  hashes = new Map<string, string>();
+  accounts = new Map<string, AccountRow>();
+  async findCaptureHashes(ids: string[]): Promise<Map<string, string>> {
+    return new Map([...this.hashes].filter(([id]) => ids.includes(id)));
+  }
+  async setCaptureHash(id: string, hash: string): Promise<void> {
+    this.hashes.set(id, hash);
+  }
+  async saveAccounts(rows: AccountRow[]): Promise<void> {
+    for (const row of rows) this.accounts.set(row.player_id, row);
+  }
   async saveRawMatch(row: RawMatchRow): Promise<void> {
+    this.writes.push(row.match_id);
+    this.hashes.delete(row.match_id); // lo hace el trigger de la 048
     this.raw.set(row.match_id, row);
   }
   async saveNormalizedMatch(n: NormalizedMatch): Promise<void> {
     if (this.failOnNormalized) throw new RepositoryError('upsert matches: conexión rechazada');
     this.matches.set(n.match.match_id, n);
+    await this.saveAccounts(n.accounts);
   }
   members = new Map<string, MemberSnapshotRow>();
   opponentSkill = new Map<string, number>();
@@ -199,13 +214,86 @@ function deps(source: MatchSource, repo: StatsRepository): CollectDeps {
     },
     source,
     repo,
-    schemaFeatures: { seasonWatch: true, clubSkill: true },
+    schemaFeatures: { seasonWatch: true, clubSkill: true, captureHash: true },
     log: silent,
     now: () => new Date('2026-11-10T12:00:00Z'),
   };
 }
 
 // ---------------------------------------------------------------------------
+
+describe('collect: partidos sin cambios', () => {
+  const id = String(fixture[0]!.matchId);
+  const later = (d: CollectDeps) => ({ ...d, now: () => new Date('2026-11-10T12:05:00Z') });
+  async function captured() {
+    const repo = new FakeRepo();
+    await collect(deps(new FakeSource({ leagueMatch: fixture }), repo));
+    repo.writes = [];
+    return repo;
+  }
+
+  test('no los reescribe aunque cambien los campos de la consulta, y actualiza cuándo se vieron sus cuentas', async () => {
+    const repo = await captured();
+    const again = structuredClone(fixture).map((m) => ({ ...m, timeAgo: { number: 9, unit: 'days' } })) as ClubMatch[];
+    const r = await collect(later(deps(new FakeSource({ leagueMatch: again }), repo)));
+    assert.equal(r.status, 'success');
+    assert.equal(r.matchesSeen, 10);
+    assert.equal(r.matchesNew, 0);
+    assert.deepEqual(repo.writes, []);
+    assert.ok(repo.accounts.size > 0);
+    for (const a of repo.accounts.values()) assert.equal(a.last_seen_at, '2026-11-10T12:05:00.000Z');
+  });
+
+  test('guarda la corrección de EA y solo ese partido', async () => {
+    const repo = await captured();
+    const fixed = structuredClone(fixture) as unknown as { players: Record<string, Record<string, { goals: string }>> }[];
+    const player = Object.values(fixed[0]!.players['1330384']!)[0]!;
+    player.goals = String(Number(player.goals) + 1);
+    await collect(later(deps(new FakeSource({ leagueMatch: fixed as unknown as ClubMatch[] }), repo)));
+    assert.deepEqual(repo.writes, [id]);
+    assert.equal(repo.matches.get(id)!.stats[0]!.goals, Number(player.goals));
+  });
+
+  test('repite un partido que quedó a medias o cuya fila falta', async () => {
+    const repo = new FakeRepo();
+    repo.failOnNormalized = true;
+    await assert.rejects(collect(deps(new FakeSource({ leagueMatch: fixture }), repo)));
+    assert.equal(repo.hashes.size, 0);
+    repo.failOnNormalized = false;
+    await collect(later(deps(new FakeSource({ leagueMatch: fixture }), repo)));
+    assert.equal(repo.matches.size, 10);
+    repo.matches.delete(id);
+    repo.writes = [];
+    await collect(later(deps(new FakeSource({ leagueMatch: fixture }), repo)));
+    assert.deepEqual(repo.writes, [id]);
+  });
+
+  test('corregir un partido viejo no devuelve el nombre anterior de una cuenta', async () => {
+    type Raw = { timestamp: number; players: Record<string, Record<string, { goals: string; playername: string }>> };
+    const games = (structuredClone(fixture) as unknown as Raw[]).sort((a, b) => Number(b.timestamp) - Number(a.timestamp));
+    const player = Object.keys(games[0]!.players['1330384']!).find((p) => games.at(-1)!.players['1330384']![p])!;
+    assert.ok(player, 'hace falta alguien que esté en el primer partido y en el último');
+    const old = games.at(-1)!.players['1330384']![player]!;
+    old.playername = 'Nombre_viejo';
+    const repo = new FakeRepo();
+    const run = () => collect(deps(new FakeSource({ leagueMatch: games as unknown as ClubMatch[] }), repo));
+    await run();
+    const current = games[0]!.players['1330384']![player]!.playername;
+    assert.equal(repo.accounts.get(player)!.last_known_name, current);
+    old.goals = String(Number(old.goals) + 1);
+    repo.writes = [];
+    await run();
+    assert.equal(repo.writes.length, 1);
+    assert.equal(repo.accounts.get(player)!.last_known_name, current);
+  });
+
+  test('sin la 048 los guarda siempre y no envía la columna', async () => {
+    const repo = await captured();
+    await collect({ ...later(deps(new FakeSource({ leagueMatch: fixture }), repo)), schemaFeatures: { seasonWatch: true, clubSkill: true, captureHash: false } });
+    assert.equal(repo.writes.length, 10);
+    assert.equal('capture_hash' in repo.raw.get(id)!, false);
+  });
+});
 
 describe('collect: miembros y fuerza del rival', () => {
   test('guarda la foto de members/stats y el nivel de cada rival una sola vez', async () => {
@@ -375,7 +463,7 @@ describe('collect: temporadas', () => {
       const source = new FakeSource({});
       const d = deps(source, repo);
       const messages: string[] = [];
-      d.schemaFeatures = { seasonWatch: false, clubSkill: false };
+      d.schemaFeatures = { seasonWatch: false, clubSkill: false, captureHash: false };
       await collect(d);
 
       const db = createServiceClient('https://test.invalid', 'test', async (input) => {
@@ -415,7 +503,7 @@ describe('collect: temporadas', () => {
     const ov = source.overview as { overall: unknown; season: Record<string, unknown> };
     source.overview = { ...ov, season: { ...ov.season, gamesPlayed: '0', points: '0' } };
     d.now = () => new Date('2026-11-10T12:15:00Z');
-    await collect({ ...d, schemaFeatures: { seasonWatch: false, clubSkill: false } });
+    await collect({ ...d, schemaFeatures: { seasonWatch: false, clubSkill: false, captureHash: false } });
     assert.deepEqual(repo.watch, saved);
     source.overview = ov;
     d.now = () => new Date('2026-11-10T12:30:00Z');
@@ -430,7 +518,7 @@ describe('collect: temporadas', () => {
     const source = new FakeSource({});
     const checkSchema = t.mock.method(repo, 'getSchemaFeatures', async () => {
       assert.equal(repo.runs.size, 0);
-      return { seasonWatch: true, clubSkill: true };
+      return { seasonWatch: true, clubSkill: true, captureHash: true };
     });
     const saveWatch = t.mock.method(repo, 'saveSeasonWatch');
     const clubNames = ['Club uno', 'Club dos'];
@@ -565,7 +653,7 @@ describe('collect: foto del club', () => {
     assert.ok([...repo.clubSkill.values()].every((v) => v === 1595));
 
     const old = new FakeRepo();
-    await collect({ ...deps(new FakeSource({ leagueMatch: fixture }), old), now: () => new Date(now), schemaFeatures: { seasonWatch: true, clubSkill: false } });
+    await collect({ ...deps(new FakeSource({ leagueMatch: fixture }), old), now: () => new Date(now), schemaFeatures: { seasonWatch: true, clubSkill: false, captureHash: false } });
     assert.equal(old.clubSkill.size, 0, 'sin la 040 no intenta escribir la columna');
     assert.equal(old.division.size, expected, 'lo demás sigue igual');
   });

@@ -2,6 +2,7 @@
 // Sin red, sin base de datos, sin reloj (la hora entra como parámetro).
 // Es estricta: si un campo obligatorio falta o no es un número, lanza
 // TransformError en vez de inventar un 0. El JSON crudo ya se habrá guardado.
+import { createHash } from 'node:crypto';
 import type { ClubMatch } from 'proclubs-sdk';
 import type {
   AccountRow,
@@ -115,6 +116,18 @@ export function normalizeMatch(raw: ClubMatch, ctx: TransformContext): Normalize
     }
     throw err;
   }
+}
+
+/** Campos que describen el momento de la consulta y cambian en cada captura del mismo partido. */
+const CAPTURE_TIME_KEYS = new Set(['timeAgo', 'last_collected_at', 'last_seen_at']);
+
+/**
+ * Huella de lo que se guarda de un partido: el JSON de EA y sus filas normalizadas. Al incluir
+ * las filas, un cambio en la normalización también obliga a guardarlo de nuevo.
+ */
+export function captureHashOf(row: RawMatchRow, normalized: NormalizedMatch): string {
+  const content = JSON.stringify([row.club_id, row.match_type, row.payload, normalized], (key, value) => (CAPTURE_TIME_KEYS.has(key) ? undefined : value));
+  return createHash('sha256').update(content).digest('hex');
 }
 
 /** Humanos del rival: cuántos jugadores suyos trae `players`. Null si no viene el rival. */

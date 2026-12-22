@@ -1,7 +1,7 @@
 // Patrón Repository: el colector solo conoce esta interfaz. Cambiar de
 // proveedor (o usar un doble en los tests) no toca la lógica.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MatchType, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from './domain.ts';
+import type { AccountRow, ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MatchType, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from './domain.ts';
 import { SEASON_MAX_WITNESS_QUERIES, type SeasonAdvance, type SeasonCounters, type SeasonWatch } from './seasons.ts';
 
 type ValidSeasonSnapshot = SeasonCounters & { games_played: number | null };
@@ -11,6 +11,8 @@ export interface SchemaFeatures {
   seasonWatch: boolean;
   /** Nivel del club en cada partido (migración 040). */
   clubSkill: boolean;
+  /** Huella de cada captura (migración 048). */
+  captureHash: boolean;
 }
 
 export interface StatsRepository {
@@ -50,6 +52,12 @@ export interface StatsRepository {
   finishRun(runId: number, result: RunResult): Promise<void>;
   upsertClub(club: ClubRow): Promise<void>;
   findExistingMatchIds(matchIds: string[]): Promise<Set<string>>;
+  /** Huella de la última captura completa de cada partido (048). Sin entrada si no la tiene. */
+  findCaptureHashes(matchIds: string[]): Promise<Map<string, string>>;
+  /** Se llama DESPUÉS de guardar todo el partido: marca la captura como completa. */
+  setCaptureHash(matchId: string, hash: string): Promise<void>;
+  /** Nombre, plataforma y última vez que se vio cada cuenta. */
+  saveAccounts(rows: AccountRow[]): Promise<void>;
   /** Si el club ya tiene guardado algún partido de ese tipo anterior a la fecha. */
   hasMatchesBefore(clubId: number, matchType: MatchType, before: string): Promise<boolean>;
   /** Se llama ANTES de normalizar: el partido queda a salvo aunque falle lo demás. */
@@ -110,10 +118,10 @@ export class SupabaseStatsRepository implements StatsRepository {
   async getSchemaFeatures(): Promise<SchemaFeatures> {
     try {
       const features = await readSchemaFeatures(this.#db);
-      return { seasonWatch: features.season_watch, clubSkill: features.club_skill === true };
+      return { seasonWatch: features.season_watch, clubSkill: features.club_skill === true, captureHash: features.capture_hash === true };
     } catch (error) {
       this.#warn(`Funciones opcionales del colector desactivadas: ${error instanceof Error ? error.message : String(error)}`);
-      return { seasonWatch: false, clubSkill: false };
+      return { seasonWatch: false, clubSkill: false, captureHash: false };
     }
   }
 
@@ -154,6 +162,24 @@ export class SupabaseStatsRepository implements StatsRepository {
     const { data, error } = await this.#db.from('matches').select('match_id').in('match_id', matchIds);
     check('findExistingMatchIds', error);
     return new Set((data as { match_id: string }[]).map((r) => r.match_id));
+  }
+
+  async findCaptureHashes(matchIds: string[]): Promise<Map<string, string>> {
+    if (matchIds.length === 0) return new Map();
+    const { data, error } = await this.#db.from('match_raw').select('match_id, capture_hash').in('match_id', matchIds).not('capture_hash', 'is', null);
+    check('findCaptureHashes', error);
+    return new Map((data as { match_id: string; capture_hash: string }[]).map((r) => [r.match_id, r.capture_hash]));
+  }
+
+  async setCaptureHash(matchId: string, hash: string): Promise<void> {
+    const { error } = await this.#db.from('match_raw').update({ capture_hash: hash }).eq('match_id', matchId);
+    check('setCaptureHash', error);
+  }
+
+  async saveAccounts(rows: AccountRow[]): Promise<void> {
+    if (rows.length === 0) return;
+    const { error } = await this.#db.from('accounts').upsert(rows, { onConflict: 'player_id' });
+    check('upsert accounts', error);
   }
 
   async hasMatchesBefore(clubId: number, matchType: MatchType, before: string): Promise<boolean> {
@@ -382,10 +408,7 @@ export class SupabaseStatsRepository implements StatsRepository {
     let res = await this.#db.from('matches').upsert(n.match, { onConflict: 'match_id' });
     check('upsert matches', res.error);
 
-    if (n.accounts.length > 0) {
-      res = await this.#db.from('accounts').upsert(n.accounts, { onConflict: 'player_id' });
-      check('upsert accounts', res.error);
-    }
+    await this.saveAccounts(n.accounts);
     if (n.stats.length > 0) {
       res = await this.#db.from('player_match_stats').upsert(n.stats, { onConflict: 'match_id,player_id' });
       check('upsert player_match_stats', res.error);

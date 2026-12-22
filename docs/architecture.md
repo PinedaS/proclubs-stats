@@ -83,6 +83,7 @@ sequenceDiagram
 
 **Rules:**
 - **Idempotent:** matches, accounts and snapshots are saved with an *upsert* (insert or update) on their natural key. Repeating a capture keeps a single record per key and adds a new run to the history.
+- **No unnecessary writes (048):** EA returns the same matches in every capture. The collector compares the fingerprint of each one with `match_raw.capture_hash` and only writes those that changed. The fingerprint covers the EA JSON (without `timeAgo`) and the normalized rows, and it is written last: if it is empty, the capture was left incomplete and the match is saved again. After correcting a recent match by hand, set it to null to force a new capture.
 - **Raw data goes first:** if the match can be identified, `match_raw` is saved before normalizing. If normalization fails, the JSON is available for reprocessing.
 - **Failures:**
   - If EA fails for one match type, the failure is recorded and the others continue.

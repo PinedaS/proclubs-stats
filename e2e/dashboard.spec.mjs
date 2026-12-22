@@ -121,7 +121,8 @@ test('sin la lista de clubes no pide estadísticas y permite reintentar', async 
   await retry.click();
   await expect.poll(() => failures.length).toBe(0);
   await expect(retry).toBeVisible();
-  expect(paths).toEqual([]);
+  // Solo se adelanta lo que depende del club del enlace, y nunca sin filtrar por él.
+  expect(paths.filter((path) => !path.includes('club_id=eq.2') || /person_stats|player_stats/.test(path))).toEqual([]);
   await retry.click();
   await expect(page.locator('#club-name')).toContainText('Sur');
   await expect(error).toBeHidden();
@@ -197,10 +198,49 @@ test('si falla una recarga, dice que los datos son anteriores y se puede seguir 
   await page.locator('#open-filters').click();
   await page.locator('.chip').getByText('Play-off').click();
   await page.keyboard.press('Escape');
+  // El ranking no usa a los rivales: el aviso sale al abrir una ficha, que sí los pide.
+  await expect(page.locator('body')).not.toHaveClass(/is-loading/);
+  await expect(rivals).toBeHidden();
+  await rows.first().click();
   await expect(rivals).toContainText('No pudimos cargar los datos de los rivales');
   failing.clear();
   await rivals.getByRole('button', { name: 'Reintentar' }).click();
   await expect(rivals).toBeHidden();
+});
+
+test('los jugadores rivales se piden solo donde se usan, y las primeras lecturas van a la vez', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture();
+  const ranking = rankingOf(timeline);
+  const requested = [];
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').at(-1);
+    requested.push(name);
+    if (name === 'clubs') await held;
+    return route.fulfill({ json: name === 'clubs' ? clubs : name === 'person_stats' ? ranking : name === 'v_player_match_stats' ? timeline : [] });
+  });
+  const rivalReads = () => requested.filter((name) => name === 'v_opponent_player_stats').length;
+  const idle = () => expect(page.locator('body')).not.toHaveClass(/is-loading/);
+  await page.goto('/?club=' + clubs[0].club_id);
+  // Con un club en el enlace, sus temporadas y su contexto no esperan a la lista de clubes.
+  await expect.poll(() => requested).toEqual(expect.arrayContaining(['clubs', 'club_seasons', 'club_snapshots', 'v_opponent_snapshots']));
+  expect(requested).not.toContain('person_stats');
+  release();
+  await page.locator('#dismiss-release-update').click();
+  await expect(page.locator('#view-ranking').locator('tr.clickable:visible, .rank-card:visible').first()).toBeVisible();
+  await idle();
+  expect(rivalReads()).toBe(0);
+  for (const name of ['clubs', 'club_seasons', 'v_opponent_snapshots']) expect(requested.filter((item) => item === name), name).toHaveLength(1);
+
+  await page.goto('/?club=' + clubs[0].club_id + '&view=best');
+  await expect(page.locator('#best-eval .best-review')).toBeAttached();
+  expect(rivalReads()).toBe(1);
+  await page.goto('/?club=' + clubs[0].club_id + '&view=roles');
+  await expect.poll(rivalReads).toBe(2);
 });
 
 test('el perfil es siempre el del último jugador elegido y avisa si no carga', async ({ page, baseURL }) => {
