@@ -1,16 +1,22 @@
-// Nivel de nuestro club en un partido. Lo usan api.js y tools/evaluar-formula.
+// Nivel de nuestro club antes de cada partido. Lo usan api.js y tools/evaluar-formula.
+
+/** La lectura de una captura termina poco después de guardar sus partidos. */
+const READ_MARGIN_MS = 5 * 60 * 1000;
 
 /**
- * Nivel del club antes de un partido según sus fotos (de vieja a nueva): la última anterior
- * al partido o, si es más viejo que todas, la primera. Es una aproximación: hay una foto por día.
+ * Lecturas del nivel del club, de vieja a nueva: las fotos diarias y el nivel anotado al capturar
+ * cada partido, que ya incluye su resultado. Por eso cada una cuenta desde que se leyó
+ * (`captured_at` o `first_collected_at`), no desde la fecha del partido.
  */
-export function clubSkillAt(snapshots, playedAt) {
-  const at = Date.parse(playedAt);
-  let best = null;
-  for (const s of snapshots ?? []) {
-    if (s.skill_rating == null) continue;
-    if (best != null && Date.parse(s.captured_at) >= at) break;
-    best = Number(s.skill_rating);
-  }
-  return best;
+export function clubSkillReadings(snapshots, matches) {
+  return [...(snapshots ?? []).map((s) => [s.captured_at, s.skill_rating]), ...(matches ?? []).map((m) => [m.first_collected_at, m.club_skill_rating])]
+    .map(([at, value]) => ({ at: Date.parse(at), value: value == null ? NaN : Number(value) }))
+    .filter(({ at, value }) => Number.isFinite(at) && Number.isFinite(value))
+    .sort((a, b) => a.at - b.at);
+}
+
+/** Última lectura `{ at, value }` anterior al partido; null si no hay: una posterior ya incluiría su resultado. */
+export function clubSkillAt(readings, playedAt) {
+  const limit = Date.parse(playedAt) - READ_MARGIN_MS;
+  return readings.findLast(({ at }) => at <= limit) ?? null;
 }
