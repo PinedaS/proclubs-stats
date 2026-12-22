@@ -71,7 +71,7 @@ async function requestAll(table, params) {
 }
 
 /**
- * Divisiones (v2.49, corregido en la v2.55 el 2026-11-30). Desde el 26-nov-2026 EA mezcla dos
+ * Divisiones. Desde el 26-nov-2026 EA mezcla dos
  * escalas en la división ACTUAL: la de siempre (1 = Élite … 6 = 5ª) y una nueva con DOS números
  * por división (1–2 = Élite, 3–4 = 1ª … 9–10 = 4ª, 11–12 = 5ª; verificado con el juego en
  * nuestros clubes: 10 = 4ª y 6 = 2ª). Unos clubes van en una y otros en la otra (109 clubes:
@@ -110,7 +110,7 @@ async function requestClubSnapshots(select, params) {
 
 // Contadores de la temporada por club y día (loadDivisionContext).
 const divCtx = { clubId: null, ownBefore: new Map(), ownAfter: new Map(), opp: new Map() };
-// Nivel del club (0.106.0, #288): el anotado en cada partido (migración 040) y las fotos diarias.
+// Nivel del club: el anotado en cada partido (migración 040) y las fotos diarias.
 const skillCtx = { exact: new Map(), snapshots: [] };
 /**
  * Nuestro nivel en las filas de partidos que traen el del rival: el que EA dio al capturar
@@ -245,7 +245,7 @@ export const getPositionFit = (f) => rpc('position_fit', rpcFilters(f));
 // ---------------------------------------------------------------------------
 // Fotos de los jugadores (Supabase Storage, bucket público "player-photos").
 // Una foto por persona: "<person_id>.webp". Abierto: cualquiera puede cambiarla
-// (decisión del usuario; migración 016 limita tipo, tamaño y nombres).
+//.
 // ---------------------------------------------------------------------------
 const STORAGE = `${SUPABASE_URL}/storage/v1`;
 const PHOTO_BUCKET = 'player-photos';
@@ -379,7 +379,7 @@ export const EXTRA_COUNTERS = [
   'aerial_won_def_exp',
   'backward_passes_ok_exp',
   'sideways_passes_ok_exp',
-  // 025 (pedido del usuario): pases fallidos por dirección (verificado) y datos SIN CONFIRMAR
+  // 025: pases fallidos por dirección (verificado) y datos SIN CONFIRMAR
   // que el usuario quiere ver igual: malos pases, penales y goles de cabeza.
   'backward_passes_failed_exp',
   'sideways_passes_failed_exp',
@@ -387,10 +387,10 @@ export const EXTRA_COUNTERS = [
   'penalties_taken_exp',
   'penalty_goals_exp',
   'headed_goals_exp',
-  // v2.35: centros (36/37), para el perfil de extremo de la alineación sugerida.
+  // Centros (36/37), para el perfil de extremo de la alineación sugerida.
   'crosses_ok_exp',
   'crosses_failed_exp',
-  // 0.58.0 (pedido del usuario): código 212, aviso "Use the ball" según la comunidad. SIN CONFIRMAR.
+  // Código 212, aviso "Use the ball" según la comunidad. SIN CONFIRMAR.
   'fb_use_the_ball_exp',
 ];
 
@@ -446,7 +446,7 @@ const BEST_FIELDS = [
   'is_mom',
   'team_size',
   'opponent_humans',
-  // 0.103.0: Ranking por posición o arquetipo se calcula en el navegador (personStats en calc.js).
+  // Ranking por posición o arquetipo se calcula en el navegador (personStats en calc.js).
   'platform',
   'clean_sheets_def',
   'offsides_exp',
@@ -472,7 +472,7 @@ export async function hasSeasonPlayoffMatch(clubId, startedAt) {
 }
 
 /** Seguimiento de temporada, disponible desde la migración 035. */
-// 0.73.0: la vista llega con la migración 035. Si todavía no existe (404), no se vuelve
+// La vista llega con la migración 035. Si todavía no existe (404), no se vuelve
 // a pedir en esta sesión; al recargar la página se prueba de nuevo.
 let seasonStatusMissing = false;
 export async function getSeasonStatus(clubId) {
@@ -542,7 +542,7 @@ export function getPlayerTimes(matchIds) {
 }
 
 /**
- * v2.53: fecha del N-ésimo partido más reciente con los filtros (tipos, club, fechas), para
+ * Fecha del N-ésimo partido más reciente con los filtros (tipos, club, fechas), para
  * "Últimos N partidos". Null si hay menos de N. El corte es inclusivo, así
  * que si dos partidos tienen la misma fecha y hora en el corte, entran ambos.
  */
@@ -584,7 +584,7 @@ export function getMatches(f) {
 /** Tamaño del equipo e "incompleto" por partido (salen de la vista por jugador). */
 export async function getMatchFlags(f) {
   const p = filterParams(f);
-  p.set('select', 'match_id,played_at,team_size,incomplete,club_division'); // played_at: para traducir la división (v2.49)
+  p.set('select', 'match_id,played_at,team_size,incomplete,club_division'); // played_at: para traducir la división
   p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
   const rows = await requestAll('v_player_match_stats', p);
   return new Map(rows.map((r) => [r.match_id, r]));
@@ -631,7 +631,7 @@ function requestOpponentPlayers(f) {
   return request(`v_opponent_player_stats?${p}`);
 }
 
-/** v2.39: todos los datos de un jugador en un partido (para el detalle dentro de Partidos). */
+/** Todos los datos de un jugador en un partido (para el detalle dentro de Partidos). */
 export function getMatchPlayerDetail(matchId, playerId) {
   const p = new URLSearchParams({ select: '*', match_id: `eq.${matchId}`, player_id: `eq.${playerId}` });
   return request(`v_player_match_stats?${p}`).then((rows) => rows[0] ?? null);

@@ -1,4 +1,4 @@
-// Nivel de nuestro club en un partido (0.106.0, #288). Lo usan api.js y tools/evaluar-formula.
+// Nivel de nuestro club en un partido. Lo usan api.js y tools/evaluar-formula.
 
 /**
  * Nivel del club antes de un partido según sus fotos (de vieja a nueva): la última anterior

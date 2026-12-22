@@ -161,7 +161,7 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
     ].filter(Boolean);
     const body = el('tbody');
     if (!shown.length) body.append(emptyRow(cols.length, 'Sin partidos para estos filtros.'));
-    // 0.71.0: se ven los últimos MATCHES_PAGE; el resto con "Ver más".
+    // Se ven los últimos MATCHES_PAGE; el resto con "Ver más".
     let idx = 0;
     for (const m of shown) {
       const f = flags.get(m.match_id);
@@ -235,7 +235,7 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
   }
 
   /**
-   * v2.31 (pedido del usuario): rivales enfrentados 2+ veces. Se agrupan por el ID del
+   * Rivales enfrentados 2+ veces. Se agrupan por el ID del
    * club rival (el nombre puede cambiar). Cada uno se despliega con sus partidos y con el
    * rendimiento de cada jugador contra ese rival frente a su promedio en el rango.
    */
@@ -526,7 +526,7 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
   }
 
   /**
-   * v2.39 (pedido del usuario): al tocar un jugador dentro de un partido se ven SUS datos
+   * Al tocar un jugador dentro de un partido se ven SUS datos
    * DE ESE PARTIDO (no su historial). El historial sigue a un toque, con "Ver su historial".
    * Los datos van tal cual los da EA; los experimentales llevan *.
    */

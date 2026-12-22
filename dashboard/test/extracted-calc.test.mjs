@@ -20,17 +20,17 @@ test('el historial acumulado y el remuestreo reproducen las referencias del cál
   C.setState({ ...fixture, levels: new Map(), members: [] });
   const rows = C.computeBest().rows;
   const order = rows.map((r) => r.p.person_id);
-  const history = C.bestHistory(order[0]);
+  const history = await C.bestHistory(order[0]);
   assertGolden(
     './golden-best-history.json',
     history.map(({ score, ...point }) => ({ ...point, score: Number(score.toFixed(6)) })),
   );
   assert.equal(history.at(-1).score, rows[0].total);
-  assert.deepEqual(C.bestHistory(null), []);
+  assert.deepEqual(await C.bestHistory(null), []);
   C.setState({ ranking: [] });
-  assert.deepEqual(C.bestHistory(order[0]), []);
+  assert.deepEqual(await C.bestHistory(order[0]), []);
   C.setState({ ...fixture, ranking: [], levels: new Map(), members: [] });
-  assert.deepEqual(C.bestHistory(order[0]), history);
+  assert.deepEqual(await C.bestHistory(order[0]), history);
 
   C.setState({ ...fixture, levels: new Map(), members: [] });
   const u = await C.bestUncertainty(order, fixture.timeline, fixture.ranking, () => true);
