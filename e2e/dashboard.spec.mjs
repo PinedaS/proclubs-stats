@@ -1780,11 +1780,13 @@ test('la dirección conserva los filtros al recargar, compartir y comparar', asy
   const games = [...new Map(timeline.map((t) => [t.match_id, t])).values()].sort((a, b) => b.played_at.localeCompare(a.played_at));
   const errors = [];
   let absent = null;
+  let seasonsFail = false;
   const route = (r) => {
     const url = new URL(r.request().url());
     if (url.origin === baseURL) return r.continue();
     if (!url.pathname.startsWith('/rest/v1/')) return r.abort();
     const name = url.pathname.split('/').pop();
+    if (name === 'club_seasons' && seasonsFail) return r.fulfill({ status: 500, json: {} });
     const offset = Number(url.searchParams.get('offset') ?? 0);
     const data = {
       clubs,
@@ -1845,6 +1847,24 @@ test('la dirección conserva los filtros al recargar, compartir y comparar', asy
   await expect(page).toHaveURL(/minimo=2/);
   await expect(page).not.toHaveURL(/temporada/);
 
+  // Si las temporadas no cargan, la del enlace no se pierde.
+  seasonsFail = true;
+  await page.goto('/?club=1&temporada=2');
+  await ready(page);
+  await expect(page.locator('#link-season-missing')).toBeVisible();
+  await expect(page).toHaveURL(/temporada=2/);
+  seasonsFail = false;
+  await page.locator('#link-season-missing button').click();
+  await expect(page.locator('#season-select')).toHaveValue('2');
+  await expect(page.locator('#link-season-missing')).toBeHidden();
+  await expect(page).toHaveURL(/temporada=2/);
+
+  await page.goto('/?club=1&minimo=10000');
+  await ready(page);
+  await page.locator('#open-filters').click();
+  await page.locator('#min-matches').fill('10001');
+  await expect(page).toHaveURL(/minimo=10000$/);
+
   // Cara a cara lleva los filtros y no cambia a quien falta.
   const pair = '/?club=1&a=' + first + '&b=' + second + '&ultimos=8&dato=goals';
   await page.goto(pair);
@@ -1853,6 +1873,13 @@ test('la dirección conserva los filtros al recargar, compartir y comparar', asy
   await expect(page.locator('#last-n')).toHaveValue('8');
   await expect(page).toHaveURL(new RegExp('a=' + first + '&b=' + second));
   await expect(page).not.toHaveURL(/dato=/);
+  // Un filtro que deja fuera a la pareja tampoco la cambia, y al quitarlo vuelve.
+  await page.locator('#open-filters').click();
+  await page.locator('#min-matches').fill('9000');
+  await expect(page.locator('#h2h-body details')).toHaveCount(0);
+  await page.locator('#min-matches').fill('1');
+  await expect(page.locator('#h2h-body details').first()).toBeVisible();
+  await expect(page).toHaveURL(new RegExp('a=' + first + '&b=' + second));
   absent = second;
   await page.goto(pair);
   await ready(page);

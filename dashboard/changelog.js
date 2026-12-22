@@ -20,7 +20,7 @@ export const CHANGELOG = [
     title: 'Los enlaces conservan los filtros',
     changes: [
       'Al recargar la página o compartir su dirección, se conservan los filtros de partidos. Abrir un enlace no cambia tus preferencias.',
-      'Los enlaces de Cara a cara respetan los filtros. Si alguien no aparece con ellos, se avisa en vez de mostrar a otra persona.',
+      'Los enlaces de Cara a cara respetan los filtros. Si alguien de la pareja no aparece con ellos, se avisa en vez de mostrar a otra persona.',
     ],
   },
   {

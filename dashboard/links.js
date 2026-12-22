@@ -13,6 +13,8 @@ const LINK_KEYS = ['dato', 'orden', 'jugador', 'partido'];
 const TYPE_NAMES = { leagueMatch: 'liga', playoffMatch: 'playoff', friendlyMatch: 'amistoso' };
 const ALL_TYPES = Object.keys(TYPE_NAMES);
 const NO_TYPES = 'ninguno';
+/** Mayor mínimo de partidos por jugador que admiten el filtro y la dirección. */
+export const MAX_MIN_MATCHES = 10_000;
 export const DASHBOARD_URL = 'https://pinedas.github.io/proclubs-stats/';
 
 const wholeNumber = (text, max) => {
@@ -59,7 +61,7 @@ export function readFilterLink(search) {
     from: seasonNo ? '' : calendarDate(q.get('desde')),
     to: seasonNo ? '' : calendarDate(q.get('hasta')),
     lastN: wholeNumber(q.get('ultimos'), 100),
-    minMatches: wholeNumber(q.get('minimo'), 10_000) ?? 1,
+    minMatches: wholeNumber(q.get('minimo'), MAX_MIN_MATCHES) ?? 1,
     excludeIncomplete: q.get('abandonos') === 'no',
   };
 }
