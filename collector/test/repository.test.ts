@@ -30,6 +30,20 @@ test('registro de ejecuciones y club', async () => {
   assert.equal((requests[1]?.body as { status: string }).status, 'success');
 });
 
+test('huella de captura: lee las guardadas, marca la captura y guarda las cuentas vistas', async () => {
+  const { repo, requests } = mockRest(ok([{ match_id: 'a', capture_hash: 'h' }]), ok(), ok());
+  assert.deepEqual([...(await repo.findCaptureHashes(['a', 'b']))], [['a', 'h']]);
+  assert.equal((await repo.findCaptureHashes([])).size, 0);
+  await repo.setCaptureHash('a', 'h2');
+  await repo.saveAccounts([{ player_id: '1', last_known_name: 'x', last_seen_at: '2026-12-22T12:00:00Z', platform: null }]);
+  await repo.saveAccounts([]);
+  assert.deepEqual(requests.map((r) => `${r.method} ${path(r)}`), ['GET match_raw', 'PATCH match_raw', 'POST accounts']);
+  // El JSON completo no se lee: solo la huella.
+  assert.equal(requests[0]?.url.searchParams.get('select'), 'match_id,capture_hash');
+  assert.deepEqual(requests[1]?.body, { capture_hash: 'h2' });
+  assert.equal(requests[2]?.url.searchParams.get('on_conflict'), 'player_id');
+});
+
 test('partidos: existentes, crudos, normalizados y datos que solo se llenan si faltan', async () => {
   const { repo, requests } = mockRest(
     ok([{ match_id: 'a' }]), // findExistingMatchIds

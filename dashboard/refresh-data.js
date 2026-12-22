@@ -14,8 +14,9 @@ export function withMatchCutoff(filters, lastFrom) {
  * @param {typeof import('./api.js')} api
  * @param {{base: Filters, lastN: number | null, photos: Map<number, string>, members: any[] | null}} previous
  * @param {() => boolean} isCurrent
+ * @param {{rivals?: boolean}} [options] Con `rivals: false` no se leen los jugadores rivales y `oppPlayers` queda en undefined.
  */
-export async function loadRefreshData(api, { base, lastN, photos: previousPhotos, members: previousMembers }, isCurrent) {
+export async function loadRefreshData(api, { base, lastN, photos: previousPhotos, members: previousMembers }, isCurrent, { rivals = true } = {}) {
   // Contadores de la temporada para traducir las divisiones del club y los rivales.
   await api.loadDivisionContext(base.clubId);
   if (!isCurrent()) return;
@@ -44,7 +45,7 @@ export async function loadRefreshData(api, { base, lastN, photos: previousPhotos
             () => ({ rows: [], failed: true }),
           ),
           api.getPlayerPhotos().catch(() => new Map()),
-          api.getOpponentPlayers(filters).catch(() => null),
+          rivals ? api.getOpponentPlayers(filters).catch(() => null) : undefined,
         ])
       : [[], [], [], { rows: [], failed: false }, previousPhotos, []],
   ]);

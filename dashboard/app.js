@@ -266,6 +266,7 @@ const state = {
   photos: new Map(), // person_id -> URL de su foto
   photoByName: new Map(), // nombre mostrado -> URL (los avatares se dibujan por nombre)
   timeline: [], // filas {match_id, played_at, person_id, rating} con los filtros actuales
+  oppPlayers: undefined, // jugadores rivales: undefined = sin pedir, null = la lectura falló
   roleSort: { key: 'rating_idx', dir: -1 },
   relative: new Map(),
   clubs: [],
@@ -2625,8 +2626,12 @@ function renderLineup(box) {
         onchange: () => {
           teamPlanOn = toggle.checked;
           prefs.save({ teamPlanOn });
-          renderLineup(box);
-          document.getElementById('show-team-plan')?.focus();
+          const draw = () => {
+            renderLineup(box);
+            document.getElementById('show-team-plan')?.focus();
+          };
+          if (teamPlanOn && state.oppPlayers === undefined) withLoading(ensureRivals().then(draw));
+          else draw();
         },
       })
     );
@@ -5539,7 +5544,7 @@ async function renderPerson(filters) {
 async function drawPerson(box, personId, filters, isCurrent) {
   const summary = state.ranking.find((r) => r.person_id === personId);
   const rec = state.records.get(personId);
-  const [matches, fitAll] = filters.types.length ? await Promise.all([api.getPersonMatches(personId, filters), api.getPositionFit(filters).catch(() => [])]) : [[], []];
+  const [matches, fitAll] = filters.types.length ? await Promise.all([api.getPersonMatches(personId, filters), api.getPositionFit(filters).catch(() => []), ensureRivals()]) : [[], []];
   if (!isCurrent()) return;
   // Tiempos de todos los jugadores de esos partidos (para saber cuándo terminó cada uno).
   const personTimes = playerTimeFlags(await api.getPlayerTimes([...new Set(matches.map((m) => m.match_id))]).catch(() => []));
@@ -6849,8 +6854,11 @@ async function renderBest(requestId) {
 
   // Las mediciones van aparte, después de pintar el ranking.
   $('#best-eval').replaceChildren();
-  setTimeout(() => {
-    if (requestId !== state.requestId || state.view !== 'best') return;
+  setTimeout(async () => {
+    const isCurrent = () => requestId === state.requestId && state.view === 'best';
+    if (!isCurrent()) return;
+    await ensureRivals();
+    if (!isCurrent()) return;
     renderBestEval();
     renderFormulaFinding();
   }, 50);
@@ -7272,6 +7280,24 @@ function refresh() {
   return withLoading(refreshData());
 }
 
+/** Vistas que necesitan a los jugadores rivales desde que se dibujan. La ficha y Mejor jugador los piden aparte. */
+function viewNeedsRivals() {
+  if (state.view === 'lineup') return teamPlanOn ?? prefs.load().teamPlanOn ?? false;
+  return state.view === 'roles' || state.view === 'findings';
+}
+
+/** Lee los jugadores rivales de los datos visibles, si todavía no se han pedido. */
+async function ensureRivals() {
+  if (state.oppPlayers !== undefined) return;
+  const { timeline } = state;
+  const filters = readFilters();
+  const rivals = filters.types.length ? await api.getOpponentPlayers(filters).catch(() => null) : [];
+  // Una recarga pudo publicar otros datos mientras tanto.
+  if (timeline !== state.timeline || state.oppPlayers !== undefined) return;
+  state.oppPlayers = rivals;
+  renderRivalsFailed();
+}
+
 async function refreshData() {
   if (!state.clubId) return false;
   const requestId = ++state.requestId;
@@ -7291,7 +7317,7 @@ async function refreshData() {
     const clubId = state.clubId;
     const fresh = latestFromFreshData;
     const latestLoaded = api.getLatestMatch(clubId).catch(() => undefined);
-    const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent);
+    const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent, { rivals: viewNeedsRivals() });
     const latest = await latestLoaded;
     await seasonsLoaded;
     if (!isCurrent() || !data) return false;
@@ -7340,6 +7366,9 @@ async function refreshData() {
         if (isCurrent() && ['club', 'progress'].includes(state.view)) renderClub();
       })
       .catch(() => {});
+    // El Plan de equipo se pudo activar mientras llegaban los datos.
+    if (viewNeedsRivals()) await ensureRivals();
+    if (!isCurrent()) return false;
     const tasks = [];
     if (state.view === 'lineup') renderLineup($('#lineup'));
     if (state.view === 'roles') {
@@ -8052,7 +8081,7 @@ function renderLastFailed() {
 /** Sin los datos de los rivales, varias secciones comparan solo con el equipo. */
 function renderRivalsFailed() {
   const box = $('#rivals-failed');
-  box.hidden = state.oppPlayers != null;
+  box.hidden = state.oppPlayers !== null;
   if (box.hidden) return;
   box.replaceChildren(
     'No pudimos cargar los datos de los rivales. Las comparaciones usan solo a los jugadores del equipo. ',
@@ -8115,7 +8144,6 @@ async function loadClubs() {
 }
 
 async function initClubs() {
-  state.clubs = await loadClubs();
   const fromUrl = Number(new URLSearchParams(location.search).get('club')) || null;
   let remembered = null;
   try {
@@ -8123,9 +8151,14 @@ async function initClubs() {
   } catch {
     /* sin localStorage */
   }
+  // Lo que solo depende del club se pide junto con la lista. Si el club no resulta válido, se descarta.
+  const candidate = fromUrl ?? remembered;
+  if (Number.isSafeInteger(candidate) && candidate > 0) api.preloadClub(candidate);
+  state.clubs = await loadClubs();
   const known = (id) => state.clubs.some((c) => c.club_id === id);
   state.clubId = known(fromUrl) ? fromUrl : known(remembered) ? remembered : state.clubs[0].club_id;
   rememberClub(state.clubId);
+  api.preloadClub(state.clubId);
   const choices = $('#club-choices');
   choices.hidden = state.clubs.length < 2;
   if (!choices.hidden) {

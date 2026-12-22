@@ -83,6 +83,7 @@ sequenceDiagram
 
 **Reglas:**
 - **Idempotente:** los partidos, las cuentas y las fotos se guardan con *upsert* (insertar o actualizar) por llave natural. Repetir una captura conserva un solo registro por llave y deja una ejecución nueva en el historial.
+- **Sin escrituras innecesarias (048):** EA devuelve los mismos partidos en cada captura. El colector compara la huella de cada uno con `match_raw.capture_hash` y solo escribe los que cambiaron. La huella cubre el JSON de EA (sin `timeAgo`) y las filas normalizadas, y se escribe al final: si está vacía, la captura quedó a medias y el partido se guarda de nuevo. Después de corregir a mano un partido reciente, hay que dejarla en null para forzar otra captura.
 - **El crudo va primero:** si se puede identificar el partido, `match_raw` se guarda antes de normalizar. Si falla la normalización, el JSON queda disponible para reprocesarlo.
 - **Fallas:**
   - Si EA falla en un tipo de partido, se registra y se siguen los demás.

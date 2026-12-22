@@ -91,6 +91,12 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
   });
 
   test('segunda ejecución: idempotente, sin personas huérfanas ni fechas pisadas', async () => {
+    const saved = await service.from('match_raw').select('match_id, fetched_at, capture_hash').order('match_id');
+    assert.ok(saved.data?.every((r) => /^[0-9a-f]{64}$/.test(r.capture_hash)), 'cada captura completa deja su huella');
+    // Si una captura quedó a medias (sin huella), se repite; las demás no se vuelven a escribir.
+    const [pending, ...rest] = saved.data!;
+    assert.equal((await service.from('match_raw').update({ capture_hash: null, fetched_at: '2026-01-01T00:00:00Z' }).eq('match_id', pending!.match_id)).error, null);
+    assert.equal((await service.from('match_raw').update({ fetched_at: '2026-01-01T00:00:00Z' }).neq('match_id', pending!.match_id)).error, null);
     const before = await service.from('accounts').select('player_id, first_seen_at, person_id').order('player_id');
     const r = await collect({ config, source, repo, log, now: firstCapture, schemaFeatures: await repo.getSchemaFeatures() });
     const after = await service.from('accounts').select('player_id, first_seen_at, person_id').order('player_id');
@@ -101,6 +107,11 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     assert.equal(await count('player_match_stats'), statRows);
     assert.equal(await count('persons'), ourPlayers.size, 'el trigger no debe crear personas en un upsert');
     assert.deepEqual(after.data, before.data, 'first_seen_at y person_id se conservan');
+    const raw = await service.from('match_raw').select('match_id, fetched_at, capture_hash').order('match_id');
+    assert.deepEqual(raw.data?.map((r) => r.capture_hash), saved.data!.map((r) => r.capture_hash));
+    const rewritten = raw.data!.filter((r) => !r.fetched_at.startsWith('2026-01-01')).map((r) => r.match_id);
+    assert.deepEqual(rewritten, [pending!.match_id]);
+    assert.equal(rest.length, 9);
   });
 
   test('collector_runs registra ambas ejecuciones como exitosas', async () => {
@@ -220,7 +231,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     };
     const runAt = async (time: string) => {
       const schemaFeatures = await repo.getSchemaFeatures();
-      assert.deepEqual(schemaFeatures, { seasonWatch: true, clubSkill: true });
+      assert.deepEqual(schemaFeatures, { seasonWatch: true, clubSkill: true, captureHash: true });
       const result = await collect({ config, source: simulated, repo, log, schemaFeatures, now: () => new Date(`2026-11-10T${time}:00Z`) });
       assert.equal(result.status, 'success', result.errorMessage ?? '');
       return result;

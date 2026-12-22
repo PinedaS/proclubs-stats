@@ -1053,3 +1053,13 @@ Pedido por el dueño, para que cualquier visitante pueda seguir el repositorio. 
 ## 2026-12-22 · Documentación en inglés y español (0.119.2, #395)
 
 El dueño pidió que los visitantes pudieran elegir el idioma y, tras ver el costo de mantener todo dos veces, eligió traducir solo el README, la guía para aportar y la arquitectura. El inglés va en `archivo.md` y el español en `archivo.es.md`. Los demás documentos siguen en español, con nombre de archivo en inglés. `docs/auditoria.md` y `docs/huellas.md` quedan como avisos porque hay enlaces publicados a esas rutas. La CI comprueba la estructura de cada par y los enlaces.
+
+## 2026-12-22 · Menos trabajo al abrir y al capturar (0.119.3, #403)
+
+El dueño pidió medir el rendimiento y aprobó corregir los tres primeros hallazgos. Codex estuvo de acuerdo con el orden.
+
+- **Consultas canceladas por el límite de 3 s:** 13 en 24 h, 7 de ellas durante pruebas automáticas. Los jugadores rivales ya no se leen en la carga común. Los piden Posiciones, Hallazgos, el Plan de equipo, la ficha y «Valores en evaluación». La causa de fondo, que el cómputo gratuito se quede sin capacidad por momentos, es una hipótesis.
+- **Arranque en cadena:** clubes, temporadas y contexto de división se piden a la vez cuando el enlace o el navegador ya indican el club.
+- **Reescritura de partidos sin cambios:** 275.000 actualizaciones para 910 filas. El colector guarda la huella de cada captura (migración 048) y solo escribe lo que cambió. Se descartó comparar con el JSON guardado: leerlo cada 5 minutos gastaría buena parte de la transferencia mensual del plan gratuito.
+
+Los puntajes no cambian.
