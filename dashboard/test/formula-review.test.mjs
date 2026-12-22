@@ -15,7 +15,7 @@ import {
   scaleEvidence,
   scaleReviewMatches,
 } from '../calc.js';
-import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluar-formula/revision.mjs';
+import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluate-formula/review.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -727,8 +727,9 @@ test('la revisión compara la diferencia de nivel con el nivel del rival solo, t
   assert.equal(review(Date.parse(matches[39].played_at)).points.change.n, 8);
 
   const snapshots = [{ club_id: 11, captured_at: '2026-09-30T23:47:00Z', skill_rating: 1450 }];
-  const known = clubSkills({ matches: [matches[0], { ...matches[1], club_skill_rating: null }], clubSnapshots: snapshots });
-  assert.deepEqual([...known.values()], [1400, 1450]);
+  const noted = matches.slice(0, 2).map((m) => ({ ...m, first_collected_at: m.played_at }));
+  const known = clubSkills({ matches: [...noted, { ...noted[0], club_id: 12 }], clubSnapshots: snapshots });
+  assert.deepEqual([...known.values()], [1450, 1400, null]);
 });
 
 test('la regla de daños exige en los dos bloques una caída de al menos 1 punto y mayor que dos errores típicos', () => {

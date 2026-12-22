@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyzeReview, reviewRivalStrength } from '../../../tools/evaluar-formula/revision.mjs';
+import { analyzeReview, reviewRivalStrength } from '../../../tools/evaluate-formula/review.mjs';
 
 test('ambos modelos usan los mismos partidos con el nivel de la última foto propia al menos 30 minutos antes', () => {
   const club = { club_id: 1, name: 'Club de prueba' };

@@ -30,7 +30,7 @@ test('la revisión usa humanos rivales comparables y los mantiene fuera de los p
       { ...row, played_at: matches[3].played_at },
       { ...row, played_at: matches[0].played_at, match_type: 'friendlyMatch' },
     ];
-    const script = fileURLToPath(new URL('../../tools/evaluar-formula/alineacion.mjs', import.meta.url));
+    const script = fileURLToPath(new URL('../../tools/evaluate-formula/lineup.mjs', import.meta.url));
     const run = (rivals) => {
       writeFileSync(join(folder, 'r50.json'), JSON.stringify({ matches, pms, opp: rivals }));
       return execFileSync(process.execPath, [script, folder], { encoding: 'utf8' });

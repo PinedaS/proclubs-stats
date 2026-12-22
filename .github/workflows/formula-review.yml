@@ -27,4 +27,4 @@ jobs:
       - name: Contar partidos y abrir la tarea si toca
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node .github/scripts/revision-formula.mjs
+        run: node .github/scripts/formula-review.mjs

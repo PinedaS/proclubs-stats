@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { FILES, extractMetrics, findMissing } from '../check-metricas.mjs';
+import { FILES, extractMetrics, findMissing } from '../check-metrics.mjs';
 
 const read = (filePath) => readFileSync(new URL(`../../../${filePath}`, import.meta.url), 'utf8');
 const app = read('dashboard/app.js');

@@ -72,7 +72,7 @@ El código de salida indica el resultado:
 
 ### Antes de correrlo
 
-Estás ejecutando código del repo en tu PC. Si quieres estar seguro de qué hace, léelo antes: es un solo archivo, [`collector/scripts/auditar.ts`](../collector/scripts/auditar.ts). Lee de EA, de GitHub y de la base, para la que usa la misma clave pública del dashboard. Muestra el informe en la terminal.
+Estás ejecutando código del repo en tu PC. Si quieres estar seguro de qué hace, léelo antes: es un solo archivo, [`collector/scripts/audit.ts`](../collector/scripts/audit.ts). Lee de EA, de GitHub y de la base, para la que usa la misma clave pública del dashboard. Muestra el informe en la terminal.
 
 ## 4. Leer el código
 

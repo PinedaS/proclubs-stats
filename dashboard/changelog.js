@@ -15,6 +15,19 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.1',
+    date: '2026-12-22',
+    title: 'Nombres de archivos en inglés',
+    internal: true,
+    changes: ['Los programas internos tienen nombres en inglés. El dashboard no cambia.'],
+  },
+  {
+    version: '0.119.0',
+    date: '2026-12-22',
+    title: 'Nivel del club antes de cada partido',
+    changes: ['La diferencia con el rival usa nuestro nivel antes de jugar. Hasta ahora, en los partidos recientes ya incluía el resultado.', 'En Mejor jugador los puntajes pueden moverse un poco.'],
+  },
+  {
     version: '0.118.5',
     date: '2026-12-22',
     title: 'Los partidos aparecen antes',

@@ -4,14 +4,14 @@
 // Se corre en la PC del dueño, en una terminal: gpg pide la contraseña directamente y este script
 // nunca la recibe. Lo descifrado queda solo en memoria. No usa la red ni escribe en ninguna parte.
 //
-// Uso: node .github/scripts/comparar-respaldos.mjs [opciones] <antes.gpg> <después.gpg> <match_id>...
+// Uso: node .github/scripts/compare-backups.mjs [opciones] <antes.gpg> <después.gpg> <match_id>...
 //   --mostrar-nombres  muestra los nombres y los ID de cuenta (no pegar esa salida en una issue pública)
 // Antes: git fetch origin backups huellas
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { contentOf, contentHash, jsonbText } from './huella.mjs';
-import { HEADER_CONTENT, contentFile, parseCsv } from './huellas-lib.mjs';
+import { contentOf, contentHash, jsonbText } from './fingerprint.mjs';
+import { HEADER_CONTENT, contentFile, parseCsv } from './fingerprints-lib.mjs';
 
 const isObject = (v) => v !== null && typeof v === 'object';
 const COUNTERS = /^\d+:-?\d+(,\d+:-?\d+)*$/;
@@ -131,7 +131,7 @@ function main(cliArgs) {
   const showNames = cliArgs.includes('--mostrar-nombres');
   const [before, after, ...ids] = cliArgs.filter((a) => a !== '--mostrar-nombres');
   if (!ids.length || ids.some((id) => !/^\d+$/.test(id))) {
-    throw new Error('Uso: node .github/scripts/comparar-respaldos.mjs [--mostrar-nombres] <antes.gpg> <después.gpg> <match_id>...');
+    throw new Error('Uso: node .github/scripts/compare-backups.mjs [--mostrar-nombres] <antes.gpg> <después.gpg> <match_id>...');
   }
   const csv = runCommand('git', ['show', `origin/huellas:${contentFile()}`]).toString('utf8');
   const { published } = parseCsv(csv, HEADER_CONTENT);

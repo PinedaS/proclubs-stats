@@ -7,7 +7,7 @@
 --      currentSeasonLeaderboard.clubInfo).
 -- Si ninguno reproduce la huella, el resultado es "no-resuelta": NO se puede tratar como
 -- falso positivo. Un partido sin crudo queda como "ausente". La salida trae una fila por
--- entrada de publicadas y sirve para actualizar .github/scripts/huellas-conciliacion.json.
+-- entrada de publicadas y sirve para actualizar .github/scripts/fingerprints-reconciliation.json.
 --
 -- Uso: reemplazar la fila de ejemplo de `publicadas` por las líneas de huellas.csv que no
 -- coinciden (match_id y sha256) y correr todo el script con un rol que lea match_raw (SQL

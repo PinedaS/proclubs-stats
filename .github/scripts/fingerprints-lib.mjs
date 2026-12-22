@@ -1,5 +1,5 @@
 // Reglas compartidas por el workflow de publicación y la auditoría independiente.
-import { METHOD_CONTENT, METHOD_CONTENT_V2, METHOD_PROFILE } from './huella.mjs';
+import { METHOD_CONTENT, METHOD_CONTENT_V2, METHOD_PROFILE } from './fingerprint.mjs';
 
 export const HEADER_ORIGINAL = 'match_id,club_id,sha256,publicada';
 // La huella original del momento enlaza ambas huellas desde la publicación del contenido.

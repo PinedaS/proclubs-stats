@@ -2,7 +2,7 @@
 # no se puede borrar ni reescribir): JSON original, contenido v1 y v2, y perfil.
 # Una huella publicada no se cambia nunca: si el contenido de un
 # partido viejo cambiara, este workflow sale en rojo, y cualquiera lo detecta con
-# collector/scripts/auditar.ts. Ver docs/huellas.md y docs/auditoria.md.
+# collector/scripts/audit.ts. Ver docs/huellas.md y docs/auditoria.md.
 # Solo usa la clave pública del dashboard: no necesita secretos.
 name: Huellas
 
@@ -51,7 +51,7 @@ jobs:
         run: |
           options=()
           if [ "${BOOTSTRAP_V2:-}" = 1 ]; then options+=(--arranque-v2); fi
-          node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas" "${options[@]}"
+          node .github/scripts/fingerprints.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas" "${options[@]}"
       - name: Publicar en la rama huellas (commit nuevo, sin reescribir la historia)
         if: steps.check.outcome == 'success'
         working-directory: ${{ runner.temp }}/huellas
@@ -84,5 +84,5 @@ jobs:
           if git diff --cached --quiet; then echo "Sin huellas nuevas."; exit 0; fi
           git --work-tree="$output" -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Huellas $(date -u +%Y-%m-%d)"
+              commit -q -m "Fingerprints $(date -u +%Y-%m-%d)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/huellas

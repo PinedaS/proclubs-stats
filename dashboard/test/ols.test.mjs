@@ -1,7 +1,7 @@
-// #151: regresión de medir.mjs con error agrupado por partido (datos inventados).
+// #151: regresión de measure.mjs con error agrupado por partido (datos inventados).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feOls, fmt } from '../../tools/evaluar-formula/ols.mjs';
+import { feOls, fmt } from '../../tools/evaluate-formula/ols.mjs';
 import { olsFE } from '../calc.js';
 
 /** Generador con semilla fija, para que la prueba siempre dé lo mismo. */

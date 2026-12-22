@@ -1,4 +1,4 @@
-// Revisión exploratoria local desde la misma captura pública que medir.mjs.
+// Revisión exploratoria local desde la misma captura pública que measure.mjs.
 import { readFileSync } from 'node:fs';
 import { LINEUP_METRICS, LINEUP_SLOTS, lineupEvidence, lineupObservation, olsFE } from '../../dashboard/calc.js';
 

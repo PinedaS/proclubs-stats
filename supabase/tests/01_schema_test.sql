@@ -781,7 +781,7 @@ select pg_temp.assert_eq('037: sin clubs no inventa la clave',
   public.match_payload_content_v1('{"timeAgo": 1, "matchId": "x"}'::jsonb), '{"matchId": "x"}'::jsonb);
 select pg_temp.assert_eq('037: un JSON que no es objeto queda igual',
   public.match_payload_content_v1('[1, 2]'::jsonb), '[1, 2]'::jsonb);
--- Casos límite de escritura (los mismos que .github/scripts/test/casos-jsonb.json, verificados en Supabase).
+-- Casos límite de escritura (los mismos que .github/scripts/test/jsonb-cases.json, verificados en Supabase).
 select pg_temp.assert_eq('037: números como los escribe Postgres',
   ('[1e+21, 1.5e-7, -2.5e-8, 0.30000000000000004, 9007199254740992]'::jsonb)::text,
   '[1000000000000000000000, 0.00000015, -0.000000025, 0.30000000000000004, 9007199254740992]');

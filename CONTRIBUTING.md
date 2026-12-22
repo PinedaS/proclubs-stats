@@ -20,10 +20,10 @@ Se usa **GitHub Flow**: una sola rama permanente, `main`, siempre lista para pub
 
 ```mermaid
 flowchart LR
-  T["Tarea<br/>(issue #N)"] --> B["Rama<br/>tarea-N-tema"] --> PR["Pull request<br/>Closes #N"] --> CI["CI en verde"] --> R["Aprobación<br/>del dueño"] --> M["Squash merge<br/>a main"] --> P["Se publica solo<br/>(dashboard)"]
+  T["Tarea<br/>(issue #N)"] --> B["Rama<br/>task-N-topic"] --> PR["Pull request<br/>Closes #N"] --> CI["CI en verde"] --> R["Aprobación<br/>del dueño"] --> M["Squash merge<br/>a main"] --> P["Se publica solo<br/>(dashboard)"]
 ```
 
-1. **Crea una rama** desde `main` con el nombre **`tarea-<N>-<tema>`**: el número de la tarea y dos o tres palabras en minúscula, separadas por guiones. Por ejemplo `tarea-21-grafica-goles-por-semana` o `tarea-34-arreglo-division-rival`. Si no eres colaborador, haz un *fork* (copia) y crea la rama ahí.
+1. **Crea una rama** desde `main` con el nombre **`task-<N>-<topic>`**: el número de la tarea y dos o tres palabras en minúscula, separadas por guiones. Por ejemplo `task-21-weekly-goals-chart` o `task-34-fix-rival-division`. Si no eres colaborador, haz un *fork* (copia) y crea la rama ahí.
 2. **Haz tus cambios** y pruébalos (sección 3).
 3. **Abre un *pull request* (PR)** a `main` y completa la plantilla.
 4. **Espera la revisión.** `main` está protegida: nada entra sin un PR aprobado por el dueño del repo (`CODEOWNERS`), y no se permite borrar `main` ni reescribir su historia (*force push*).
@@ -66,7 +66,7 @@ La CI (`ci.yml`) corre en los PR y en los envíos a `main`. La comprobación man
 
 Para comprobar la sintaxis del JS del dashboard: `node --check dashboard/app.js`.
 
-**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa) y `npm run typecheck` (TypeScript revisa los tipos del JS del dashboard, sin compilarlo; en un caso dudoso, anotar con JSDoc). Las pruebas del colector exigen una **cobertura mínima** (80 % de líneas y de ramas, 90 % de funciones: `npm run test:coverage` en `collector/`); si un cambio baja de ahí, el chequeo "Colector" falla y no se puede mezclar en main. Los cálculos del dashboard (fórmula de Mejor jugador, regresiones, alineación, "Con el balón", temporadas) viven en `dashboard/calc.js`, sin DOM, y se prueban con datos inventados (`dashboard/test/`, `npm run test:dashboard`, cobertura mínima 95 % de líneas y funciones y 75 % de ramas). `golden-best.json` guarda los puntajes de Mejor jugador con esos datos: si la fórmula cambia a propósito (y aprobada), se regenera con `UPDATE_GOLDEN=1 npm run test:dashboard`; si cambia sin querer, la prueba falla. La CI corre además `npm run test:scripts`, `node .github/scripts/check-metricas.mjs` y `npm audit` (dependencias con vulnerabilidades altas o críticas). CodeQL analiza el código en su propio flujo.
+**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa) y `npm run typecheck` (TypeScript revisa los tipos del JS del dashboard, sin compilarlo; en un caso dudoso, anotar con JSDoc). Las pruebas del colector exigen una **cobertura mínima** (80 % de líneas y de ramas, 90 % de funciones: `npm run test:coverage` en `collector/`); si un cambio baja de ahí, el chequeo "Colector" falla y no se puede mezclar en main. Los cálculos del dashboard (fórmula de Mejor jugador, regresiones, alineación, "Con el balón", temporadas) viven en `dashboard/calc.js`, sin DOM, y se prueban con datos inventados (`dashboard/test/`, `npm run test:dashboard`, cobertura mínima 95 % de líneas y funciones y 75 % de ramas). `golden-best.json` guarda los puntajes de Mejor jugador con esos datos: si la fórmula cambia a propósito (y aprobada), se regenera con `UPDATE_GOLDEN=1 npm run test:dashboard`; si cambia sin querer, la prueba falla. La CI corre además `npm run test:scripts`, `node .github/scripts/check-metrics.mjs` y `npm audit` (dependencias con vulnerabilidades altas o críticas). CodeQL analiza el código en su propio flujo.
 
 ## 4. Reglas del proyecto
 
@@ -77,7 +77,7 @@ Estas reglas salen de decisiones del equipo; el resumen vigente está en `CLAUDE
 - **Los datos de EA se guardan y se muestran tal cual.** No se "corrigen" ni se ajustan. Lo especial (partido abandonado, entró tarde, dato parcial) se señala con etiquetas, sin tocar el número.
 - **Lo experimental lleva `*`.** Los datos que salen de los contadores sin documentar de EA (`match_event_aggregate`) son aproximaciones: se marcan con `*` en la etiqueta y con `exp: true` en el código.
 - **Verificar antes de afirmar.** Un dato nuevo se contrasta con los datos oficiales o con el juego antes de usarlo. La investigación de la comunidad es útil, pero no es EA: si algo no está confirmado, se dice ("sin confirmar").
-- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos). Un dato o criterio solo se propone cambiar si cumple la [regla de evidencia](tools/evaluar-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia): la señal se repite en dos revisiones, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés. Lo que no la cumple queda como pista.
+- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos). Un dato o criterio solo se propone cambiar si cumple la [regla de evidencia](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia): la señal se repite en dos revisiones, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés. Lo que no la cumple queda como pista.
 
 ### Dashboard
 
@@ -135,7 +135,7 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 ### Detalles prácticos
 
 - En Windows, si haces reemplazos con tildes por script, usa **Node**, no PowerShell 5.1 (lee los `.ps1` como Windows-1252 y rompe las tildes).
-- Los commits, en español y en presente: "Agrega la gráfica de…", "Corrige la división de…".
+- Los **commits, los títulos y descripciones de PR y los nombres de archivos y ramas van en inglés**. Los commits, en imperativo: "Add the goals chart", "Fix the rival division". Los anteriores al 2026-12-22 están en español.
 
 ## 5. Preguntas
 

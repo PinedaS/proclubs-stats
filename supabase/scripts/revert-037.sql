@@ -2,13 +2,13 @@
 -- Reversión de la migración 037 (huellas de captura, issue #103). NO es una migración.
 --
 -- Requisitos previos, en este orden (docs/huellas.md → "Reversión"):
---   1. Revertir primero el código que usa la 037 (huellas.mjs, huellas.yml, auditar.ts) con
+--   1. Revertir primero el código que usa la 037 (fingerprints.mjs, fingerprints.yml, audit.ts) con
 --      un PR de reversión ya integrado en main. Si no, el workflow de huellas fallará al no
 --      encontrar la RPC.
 --   2. Colector en pausa (gh workflow disable "Colector") y sin ejecuciones en curso ni en
 --      cola, como en toda reversión de esquema del proyecto. La 037 no la usa el colector,
 --      pero así nada escribe mientras se compara antes y después.
---   3. Correr supabase/scripts/huellas-tablas.sql antes y después: las huellas de las
+--   3. Correr supabase/scripts/fingerprint-tables.sql antes y después: las huellas de las
 --      tablas de datos deben ser idénticas (la 037 solo agrega funciones; no guarda datos).
 --
 -- Si la 041 sigue aplicada, también se revierte en la misma transacción.
@@ -23,7 +23,7 @@ begin;
 do $$
 begin
   if to_regprocedure('public.raw_match_capture_hashes_v2_page(text, integer)') is not null then
-    raise exception 'La 042 sigue aplicada y usa funciones de la 037 y la 041: ejecuta antes revertir-042.sql; reversión cancelada.';
+    raise exception 'La 042 sigue aplicada y usa funciones de la 037 y la 041: ejecuta antes revert-042.sql; reversión cancelada.';
   end if;
 end;
 $$;
