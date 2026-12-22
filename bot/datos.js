@@ -32,6 +32,11 @@ export function crearDatos(api, clubName) {
       return { partido, jugadores: filas.filter((f) => f.match_id === partido.match_id) };
     },
 
+    /** Totales de los jugadores del club, sin calcular Mejor jugador. */
+    async jugadores() {
+      return api.getPersonStats(filters(await buscarClub()));
+    },
+
     /** Jugadores del club y el resultado de Mejor jugador, calculado con el código del dashboard. */
     async mejorJugador() {
       const clubId = await buscarClub();

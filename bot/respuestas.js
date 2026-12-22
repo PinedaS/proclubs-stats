@@ -5,12 +5,12 @@ const TIPO = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Am
 const RESULTADO = { win: 'Victoria', draw: 'Empate', loss: 'Derrota' };
 const lista = new Intl.ListFormat('es-CO');
 
-export const AYUDA = ['Puedes preguntarme:', '• último partido', '• mejor jugador', '• comparar A con B'].join('\n');
+export const AYUDA = ['Puedes preguntarme:', '• último partido', '• mejor jugador', '• goleadores', '• datos de A', '• comparar A con B'].join('\n');
 export const ERROR = 'No pude leer los datos en este momento. Intenta de nuevo en unos minutos.';
 const EN_PRUEBA = 'El puntaje usa una fórmula en prueba.';
 
 /** Sin tildes, mayúsculas, espacios ni signos, para comparar nombres. */
-const clave = (texto) =>
+export const clave = (texto) =>
   String(texto)
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -62,20 +62,56 @@ export function textoMejorJugador({ puestos, minimo }, liderato) {
   return ['Mejor jugador', ...lineas, ...avisos, `Mínimo para entrar: ${minimo} partidos. ${EN_PRUEBA}`].join('\n');
 }
 
-export function textoComparar(nombres, { jugadores, puestos, minimo }) {
+/** Los jugadores de esos nombres o, si alguno no está claro, el texto que lo explica. */
+function elegir(nombres, jugadores) {
   const elegidos = [];
   for (const nombre of nombres) {
     const encontrados = buscarJugador(nombre, jugadores);
-    if (encontrados.length > 1) return `Hay varios jugadores que coinciden con "${nombre}": ${lista.format(encontrados.map((j) => j.person_name))}. Escribe el nombre completo.`;
-    if (!encontrados.length) return `No encontré a "${nombre}". Jugadores: ${lista.format(jugadores.map((j) => j.person_name))}.`;
+    if (encontrados.length > 1) return { aviso: `Hay varios jugadores que coinciden con "${nombre}": ${lista.format(encontrados.map((j) => j.person_name))}. Escribe el nombre completo.` };
+    if (!encontrados.length) return { aviso: `No encontré a "${nombre}". Jugadores: ${lista.format(jugadores.map((j) => j.person_name))}.` };
     elegidos.push(encontrados[0]);
   }
+  return { elegidos };
+}
+
+const SIN_PUNTAJE = 'sin puntaje';
+const puntajeDe = (jugador, puestos) => {
+  const puesto = puestos.find((p) => p.id === jugador.person_id);
+  return puesto ? fmtNum(puesto.puntaje, 1) : SIN_PUNTAJE;
+};
+
+export function textoGoleadores(jugadores) {
+  const goleadores = jugadores.filter((j) => Number(j.goals) > 0).sort((a, b) => b.goals - a.goals);
+  if (!goleadores.length) return 'Nadie ha marcado goles todavía.';
+  const puesto = (j) => goleadores.findIndex((g) => Number(g.goals) === Number(j.goals)) + 1;
+  const lineas = goleadores.map((j) => `${puesto(j)}. ${j.person_name}: ${fmtNum(j.goals)} en ${fmtNum(j.matches)} ${Number(j.matches) === 1 ? 'partido' : 'partidos'}`);
+  return ['Goleadores · todos los partidos', ...lineas].join('\n');
+}
+
+export function textoJugador(nombre, { jugadores, puestos, minimo }) {
+  const { aviso, elegidos } = elegir([nombre], jugadores);
+  if (aviso) return aviso;
+  const [j] = elegidos;
+  const puntaje = puntajeDe(j, puestos);
+  const lineas = [
+    `${j.person_name} · todos los partidos`,
+    `Mejor jugador: ${puntaje}`,
+    `Partidos: ${fmtNum(j.matches)}`,
+    `Calificación: ${fmtNum(j.avg_rating, 2)}`,
+    `Goles: ${fmtNum(j.goals)}`,
+    `Asistencias: ${fmtNum(j.assists)}`,
+    `MVP: ${fmtNum(j.mom_count)}`,
+  ];
+  if (puntaje === SIN_PUNTAJE) lineas.push(`El puntaje exige al menos ${minimo} partidos.`);
+  return [...lineas, EN_PRUEBA].join('\n');
+}
+
+export function textoComparar(nombres, { jugadores, puestos, minimo }) {
+  const { aviso, elegidos } = elegir(nombres, jugadores);
+  if (aviso) return aviso;
   const [a, b] = elegidos;
   if (a.person_id === b.person_id) return 'Elige dos jugadores distintos.';
-  const puntaje = (j) => {
-    const puesto = puestos.find((p) => p.id === j.person_id);
-    return puesto ? fmtNum(puesto.puntaje, 1) : 'sin puntaje';
-  };
+  const puntaje = (j) => puntajeDe(j, puestos);
   const fila = (titulo, valor) => `${titulo}: ${valor(a)} / ${valor(b)}`;
   const lineas = [
     `${a.person_name} / ${b.person_name}`,
@@ -86,6 +122,6 @@ export function textoComparar(nombres, { jugadores, puestos, minimo }) {
     fila('Asistencias', (j) => fmtNum(j.assists)),
     fila('MVP', (j) => fmtNum(j.mom_count)),
   ];
-  if (elegidos.some((j) => puntaje(j) === 'sin puntaje')) lineas.push(`El puntaje exige al menos ${minimo} partidos.`);
+  if (elegidos.some((j) => puntaje(j) === SIN_PUNTAJE)) lineas.push(`El puntaje exige al menos ${minimo} partidos.`);
   return [...lineas, EN_PRUEBA].join('\n');
 }

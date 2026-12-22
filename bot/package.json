@@ -4,6 +4,6 @@
   "type": "module",
   "description": "Conexión del bot a WhatsApp. Solo la necesita la máquina donde corre.",
   "engines": { "node": ">=22.18" },
-  "scripts": { "whatsapp": "node whatsapp.mjs" },
+  "scripts": { "whatsapp": "node whatsapp.mjs", "clave": "node clave.mjs", "evaluar": "node evaluar.mjs" },
   "dependencies": { "baileys": "7.2.4", "qrcode-terminal": "0.12.0" }
 }

@@ -349,7 +349,7 @@ En la raíz, instala las herramientas con `npm ci --ignore-scripts`. La CI usa N
 |---|---|
 | `npm run lint`, `npm run format:check`, `npm run typecheck` | Reglas de ESLint, formato de Prettier y tipos del JavaScript del dashboard. |
 | `npm run test:dashboard` | Cálculos, caché, recarga y detección de partidos nuevos con datos de prueba. |
-| `npm run test:bot` | Respuestas del bot y su conexión a WhatsApp ([bot/README.md](../bot/README.md)), con datos y mensajes inventados. |
+| `npm run test:bot` | Respuestas del bot, su agente y su conexión a WhatsApp ([bot/README.md](../bot/README.md)), con datos y mensajes inventados. |
 | `npm run test:scripts` | Scripts de revisión y huellas. |
 | `npm run test:ui` | Navegación en Chromium con Playwright. La instalación del navegador está en [CONTRIBUTING.md](../CONTRIBUTING.md#pruebas-de-navegador). |
 | `node .github/scripts/check-metricas.mjs` | Correspondencia entre las listas de métricas del código y el catálogo. |
