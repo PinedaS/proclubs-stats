@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { crearBot, entender } from '../bot.js';
 import { comprobarAcceso, crearInterprete, guardarAcceso, leerAcceso, sinNumeros, validar } from '../interprete.js';
-import { AVISOS, AYUDA, ERROR, SIN_AGENTE, TARDA, columnaDe, sentido, textoDato, textoJugador } from '../respuestas.js';
+import { AVISOS, AYUDA, ERROR, SIN_AGENTE, SIN_CUOTA, TARDA, columnaDe, sentido, textoDato, textoJugador } from '../respuestas.js';
 
 const ACCESO = { cuenta: 'a'.repeat(32), token: 'token-inventado-para-pruebas' };
 const responde = (response, estado = 200) => new Response(JSON.stringify({ result: { response } }), { status: estado });
@@ -119,7 +119,7 @@ describe('lo que se acepta del modelo', () => {
 });
 
 describe('el bot con agente', () => {
-  const datos = { ultimoPartido: async () => null, enlace: () => 'https://ejemplo', jugadores: async () => [jugador(1, 'Uno', { goals: 3 })] };
+  const datos = { ultimoPartido: async () => null, nombres: async () => [], enlace: () => 'https://ejemplo', jugadores: async () => [jugador(1, 'Uno', { goals: 3 })] };
   test('las frases fijas no lo usan y las demás sí', async () => {
     const textos = [];
     const responder = crearBot(datos, assert.fail, async (t) => (textos.push(t), { tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }] }));
@@ -161,6 +161,19 @@ describe('el bot con agente', () => {
     const interpretar = crearInterprete({ ...ACCESO, pedir: async () => (pedidos++ ? responde({ consulta: 'mejor', nombres: [] }) : responde(null, 500)) });
     assert.deepEqual(await interpretar('algo raro'), { tipo: 'mejor' });
   });
+  test('sin cuota lo dice, no insiste hasta las 7 p. m. y sigue con las frases fijas', async () => {
+    let hora = Date.parse('2026-12-22T16:00:00Z');
+    let pedidos = 0;
+    const pedir = async () => (pedidos++, Response.json({ errors: [{ code: 4006, message: 'daily free allocation' }] }, { status: 429 }));
+    const responder = crearBot(datos, () => {}, crearInterprete({ ...ACCESO, pedir, ahora: () => hora }));
+    assert.equal(await responder('algo raro'), SIN_CUOTA);
+    assert.equal(await responder('qué tal estuvo Uno en el último partido'), SIN_CUOTA);
+    assert.match(await responder('goleadores'), /🥇 Uno/);
+    assert.equal(pedidos, 1);
+    hora = Date.parse('2026-12-23T00:00:00Z');
+    await responder('algo raro');
+    assert.equal(pedidos, 2);
+  });
   test('varios datos en una pregunta: una lista y un enlace por cada uno', async () => {
     const filas = [jugador(1, 'Uno', { passes_failed: 9, shots_missed: 1 }), jugador(2, 'Dos', { passes_failed: 4, shots_missed: 3 })];
     const vistos = [];
@@ -193,7 +206,7 @@ describe('el bot con agente', () => {
       )('algo raro'),
       AVISOS.periodo,
     );
-    assert.deepEqual(avisos, ['sin red']);
+    assert.deepEqual(avisos, ['sin red', 'sin red'], 'al buscar los nombres y al armar el enlace');
   });
   test('saludos, gracias y ayuda no gastan el agente', async () => {
     const responder = crearBot(datos, assert.fail, assert.fail);

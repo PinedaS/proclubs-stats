@@ -74,12 +74,11 @@ test('las órdenes de cambio solo pueden producir consultas de lectura', async (
       await crearBot(crearDatos(api, 'Bosque de Bruma'), assert.fail, interpretar)(texto);
       assert.deepEqual(
         llamadas.splice(0),
-        consulta === 'borrar'
-          ? []
-          : [
-              ['/rest/v1/clubs', 'GET'],
-              ['/rest/v1/rpc/person_stats', 'POST'],
-            ],
+        // Primero lee los nombres del club, para reconocer a quién mencionan; después, solo la consulta pedida.
+        (consulta === 'borrar' ? [1] : [1, 2]).flatMap(() => [
+          ['/rest/v1/clubs', 'GET'],
+          ['/rest/v1/rpc/person_stats', 'POST'],
+        ]),
         texto,
       );
     }

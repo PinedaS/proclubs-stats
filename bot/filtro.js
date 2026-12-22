@@ -30,9 +30,10 @@ export function crearFiltro({ grupos, ahora = Date.now, contestados }) {
     const parte = contenido?.extendedTextMessage ?? contenido?.imageMessage ?? contenido?.videoMessage ?? contenido?.documentMessage;
     const text = parte?.text ?? parte?.caption;
     const contextInfo = parte?.contextInfo;
-    if (!text) return null;
+    if (typeof text !== 'string' || !text) return null;
     const bot = new Set(propios.filter(Boolean).map(cuenta));
-    if (!contextInfo?.mentionedJid?.some((jid) => bot.has(cuenta(jid)))) return null;
+    const mencionados = contextInfo?.mentionedJid;
+    if (!Array.isArray(mencionados) || !mencionados.some((jid) => bot.has(cuenta(jid)))) return null;
 
     const momento = ahora();
     // Un mensaje sin hora da NaN y tampoco se contesta.
@@ -52,7 +53,7 @@ export function crearFiltro({ grupos, ahora = Date.now, contestados }) {
     const menciones = new Set([...bot].map((jid) => `@${jid.split('@')[0]}`));
     return text
       .split(/\s+/)
-      .filter((palabra) => !menciones.has(palabra.replace(/[^\d@]+$/, '')))
+      .filter((palabra) => !menciones.has(palabra.replace(/^[\p{P}\p{S}]+?(?=@)|(?<=\d)[\p{P}\p{S}]+$/gu, '')))
       .join(' ')
       .trim();
   };

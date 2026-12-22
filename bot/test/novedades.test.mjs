@@ -47,3 +47,13 @@ test('un grupo sin autorizar no recibe nada y un envío fallido no se repite', a
 test('los textos caben en un mensaje corto', () => {
   for (const { changes } of NOVEDADES) for (const cambio of changes) assert.ok(cambio.length <= 120, cambio);
 });
+
+test('un arreglo no se anuncia, y su versión queda anotada', () => {
+  const lista = [
+    { version: '0.4.1', date: '2026-01-02', title: 'x', changes: ['arreglo'] },
+    { version: '0.4.0', date: '2026-01-01', title: 'x', changes: ['función'] },
+    { version: '0.3.0', date: '2026-01-01', title: 'x', changes: ['vieja'] },
+  ];
+  assert.equal(textoNovedades('0.4.0', lista), null);
+  assert.match(textoNovedades('0.3.0', lista), /0\.4\.0\n\n• función$/);
+});

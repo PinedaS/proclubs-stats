@@ -2,6 +2,7 @@
 import * as calc from '../dashboard/calc.js';
 import { dashboardLink } from '../dashboard/links.js';
 import { loadRefreshData } from '../dashboard/refresh-data.js';
+import { balanceDe } from './balance.js';
 
 /** El club que contesta el bot: su nombre exacto, como lo guarda EA. */
 export const CLUB = process.env.BOT_CLUB_NAME?.trim() || 'FC Aston Huila';
@@ -51,6 +52,28 @@ export function crearDatos(api, clubName) {
     /** Los últimos partidos, del más reciente al más antiguo, y las filas de nuestros jugadores en ellos. */
     async ultimosPartidos(cantidad) {
       return leerUltimos(await buscarClub(), cantidad);
+    },
+
+    /** Qué se alejó de lo habitual en los últimos partidos, por persona; la referencia es el resto del historial, con los rivales. */
+    async balance(cantidad) {
+      const clubId = await buscarClub();
+      const partidos = await api.getRecentMatches(clubId, cantidad);
+      const [todas, rivales] = await Promise.all([api.getRatingsTimeline(filters(clubId)), api.getOpponentPlayers(filters(clubId))]);
+      const ids = new Set(partidos.map((p) => p.match_id));
+      const horas = new Set(partidos.map((p) => Date.parse(p.played_at)));
+      const otras = [...todas.filter((f) => !ids.has(f.match_id)), ...rivales.filter((r) => !horas.has(Date.parse(r.played_at)))];
+      const porPersona = Map.groupBy(
+        todas.filter((f) => ids.has(f.match_id)),
+        (f) => f.person_id,
+      );
+      const personas = [...porPersona].map(([id, filas]) => ({
+        person_id: id,
+        person_name: filas[0].person_name,
+        partidos: new Set(filas.map((f) => f.match_id)).size,
+        incompletos: new Set(filas.filter((f) => f.incomplete).map((f) => f.match_id)).size,
+        ...balanceDe(filas, otras),
+      }));
+      return { partidos, personas: personas.sort((a, b) => b.partidos - a.partidos || a.person_name.localeCompare(b.person_name)) };
     },
 
     /** Enlace al dashboard en el club de la última lectura. */

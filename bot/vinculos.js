@@ -57,7 +57,7 @@ export function etiquetar(texto, etiquetas) {
   const patron = new RegExp(`(?<![\\p{L}\\p{N}_@.-])(?:${nombres.join('|')})(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, 'gu');
   const lineas = texto.split('\n').map((linea) => {
     if (/^https?:/.test(linea)) return linea;
-    if (/^(?:• )?(?:\d+\/\d+ )?\*?(?:Victoria|Empate|Derrota|Partido) \d+-\d+\*? contra /.test(linea)) return linea;
+    if (/^(?:• )?(?:(?:\d+\/\d+|—) )?\*?(?:Victoria|Empate|Derrota|Partido) [\de+—]+-[\de+—]+\*? contra /.test(linea)) return linea;
     return linea.replace(patron, (nombre) => {
       const id = etiquetas.get(nombre);
       mentions.add(id);

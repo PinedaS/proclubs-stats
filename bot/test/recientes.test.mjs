@@ -111,8 +111,10 @@ describe('el bot', () => {
     const datos = { enlace: () => 'https://ejemplo', ultimoPartido: async () => null, ultimosPartidos: async () => ({ partidos: partidos.slice(0, 1), filas }), nombres: async () => jugadores };
     const frase = 'qué tal estuvo Dos en el último partido';
     assert.match(await crearBot(datos, assert.fail, async () => ({ tipo: 'reciente', nombres: ['Dos'], cantidad: 1 }))(frase), /^Dos · último/);
-    assert.equal(await crearBot(datos, assert.fail, async () => null)(frase), `${AVISOS.filtro}\n\nhttps://ejemplo`);
-    assert.equal(await crearBot(datos, assert.fail)(frase), `${AVISOS.filtro}\n\nhttps://ejemplo`);
+    assert.match(await crearBot(datos, assert.fail)(frase), /^Dos · último/, 'a alguien del club lo reconoce sin agente');
+    const ajena = 'qué tal estuvo Perico en el último partido';
+    assert.equal(await crearBot(datos, assert.fail, async () => null)(ajena), `${AVISOS.filtro}\n\nhttps://ejemplo`);
+    assert.equal(await crearBot(datos, assert.fail)(ajena), `${AVISOS.filtro}\n\nhttps://ejemplo`);
   });
 });
 
