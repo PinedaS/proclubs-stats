@@ -1,4 +1,13 @@
-import { REVIEW_ARCH_SPLIT, REVIEW_CANDIDATES, REVIEW_CANDIDATES_DATE, REVIEW_DAMAGE_MATCHES, REVIEW_DAMAGE_RULE, REVIEW_DAMAGE_T, REVIEW_EVERY_MATCHES } from '../../dashboard/review-topics.js';
+import {
+  REVIEW_ARCH_SPLIT,
+  REVIEW_CANDIDATES,
+  REVIEW_CANDIDATES_DATE,
+  REVIEW_DAMAGE_FALL,
+  REVIEW_DAMAGE_MATCHES,
+  REVIEW_DAMAGE_RULE,
+  REVIEW_DAMAGE_T,
+  REVIEW_EVERY_MATCHES,
+} from '../../dashboard/review-topics.js';
 import {
   BEST_MIN_SPREAD,
   BEST_NOTE_PER_SD_1033,
@@ -262,6 +271,12 @@ export function parseSince(text) {
   return time;
 }
 
+/** Posiciones cuyo puntaje medio cae en todos los bloques lo bastante para no ser un simple reacomodo. */
+export function repeatedFalls(positions) {
+  const falls = ({ mean: change, se }) => change != null && se != null && change <= -REVIEW_DAMAGE_FALL && -change > REVIEW_DAMAGE_T * se;
+  return Object.keys(POS_LABEL).filter((position) => positions.every((block) => falls(block[position])));
+}
+
 function damageReview(matches, since) {
   if (since == null) return null;
   const start = matches.findIndex((m) => Date.parse(m.played_at) > since);
@@ -278,7 +293,7 @@ function damageReview(matches, since) {
         return [metric, pairedErrors(errors(withComponent), errors(withoutComponent))];
       }),
     );
-    return { label, positions, repeatedFalls: Object.keys(POS_LABEL).filter((position) => positions.every((block) => block[position].mean < 0)), forecast };
+    return { label, positions, repeatedFalls: repeatedFalls(positions), forecast };
   });
 }
 

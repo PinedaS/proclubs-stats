@@ -2,6 +2,8 @@ export const REVIEW_EVERY_MATCHES = 15;
 
 export const REVIEW_DAMAGE_MATCHES = 2 * REVIEW_EVERY_MATCHES;
 export const REVIEW_DAMAGE_T = 2;
+// Caída media mínima, en puntos: volver a puntuar siempre mueve algo.
+export const REVIEW_DAMAGE_FALL = 1;
 export const REVIEW_CANDIDATES_DATE = '2026-12-15';
 // Reparto candidato de los 30 puntos de ataque y defensa (2026-12-17). Solo se simula: el vigente es ARCH_SPLIT.
 export const REVIEW_ARCH_SPLIT = { offensive: { attack: 18, defense: 12 }, balanced: { attack: 15, defense: 15 }, defensive: { attack: 12, defense: 18 } };
@@ -13,7 +15,7 @@ export const REVIEW_CANDIDATES = [
   'Referencia por arquetipo.',
   `Ataque y defensa ${archMain}/${archOther} para los arquetipos ofensivos y ${archOther}/${archMain} para los defensivos (agregada el 2026-12-17).`,
 ];
-export const REVIEW_DAMAGE_RULE = `A los ${REVIEW_DAMAGE_MATCHES} partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si la caída media de una posición se repite en los dos bloques de ${REVIEW_EVERY_MATCHES} o si empeora el error de predicción con |t| ≥ ${REVIEW_DAMAGE_T} en cada club.`;
+export const REVIEW_DAMAGE_RULE = `A los ${REVIEW_DAMAGE_MATCHES} partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si, en los dos bloques de ${REVIEW_EVERY_MATCHES}, el puntaje medio de una misma posición cae al menos ${REVIEW_DAMAGE_FALL} punto y más de ${REVIEW_DAMAGE_T} errores típicos, o si empeora el error de predicción con |t| ≥ ${REVIEW_DAMAGE_T} en cada club.`;
 
 export const REVIEW_TOPICS = [
   {

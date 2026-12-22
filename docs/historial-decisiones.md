@@ -1015,3 +1015,9 @@ Con 196 partidos del Club A y 117 del Club B; corte: 2026-12-22 03:46 UTC. Resul
 - **Candidatas.** Filtrados* con peso 25, conversión 20 y tiros 10 (sin el suavizado registrado), Pase con peso 15 y reparto 18/12: ninguna mejora la predicción de puntos y de calificación en los dos clubes. Sin simular: referencia por arquetipo y conversión con suavizado.
 - **Daños.** El Club A completó los dos bloques de 15 desde el 2026-12-15 y el Club B no. Las caídas medias de Delantero en los dos bloques van de centésimas a 0,2 puntos, menores que su error: no se propone revertir nada.
 - Las tareas #204, #216, #272 y #278 se cerraron porque cada revisión usa todos los partidos del club.
+
+## 2026-12-21 · Mínimo para la regla de daños (0.118.4, #383)
+
+Aprobado por el dueño. La regla marcaba como daño cualquier caída repetida del puntaje medio de una posición, aunque fuera de centésimas. El puntaje es relativo y volver a calcularlo siempre mueve algo. Ahora la caída debe ser, en los dos bloques, de al menos 1 punto y mayor que dos errores típicos. La vía por peor predicción no cambia. El mínimo de 1 punto es un criterio, no sale de una medición. El error se estima entre las 2 o 3 personas de cada posición, así que es impreciso; con una sola persona no se juzga.
+
+Una segunda medición de #273 y #294, hecha en otra sesión con un partido más por club, llegó a lo mismo: ningún cambio de la fórmula. Agrega dos datos. Sin «Amarra y la pierde*» y con «Cuida el balón*» de vuelta en 10, los puntajes cambian de −1,5 a +2,0 en el Club A y de −1,9 a +1,3 en el Club B, y al dueño −0,2 y +0,5, sin pasar a primero. La variante de escala congelada el 2026-12-14 sigue sin evaluarse: el Club B completó su primer bloque de 15, y la decisión espera el segundo.

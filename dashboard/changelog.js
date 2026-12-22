@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.118.4',
+    date: '2026-12-21',
+    title: 'Regla de revisión de la fórmula',
+    internal: true,
+    changes: ['La revisión de la fórmula solo cuenta como daño una caída clara del puntaje. Los puntajes no cambian.'],
+  },
+  {
     version: '0.118.3',
     date: '2026-12-21',
     title: 'Avisos y buscador más confiables',
