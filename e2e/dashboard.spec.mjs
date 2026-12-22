@@ -543,15 +543,15 @@ test('Mejor jugador avisa de los partidos sin guardar y enlaza a su detalle', as
   await page.locator('#dismiss-release-update').click();
   await chooseView(page, 'best');
   const item = (name) => page.locator('.best-item').filter({ hasText: name });
-  await expect(item('Jugador A').locator('.best-row')).toContainText('Faltan 2 PJ según EA');
-  await expect(item('Jugador B').locator('.best-row')).toContainText('Falta 1 PJ según EA');
+  await expect(item('Jugador A').locator('.best-row')).toContainText('2 posibles partidos sin guardar');
+  await expect(item('Jugador B').locator('.best-row')).toContainText('1 posible partido sin guardar');
   await expect(page.locator('.best-row .best-missing')).toHaveCount(2);
   await expect(page.locator('#best-leader-note')).not.toContainText('Comprobando');
   const scores = await page.locator('.best-score').allTextContents();
 
   await item('Jugador A').locator('.best-row').click();
   const note = item('Jugador A').locator('.best-detail .best-missing');
-  await expect(note).toContainText('faltan 2 partidos');
+  await expect(note).toContainText('EA cuenta 2 partidos más');
   await expect(note).toContainText('No cuentan en el puntaje');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await note.getByRole('link').click();
