@@ -750,7 +750,7 @@ select pg_temp.assert_eq('032: si cambia el JSON, cambia la huella', (select sha
 update public.match_raw set payload = jsonb_set(payload, '{players,1330384,55501,goals}', '"1"') where match_id = 'mint';
 select pg_temp.assert_eq('032: al volver al original, vuelve la huella', (select sha256 from public.raw_match_hashes(1330384) where match_id = 'mint') = (select sha256 from h032), true);
 
--- 037: huellas original-v1, contenido-v1 y perfil-v1. Ver docs/huellas.md.
+-- 037: huellas original-v1, contenido-v1 y perfil-v1. Ver docs/fingerprints.md.
 begin;
 
 -- Mismo JSON y mismas referencias que en las pruebas de JavaScript.

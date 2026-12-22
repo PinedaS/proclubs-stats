@@ -1,4 +1,4 @@
-// Implementación de referencia de las huellas de partido (docs/huellas.md), sin dependencias.
+// Implementación de referencia de las huellas de partido (docs/fingerprints.md), sin dependencias.
 // Calcula las mismas huellas que `raw_match_capture_hashes_v2_page` en Postgres. Así cualquiera puede calcular la huella de
 // un partido descargado de EA y compararla con la publicada, sin acceso a la base.
 import crypto from 'node:crypto';
@@ -35,7 +35,7 @@ export function postgresNumber(n) {
 /**
  * Texto de un valor JSON igual al de `valor::jsonb::text` en Postgres, para valores que
  * llegaron a la base serializados con JSON.stringify (como los guarda el colector).
- * Límites (docs/huellas.md): un número escrito en el JSON de origen con ceros finales ("7.40")
+ * Límites (docs/fingerprints.md): un número escrito en el JSON de origen con ceros finales ("7.40")
  * o con más de ~17 cifras pierde esa forma al pasar por JavaScript, igual que al guardarse;
  * un texto con \u0000 no se puede guardar en jsonb.
  */

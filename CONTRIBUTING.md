@@ -1,146 +1,149 @@
-# Cómo aportar
+**English** | [Español](CONTRIBUTING.es.md)
 
-Gracias por ayudar. Este repo guarda y muestra las estadísticas de nuestros clubes de Clubes (Pro Clubs) de EA SPORTS FC. Lo usa todo el equipo, así que cada cambio pasa por revisión antes de publicarse.
+# Contributing
 
-Antes de empezar, lee:
+Thanks for helping. This repository stores and displays statistics for our EA SPORTS FC Pro Clubs teams. The whole team uses it, so each change goes through review before publication.
 
-- [README.md](README.md): qué es y cómo está armado.
-- [docs/arquitectura.md](docs/arquitectura.md): colector, base, dashboard y seguridad.
-- [CLAUDE.md](CLAUDE.md): las reglas y decisiones vigentes, con su porqué.
+Before starting, read these documents.
 
-Para consultar cuando haga falta: [docs/historial-decisiones.md](docs/historial-decisiones.md), el historial completo de decisiones y mediciones. Si algo parece raro en el código, casi seguro está explicado ahí.
+- [README.md](README.md) explains what the project is and how it is organized.
+- [Architecture](docs/architecture.md) covers the collector, database, dashboard, and security.
+- [CLAUDE.md](CLAUDE.md) describes the current rules and decisions and why they were made.
 
-## 0. Qué hay para hacer
+Refer to the [decision log](docs/decision-log.md) (in Spanish) when you need the full history of decisions and measurements. If something in the code looks odd, chances are it is explained there.
 
-El [tablero público](https://github.com/users/PinedaS/projects/1) tiene las tareas pendientes, los errores reportados y las ideas, en cuatro columnas: Pendiente, En curso, En revisión y Hecho. Antes de empezar algo, mira si ya hay una issue; si no, ábrela con su plantilla ("Reportar un error" o "Idea o mejora") y comenta que la vas a tomar.
+## 0. What to work on
 
-## 1. Cómo se trabaja
+The [public board](https://github.com/users/PinedaS/projects/1) has pending tasks, reported bugs, and ideas in four columns: Pendiente (To Do), En curso (In Progress), En revisión (In Review), and Hecho (Done). Before starting, check whether an issue exists. If needed, open one using the appropriate template, "Reportar un error" (Report a Bug) or "Idea o mejora" (Idea or Improvement), and comment that you will take it.
 
-Se usa **GitHub Flow**: una sola rama permanente, `main`, siempre lista para publicar, y una rama corta por cada tarea, que entra por *pull request* y se borra al terminar. No se usa Git Flow (`develop`, `release/*`, `hotfix/*`): aquí hay un solo dashboard, que se publica automáticamente si el cambio llega a `main` y toca `dashboard/` o `pages.yml`, y las versiones se marcan con etiquetas (`vX.Y.Z`), no con ramas.
+## 1. Workflow
+
+We use **GitHub Flow**, with a single permanent branch, `main`, always ready to publish. Each task has a short-lived branch that goes through a pull request and is deleted afterward. We do not use Git Flow (`develop`, `release/*`, `hotfix/*`). We have one dashboard, which publishes automatically when a change reaches `main` and touches `dashboard/` or `pages.yml`. Versions are marked with tags (`vX.Y.Z`) instead of branches.
 
 ```mermaid
 flowchart LR
-  T["Tarea<br/>(issue #N)"] --> B["Rama<br/>task-N-topic"] --> PR["Pull request<br/>Closes #N"] --> CI["CI en verde"] --> R["Aprobación<br/>del dueño"] --> M["Squash merge<br/>a main"] --> P["Se publica solo<br/>(dashboard)"]
+  T["Task<br/>(issue #N)"] --> B["Branch<br/>task-N-topic"] --> PR["Pull request<br/>Closes #N"] --> CI["CI passes"] --> R["Owner's<br/>approval"] --> M["Squash merge<br/>to main"] --> P["Published automatically<br/>(dashboard)"]
 ```
 
-1. **Crea una rama** desde `main` con el nombre **`task-<N>-<topic>`**: el número de la tarea y dos o tres palabras en minúscula, separadas por guiones. Por ejemplo `task-21-weekly-goals-chart` o `task-34-fix-rival-division`. Si no eres colaborador, haz un *fork* (copia) y crea la rama ahí.
-2. **Haz tus cambios** y pruébalos (sección 3).
-3. **Abre un *pull request* (PR)** a `main` y completa la plantilla.
-4. **Espera la revisión.** `main` está protegida: nada entra sin un PR aprobado por el dueño del repo (`CODEOWNERS`), y no se permite borrar `main` ni reescribir su historia (*force push*).
-5. Al hacer *merge* (integración del PR), GitHub Pages publica el dashboard si cambia `dashboard/` o `pages.yml`.
+1. **Create a branch** from `main` called **`task-<N>-<topic>`**. Use the task number followed by two or three lowercase words separated by hyphens, for example `task-21-weekly-goals-chart` or `task-34-fix-rival-division`. If you are not a collaborator, fork the repository and create the branch there.
+2. **Make your changes** and test them (section 3).
+3. **Open a pull request (PR)** against `main` and fill in the template.
+4. **Wait for review.** `main` is protected. A PR must be approved by the repository owner (`CODEOWNERS`). Deleting `main` and rewriting its history by force pushing are disallowed.
+5. Once the PR is merged, GitHub Pages publishes the dashboard if `dashboard/` or `pages.yml` changed.
 
-**Cómo se hace el merge:** siempre *squash* (GitHub junta todos los commits del PR en uno solo en `main`, con el título del PR); el repo no permite otro tipo. La rama se borra sola después. Así el historial de `main` queda con un commit por PR, fácil de leer y de revertir. Dentro de tu rama puedes hacer los commits que quieras.
+**All merges are squash merges.** GitHub combines the PR's commits into one commit on `main` with the PR title. The repository permits only this merge method and deletes the branch automatically afterward. With one commit per PR, `main` history is easy to read and revert. You can make as many commits as you like on your branch.
 
-Un PR = un tema. Si arreglas dos cosas distintas, mejor dos PR.
+Keep each PR to one topic. If you fix two separate things, open two PRs.
 
-**Todo PR cierra una tarea del tablero, sin excepciones** (salvo los de Dependabot, que la CI exime sola): escribe "Closes #N" en la descripción (en inglés: GitHub solo reconoce *Closes*, *Fixes* o *Resolves*; "Cierra #N" no vincula la tarea). Si la tarea no existe, ábrela primero, también para un texto o un arreglo pequeño: así no hay que decidir caso por caso. La CI lo verifica ("Tarea del PR") y la tarea pasa sola a "En revisión" al abrir el PR y a "Hecho" al hacer merge.
+**Every PR closes a task on the board**, with Dependabot PRs automatically exempted by CI. Write "Closes #N" in the description. GitHub recognizes the English *Closes*, *Fixes*, or *Resolves*. "Cierra #N" does not link the task. Open a task first even for wording or a small fix so there is no need to decide case by case. CI verifies this in "Tarea del PR" (PR Task). The task moves automatically to "En revisión" when the PR opens and to "Hecho" when it merges.
 
-**La regla es para todos, también para el dueño del repo:** nadie sube cambios directo a `main`. El dueño solo puede hacer merge de su propio PR sin una segunda aprobación (nadie puede aprobar su propio PR), y siempre con la CI en verde.
+**The rule applies to everyone, including the repository owner.** Nobody pushes changes directly to `main`. The owner can merge their own PR without a second approval, since nobody can approve their own PR, and only when CI passes.
 
-### Si usas agentes de IA (opcional)
+### If you use AI agents (optional)
 
-Nadie está obligado a usarlos. Si trabajas con uno o varios: un solo escritor por rama y directorio a la vez, una rama y un `git worktree` por tarea en paralelo, y todo entra por el flujo de la sección 1 (tarea, rama, PR, CI, revisión y *squash merge*). Cómo coordinarlos o delegar entre ellos es configuración personal de cada quien y no se guarda en el repositorio.
+Using agents is optional. If you work with one or more, use one writer per branch and directory at a time, and one branch and one `git worktree` per parallel task. All changes follow the process in section 1 (task, branch, PR, CI, review, and squash merge). How to coordinate or delegate between agents is personal configuration and is kept outside the repository.
 
-## 2. Preparar el entorno
+## 2. Set up the environment
 
-Requisitos: **Node.js 22** (≥ 22.18), **Docker** (para las pruebas SQL) y **Python 3** (solo para servir el dashboard en local). En Windows conviene trabajar dentro de **WSL** (Ubuntu).
+You need **Node.js 22** (≥ 22.18), **Docker** (for SQL tests), and **Python 3** (only to serve the dashboard locally). On Windows, use **WSL** (Ubuntu) if possible.
 
 ```bash
 git clone https://github.com/PinedaS/proclubs-stats.git
 cd proclubs-stats/collector && npm ci
 ```
 
-**No necesitas ninguna clave para desarrollar.** El dashboard lee la base real con la clave pública que ya está en `dashboard/config.js` (solo lectura). La clave que escribe en la base solo la usa el colector en GitHub Actions; no la pidas ni la guardes en el repo.
+**Development requires no keys.** The dashboard reads the real database using the read-only public key already in `dashboard/config.js`. Only the collector in GitHub Actions uses the write key. Do not ask for it or store it in the repository.
 
-## 3. Probar antes de abrir el PR
+## 3. Test before opening a PR
 
-| Qué cambiaste | Cómo probarlo |
+| What changed | How to test it |
 |---|---|
-| Dashboard (`dashboard/`) | `python3 -m http.server 8778 -d dashboard` y abre http://127.0.0.1:8778/. Revisa los dos clubes, la pestaña que tocaste y el celular (375 px de ancho): nada debe desbordar. |
-| Colector (`collector/`) | `cd collector && npm run typecheck && npm test` |
-| Bot (`bot/`) | `npm run test:bot` y las consultas de [bot/README.md](bot/README.md) |
-| Base (`supabase/`) | `bash supabase/tests/run_tests.sh` (Postgres desechable en Docker) |
-| Todo junto | `cd collector && npm run test:integration` |
+| Dashboard (`dashboard/`) | Run `python3 -m http.server 8778 -d dashboard` and open http://127.0.0.1:8778/. Check both clubs, the tab you changed, and the mobile layout at 375 px. Nothing should overflow. |
+| Collector (`collector/`) | `cd collector && npm run typecheck && npm test` |
+| Bot (`bot/`) | `npm run test:bot` and the queries in [bot/README.md](bot/README.md) |
+| Database (`supabase/`) | `bash supabase/tests/run_tests.sh` (disposable Postgres in Docker) |
+| Everything together | `cd collector && npm run test:integration` |
 
-La CI (`ci.yml`) corre en los PR y en los envíos a `main`. La comprobación manual del dashboard se complementa con `npm run test:ui` (ver [Pruebas de navegador](#pruebas-de-navegador)). Un PR con la CI en rojo no se revisa.
+CI (`ci.yml`) runs on PRs and pushes to `main`. In addition to manual dashboard checks, run `npm run test:ui` (see [Browser tests](#browser-tests)). PRs with failing CI are not reviewed.
 
-Para comprobar la sintaxis del JS del dashboard: `node --check dashboard/app.js`.
+Check dashboard JavaScript syntax with `node --check dashboard/app.js`.
 
-**Calidad del código** (en la raíz, una vez `npm ci`): `npm run lint` (ESLint: errores comunes) y `npm run format` (Prettier: formato uniforme; `npm run format:check` solo revisa) y `npm run typecheck` (TypeScript revisa los tipos del JS del dashboard, sin compilarlo; en un caso dudoso, anotar con JSDoc). Las pruebas del colector exigen una **cobertura mínima** (80 % de líneas y de ramas, 90 % de funciones: `npm run test:coverage` en `collector/`); si un cambio baja de ahí, el chequeo "Colector" falla y no se puede mezclar en main. Los cálculos del dashboard (fórmula de Mejor jugador, regresiones, alineación, "Con el balón", temporadas) viven en `dashboard/calc.js`, sin DOM, y se prueban con datos inventados (`dashboard/test/`, `npm run test:dashboard`, cobertura mínima 95 % de líneas y funciones y 75 % de ramas). `golden-best.json` guarda los puntajes de Mejor jugador con esos datos: si la fórmula cambia a propósito (y aprobada), se regenera con `UPDATE_GOLDEN=1 npm run test:dashboard`; si cambia sin querer, la prueba falla. La CI corre además `npm run test:scripts`, `node .github/scripts/check-metrics.mjs` y `npm audit` (dependencias con vulnerabilidades altas o críticas). CodeQL analiza el código en su propio flujo.
+**Code quality.** At the repository root, after `npm ci`, run `npm run lint` (ESLint detects common mistakes), `npm run format` (Prettier applies consistent formatting, while `npm run format:check` only checks it), and `npm run typecheck` (TypeScript checks dashboard JavaScript types without compiling, and JSDoc can clarify ambiguous types). Collector tests require **minimum coverage** of 80% for lines and branches and 90% for functions (`npm run test:coverage` in `collector/`). Falling below those thresholds fails the "Colector" (Collector) check and blocks merging into main. Dashboard calculations (Best Player formula, regressions, lineup, "Con el balón" (On the Ball), seasons) live in `dashboard/calc.js` with no DOM and are tested with mock data (`dashboard/test/`, `npm run test:dashboard`, minimum 95% line and function coverage and 75% branch coverage). `golden-best.json` saves the Best Player scores for those data. Regenerate it with `UPDATE_GOLDEN=1 npm run test:dashboard` when a formula change is intentional and approved. An accidental change fails the test. CI also runs `npm run test:scripts`, `node .github/scripts/check-metrics.mjs`, and `npm audit` (for high or critical dependency vulnerabilities). CodeQL analyzes the code in its own workflow.
 
-## 4. Reglas del proyecto
+## 4. Project rules
 
-Estas reglas salen de decisiones del equipo; el resumen vigente está en `CLAUDE.md` y el detalle, en `docs/historial-decisiones.md`.
+These rules come from team decisions. See `CLAUDE.md` for the current summary and `docs/decision-log.md` for the history.
 
-### Datos
+### Data
 
-- **Los datos de EA se guardan y se muestran tal cual.** No se "corrigen" ni se ajustan. Lo especial (partido abandonado, entró tarde, dato parcial) se señala con etiquetas, sin tocar el número.
-- **Lo experimental lleva `*`.** Los datos que salen de los contadores sin documentar de EA (`match_event_aggregate`) son aproximaciones: se marcan con `*` en la etiqueta y con `exp: true` en el código.
-- **Verificar antes de afirmar.** Un dato nuevo se contrasta con los datos oficiales o con el juego antes de usarlo. La investigación de la comunidad es útil, pero no es EA: si algo no está confirmado, se dice ("sin confirmar").
-- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos). Un dato o criterio solo se propone cambiar si cumple la [regla de evidencia](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia): la señal se repite en dos revisiones, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés. Lo que no la cumple queda como pista.
+- **Save and display EA data as received.** Do not correct or adjust it. Flag unusual cases (abandoned matches, late joiners, partial data) with labels and keep the original numbers.
+- **Mark experimental data with `*`.** Data from EA's undocumented counters (`match_event_aggregate`) are approximations. Mark the label with `*` and the code with `exp: true`.
+- **Verify before making claims.** Check new data against official data or the game before using it. Community research is useful, but claims without EA confirmation should be marked "sin confirmar" (unconfirmed).
+- **Changes to the "Mejor jugador" (Best Player) formula require the owner's approval.** The team decides the criteria, weights, and minimums. Include a simulation with real data in any proposal, showing how scores and ranks change. Suggest changes to a metric or criterion only if it meets the [evidence rule](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia). The signal must repeat in two reviews, appear in both clubs, have a credible mechanism, and have no good explanation in the opposite direction. Anything else remains a lead.
 
 ### Dashboard
 
-- **Un club nunca menciona al otro.** Fuera del selector de club, ningún texto, Novedad ni comentario del código nombra a otro club ni a jugadores de un club concreto.
-- **Textos para el equipo, en español** y sin códigos de EA. Los términos técnicos en inglés van traducidos entre paréntesis.
-- **Colores:** nunca dos colores parecidos en una gráfica. Usa `personColor()` o la paleta validada (`--s1`…`--s5`, `--pa`/`--pb`); no inventes tonos. Siempre texto o leyenda además del color.
-- **Sin dependencias:** HTML, CSS y JS sin compilar ni librerías externas.
-- **CSP:** `index.html` solo deja cargar código propio, conectarse a Supabase y mostrar imágenes de Supabase y de EA. Si necesitas otro origen, agrégalo ahí y explícalo en el PR.
-- **Acciones de GitHub:** el repo solo permite acciones oficiales de GitHub (`actions/*` y `github/*`, como `github/codeql-action`); una de terceros no va a correr.
-- **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente (ver "Versiones") y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
+- **A club never mentions the other club.** Outside the club selector, no text, Novedades (What's New) item, or code comment names another club or players from any particular club.
+- **Write team-facing text in Spanish** and omit EA codes. Translate English technical terms in parentheses.
+- **Colors.** Never use two similar colors in a chart. Use `personColor()` or the validated palette (`--s1`…`--s5`, `--pa`/`--pb`) without inventing shades. Always add text or a legend alongside color.
+- **No dependencies.** Use HTML, CSS, and JavaScript without compilation or external libraries.
+- **CSP.** `index.html` allows only the project's own code, connections to Supabase, and images from Supabase and EA. If you need another origin, add it there and explain it in the PR.
+- **GitHub Actions.** The repository allows only official GitHub actions (`actions/*` and `github/*`, such as `github/codeql-action`). Third-party actions cannot run.
+- **What's New.** Every user-visible change gets an entry at the top of `dashboard/changelog.js` with the next version (see "Versions") and the date in Colombia (UTC−5). Describe the change without attributing it to anyone.
 
-### Versiones
+### Versions
 
-Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): `MAYOR.MENOR.PARCHE`.
+We use **semantic versioning** ([SemVer 2.0.0](https://semver.org/lang/es/)), in `MAJOR.MINOR.PATCH` format.
 
-| Mientras dure la beta (`0.y.z`) | Sube | Ejemplo |
+| During beta (`0.y.z`) | Bump | Example |
 |---|---|---|
-| Función o sección nueva; cambio de la fórmula de "Mejor jugador"; cambio en qué datos se muestran o cómo se calculan | **MENOR** (`0.55.3` → `0.56.0`) | Una gráfica nueva, un criterio nuevo |
-| Arreglo, corrección, texto, nombre, diseño o rendimiento | **PARCHE** (`0.55.3` → `0.55.4`) | Un dato mal mostrado, un texto más claro |
+| New feature or section, change to the Best Player formula, or change to which data is shown or how it is calculated | **MINOR** (`0.55.3` → `0.56.0`) | A new chart or criterion |
+| Fix, correction, wording, name, design, or performance | **PATCH** (`0.55.3` → `0.55.4`) | Incorrectly displayed data or clearer wording |
 
-- La **1.0.0** marca el fin de la beta: la fórmula queda congelada. Desde ahí, **MAYOR** sube con un cambio de la fórmula o con algo que se quita; MENOR, con una función nueva; PARCHE, con un arreglo.
-- Si un PR mezcla los dos tipos, manda el mayor (MENOR).
-- Una sola entrada en Novedades por versión publicada. Si dos PR se publican juntos, se agrupan.
-- **El bot tiene su propia versión**, aparte de esta y con las mismas reglas: la primera entrada de `bot/novedades.js`, igual en `bot/package.json` (`cd bot && npm version X.Y.Z --no-git-tag-version`). Sube cuando cambia su código, sin etiqueta ni *Release*. Al encenderse con una versión nueva, publica los cambios en un grupo; con `internal: true` no se publican.
-- **Una sola versión para el dashboard, el colector y la base**, que se publican juntos desde `main`. La actual es la primera entrada de `dashboard/changelog.js`; `collector/package.json` debe decir lo mismo (`cd collector && npm version X.Y.Z --no-git-tag-version`).
-- **La CI lo revisa** (`.github/scripts/check-version.mjs`): falla si las dos versiones no coinciden, si el formato no es X.Y.Z o si el PR cambia `dashboard/`, `collector/src/` o una migración sin subir la versión. Los cambios solo de documentación, pruebas o CI no necesitan versión. Qué parte subir (MENOR o PARCHE) lo decide quien revisa.
-- **Publicar:** después del merge, el dueño crea la etiqueta `vX.Y.Z` en el commit de `main` (`git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z`). `release.yml` publica sola la *Release* de GitHub con las notas de Novedades (como *pre-release* mientras empiece con 0). Las etiquetas `v*` están protegidas: solo el administrador las crea, mueve o borra.
-- Las migraciones de la base tienen su propia numeración (001, 002…): es el orden de los cambios del esquema, no una versión. Si una versión trae una migración, sus notas lo dicen.
-- Las versiones viejas (v1.0–v2.62) se renumeraron el 2026-12-01; cada entrada guarda su número anterior en `formerly`, que es el que usan los commits y `docs/historial-decisiones.md` hasta esa fecha.
-- **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` de `dashboard/ui.js`).
+- **1.0.0** ends the beta and freezes the formula. From then on, bump **MAJOR** for a formula change or removal, MINOR for a new feature, and PATCH for a fix.
+- If a PR mixes both types, use the larger bump (MINOR).
+- Use one What's New entry per published version. If two PRs publish together, group them.
+- **The bot has a separate version** with the same rules. The first entry in `bot/novedades.js` matches `bot/package.json` (`cd bot && npm version X.Y.Z --no-git-tag-version`). Bump it on code changes, without a tag or Release. On startup with a new version, the bot posts the changes in a group. With `internal: true`, it skips the post.
+- **The dashboard, collector, and database share a version** and are published together from `main`. The current version is the first entry in `dashboard/changelog.js`. `collector/package.json` must match (`cd collector && npm version X.Y.Z --no-git-tag-version`).
+- **CI checks the version** (`.github/scripts/check-version.mjs`). It fails if the two versions differ, the format is not X.Y.Z, or a PR changes `dashboard/`, `collector/src/`, or a migration without a version bump. Documentation, test, and CI-only changes need no bump. The reviewer decides whether to bump MINOR or PATCH.
+- **Publishing.** After merging, the owner creates the `vX.Y.Z` tag at the `main` commit (`git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z`). `release.yml` automatically publishes the GitHub Release with the What's New notes (as a pre-release while the version begins with 0). The `v*` tags are protected. Only the administrator can create, move, or delete them.
+- Database migrations have their own numbering (001, 002…). It tracks the order of schema changes. If a version includes a migration, mention it in the notes.
+- Older versions (v1.0–v2.62) were renumbered on 2026-12-01. Each entry keeps its old number in `formerly`, which matches the commits and `docs/decision-log.md` up to that date.
+- **Render EA text as text.** Never insert EA data as HTML. Use `el()` from `dashboard/ui.js`.
 
-### Base de datos
+### Database
 
-- **Migración nueva = archivo nuevo** en `supabase/migrations/` con el número siguiente. Nunca edites una migración ya aplicada.
-- Agrega sus pruebas en `supabase/tests/01_schema_test.sql`.
-- **Permisos explícitos:** cada tabla o vista nueva necesita RLS y su `grant` para `anon` si el dashboard la lee. `match_raw` nunca se expone.
-- **Funciones usadas por fila en vistas grandes**: SQL simple, sin `SET` ni subconsultas, para que Postgres las pueda expandir (ver migración 028).
-- **Huellas publicadas.** Si una migración cambia la RPC del workflow y de la auditoría, aplica el esquema antes de ejecutar el workflow actualizado. El procedimiento de transición y reversión de la 041 está en [Huellas](docs/huellas.md#3-despliegue).
-- **Las migraciones las aplica el dueño** después del merge (en el SQL Editor de Supabase o con el plugin de Supabase de Claude). Indícalo en el PR.
-- **Funciones nuevas del colector.** Agrupa los cambios de base de cada función en un solo archivo y una sola transacción siempre que sea posible. Si requiere varios archivos, el código queda apagado hasta que `schema_features()` confirme que están todas sus piezas. Agrega su clave en la última migración de la función.
-- **Despliegue.** Pausa el colector con `gh workflow disable "Colector"`, espera a que terminen las ejecuciones en curso y aplica las migraciones. Desde `collector/`, con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en el entorno, ejecuta `npm run check-schema`. Solo con código de salida 0, reactiva con `gh workflow enable "Colector"`. La comprobación también es obligatoria al reactivar el colector después de una recuperación o reversión.
-- **Plugin (conector) de Supabase de Claude** (decidido por el dueño el 2026-12-02): tiene acceso total a la base real; se trata como la clave de administrador.
-  - **Sí:** consultas de solo lectura para análisis, revisiones de seguridad y rendimiento (*advisors*), registros (*logs*) y buscar en la documentación.
-  - **Escritura solo con migraciones ya aprobadas:** el archivo está en `main` (tarea y PR) antes de aplicarlo; nunca SQL que escriba fuera de una migración.
-  - **Nunca:** crear proyectos ni *branches* (cuestan dinero: regla de costo cero), aceptar costos, pausar o restaurar el proyecto, desplegar *edge functions* ni borrar datos.
+- **Each new migration gets a new file** in `supabase/migrations/` with the next number. Never edit an applied migration.
+- Add tests in `supabase/tests/01_schema_test.sql`.
+- **Explicit permissions.** Each new table or view needs RLS and a grant to `anon` if the dashboard reads it. Never expose `match_raw`.
+- **Functions called per row in large views** use simple SQL without `SET` or subqueries so Postgres can inline them (see migration 028).
+- **Published fingerprints.** If a migration changes the RPC used by the workflow and audit, apply the schema before running the updated workflow. The 041 transition and rollback procedure is in [Fingerprints](docs/fingerprints.md#3-despliegue).
+- **The owner applies migrations** after merging, either in the Supabase SQL Editor or via Claude's Supabase plugin. Mention it in the PR.
+- **New collector features.** Group the database changes for each feature in one file and one transaction where possible. If it takes several files, keep the code disabled until `schema_features()` confirms all pieces are present. Add the feature's key in its final migration.
+- **Deployment.** Pause the collector with `gh workflow disable "Colector"`, wait for runs in progress to finish, and apply the migrations. From `collector/`, with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the environment, run `npm run check-schema`. Resume with `gh workflow enable "Colector"` only on exit code 0. This check is also required when resuming after a recovery or rollback.
+- **Claude's Supabase plugin** (owner's decision on 2026-12-02) has full access to the real database. Treat it like the admin key.
+  - **Allowed.** Read-only analysis queries, security and performance reviews (*advisors*), logs, and documentation searches.
+  - **Writes only through approved migrations.** The file must be in `main` (with a task and PR) before it is applied. Never run SQL that writes outside a migration.
+  - **Never.** Create projects or branches (they cost money, against the zero-cost rule), accept charges, pause or restore the project, deploy edge functions, or delete data.
 
-### Seguridad y privacidad
+### Security and privacy
 
-- **El repo es público.** Nunca subas claves, tokens, contraseñas, archivos `.env`, respaldos sin cifrar ni datos de terceros (gamertags o IDs de jugadores de otros clubes). Los *fixtures* de prueba se anonimizan con `collector/scripts/anonymize.ts`.
-- **Los secretos viven en el entorno `produccion`**, que solo los entrega a workflows que corren en `main`. Un workflow en otra rama o en un PR no los recibe: es a propósito.
-- Los cambios en `.github/workflows/` se revisan con más cuidado: corren en GitHub con permisos sobre el repo.
-- **La CI revisa cada PR** (`.github/scripts/check-code.mjs`): falla si el código trae nombres o IDs de jugadores escritos a mano, comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas. Si tu cambio lo necesita de verdad, explícalo en el PR.
-- **Los datos se verifican contra EA a diario** (migración 030): cualquier diferencia entre lo guardado y el JSON original de EA aparece en el dashboard ("¿Los datos son confiables?") y en un aviso al dueño.
+- **The repository is public.** Never upload keys, tokens, passwords, `.env` files, unencrypted backups, or third-party data (gamertags or player IDs from other clubs). Test fixtures are anonymized with `collector/scripts/anonymize.ts`.
+- **Secrets are in the `produccion` environment**, which provides them only to workflows that run on `main`. Workflows on other branches or in PRs deliberately receive none.
+- Changes to `.github/workflows/` get extra review because they run on GitHub with repository permissions.
+- **CI checks each PR** (`.github/scripts/check-code.mjs`). It fails if code includes hard-coded player names or IDs, comparisons with fixed IDs (`person_id === 9`), or new dependencies. If your change really needs this, explain it in the PR.
+- **Data is checked against EA daily** (migration 030). Any difference between saved data and original EA JSON shows in the dashboard ("¿Los datos son confiables?" (Can you trust the data?)) and triggers an alert to the owner.
 
-### Detalles prácticos
+### Practical details
 
-- En Windows, si haces reemplazos con tildes por script, usa **Node**, no PowerShell 5.1 (lee los `.ps1` como Windows-1252 y rompe las tildes).
-- Los **commits, los títulos y descripciones de PR y los nombres de archivos y ramas van en inglés**. Los commits, en imperativo: "Add the goals chart", "Fix the rival division". Los anteriores al 2026-12-22 están en español.
+- On Windows, use **Node** for scripted replacements that contain accents. PowerShell 5.1 reads `.ps1` files as Windows-1252 and corrupts accents.
+- **Commits, PR titles and descriptions, filenames, and branch names must be in English.** Use the imperative in commits, for example "Add the goals chart" or "Fix the rival division". Commits before 2026-12-22 are in Spanish.
+- **The README, this guide and the architecture exist in English and Spanish** (`file.md` and `file.es.md`). Update both in the same PR; CI compares their structure. The other documents are in Spanish.
 
-## 5. Preguntas
+## 5. Questions
 
-Abre un *issue* o pregúntale al dueño del repo antes de empezar algo grande: así no se pierde trabajo en algo que ya se decidió de otra forma.
+Open an issue or ask the repository owner before starting something large, so you do not spend time on work that was already decided another way.
 
-### Pruebas de navegador
+### Browser tests
 
-En la raíz, ejecuta `npm ci --ignore-scripts`, `npx playwright install --with-deps chromium --only-shell` y `npm run test:ui`. La prueba sirve el tablero en 127.0.0.1:8786 y simula dos clubes sin partidos. Comprueba la navegación a 375 y 1280 px. El tiempo hasta detectar la cabecera es orientativo y excluye la latencia de Supabase.
+From the root, run `npm ci --ignore-scripts`, `npx playwright install --with-deps chromium --only-shell`, and `npm run test:ui`. The test serves the dashboard on 127.0.0.1:8786 with two simulated clubs without matches. It checks navigation at 375 and 1280 px. The time to detect the header is approximate and excludes Supabase latency.

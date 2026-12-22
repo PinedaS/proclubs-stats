@@ -178,7 +178,7 @@ export const RANKING_COLUMNS = [
   { theme: 'Ataque', key: 'beats_exp_p90', label: 'Rivales superados por 90 min*', kind: 'rate', title: 'Rivales superados por 90 min', digits: 2, exp: true },
   { theme: 'Ataque', key: 'skill_beats_exp', label: 'Filigranas*', kind: 'abs', title: 'Veces que superó a un rival con una filigrana.', exp: true },
   { theme: 'Ataque', key: 'corners_taken_exp', label: 'Córners*', kind: 'abs', title: 'Córners lanzados', exp: true },
-  // 024: verificados contra los datos oficiales el 2026-11-22 (docs/datos-ea.md).
+  // 024: verificados contra los datos oficiales el 2026-11-22 (docs/ea-data.md).
   { theme: 'Ataque', key: 'outside_goals_exp', label: 'Goles de afuera*', kind: 'abs', title: 'Goles desde fuera del área', exp: true },
   { theme: 'Ataque', key: 'inside_goals_exp', label: 'Goles en el área*', kind: 'abs', title: 'Goles desde dentro del área (goles − goles de afuera)', exp: true },
   { theme: 'Ataque', key: 'first_time_goals_exp', label: 'Goles al primer toque*', kind: 'abs', title: 'Goles con remate al primer toque', exp: true },

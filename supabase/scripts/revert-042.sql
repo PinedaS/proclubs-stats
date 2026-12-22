@@ -1,5 +1,5 @@
 -- Reversión de la 042. Primero restaura los consumidores de la RPC de la 041.
--- Ver docs/huellas.md. Solo quita una función y su entrada en el registro de migraciones.
+-- Ver docs/fingerprints.md. Solo quita una función y su entrada en el registro de migraciones.
 begin;
 
 drop function if exists public.raw_match_capture_hashes_v2_page(text, integer);

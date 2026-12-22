@@ -157,8 +157,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const readFile = (filePath) => readFileSync(new URL(`../../${filePath}`, import.meta.url), 'utf8');
     const metrics = extractMetrics(FILES.map(readFile));
-    const missing = findMissing(metrics, readFile('docs/metricas.md'));
-    if (missing.length) throw new Error(`Faltan en docs/metricas.md:\n${missing.map((m) => `- ${m}`).join('\n')}`);
+    const missing = findMissing(metrics, readFile('docs/metrics.md'));
+    if (missing.length) throw new Error(`Faltan en docs/metrics.md:\n${missing.map((m) => `- ${m}`).join('\n')}`);
     console.log('El catálogo cubre las listas de métricas del dashboard.');
   } catch (error) {
     console.error(error.message);

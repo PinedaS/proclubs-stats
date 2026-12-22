@@ -1,11 +1,15 @@
+[English](architecture.md) | **Español**
+
 # Documentación técnica
 
 Sistema 100 % automático y gratuito: captura las estadísticas de uno o más clubes de Clubes (Pro Clubs) de EA SPORTS FC, las guarda en Postgres y las muestra en una web estática.
 
-- **Para el equipo:** [manual-de-usuario.md](manual-de-usuario.md).
-- **Datos que da EA:** [datos-ea.md](datos-ea.md).
-- **Cambio de club o de juego:** [cambio-de-temporada.md](cambio-de-temporada.md).
-- **Decisiones vigentes:** [CLAUDE.md](../CLAUDE.md). **Historial de decisiones y mediciones:** [historial-decisiones.md](historial-decisiones.md).
+El dashboard y los documentos enlazados abajo están en español.
+
+- **Para el equipo:** [user-guide.md](user-guide.md).
+- **Datos que da EA:** [ea-data.md](ea-data.md).
+- **Cambio de club o de juego:** [season-change.md](season-change.md).
+- **Decisiones vigentes:** [CLAUDE.md](../CLAUDE.md). **Historial de decisiones y mediciones:** [decision-log.md](decision-log.md).
 
 ## 1. Vista general
 
@@ -208,7 +212,7 @@ erDiagram
 
 - **Identidad:** la llave de un jugador es su `player_id` de EA, porque el nombre puede cambiar. Una **persona** agrupa varias cuentas: alguien que juega en PC y en PS5 se une con `merge_persons()`. Los rankings son por persona.
 - **Crudos de las capturas:** el JSON de las respuestas guardadas queda en `match_raw.payload`, `club_snapshots.raw`, `member_snapshots.raw` y `ea_snapshots.payload`. Los contadores sin documentar de EA (`match_event_aggregate_*`) se guardan en `player_match_stats.event_counts`. `match_raw` se vincula al club y carece de clave foránea a `matches`, de modo que puede guardarse antes de normalizar.
-- **Experimentales:** se calculan en la vista `v_player_match_stats` con `event_sum(event_counts, códigos)`, con sufijo `_exp`. Los códigos y su contraste con datos oficiales están en `datos-ea.md`.
+- **Experimentales:** se calculan en la vista `v_player_match_stats` con `event_sum(event_counts, códigos)`, con sufijo `_exp`. Los códigos y su contraste con datos oficiales están en `ea-data.md`.
 - **Juego y temporada:** `clubs.season` es el juego (FC27) y `club_seasons` guarda las temporadas dentro de él.
   - EA no da el número ni las fechas. Con `schema_features().season_watch` habilitado (039), el colector contrasta el reinicio de los contadores con el calendario y busca confirmación independiente. Sin el seguimiento, esa ejecución no evalúa la temporada. Persiste el seguimiento en `club_season_watch` y usa `advance_club_season()` para confirmar el cambio en una transacción (035). La 036 define las funciones administrativas de corrección y reversión del reinicio.
   - El dashboard filtra una temporada por su rango de fechas, con los mismos `p_from`/`p_to` de todas las funciones.
@@ -237,7 +241,7 @@ erDiagram
 | `integrity_report(p_club_id)` | Comparación entre las filas normalizadas y el JSON guardado, con caché en `integrity_cache`. |
 | `dispatch_status()` | Estado del disparo desde Supabase (sin exponer el token). |
 
-Compañeros se calcula en el navegador a partir de `v_player_match_stats`; la 046 retiró las funciones y vistas que ya nadie usaba. La auditoría y la publicación de huellas consultan `raw_match_capture_hashes()` (037). `raw_match_hashes()` (032) sigue disponible para la huella original. [Métodos de huellas](huellas.md)
+Compañeros se calcula en el navegador a partir de `v_player_match_stats`; la 046 retiró las funciones y vistas que ya nadie usaba. La auditoría y la publicación de huellas consultan `raw_match_capture_hashes()` (037). `raw_match_hashes()` (032) sigue disponible para la huella original. [Métodos de huellas](fingerprints.md)
 
 ## 4. Seguridad
 
@@ -265,7 +269,7 @@ flowchart TB
 - **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. En la rama quedan los últimos 36 (unas doce semanas), y cada respaldo es un commit nuevo: la rama está protegida (*ruleset* "Proteger backups": no se puede borrar ni reescribir), así que los anteriores siguen en el historial. Después de cada respaldo, `restore-drill.yml` comprueba que se pueda restaurar. **No incluyen** las fotos de los jugadores (están en Supabase Storage) ni el token de Vault: tras una pérdida total habría que subirlos de nuevo.
 - **Integridad de los datos (030):** `integrity_mismatches()` vuelve a leer cada dato del JSON crudo (`match_raw`) con una implementación independiente de `transform.ts` y lo compara con `matches` y `player_match_stats`. `integrity_report(p_club_id)` la resume y la puede ejecutar la clave pública: el dashboard la muestra en `#verificacion` ("¿Los datos son confiables?", enlazado al pie) para que cualquiera la corra. `integrity.yml` la corre a diario y falla (correo) si algo no cuadra. Al aplicarla el 2026-12-01: 124 partidos, 328 registros, 0 diferencias.
 - **Endurecimiento (031, 2026-12-01, tras una auditoría):** `integrity_report` guarda su resultado en `integrity_cache` (RLS sin políticas: nadie la lee directo) y lo reutiliza 5 minutos por club, así llamarlo en bucle no satura el cómputo gratuito (~0,5 s por cálculo); se quitaron permisos sobrantes (`TRUNCATE`, `TRIGGER`, `REFERENCES`) de 5 vistas. El dashboard tiene una CSP (*Content Security Policy*) en `index.html`: solo código propio, conexiones a Supabase e imágenes de Supabase y de EA; si se agrega otro origen, hay que sumarlo ahí. En GitHub: los workflows de PR desde forks necesitan aprobación siempre, y solo se permiten acciones de GitHub.
-- **Auditoría independiente (032, 2026-12-01):** `raw_match_hashes()` (clave pública) da la huella SHA-256 de `match_raw.payload::text` (jsonb normalizado, así que es estable), sin su contenido. `fingerprints.yml` las publica en la rama `huellas` (solo crece; ruleset sin borrado ni *force push*). `collector/scripts/audit.ts` (`npm run auditar`, sin claves) compara EA en vivo con la base y las huellas de hoy con las publicadas. Guía: `docs/auditoria.md`.
+- **Auditoría independiente (032, 2026-12-01):** `raw_match_hashes()` (clave pública) da la huella SHA-256 de `match_raw.payload::text` (jsonb normalizado, así que es estable), sin su contenido. `fingerprints.yml` las publica en la rama `huellas` (solo crece; ruleset sin borrado ni *force push*). `collector/scripts/audit.ts` (`npm run auditar`, sin claves) compara EA en vivo con la base y las huellas de hoy con las publicadas. Guía: `docs/data-audit.md`.
 - **Revisión automática de PR (`.github/scripts/check-code.mjs`, job "Revisión de código" de la CI):** falla si el código del dashboard o del colector trae nombres o IDs de cuenta de jugadores escritos a mano (los lee de la base con la clave pública, no están en el repo), comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas.
 - **Datos de terceros:** los fixtures de prueba se anonimizan (`scripts/anonymize.ts`).
 
@@ -322,7 +326,7 @@ flowchart LR
 - **Plan de equipo\*:** `team-plan.js` calcula sin DOM y `views/team-plan.js` dibuja. `defensivePlan` parte de `LINE_BASE` y solo la formación mueve la altura. `facilityPlan` elige la combinación de mayor valor dentro del presupuesto, con un nivel por instalación. El catálogo (`facilities.js`) es de Pro Clubs HQ, no de EA. El interruptor viene apagado y no afecta a la fórmula de Mejor jugador ni a la alineación sugerida.
 - **Resultados por grupo:** `lineupResults`, `findCombosData` y `playerContributionData` calculan resultados históricos para Alineación sugerida, Compañeros y Su aporte. `outcomeOverExpected` usa el ajuste por nivel rival de `lineupContext` y cuenta cada partido una sola vez.
 - **Caché:** `cache.js` reutiliza y agrupa lecturas iguales. `pages.yml` reemplaza `__V__` por el commit en cada publicación, para no mezclar archivos viejos y nuevos.
-- **Versiones:** versionado semántico (`0.y.z` en beta; ver `CONTRIBUTING.md`). Al publicar un cambio visible, agregar una entrada arriba en `changelog.js`, con la fecha de Colombia, y la etiqueta de git `vX.Y.Z`.
+- **Versiones:** versionado semántico (`0.y.z` en beta; ver `CONTRIBUTING.es.md`). Al publicar un cambio visible, agregar una entrada arriba en `changelog.js`, con la fecha de Colombia, y la etiqueta de git `vX.Y.Z`.
 
 ## 6. Workflows de GitHub Actions
 
@@ -330,7 +334,7 @@ flowchart LR
 |---|---|---|
 | `collect.yml` | Disparo desde Supabase cada 5 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), falla una vez si EA devuelve la lista llena y ningún partido enlaza con los guardados (`WINDOW_GAP`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
 | `pages.yml` | Push (envío de cambios) a `main` si cambia `dashboard/` o el propio workflow (flujo de trabajo); disparo manual | Publica `dashboard/` en GitHub Pages. |
-| `ci.yml` | Push a `main` y en cada *pull request* (PR, solicitud de cambios) | Revisiones de código, versión y catálogo de métricas; calidad, tipos, auditoría de dependencias y pruebas del colector, base, integración, restauración, scripts y dashboard, incluido Chromium. |
+| `ci.yml` | Push a `main` y en cada *pull request* (PR, solicitud de cambios) | Revisiones de código, versión, catálogo de métricas y documentación; calidad, tipos, auditoría de dependencias y pruebas del colector, base, integración, restauración, scripts y dashboard, incluido Chromium. |
 | `codeql.yml` | Push a `main`, PR y cada lunes | Analiza el JavaScript y TypeScript del repositorio. |
 | `formula-review.yml` | Diario y disparo manual | Abre una tarea cuando un club suma 15 partidos desde su última revisión. |
 | `linked-issue.yml` | Al abrir, editar, reabrir o actualizar un PR, o marcarlo listo | Comprueba que el PR cierre una tarea abierta del repositorio. Exime a Dependabot. |
@@ -338,7 +342,7 @@ flowchart LR
 | `restore-drill.yml` | Después de cada respaldo y disparo manual | Abre el último respaldo, lo restaura en un Postgres desechable con las migraciones de `main` y falla si alguna fila cambia, si los datos no cuadran con el JSON de EA o si la base no acepta datos nuevos. No se conecta a Supabase. Lo descifrado se queda en el runner y se borra. |
 | `integrity.yml` | Todos los días | Compara cada dato guardado con el JSON crudo de EA (030); falla y avisa por correo si algo no cuadra. |
 | `release.yml` | Cada etiqueta `vX.Y.Z` | Publica la *Release* de GitHub con las notas de esa versión (de `changelog.js`); *pre-release* mientras la versión empiece con 0. |
-| `fingerprints.yml` | Todos los días | Publica huellas SHA-256 del original, el contenido y el perfil (032 y 037) en la rama `huellas`. Comprueba la continuidad de las huellas publicadas. [Métodos y discrepancias](huellas.md#cómo-se-comparan-workflow-huellasyml-y-npm-run-auditar) |
+| `fingerprints.yml` | Todos los días | Publica huellas SHA-256 del original, el contenido y el perfil (032 y 037) en la rama `huellas`. Comprueba la continuidad de las huellas publicadas. [Métodos y discrepancias](fingerprints.md#cómo-se-comparan-workflow-fingerprintsyml-y-npm-run-auditar) |
 | `ea-drift.yml` | Lunes | Compara las respuestas reales de EA con los contratos del SDK, para detectar cambios de la API. |
 
 ## 7. Pruebas y desarrollo local
@@ -351,7 +355,7 @@ En la raíz, instala las herramientas con `npm ci --ignore-scripts`. La CI usa N
 | `npm run test:dashboard` | Cálculos, caché, recarga y detección de partidos nuevos con datos de prueba. |
 | `npm run test:bot` | Respuestas del bot, su agente y su conexión a WhatsApp ([bot/README.md](../bot/README.md)), con datos y mensajes inventados. |
 | `npm run test:scripts` | Scripts de revisión y huellas. |
-| `npm run test:ui` | Navegación en Chromium con Playwright. La instalación del navegador está en [CONTRIBUTING.md](../CONTRIBUTING.md#pruebas-de-navegador). |
+| `npm run test:ui` | Navegación en Chromium con Playwright. La instalación del navegador está en [CONTRIBUTING.es.md](../CONTRIBUTING.es.md#pruebas-de-navegador). |
 | `node .github/scripts/check-metrics.mjs` | Correspondencia entre las listas de métricas del código y el catálogo. |
 | `bash supabase/tests/run_tests.sh` | Aplica las migraciones y prueba el esquema y las funciones en un Postgres 17 desechable con Docker. |
 
@@ -359,9 +363,9 @@ En `collector/`, instala con `npm ci`. `npm run typecheck` comprueba los tipos. 
 
 **Dashboard en local:** `python3 -m http.server 8778 -d dashboard` y abrir http://127.0.0.1:8778/. Usa la clave pública incorporada en `config.js` para leer la base real.
 
-**Migraciones:** el repositorio contiene las migraciones 001–044. El procedimiento de despliegue y verificación del esquema está en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos).
+**Migraciones:** están en `supabase/migrations/`, numeradas desde la 001. El procedimiento de despliegue y verificación del esquema está en [CONTRIBUTING.es.md](../CONTRIBUTING.es.md#base-de-datos).
 
-Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).
+Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.es.md](../CONTRIBUTING.es.md).
 
 ### Comparación periódica de Mejor jugador
 

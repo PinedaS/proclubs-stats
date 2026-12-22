@@ -28,4 +28,4 @@ Closes #
 - [ ] Si hay una migración nueva: tiene pruebas en `supabase/tests/` y **hay que aplicarla en Supabase** después del merge.
 - [ ] Si cambia la fórmula de "Mejor jugador": incluyo la simulación con datos reales y está acordado con el dueño.
 
-Ver [CONTRIBUTING.md](../CONTRIBUTING.md).
+Ver [CONTRIBUTING.es.md](../CONTRIBUTING.es.md).

@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Gracias por avisar. Cuanto más concreto, más rápido se arregla.
-        Si el problema es un dato que no coincide con EA, mira antes la guía [Cómo auditar los datos](https://github.com/PinedaS/proclubs-stats/blob/main/docs/auditoria.md).
+        Si el problema es un dato que no coincide con EA, mira antes la guía [Cómo auditar los datos](https://github.com/PinedaS/proclubs-stats/blob/main/docs/data-audit.md).
   - type: textarea
     id: que
     attributes:

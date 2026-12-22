@@ -85,6 +85,9 @@ jobs:
       - name: Comprobar el catálogo de métricas
         if: always()
         run: node .github/scripts/check-metrics.mjs
+      - name: Comprobar la documentación
+        if: always()
+        run: node .github/scripts/check-docs.mjs
       # La referencia común de huellas con SQL está en supabase/tests (037).
       - name: Pruebas de los scripts de revisión
         if: always()

@@ -7,7 +7,7 @@ const read = (filePath) => readFileSync(new URL(`../../../${filePath}`, import.m
 const app = read('dashboard/app.js');
 const metrics = read('dashboard/metrics.js');
 const calc = read('dashboard/calc.js');
-const catalog = read('docs/metricas.md');
+const catalog = read('docs/metrics.md');
 
 test('el catálogo cubre las listas de métricas de los módulos del dashboard', () => {
   assert.deepEqual(findMissing(extractMetrics(FILES.map(read)), catalog), []);

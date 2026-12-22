@@ -1,5 +1,5 @@
 // Pruebas offline de la implementación de referencia de las huellas de partido (fingerprint.mjs,
-// docs/huellas.md): misma referencia común y mismos casos límite que Postgres.
+// docs/fingerprints.md): misma referencia común y mismos casos límite que Postgres.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';

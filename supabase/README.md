@@ -14,7 +14,7 @@ Los archivos se aplican en orden y siguen el formato del Supabase CLI (interfaz 
 
 ### Cómo aplicarlas
 
-El procedimiento de despliegue y la comprobación del esquema están en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos).
+El procedimiento de despliegue y la comprobación del esquema están en [CONTRIBUTING.es.md](../CONTRIBUTING.es.md#base-de-datos).
 
 ## Pruebas locales (Docker)
 
@@ -45,7 +45,7 @@ clubs 1─0..1 club_season_watch
 - `player_match_stats` contiene las actuaciones del club capturado. `v_opponent_player_stats` extrae las de humanos rivales desde `match_raw.payload` sin exponer su identidad.
 - `club_snapshots` y `member_snapshots` conservan campos consultables y su JSON. `ea_snapshots` guarda respuestas complementarias y fotos de rivales. `v_opponent_snapshots` expone el contexto de los rivales.
 - `clubs.season` identifica el juego. `club_seasons` guarda las temporadas del juego por club. `club_season_watch` conserva el seguimiento privado y `v_club_season_status` expone su estado. `schema_features()` indica al colector si dispone de todas las piezas de ese seguimiento.
-- `integrity_report()` reutiliza resultados de `integrity_cache` durante cinco minutos. Las funciones de huellas devuelven resúmenes SHA-256 del JSON guardado. [Arquitectura](../docs/arquitectura.md#3-modelo-de-datos)
+- `integrity_report()` reutiliza resultados de `integrity_cache` durante cinco minutos. Las funciones de huellas devuelven resúmenes SHA-256 del JSON guardado. [Arquitectura](../docs/architecture.es.md#3-modelo-de-datos)
 
 ## Contrato para el colector (orden de escritura)
 
