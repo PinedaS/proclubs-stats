@@ -84,5 +84,5 @@ jobs:
           if git diff --cached --quiet; then echo "Sin huellas nuevas."; exit 0; fi
           git --work-tree="$output" -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Huellas $(date -u +%Y-%m-%d)"
+              commit -q -m "Fingerprints $(date -u +%Y-%m-%d)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/huellas
