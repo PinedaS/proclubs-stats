@@ -21,7 +21,7 @@ describe('consultas nuevas', () => {
   });
   test('goleadores ordena de más a menos y los empatados comparten puesto', () => {
     const lista = [jugador(1, 'A', { goals: 5, matches: 1 }), jugador(2, 'B', { goals: 5 }), jugador(3, 'C', { goals: 9 }), jugador(4, 'D', { goals: null })];
-    assert.equal(textoDato(columnaDe('goals'), 'mayor', lista, null), 'Goles\n1. C: 9 (10 PJ)\n2. A: 5 (1 PJ)\n2. B: 5 (10 PJ)');
+    assert.equal(textoDato(columnaDe('goals'), 'mayor', lista, null), '*Goles*\n\n🥇 C: 9 (10 PJ)\n🥈 A: 5 (1 PJ)\n🥈 B: 5 (10 PJ)');
   });
   test('mejor y peor respetan los datos en los que menos es mejor', () => {
     const [pase, perdidos] = ['pass_accuracy_pct', 'possession_lost_exp'].map(columnaDe);
@@ -40,11 +40,11 @@ describe('consultas nuevas', () => {
       jugador(1, 'Poco', { club_matches: 40, matches: 2, pass_accuracy_pct: 100, dribbles_exp_p90: 9 }),
       jugador(2, 'Fijo', { club_matches: 40, matches: 30, pass_accuracy_pct: 81.25, dribbles_exp_p90: 1.5 }),
     ];
-    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, null), /^Precisión de pase\n1\. Fijo: 81,3 %\nMínimo: 6 PJ$/);
-    assert.match(textoDato(columnaDe('dribbles_exp_p90'), 'mayor', lista, null), /^[^\n]*\*\n/);
-    assert.match(textoDato(columnaDe('red_cards'), 'mayor', [jugador(1, 'A', { red_cards: 0 })], 10, 40), /últimos 10 partidos\nTodos están en cero/);
-    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, 100, 101), /Reviso hasta 100 partidos\.$/);
-    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'peor', [], 5), /últimos 5 partidos \(de peor a mejor\)\nNadie/);
+    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, null), /^\*Precisión de pase\*\n\n🥇 Fijo: 81,3 %\n\n_Mínimo: 6 PJ_$/);
+    assert.match(textoDato(columnaDe('dribbles_exp_p90'), 'mayor', lista, null), /^\*[^*\n]+∗\*\n/, 'la marca de experimental no rompe la negrita');
+    assert.match(textoDato(columnaDe('red_cards'), 'mayor', [jugador(1, 'A', { red_cards: 0 })], 10, 40), /últimos 10 partidos\n\nTodos están en cero/);
+    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, 100, 101), /_Reviso hasta 100 partidos\._$/);
+    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'peor', [], 5), /últimos 5 partidos \(de peor a mejor\)\n\nNadie/);
   });
   test('se pide un dato con su nombre, sin agente', () => {
     assert.deepEqual(entender('¿Quién tiene más asistencias?'), { tipo: 'dato', datos: [{ dato: 'assists', orden: 'mayor' }] });
@@ -56,8 +56,8 @@ describe('consultas nuevas', () => {
   });
   test('datos de un jugador, con y sin puntaje', () => {
     const datos = { jugadores, minimo: 5, puestos: [{ id: 1, nombre: 'Uno', puntaje: 61.26 }] };
-    assert.match(textoJugador('uno', datos), /^Uno · 10 partidos\nMejor jugador: 61,3 · Calificación: 7,25\nGoles: 3 /);
-    assert.equal(textoJugador('uno', datos, ['Tiros: 8']), 'Uno\nTiros: 8');
+    assert.match(textoJugador('uno', datos), /^Uno · 10 partidos\n\n\*Mejor jugador:\* 61,3\n\*Calificación:\* 7,25\n\*Goles:\* 3\n/);
+    assert.equal(textoJugador('uno', datos, ['Tiros: 8']), 'Uno\n\nTiros: 8');
     assert.match(textoJugador('dos', datos), /sin puntaje \(mínimo 5 PJ\)/);
     assert.match(textoJugador('nadie', datos), /No encontré a "nadie"/);
   });
@@ -124,7 +124,7 @@ describe('el bot con agente', () => {
     const textos = [];
     const responder = crearBot(datos, assert.fail, async (t) => (textos.push(t), { tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }] }));
     assert.match(await responder('último partido'), /no hay partidos/);
-    assert.match(await responder('quién la mete más'), /1\. Uno: 3/);
+    assert.match(await responder('quién la mete más'), /🥇 Uno: 3/);
     assert.deepEqual(textos, ['quién la mete más']);
   });
   test('si no entiende, falla o tarda, muestra la ayuda y sigue atendiendo', async () => {
@@ -141,7 +141,7 @@ describe('el bot con agente', () => {
       const avisados = avisos.length;
       const respuesta = await responder('algo raro');
       assert.equal(respuesta, avisos.length > avisados ? SIN_AGENTE : AYUDA);
-      assert.match(await responder('goleadores'), /1\. Uno/);
+      assert.match(await responder('goleadores'), /🥇 Uno/);
     }
     assert.equal(avisos.length, 2);
     assert.match(avisos[0], /agente.*429/);
@@ -153,7 +153,7 @@ describe('el bot con agente', () => {
     const conDatos = { ...datos, jugadores: async (n) => (vistos.push(n), filas), enlace: (d) => 'https://ejemplo/' + d.dato };
     const salida = { consulta: 'dato', nombres: [], cantidad: 1, datos: ['shots_missed', 'passes_failed'].map((dato) => ({ dato, orden: 'mayor' })) };
     const texto = await crearBot(conDatos, assert.fail, crearInterprete({ ...ACCESO, pedir: async () => responde(salida) }))('quién falló más goles y pases en el último partido');
-    assert.match(texto, /^Tiros[^\n]* · último partido\n1\. Dos: 3[\s\S]*shots_missed\n\nPases[^\n]*\n1\. Uno: 9[\s\S]*passes_failed$/);
+    assert.match(texto, /^\*Tiros[^\n]* · último partido\n\n1\. Dos: 3[\s\S]*shots_missed\n\n\n\*Pases[^\n]*\n\n1\. Uno: 9[\s\S]*passes_failed$/);
     assert.deepEqual(vistos, [1], 'los datos se leen una sola vez');
   });
   test('el más y el menos de un mismo dato son dos pedidos', () => {
@@ -162,9 +162,24 @@ describe('el bot con agente', () => {
   });
   test('lo que no tiene consulta recibe su propia respuesta', async () => {
     for (const motivo of Object.keys(AVISOS)) {
-      const responder = crearBot(datos, assert.fail, crearInterprete({ ...ACCESO, pedir: async () => responde({ consulta: motivo, nombres: [] }) }));
-      assert.equal(await responder('algo raro'), AVISOS[motivo]);
+      const conNombres = { ...datos, nombres: async () => [] };
+      const responder = crearBot(conNombres, assert.fail, crearInterprete({ ...ACCESO, pedir: async () => responde({ consulta: motivo, nombres: [] }) }));
+      const conEnlace = ['periodo', 'filtro'].includes(motivo);
+      assert.equal(await responder('algo raro'), AVISOS[motivo] + (conEnlace ? '\n\nhttps://ejemplo' : ''));
     }
+  });
+  test('si no se puede armar el enlace, el aviso sale igual', async () => {
+    const avisos = [];
+    const sinRed = { ...datos, nombres: () => Promise.reject(new Error('sin red')) };
+    assert.equal(
+      await crearBot(
+        sinRed,
+        (e) => avisos.push(e.message),
+        async () => ({ tipo: 'aviso', motivo: 'periodo' }),
+      )('algo raro'),
+      AVISOS.periodo,
+    );
+    assert.deepEqual(avisos, ['sin red']);
   });
   test('saludos, gracias y ayuda no gastan el agente', async () => {
     const responder = crearBot(datos, assert.fail, assert.fail);

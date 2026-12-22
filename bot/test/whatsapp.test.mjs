@@ -8,9 +8,10 @@ import { EventEmitter } from 'node:events';
 import { CLUB } from '../datos.js';
 import { crearContestador, mantener, trasCorte } from '../conexion.js';
 import { LIMITES, crearFiltro } from '../filtro.js';
-import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesion } from '../sesion.js';
+import { cambiarGrupo, carpetaDelBot, leerGrupos, memoriaDeContestados, prepararCarpeta, reservarSesion } from '../sesion.js';
 
 const GRUPO = '100-200@g.us';
+const OTRO = '100-300@g.us';
 const PROPIOS = ['111:7@lid', '222:7@s.whatsapp.net'];
 const AHORA = 1_800_000_000_000;
 
@@ -112,13 +113,13 @@ describe('sesión', () => {
 describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
   const pausa = () => new Promise((listo) => setImmediate(listo));
   const corte = (statusCode) => ({ connection: 'close', lastDisconnect: { error: { output: { statusCode } } } });
-  const mensaje = (id, texto = '@111 último partido') => ({
-    key: { remoteJid: GRUPO, id },
-    messageTimestamp: AHORA / 1000,
+  const mensaje = (id, texto = '@111 último partido', { grupo = GRUPO, hace = 0 } = {}) => ({
+    key: { remoteJid: grupo, id },
+    messageTimestamp: (AHORA - hace) / 1000,
     message: { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: ['111@lid'] } } },
   });
 
-  function encendido({ alAbrir = async () => false, guardar = async () => {}, responder = async ({ texto }) => `Respuesta a ${texto}`, falla = false } = {}) {
+  function encendido({ alAbrir = async () => false, guardar = async () => {}, responder = async ({ texto }) => `Respuesta a ${texto}`, falla = false, contestados } = {}) {
     const visto = { sockets: [], enviados: [], notas: [], esperas: [] };
     const control = new AbortController();
     const fin = mantener({
@@ -139,19 +140,24 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
       guardar,
       vinculado: () => true,
       alAbrir,
-      alRecibir: crearContestador({ preguntaDe: crearFiltro({ grupos: new Set([GRUPO]), ahora: () => AHORA }), responder, contenidoDe: (m) => m, anotar: (t) => visto.notas.push(t) }),
+      ...crearContestador({
+        preguntaDe: crearFiltro({ grupos: new Set([GRUPO, OTRO]), ahora: () => AHORA, contestados }),
+        esperar: async (ms) => void visto.esperas.push(ms),
+        responder,
+        contenidoDe: (m) => m,
+        anotar: (t) => visto.notas.push(t),
+      }),
       esperar: async (ms) => void visto.esperas.push(ms),
       apagado: control.signal,
     });
     return { visto, fin, apagar: () => control.abort() };
   }
 
-  test('contesta citando, ignora lo que llegó apagado y se apaga al pedirlo', async () => {
+  test('contesta citando y se apaga al pedirlo', async () => {
     const { visto, fin, apagar } = encendido();
     const [socket] = visto.sockets;
     const pregunta = mensaje('a');
     const otra = mensaje('b', '@111 hola');
-    socket.ev.emit('messages.upsert', { type: 'append', messages: [mensaje('viejo')] });
     socket.ev.emit('messages.upsert', { type: 'notify', messages: [pregunta, otra] });
     await pausa();
     assert.deepEqual(visto.enviados, [
@@ -161,6 +167,71 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
     apagar();
     await fin;
     assert.ok(socket.cerrado);
+  });
+  test('al volver contesta las tres últimas de cada grupo, con pausa y sin repetir', async () => {
+    const guardados = [];
+    const { visto, fin, apagar } = encendido({ contestados: { leer: () => ['ya'], guardar: (ids) => guardados.push(ids) } });
+    const [socket] = visto.sockets;
+    socket.ev.emit('connection.update', { connection: 'open' });
+    const llegar = (...messages) => socket.ev.emit('messages.upsert', { type: 'append', messages });
+    const minutos = (n) => n * 60_000;
+    llegar(mensaje('vieja', '@111 vieja', { hace: LIMITES.atrasadoMs + 1000 }), mensaje('ya', '@111 ya contestada'), mensaje('1', '@111 uno', { hace: minutos(90) }));
+    llegar(mensaje('2', '@111 dos', { hace: minutos(80) }), mensaje('3', '@111 tres', { hace: minutos(70) }), mensaje('4', '@111 cuatro', { hace: minutos(60) }));
+    llegar(mensaje('5', '@111 Dos', { hace: minutos(50) }), mensaje('6', '@111 otra', { grupo: OTRO, hace: minutos(40) }), { ...mensaje('mio'), key: { remoteJid: GRUPO, id: 'mio', fromMe: true } });
+    for (let i = 0; i < 5; i++) await pausa();
+    assert.deepEqual(
+      visto.enviados.map(([grupo, { text }, { quoted }]) => [grupo, text, quoted.key.id]),
+      [
+        [GRUPO, 'Respuesta a tres', '3'],
+        [GRUPO, 'Respuesta a cuatro', '4'],
+        [GRUPO, 'Respuesta a Dos', '5'],
+        [OTRO, 'Respuesta a otra', '6'],
+      ],
+    );
+    assert.ok(visto.esperas.length >= 4, 'espera a que lleguen todas y entre respuestas');
+    assert.ok(['1', '6', 'ya'].every((id) => guardados.at(-1).includes(id)));
+    // La misma pregunta, entregada otra vez como nueva, no se repite.
+    socket.ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('5', '@111 dos')] });
+    await pausa();
+    assert.equal(visto.enviados.length, 4);
+    apagar();
+    await fin;
+  });
+  test('de lo atrasado cuenta la hora y no el orden de llegada, y avisa si una es muy larga', async () => {
+    const { visto, fin, apagar } = encendido();
+    const [socket] = visto.sockets;
+    socket.ev.emit('connection.update', { connection: 'open' });
+    const larga = '@111 ' + 'a'.repeat(LIMITES.texto);
+    socket.ev.emit('messages.upsert', { type: 'append', messages: [larga, '@111 b', '@111 c', '@111 d'].map((texto, i) => mensaje(String(i), texto, { hace: (i + 5) * 60_000 })) });
+    for (let i = 0; i < 5; i++) await pausa();
+    assert.deepEqual(
+      visto.enviados.map(([, , { quoted }]) => quoted.key.id),
+      ['2', '1', '0'],
+    );
+    assert.match(visto.enviados[2][1].text, /muy larga/);
+    apagar();
+    await fin;
+  });
+  test('si se corta antes de contestar lo atrasado, lo guarda para la conexión siguiente', async () => {
+    const { visto, fin, apagar } = encendido();
+    visto.sockets[0].ev.emit('messages.upsert', { type: 'append', messages: [mensaje('a', undefined, { hace: 600_000 })] });
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    for (let i = 0; i < 3; i++) await pausa();
+    assert.equal(visto.enviados.length, 0);
+    visto.sockets[1].ev.emit('connection.update', { connection: 'open' });
+    for (let i = 0; i < 3; i++) await pausa();
+    assert.equal(visto.enviados.length, 1);
+    apagar();
+    await fin;
+  });
+  test('lo que ya contestó se recuerda al reiniciar, sin textos', (t) => {
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-'));
+    t.after(() => fs.rmSync(carpeta, { recursive: true }));
+    assert.deepEqual(memoriaDeContestados(carpeta).leer(), []);
+    memoriaDeContestados(carpeta).guardar(['a', 'b']);
+    assert.deepEqual(memoriaDeContestados(carpeta).leer(), ['a', 'b']);
+    fs.writeFileSync(path.join(carpeta, 'contestados.json'), '["a');
+    assert.deepEqual(memoriaDeContestados(carpeta).leer(), []);
   });
   test('pasa quién pregunta y envía las etiquetas', async () => {
     const recibido = [];

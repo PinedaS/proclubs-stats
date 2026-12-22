@@ -128,13 +128,13 @@ test('del agente a las lecturas, los títulos y los enlaces', async () => {
     },
   };
   for (const [frase, salida, llamadas, titulo, contenido, enlace] of [
-    ['quién va arriba en los últimos 101 partidos', { consulta: 'mejor' }, [['mejor', 100]], 'Mejor jugador · últimos 100 partidos', 'Reviso hasta 100 partidos.', { view: 'best', ultimos: '100' }],
+    ['quién va arriba en los últimos 101 partidos', { consulta: 'mejor' }, [['mejor', 100]], '*Mejor jugador* · últimos 100 partidos', 'Reviso hasta 100 partidos.', { view: 'best', ultimos: '100' }],
     [
       'quién más anotó en los últimos 78 juegos',
       { consulta: 'mejor', datos: [goles] },
       [['jugadores', 78]],
-      'Goles · últimos 78 partidos',
-      `1. ${A}: 7`,
+      '*Goles* · últimos 78 partidos',
+      `🥇 ${A}: 7`,
       { dato: 'goals', orden: 'desc', ultimos: '78' },
     ],
     [
@@ -142,7 +142,7 @@ test('del agente a las lecturas, los títulos y los enlaces', async () => {
       { consulta: 'dato', datos: [asistencias], nombres: [A, B] },
       [['nombres'], ['mejor', 8]],
       `${A} / ${B} · últimos 8 partidos`,
-      'Asistencias: 3 / 1',
+      '*Asistencias:* 3 / 1',
       { a: '1', b: '2', ultimos: '8', dato: 'assists' },
     ],
     [
@@ -150,7 +150,7 @@ test('del agente a las lecturas, los títulos y los enlaces', async () => {
       { consulta: 'jugador', nombres: [A], datos: [goles] },
       [['partidos', 2], ['nombres'], ['jugadores', 2]],
       `${A} · últimos 2 partidos`,
-      'Goles: 7',
+      '*Goles:* 7',
       { jugador: '1', ultimos: '2', dato: 'goals' },
     ],
   ]) {
