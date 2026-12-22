@@ -47,7 +47,7 @@ import {
 
 /**
  * @param {object} deps
- * @param {{requestId: number, clubId: any, clubs: any[], timeline: any[], oppSnaps: any[], matchById: Map<any, any>, showExp: boolean}} deps.state
+ * @param {{requestId: number, clubId: any, clubs: any[], timeline: any[], oppSnaps: any[], matchById: Map<any, any>, linkedMatch: string | null, showExp: boolean}} deps.state
  * @param {(personId: any) => void} deps.openPerson
  * @param {(name: string, sub?: string) => HTMLElement} deps.playerCell
  * @param {(options: any) => HTMLElement} deps.pieceShareButton
@@ -95,6 +95,8 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
 
   async function renderMatches(filters, requestId) {
     const [matches, flags] = filters.types.length ? await Promise.all([api.getMatches(filters), api.getMatchFlags(filters)]) : [[], new Map()];
+    // Un enlace puede pedir un partido más viejo que los de la lista.
+    if (state.linkedMatch && filters.types.length && !matches.some((m) => m.match_id === state.linkedMatch)) matches.push(...(await api.getMatches(filters, state.linkedMatch).catch(() => [])));
     if (requestId !== state.requestId) return;
     const shown = filters.excludeIncomplete ? matches.filter((m) => !flags.get(m.match_id)?.incomplete) : matches;
     // Goleadores y MVP de cada partido, para verlos sin abrirlo.
@@ -163,11 +165,13 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
     if (!shown.length) body.append(emptyRow(cols.length, 'Sin partidos para estos filtros.'));
     // Se ven los últimos MATCHES_PAGE; el resto con "Ver más".
     let idx = 0;
+    let openLinked = null;
     for (const m of shown) {
       const f = flags.get(m.match_id);
+      const linked = m.match_id === state.linkedMatch;
       const row = el(
         'tr',
-        { class: 'clickable', 'aria-expanded': 'false', hidden: idx++ >= MATCHES_PAGE ? true : null },
+        { class: 'clickable', 'aria-expanded': 'false', hidden: idx++ >= MATCHES_PAGE && !linked ? true : null },
         // Fecha en dos líneas (día y hora); en el celular también lleva el tipo, porque esa columna se oculta.
         el(
           'td',
@@ -209,7 +213,9 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
       const toggle = () => toggleMatchPlayers(row, m.match_id, cols.length, f);
       Object.entries(onActivate(toggle)).forEach(([k, v]) => (k.startsWith('on') ? row.addEventListener(k.slice(2), v) : row.setAttribute(k, v)));
       body.append(row);
+      if (linked) openLinked = toggle;
     }
+    state.linkedMatch = null;
     // En el celular se ocultan las columnas secundarias (m-hide): quedan fecha, rival, marcador y resultado.
     const mobileHidden = new Set(['Tipo', 'Nivel del rival', 'División del rival', 'División del club', 'Jugadores del club', 'Resultado']);
     {
@@ -232,6 +238,7 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
       ),
       body,
     );
+    openLinked?.();
   }
 
   /**

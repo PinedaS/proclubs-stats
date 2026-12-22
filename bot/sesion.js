@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { CLUB } from './datos.js';
 
 const GRUPO = /^[\d-]+@g\.us$/;
 
@@ -17,22 +18,27 @@ export function prepararCarpeta(carpeta) {
   return path.join(carpeta, 'sesion');
 }
 
-/** @returns {Set<string>} */
+/**
+ * Los grupos autorizados y el club de cada uno. Antes el archivo era una lista sin clubes: esos usan el club por defecto.
+ * @returns {Map<string, string>}
+ */
 export function leerGrupos(carpeta) {
   try {
-    return new Set(JSON.parse(fs.readFileSync(path.join(carpeta, 'grupos.json'), 'utf8')));
+    const guardado = JSON.parse(fs.readFileSync(path.join(carpeta, 'grupos.json'), 'utf8'));
+    return new Map(Array.isArray(guardado) ? guardado.map((id) => [id, CLUB]) : Object.entries(guardado));
   } catch (error) {
-    if (error.code === 'ENOENT') return new Set();
+    if (error.code === 'ENOENT') return new Map();
     throw error;
   }
 }
 
-export function cambiarGrupo(carpeta, id, autorizado) {
+/** @param {string | null} club El club con el que contesta en ese grupo; null para dejar de contestar. */
+export function cambiarGrupo(carpeta, id, club) {
   if (!GRUPO.test(id ?? '')) throw new Error('Ese no es el identificador de un grupo. Cópialo de la lista de "grupos": termina en @g.us.');
   const grupos = leerGrupos(carpeta);
-  if (autorizado) grupos.add(id);
+  if (club) grupos.set(id, club);
   else grupos.delete(id);
-  fs.writeFileSync(path.join(carpeta, 'grupos.json'), JSON.stringify([...grupos], null, 2), { mode: 0o600 });
+  fs.writeFileSync(path.join(carpeta, 'grupos.json'), JSON.stringify(Object.fromEntries(grupos), null, 2), { mode: 0o600 });
   return grupos;
 }
 

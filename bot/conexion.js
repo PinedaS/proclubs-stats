@@ -95,7 +95,8 @@ export function crearContestador({ preguntaDe, responder, contenidoDe, anotar })
     try {
       const pregunta = preguntaDe(mensaje, contenidoDe(mensaje.message), [socket.user?.lid, socket.user?.id]);
       if (pregunta === null) return;
-      await socket.sendMessage(mensaje.key.remoteJid, { text: await responder(pregunta) }, { quoted: mensaje });
+      const text = typeof pregunta === 'string' ? await responder(pregunta, mensaje.key.remoteJid) : pregunta.aviso;
+      await socket.sendMessage(mensaje.key.remoteJid, { text }, { quoted: mensaje });
       anotar('Contestó una pregunta.');
     } catch {
       anotar('No se pudo enviar una respuesta.');

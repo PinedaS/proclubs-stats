@@ -1,18 +1,22 @@
 # Bot de chat (en prueba)
 
-Responde preguntas sobre un club con los datos del dashboard, en la terminal o en un grupo de WhatsApp. Las respuestas las calcula el código; un agente opcional ayuda a entender la pregunta.
+Responde preguntas sobre un club (cada grupo, el suyo) con los datos del dashboard, en la terminal o en un grupo de WhatsApp. Las respuestas las calcula el código; un agente opcional ayuda a entender la pregunta.
 
 ## En la terminal
 
 ```bash
 npm run bot -- último partido
+npm run bot -- últimos 5 partidos
 npm run bot -- mejor jugador
 npm run bot -- goleadores
+npm run bot -- más asistencias
+npm run bot -- peor precisión de pase
 npm run bot -- datos de A
+npm run bot -- datos de A en los últimos 5 partidos
 npm run bot -- comparar A con B
 ```
 
-Cualquier otro texto muestra la ayuda. No hace falta instalar nada más que Node.js 22 ni usar claves privadas. El club es el de `BOT_CLUB_NAME` (nombre exacto) o, si no se define, el que trae `datos.js`.
+«¿Quién es el MVP?» da la clasificación de Mejor jugador; el MVP del último partido es el de EA. «Los últimos» sin número son 5, y se muestran hasta 10. Las clasificaciones usan los datos del ranking; con porcentajes y promedios, o de menos a más, exigen un mínimo de partidos. Cada respuesta termina con un enlace al dashboard abierto en ese dato (`dashboard/links.js`). Los saludos, las fechas, los datos que no existen y los demás casos sin consulta tienen su propia respuesta (`AVISOS`); cualquier otro texto muestra la ayuda. Si la respuesta tarda más de 45 segundos, lo avisa. No hace falta instalar nada más que Node.js 22 ni usar claves privadas. El club es el de `BOT_CLUB_NAME` (nombre exacto) o, si no se define, el que trae `datos.js`.
 
 ## En WhatsApp
 
@@ -23,7 +27,7 @@ Necesita Linux o WSL. La primera vez, desde `bot/`:
 ```bash
 npm ci
 npm run whatsapp -- grupos          # muestra un QR para vincular la cuenta y lista sus grupos
-npm run whatsapp -- autorizar ID    # el ID del grupo, que termina en @g.us
+npm run whatsapp -- autorizar ID "Nombre exacto del club"    # el ID del grupo termina en @g.us
 ```
 
 Después:
@@ -33,15 +37,17 @@ npm run whatsapp                    # enciende el bot; Ctrl+C lo apaga
 npm run whatsapp -- quitar ID       # deja de contestar en un grupo
 ```
 
+Un grupo solo recibe los datos de su club; sin nombre, usa el club por defecto.
+
 En el grupo, menciona la cuenta y escribe la pregunta: `@bot último partido`. Contesta solo si:
 
-- lo mencionan, en un grupo autorizado, con un texto de hasta 300 caracteres;
+- lo mencionan, en un grupo autorizado, con un texto (si pasa de 300 caracteres, pide acortarlo);
 - el mensaje llegó con el bot encendido y tiene menos de 2 minutos;
 - no pasó de 10 respuestas en el último minuto.
 
 **Privacidad.** WhatsApp le entrega al bot los mensajes del grupo, aunque solo conteste las menciones: avisa al grupo antes de agregarlo. No guarda conversaciones ni escribe mensajes o teléfonos en los registros.
 
-**Sesión.** Queda en `~/.local/state/proclubs-stats/bot-whatsapp`, fuera del repositorio. Quien copie esa carpeta puede usar la cuenta: no la compartas ni la subas. Para desvincular el bot, cierra su sesión en *Dispositivos vinculados* del teléfono y borra la carpeta. El teléfono debe usarse al menos cada 14 días o WhatsApp desvincula los demás dispositivos.
+**Sesión.** Queda en `~/.local/state/proclubs-stats/bot-whatsapp`, fuera del repositorio. Quien copie esa carpeta puede usar la cuenta: no la compartas ni la subas. Para desvincular el bot, cierra su sesión en _Dispositivos vinculados_ del teléfono y borra la carpeta. El teléfono debe usarse al menos cada 14 días o WhatsApp desvincula los demás dispositivos.
 
 **Si se detiene,** el mensaje dice por qué. Con una cuenta bloqueada no insistas: revisa el aviso en el teléfono. Si deja de conectar sin motivo, puede que WhatsApp exija una versión nueva de Baileys.
 
@@ -53,7 +59,7 @@ Sirve para preguntas con otras palabras, como «¿quién la mete más?». Un mod
 
 **Costo.** Usa el plan gratuito y no registres una tarjeta: al agotar la [cuota diaria](https://developers.cloudflare.com/workers-ai/platform/pricing/), Cloudflare devuelve un error en vez de cobrar.
 
-**Activarlo.** En el panel de Cloudflare, *Workers AI > Use REST API* muestra el Account ID y permite crear el token. Después, desde `bot/`:
+**Activarlo.** En el panel de Cloudflare, _Workers AI > Use REST API_ muestra el Account ID y permite crear el token. Después, desde `bot/`:
 
 ```bash
 npm run clave                       # pide los dos valores, prueba el acceso y lo guarda
@@ -64,19 +70,19 @@ El token no se ve al pegarlo y queda en `cloudflare.json`, en la carpeta privada
 
 ## Archivos
 
-| Archivo | Qué hace |
-|---|---|
-| `datos.js` | Lee los datos y calcula Mejor jugador con `dashboard/api.js`, `refresh-data.js` y `calc.js`. No tiene una fórmula propia. |
-| `respuestas.js` | Arma los textos. Sin red. |
-| `bot.js` | Entiende la pregunta, atiende de a una y oculta los errores técnicos. |
-| `interprete.js` | Agente: consulta a Cloudflare, comprueba lo que devuelve y guarda el acceso. |
-| `clave.mjs` | Pide el acceso a Cloudflare sin mostrar el token. |
-| `evaluar.mjs` | Mide cuántas preguntas entiende cada modelo. |
-| `consola.mjs` | Entrada y salida por la terminal. |
-| `whatsapp.mjs` | Órdenes de WhatsApp. Es el único archivo que carga Baileys. |
-| `filtro.js` | Decide qué mensajes se contestan. |
-| `conexion.js` | Mantiene la conexión, reintenta o se detiene, y envía la respuesta. |
-| `sesion.js` | Carpeta privada con la sesión y los grupos autorizados. |
+| Archivo         | Qué hace                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `datos.js`      | Lee los datos y calcula Mejor jugador con `dashboard/api.js`, `refresh-data.js` y `calc.js`. No tiene una fórmula propia. |
+| `respuestas.js` | Arma los textos. Sin red.                                                                                                 |
+| `bot.js`        | Entiende la pregunta, atiende de a una y oculta los errores técnicos.                                                     |
+| `interprete.js` | Agente: consulta a Cloudflare, comprueba lo que devuelve y guarda el acceso.                                              |
+| `clave.mjs`     | Pide el acceso a Cloudflare sin mostrar el token.                                                                         |
+| `evaluar.mjs`   | Mide cuántas preguntas entiende cada modelo.                                                                              |
+| `consola.mjs`   | Entrada y salida por la terminal.                                                                                         |
+| `whatsapp.mjs`  | Órdenes de WhatsApp. Es el único archivo que carga Baileys.                                                               |
+| `filtro.js`     | Decide qué mensajes se contestan.                                                                                         |
+| `conexion.js`   | Mantiene la conexión, reintenta o se detiene, y envía la respuesta.                                                       |
+| `sesion.js`     | Carpeta privada con la sesión y los grupos autorizados.                                                                   |
 
 Usa los filtros con los que abre el dashboard: los tres tipos de partido y todas las fechas. Las respuestas llevan nombres de jugadores, así que no las copies en tareas ni en PR.
 

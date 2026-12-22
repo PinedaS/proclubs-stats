@@ -1526,3 +1526,66 @@ test('Compartir deja elegir partes, partidos y columnas', async ({ page, baseURL
   }
   expect(errors).toEqual([]);
 });
+
+test('un enlace abre el dato, la ficha, el partido o los últimos partidos', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const old = { ...timeline[0], match_id: 'viejo', played_at: '2026-09-25T02:00:00Z', opponent_name: 'Rival viejo' };
+  const games = [...new Map(timeline.map((t) => [t.match_id, { ...t, opponent_name: 'Rival ' + t.match_id }])).values()].sort((a, b) => b.played_at.localeCompare(a.played_at));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').pop();
+    if (name === 'matches') {
+      if (url.searchParams.get('match_id') === 'eq.viejo') return route.fulfill({ json: [old] });
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 1000);
+      return route.fulfill({ json: games.slice(offset, offset + limit) });
+    }
+    const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+    return route.fulfill({ json: data[name] ?? [] });
+  });
+  const open = async (query) => {
+    await page.goto('/' + query);
+    const news = page.locator('#dismiss-release-update');
+    if (await news.isVisible()) await news.click();
+    await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+    // El destino ya se abrió: no queda en la dirección, para que recargar no lo repita.
+    await expect(page).not.toHaveURL(/dato=|jugador=|partido=|ultimos=|minimo=/);
+    await expect(page).toHaveURL(/club=2/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  };
+  const mobile = page.viewportSize().width < 760;
+
+  // Un dato que no se muestra por defecto, de menos a más.
+  await open('?club=2&dato=possession_lost_exp&orden=asc&ultimos=7&minimo=3');
+  await expect(page.locator('#view-ranking')).toBeVisible();
+  if (mobile) await expect(page.locator('#ranking-cards .rank-card').first().locator('.sorted')).toBeInViewport();
+  else {
+    await expect(page.locator('#ranking-table th[aria-sort]')).toHaveAttribute('aria-sort', 'ascending');
+    await expect(page.locator('#ranking-table th[aria-sort]')).toBeInViewport();
+  }
+  await expect(page.locator('#last-n')).toHaveValue('7');
+  await expect(page.locator('#min-matches')).toHaveValue('3');
+
+  await open('?club=2&jugador=' + timeline[0].person_id);
+  await expect(page.locator('#person-detail')).toContainText(timeline[0].person_name);
+
+  // Un partido más viejo que los que se ven al entrar.
+  await open('?club=2&partido=' + games[30].match_id);
+  await expect(page.locator('#view-matches')).toBeVisible();
+  const row = page.locator('tr.clickable', { hasText: 'Rival ' + games[30].match_id });
+  await expect(row).toBeInViewport();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+
+  // Uno que ya no entra en la lista se pide aparte.
+  await open('?club=2&partido=viejo');
+  await expect(page.locator('tr.clickable', { hasText: 'Rival viejo' })).toBeInViewport();
+
+  // Un destino que no existe deja el dashboard normal.
+  await open('?club=2&dato=nada&jugador=999999');
+  await expect(page.locator('#view-ranking')).toBeVisible();
+  expect(errors).toEqual([]);
+});

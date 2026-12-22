@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.117.0',
+    date: '2026-12-21',
+    title: 'Enlaces directos a un dato',
+    internal: true,
+    changes: ['Un enlace puede abrir el ranking ordenado por un dato, la ficha de un jugador, un partido o los últimos partidos.'],
+  },
+  {
     version: '0.116.2',
     date: '2026-12-21',
     title: 'Limpieza de la base',
