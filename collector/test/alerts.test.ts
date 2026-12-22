@@ -9,25 +9,25 @@ describe('decideAlert (más reciente primero)', () => {
     assert.equal(decideAlert(runs('SSSS')), null);
     assert.equal(decideAlert([]), null);
   });
-  test('1 o 2 fallas no avisan (pueden ser un tropiezo de EA)', () => {
+  test('menos de 9 fallas no avisan (pueden ser un tropiezo de EA)', () => {
     assert.equal(decideAlert(runs('ES')), null);
-    assert.equal(decideAlert(runs('EES')), null);
+    assert.equal(decideAlert(runs(`${'E'.repeat(8)}S`)), null);
   });
-  test('avisa justo en la 3.ª falla seguida, no en la 4.ª', () => {
-    assert.deepEqual(decideAlert(runs('EEES')), { kind: 'failing', failures: 3 });
-    assert.equal(decideAlert(runs('EEEES')), null);
+  test('avisa justo en la 9.ª falla seguida, no en la 10.ª', () => {
+    assert.deepEqual(decideAlert(runs(`${'E'.repeat(9)}S`)), { kind: 'failing', failures: 9 });
+    assert.equal(decideAlert(runs(`${'E'.repeat(10)}S`)), null);
   });
-  test('repite cada 24 fallas (27, 51…)', () => {
-    assert.deepEqual(decideAlert(runs('E'.repeat(27))), { kind: 'failing', failures: 27 });
-    assert.equal(decideAlert(runs('E'.repeat(28))), null);
+  test('repite cada 72 fallas (81, 153…)', () => {
+    assert.deepEqual(decideAlert(runs('E'.repeat(81))), { kind: 'failing', failures: 81 });
+    assert.equal(decideAlert(runs('E'.repeat(82))), null);
   });
-  test('avisa que se recuperó solo si antes hubo 3+ fallas', () => {
-    assert.deepEqual(decideAlert(runs('SEEES')), { kind: 'recovered', failures: 3 });
-    assert.equal(decideAlert(runs('SEES')), null);
-    assert.equal(decideAlert(runs('SSEEE')), null, 'el aviso de recuperación sale una sola vez');
+  test('avisa que se recuperó solo si antes hubo 9+ fallas', () => {
+    assert.deepEqual(decideAlert(runs(`S${'E'.repeat(9)}S`)), { kind: 'recovered', failures: 9 });
+    assert.equal(decideAlert(runs(`S${'E'.repeat(8)}S`)), null);
+    assert.equal(decideAlert(runs(`SS${'E'.repeat(9)}`)), null, 'el aviso de recuperación sale una sola vez');
   });
   test('ignora ejecuciones en curso', () => {
-    assert.deepEqual(decideAlert(runs('REEES')), { kind: 'failing', failures: 3 });
+    assert.deepEqual(decideAlert(runs(`R${'E'.repeat(9)}S`)), { kind: 'failing', failures: 9 });
   });
 });
 

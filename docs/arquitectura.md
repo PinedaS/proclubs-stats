@@ -13,7 +13,7 @@ Sistema 100 % automático y gratuito: captura las estadísticas de uno o más cl
 flowchart LR
   EA["API pública de EA<br/>proclubs.ea.com/api/fc"]
   subgraph Supabase["Supabase (plan Free)"]
-    CRON["pg_cron + pg_net<br/>cada 15 min"]
+    CRON["pg_cron + pg_net<br/>cada 5 min"]
     DB[("Postgres<br/>tablas, vistas y funciones")]
     ST[("Storage<br/>player-photos")]
     V["Vault<br/>token de GitHub"]
@@ -54,7 +54,7 @@ sequenceDiagram
   participant E as API de EA
   participant D as Postgres
 
-  S->>G: POST workflow_dispatch (cada 15 min)
+  S->>G: POST workflow_dispatch (cada 5 min)
   G->>C: npm run collect (recorre EA_CLUB_NAMES)
   C->>D: collector_runs: running
   C->>E: buscar club por nombre exacto
@@ -83,7 +83,7 @@ sequenceDiagram
 - **Fallas:**
   - Si EA falla en un tipo de partido, se registra y se siguen los demás.
   - Si falla la base de datos, se aborta.
-  - Cualquier falla deja la ejecución en `error` y el proceso sale con código ≠ 0. GitHub manda un correo y, si existe el secreto `DISCORD_WEBHOOK_URL`, también un aviso a Discord desde la 3.ª falla seguida.
+  - Cualquier falla deja la ejecución en `error` y el proceso sale con código ≠ 0. GitHub manda un correo y, si existe el secreto `DISCORD_WEBHOOK_URL`, también un aviso a Discord desde la 9.ª falla seguida.
 - **Datos complementarios** (nivel y división del rival, clubs/info, play-off, carrera): una falla de EA solo se anota en el log.
 - **Divisiones:** la propia y la del rival se anotan solo en partidos nuevos de hasta 6 h de antigüedad. Un partido más viejo pudo jugarse en otra división.
 
@@ -328,7 +328,7 @@ flowchart LR
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `collect.yml` | Disparo desde Supabase cada 15 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), falla una vez si EA devuelve la lista llena y ningún partido enlaza con los guardados (`WINDOW_GAP`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
+| `collect.yml` | Disparo desde Supabase cada 5 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), falla una vez si EA devuelve la lista llena y ningún partido enlaza con los guardados (`WINDOW_GAP`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
 | `pages.yml` | Push (envío de cambios) a `main` si cambia `dashboard/` o el propio workflow (flujo de trabajo); disparo manual | Publica `dashboard/` en GitHub Pages. |
 | `ci.yml` | Push a `main` y en cada *pull request* (PR, solicitud de cambios) | Revisiones de código, versión y catálogo de métricas; calidad, tipos, auditoría de dependencias y pruebas del colector, base, integración, restauración, scripts y dashboard, incluido Chromium. |
 | `codeql.yml` | Push a `main`, PR y cada lunes | Analiza el JavaScript y TypeScript del repositorio. |
