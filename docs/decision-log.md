@@ -1063,3 +1063,13 @@ El dueño pidió medir el rendimiento y aprobó corregir los tres primeros halla
 - **Reescritura de partidos sin cambios:** 275.000 actualizaciones para 910 filas. El colector guarda la huella de cada captura (migración 048) y solo escribe lo que cambió. Se descartó comparar con el JSON guardado: leerlo cada 5 minutos gastaría buena parte de la transferencia mensual del plan gratuito.
 
 Los puntajes no cambian.
+
+## 2026-12-22 · Partidos y Mejor jugador sin esperas en cadena (0.119.4, #409)
+
+Continuación de #403, aprobada por el dueño.
+
+- **Partidos** hacía cuatro rondas de consultas seguidas. Ahora salen todas a la vez. Los goleadores y el MVP vienen en la misma lectura que el abandono y la división.
+- **Cambiar de sección** esperaba una consulta sin caché que solo usa el refresco automático. Se sigue pidiendo antes que los datos, pero se espera después de dibujar.
+- **Mejor jugador** calculaba la referencia de cada dato una vez por jugador. Ahora la calcula una vez y cada jugador descuenta sus partidos en el mismo orden de suma, para que el resultado sea idéntico. Las 100 pruebas del orden pasan a un Web Worker, y si el navegador no puede abrirlo se hacen en la página.
+
+Los puntajes no cambian: 320 cálculos con datos reales, en todos los modos y posiciones, dieron exactamente lo mismo que antes.

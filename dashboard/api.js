@@ -545,13 +545,6 @@ export async function getRatingsTimeline(f) {
 
 const inList = (ids) => `in.(${ids.map((id) => `"${String(id).replaceAll('"', '')}"`).join(',')})`;
 
-/** Jugadores de una lista de partidos: goleadores, MVP y goles humanos. */
-export function getMatchHighlights(matchIds) {
-  if (!matchIds.length) return Promise.resolve([]);
-  const p = new URLSearchParams({ select: 'match_id,player_id,person_name,goals,is_mom', match_id: inList(matchIds), order: 'match_id.asc,player_id.asc' });
-  return requestAll('v_player_match_stats', p);
-}
-
 /**
  * Tiempos tal cual EA de cada jugador en esos partidos: secondsPlayed (tiempo
  * jugado) y gameTime (reloj del partido al terminar su participación).
@@ -598,19 +591,21 @@ export async function getNthLatestMatchDate(f, n) {
 export function getMatches(f, matchId = null) {
   const p = filterParams(f);
   if (matchId) p.set('match_id', `eq.${matchId}`);
-  p.set('select', 'match_id,match_type,played_at,goals_for,goals_against,outcome,winner_by_dnf,opponent_name,opponent_skill_rating,opponent_division,opponent_club_id,opponent_humans');
+  p.set(
+    'select',
+    'match_id,match_type,played_at,goals_for,goals_against,outcome,winner_by_dnf,opponent_name,opponent_skill_rating,opponent_division,opponent_club_id,opponent_humans,player_match_stats(player_id,seconds_played,game_time)',
+  );
   p.set('order', 'played_at.desc');
   p.set('limit', String(MATCH_LIST_LIMIT));
   return request(`matches?${p}`);
 }
 
-/** Tamaño del equipo e "incompleto" por partido (salen de la vista por jugador). */
-export async function getMatchFlags(f) {
+/** Actuaciones para la lista de partidos: goles, MVP, y el equipo, el abandono y la división de cada partido. */
+export function getMatchAppearances(f) {
   const p = filterParams(f);
-  p.set('select', 'match_id,played_at,team_size,incomplete,club_division'); // played_at: para traducir la división
+  p.set('select', 'match_id,player_id,person_name,goals,is_mom,played_at,team_size,incomplete,club_division'); // played_at: para traducir la división
   p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
-  const rows = await requestAll('v_player_match_stats', p);
-  return new Map(rows.map((r) => [r.match_id, r]));
+  return requestAll('v_player_match_stats', p);
 }
 
 export function getPersonMatches(personId, f) {

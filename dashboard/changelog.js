@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.4',
+    date: '2026-12-22',
+    title: 'Secciones más rápidas',
+    changes: ['Partidos y Mejor jugador abren más rápido, sobre todo en el celular. Los puntajes no cambian.'],
+  },
+  {
     version: '0.119.3',
     date: '2026-12-22',
     title: 'Apertura más rápida',

@@ -122,10 +122,10 @@ import {
   LEVEL_FACTOR_ON,
   BEST_CRITERIA,
   BEST_SURE_RUNS,
+  bestUncertainty,
   BEST_SURE_SHARE,
   BEST_TIE_SWAP,
   BEST_TITLE_MIN_SHARE,
-  bestUncertainty,
   bestLeaderStatus,
   missingGamesByPerson,
   bestTieGroups,
@@ -225,6 +225,8 @@ import {
   evalItems,
   // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 } from './calc.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { orderUncertainty } from './uncertainty.js?v=__V__';
 
 const state = {
   view: 'ranking',
@@ -6804,6 +6806,8 @@ function addMissingGamesNote(item, games) {
     );
 }
 
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 async function renderBest(requestId) {
   const box = $('#best-body');
   if (state.timelineFailed) {
@@ -6832,6 +6836,13 @@ async function renderBest(requestId) {
     state.levels = levels;
   }
   const { rows, others, min, clubMatches } = computeBest();
+  // Entre cálculo y cálculo, la página puede responder a un toque.
+  await nextTask();
+  if (requestId !== state.requestId) return;
+  const matches = scaleReviewMatches(state.timeline ?? []);
+  const previous = new Map(rows.length && matches.length > 5 ? scoreReviewMatches(matches.slice(0, -5), {}).map((x) => [x.id, x.total]) : []);
+  await nextTask();
+  if (requestId !== state.requestId) return;
   const wTotal = BEST_CRITERIA.reduce((a, c) => a + c.weight, 0);
   const pct = (w) => `${fmtNum((100 * w) / wTotal, 1)} %`;
   /** @param {'attack' | 'defense'} key */
@@ -6874,8 +6885,6 @@ async function renderBest(requestId) {
     );
     return;
   }
-  const matches = scaleReviewMatches(state.timeline ?? []);
-  const previous = new Map(matches.length > 5 ? scoreReviewMatches(matches.slice(0, -5), {}).map((x) => [x.id, x.total]) : []);
   const subLine = (sub) =>
     sub?.length
       ? el(
@@ -7094,11 +7103,10 @@ async function renderBest(requestId) {
   );
   const method = el('details', {}, el('summary', {}, 'Cómo se hacen las pruebas'), ...Array.from(sure.querySelectorAll('p')));
   sure.append(el('p', { class: 'small muted' }, 'La frecuencia indica cuántas veces se repitió el puesto al variar la muestra de partidos. No predice resultados futuros.'), method);
-  bestUncertainty(
-    rows.map((r) => r.p.person_id),
-    state.timeline ?? [],
-    state.ranking,
+  orderUncertainty(
+    { order: rows.map((r) => r.p.person_id), timeline: state.timeline ?? [], ranking: state.ranking, levels: state.levels },
     () => requestId === state.requestId && sure.isConnected,
+    bestUncertainty,
   )
     .then((u) => {
       if (!u) return;
@@ -7318,7 +7326,6 @@ async function refreshData() {
     const fresh = latestFromFreshData;
     const latestLoaded = api.getLatestMatch(clubId).catch(() => undefined);
     const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent, { rivals: viewNeedsRivals() });
-    const latest = await latestLoaded;
     await seasonsLoaded;
     if (!isCurrent() || !data) return false;
     const { filters, lastFrom, lastFailed, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
@@ -7394,7 +7401,10 @@ async function refreshData() {
       return false;
     }
     // La referencia avanza solo cuando la vista activa terminó de cargar bien: si algo falla,
-    // la próxima revisión vuelve a intentar.
+    // la próxima revisión vuelve a intentar. Se espera aquí porque no sale de la caché: al
+    // cambiar de sección con los datos ya leídos, retrasaría el dibujo.
+    const latest = await latestLoaded;
+    if (!isCurrent()) return false;
     rememberLatest(clubId, latest, fresh);
     return true;
   } catch (err) {

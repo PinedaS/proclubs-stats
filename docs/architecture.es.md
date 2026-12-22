@@ -281,6 +281,9 @@ flowchart LR
   I["index.html"] --> A["app.js<br/>estado, pestañas y gráficas SVG/HTML"]
   A --> P["api.js<br/>fetch a PostgREST y Storage"]
   A --> CA["calc.js<br/>métricas sin interfaz"]
+  A --> UN["uncertainty.js<br/>pruebas del orden en un Web Worker"]
+  UN --> UW["uncertainty-worker.js"]
+  UW --> CA
   A --> RF["refresh-data.js<br/>lecturas de una recarga"]
   RF --> P
   P --> C["cache.js<br/>caché de lecturas"]
