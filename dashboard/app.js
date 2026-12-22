@@ -47,7 +47,7 @@ import {
 import { initMatchesView } from './views/matches.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
 import { hasMatchingMatch, missingMatchIncidents } from './missing-matches.js?v=__V__';
-// Cálculos sin DOM (0.72.2): ver calc.js y sus pruebas en dashboard/test/.
+// Cálculos sin DOM: ver calc.js y sus pruebas en dashboard/test/.
 import {
   setState,
   datesFilterLabel,
@@ -227,7 +227,7 @@ const state = {
   sort: { key: 'avg_rating', dir: -1 },
   rankRole: { position: '', archetype: '' }, // filtros propios de Ranking ('' = todos)
   minMatches: 1,
-  // Experimentales activas por defecto (decisión del usuario); cada navegador
+  // Experimentales activas por defecto; cada navegador
   // recuerda lo que elija (prefs).
   showExp: true,
   // Qué datos importantes muestra el ranking: totales, proporciones y oficiales
@@ -239,7 +239,7 @@ const state = {
   scatter: { x: 'avg_rating', y: 'ga_per90' }, // ejes de "Dos datos a la vez"
   seasons: [], // temporadas del club (club_seasons), de la más reciente a la más vieja
   seasonNo: null, // temporada elegida en el filtro (null = todas)
-  lastN: null, // v2.53: últimos N partidos (null = todos)
+  lastN: null, // Últimos N partidos (null = todos)
   lastFailed: null, // «Últimos N» que no se pudo aplicar a los datos cargados
   lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
   baseFilters: null, // filtros de los datos que ya se dibujaron
@@ -266,7 +266,7 @@ const state = {
   clubId: null, // club seleccionado (todas las consultas se filtran por él)
   career: [],
   oppSnaps: [],
-  matchById: new Map(), // v2.34: fotos de los rivales
+  matchById: new Map(), // Fotos de los rivales
   requestId: 0,
   dataRequestId: 0, // recarga que publicó los datos visibles
 };
@@ -344,7 +344,7 @@ function renderCrest(box, club) {
   img.src = CREST_URL(ids[0]);
 }
 
-// v2.49: desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
+// Desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
 
 /** @param {unknown} err @param {'stale' | 'partial' | null} [left] lo que sigue en pantalla: datos anteriores, datos nuevos incompletos o nada */
 function showError(err, left = null) {
@@ -367,7 +367,7 @@ function showError(err, left = null) {
 // ---------------------------------------------------------------------------
 
 /**
- * Filtros de todas las pestañas. v2.53 (pedido del usuario): "Últimos N partidos" se suma a
+ * Filtros de todas las pestañas. "Últimos N partidos" se suma a
  * la temporada o las fechas: es la fecha del N-ésimo partido más reciente (de los tipos
  * elegidos), calculada una vez por recarga (`state.lastFrom`) para que cualquier lectura
  * de los filtros la use.
@@ -548,7 +548,7 @@ async function renderHeader(requestId) {
  *   important: se muestra por defecto. Los demás se agregan a mano con "+ Añadir dato".
  *   better: 'high' (por defecto), 'low' (menos es mejor) o null (no es mérito: sin podio).
  * Van agrupadas por tema; los experimentales, junto a los oficiales de su tema.
- * Los títulos están en lenguaje simple: sin códigos de EA (pedido del usuario).
+ * Los títulos están en lenguaje simple: sin códigos de EA.
  */
 const EXP_NOTE = 'Experimental: dato que EA no documenta; es una aproximación';
 /** @type {Array<Record<string, any>>} */
@@ -585,7 +585,7 @@ const RANKING_COLUMNS = [
     digits: 1,
   },
   { theme: 'Rendimiento', key: 'mom_count', label: 'Partidos como MVP', kind: 'abs', title: 'Partidos como mejor jugador' },
-  // 0.71.1 (pedido del usuario): el mismo MVP sobre todos los partidos del club, con nombre distinto para no confundirlos.
+  // El mismo MVP sobre todos los partidos del club, con nombre distinto para no confundirlos.
   {
     theme: 'Rendimiento',
     key: 'mom_club_pct',
@@ -668,7 +668,7 @@ const RANKING_COLUMNS = [
   { theme: 'Defensa', key: 'possession_won_exp_p90', label: 'Recup. por 90 min*', kind: 'rate', important: true, title: 'Posesiones recuperadas por 90 min', digits: 2, exp: true },
   { theme: 'Defensa', key: 'aerial_duels_won_exp', label: 'Duelos aéreos ganados*', kind: 'abs', title: 'Duelos aéreos ganados', exp: true },
   { theme: 'Defensa', key: 'aerial_duels_won_exp_p90', label: 'Duelos aéreos ganados por 90 min*', kind: 'rate', title: 'Duelos aéreos ganados por 90 min', digits: 2, exp: true },
-  // 0.65.0 (pedido del usuario): cuánto sale de su posición y cuánto lo hace en el nivel más alejado.
+  // Cuánto sale de su posición y cuánto lo hace en el nivel más alejado.
   {
     theme: 'Defensa',
     key: 'out_of_position_pct_exp',
@@ -735,7 +735,7 @@ const RANKING_COLUMNS = [
     digits: 1,
     exp: true,
   },
-  // 025 (pedido del usuario): pases por dirección (verificado: adelante + atrás + lados = pases completados)
+  // 025: pases por dirección (verificado: adelante + atrás + lados = pases completados)
   { theme: 'Pase', key: 'backward_passes_ok_exp', label: 'Pases hacia atrás*', kind: 'abs', title: 'Pases hacia atrás completados', exp: true },
   { theme: 'Pase', key: 'backward_pass_pct_exp', label: 'Pase hacia atrás %*', kind: 'rate', title: 'Pases hacia atrás completados ÷ intentados', digits: 1, exp: true },
   { theme: 'Pase', key: 'sideways_passes_ok_exp', label: 'Pases a los lados*', kind: 'abs', title: 'Pases hacia los lados completados', exp: true },
@@ -783,7 +783,7 @@ const RANKING_COLUMNS = [
   { theme: 'Pase', key: 'flair_passes_exp', label: 'Pases de lujo*', kind: 'abs', title: 'Pases de lujo (taco, rabona…)', exp: true },
   { theme: 'Pase', key: 'through_ball_assists_exp', label: 'Asist. filtradas*', kind: 'abs', title: 'Asistencias con pase filtrado', exp: true },
   { theme: 'Pase', key: 'offside_passes_exp', label: 'Pases a fuera de juego*', kind: 'abs', title: 'Pases a un compañero en fuera de juego', exp: true, better: 'low' },
-  // v2.59 (pedido del usuario): los datos de "Con el balón" que faltaban en el ranking.
+  // Los datos de "Con el balón" que faltaban en el ranking.
   { theme: 'Pase', key: 'pass_attempts', label: 'Pases intentados', kind: 'abs', title: 'Pases intentados (completados + fallados)' },
   {
     theme: 'Pase',
@@ -822,7 +822,7 @@ const RANKING_COLUMNS = [
   })),
   { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
   { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
-  // v2.32: sin "Entradas limpias*" (164 = entradas ganadas) ni "Entradas peligrosas*" (163 =
+  // Sin "Entradas limpias*" (164 = entradas ganadas) ni "Entradas peligrosas*" (163 =
   // parte de las entradas perdidas, sin significado confirmado). Siguen en la base.
   { theme: 'Defensa', key: 'aerial_won_att_exp', label: 'Aéreos en ataque*', kind: 'abs', title: 'Duelos aéreos ganados atacando', exp: true },
   { theme: 'Defensa', key: 'aerial_won_def_exp', label: 'Aéreos en defensa*', kind: 'abs', title: 'Duelos aéreos ganados defendiendo', exp: true },
@@ -888,7 +888,7 @@ function archLevelsCell(r) {
 
 /**
  * Lo que se muestra: lo básico, y los datos importantes y los agregados a mano que pasan
- * los filtros de "Datos". v2.37 (pedido del usuario): los filtros también se aplican a lo
+ * los filtros de "Datos". Los filtros también se aplican a lo
  * agregado; lo que ocultan sigue agregado y vuelve al activar el filtro.
  */
 function visibleColumns() {
@@ -990,7 +990,7 @@ function renderColumnPicker() {
 function positionShares(personId, fallback, compact = false) {
   const list = state.positions.get(personId);
   if (!list?.length) return posBadge(fallback) ?? '—';
-  // v2.57 (pedido del usuario): en escritorio, todas las posiciones jugadas, aunque sean pocos
+  // En escritorio, todas las posiciones jugadas, aunque sean pocos
   // minutos. En la tarjeta del celular (compact), solo las 2 principales con 10 %+ y un "+N"
   // que avisa de las demás (todas se ven al abrir el detalle del jugador).
   const pct = (p) => (p.pct > 0 && p.pct < 1 ? '<1' : String(Math.round(p.pct)));
@@ -1533,7 +1533,7 @@ async function renderRoles(filters, requestId) {
 }
 
 /**
- * 0.59.0 (pedido del usuario): quién rota de posición y quién se queda fijo. "Con un compañero
+ * Quién rota de posición y quién se queda fijo. "Con un compañero
  * en la suya" = en ese partido otro del club jugó su posición principal (se movió para acomodar).
  */
 const ROTATION_MIN_PJ = 5;
@@ -1689,10 +1689,10 @@ function renderRotation(table) {
       }
       const main = mainPos.get(id);
       const off = list.filter((t) => t.position !== main);
-      // 0.63.0: en su posición principal, con otro arquetipo que el habitual ahí.
+      // En su posición principal, con otro arquetipo que el habitual ahí.
       const archOff = list.filter((t) => isArchRotated(t, mainPos, mainArch));
       const archHome = list.filter((t) => t.position === main && !isArchRotated(t, mainPos, mainArch));
-      // 0.99.1: arquetipos usados alguna vez en su posición principal (los demás se marcan "(fuera)").
+      // Arquetipos usados alguna vez en su posición principal (los demás se marcan "(fuera)").
       const archInMain = new Set(list.filter((t) => t.position === main && t.archetype_id != null).map((t) => String(t.archetype_id)));
       const forTeam = off.filter((t) => byMatch.get(t.match_id).some((o) => o.person_id !== id && o.position === main)).length;
       return {
@@ -1791,9 +1791,9 @@ function renderRotation(table) {
   renderRotationEffects($('#rotation-effects'), rows);
 }
 
-// v2.44 (pedido del usuario, opción A): el eje vertical se elige. En los datos donde menos
+// El eje vertical se elige. En los datos donde menos
 // es mejor (pase peor, pérdidas) el eje va invertido para que arriba siga siendo "bien".
-// v0.56.1 (pedido del usuario: "más claro qué significa cada eje"): botones como preguntas,
+// Botones como preguntas,
 // una explicación por eje (qué mide, cómo se calcula, ejemplo con un jugador del gráfico) y
 // el título del eje con la dirección. Los cálculos no cambian.
 const BALL_Y = {
@@ -1877,7 +1877,7 @@ function renderProfileScatter(box, data, X, Y, options = {}) {
   const yOf = (d) => d.rates[Y.key].index;
   const W = Math.max(280, widthOf(box, 300) - 36),
     mobile = W < 520; // − el relleno de .chart
-  // v0.83.2: en el celular, más alto para que los nombres tengan dónde apartarse.
+  // En el celular, más alto para que los nombres tengan dónde apartarse.
   const H = Math.round(Math.min(420, Math.max(mobile ? 340 : 300, W * 0.62))),
     L = 40,
     R = mobile ? 12 : 24,
@@ -1901,7 +1901,7 @@ function renderProfileScatter(box, data, X, Y, options = {}) {
   });
   // Cuadrantes y su nombre.
   s.append(svg('line', { x1: sx(100), x2: sx(100), y1: T, y2: H - B, class: 'grid-line strong' }), svg('line', { x1: L, x2: W - R, y1: sy(100), y2: sy(100), class: 'grid-line strong' }));
-  // v0.83.2: cajas aproximadas de los textos ya puestos, para que los nombres no se monten encima en el celular.
+  // Cajas aproximadas de los textos ya puestos, para que los nombres no se monten encima en el celular.
   const placed = [];
   const reserve = (x, y, text, anchor, cw) => {
     const w = text.length * cw;
@@ -1936,7 +1936,7 @@ function renderProfileScatter(box, data, X, Y, options = {}) {
   const dots = ordered.map((d) => ({ d, x: sx(d.horizontal.index), y: sy(yOf(d)), r: maxSize > 0 ? 5 + 8 * Math.sqrt(size(d) / maxSize) : 8 }));
   // Los círculos también ocupan lugar: ningún nombre se dibuja encima de otro punto.
   for (const o of dots) placed.push({ x0: o.x - o.r, x1: o.x + o.r, y0: o.y - o.r, y1: o.y + o.r });
-  // v0.83.2: el nombre prueba su lado, el otro, encima y debajo del punto, y luego se aparta
+  // El nombre prueba su lado, el otro, encima y debajo del punto, y luego se aparta
   // hacia arriba o abajo, sin salir de la gráfica. Si nada queda libre, toma el lugar con menos choques.
   const measure = textWidth('600 12px ' + getComputedStyle(document.body).fontFamily);
   const labelPos = (x, y, r, text) => {
@@ -2094,7 +2094,7 @@ function renderBallUse(box) {
       },
     ),
   );
-  // v0.56.1: qué significa el eje elegido, con un ejemplo real (el que está más arriba).
+  // Qué significa el eje elegido, con un ejemplo real (el que está más arriba).
   const top = [...data].sort((a, b) => (Y.invert ? yOf(a) - yOf(b) : yOf(b) - yOf(a)))[0];
   const explain = el(
     'p',
@@ -3093,7 +3093,7 @@ function lineupOutcomeSection(placed, expected, nameOf) {
 
 /**
  * better: 'high' (más es mejor), 'low' (menos es mejor) o null (solo contexto).
- * Orden por importancia (decisión del usuario, 2026-11-15): rendimiento primero,
+ * Orden por importancia: rendimiento primero,
  * luego relativo a su posición, experimentales y contexto.
  */
 const H2H_RELATIVE = {
@@ -3115,7 +3115,7 @@ const H2H_GROUPS = [
       { label: 'Calificación media', key: 'avg_rating', better: 'high', digits: 2 },
       { label: '% MVP en sus partidos', key: 'mom_pct', better: 'high', digits: 1, pct: true },
       { label: '% Victorias', value: (r) => (r.matches ? (100 * r.wins) / r.matches : null), better: 'high', digits: 0, pct: true },
-      // Experimentales (*) junto a los datos seguros de su mismo tema (pedido del usuario).
+      // Experimentales (*) junto a los datos seguros de su mismo tema.
     ],
   },
   {
@@ -3259,7 +3259,7 @@ function renderH2h() {
           );
         })
         .filter(Boolean);
-      // 0.71.0: cada grupo se pliega; el primero (rendimiento) se ve abierto.
+      // Cada grupo se pliega; el primero (rendimiento) se ve abierto.
       return rows.length
         ? el(
             'details',
@@ -3361,14 +3361,14 @@ const SPLIT_HELP = {
   division: 'Agrupa por la división del club registrada para cada partido. «Sin dato» reúne los partidos sin división confirmada. Mira cuántos partidos hay en cada grupo.',
 };
 // Datos de Comparar. Los 4 "General" los calcula la base (person_split_stats); el resto
-// (v2.23, elegidos por el usuario) se calculan en el navegador con la línea de tiempo y
+// se calculan en el navegador con la línea de tiempo y
 // los mismos grupos (splitBucket). p90: suma × 5400 / segundos; ratio: num / den en %.
 
 async function renderCompare(filters, requestId) {
   // "Humanos rivales" se calcula en el navegador (la base no tiene ese grupo).
-  // v2.49: "División" también, porque la base agrupa el número de EA tal cual y desde el
+  // "División" también, porque la base agrupa el número de EA tal cual y desde el
   // 26-nov-2026 EA lo manda ×2 (la línea de tiempo ya llega traducida).
-  // 0.106.0: "rival" también, porque depende de nuestro nivel en cada partido.
+  // "rival" también, porque depende de nuestro nivel en cada partido.
   const local = ['opp_humans', 'division', 'rival'].includes(state.split);
   const rows = !filters.types.length ? [] : local ? clientSplitRows(state.split) : await api.getSplitStats(state.split, filters);
   if (requestId !== state.requestId) return;
@@ -3453,7 +3453,7 @@ function deltaCell(v, digits, suffix = '', muted = false) {
 }
 
 /**
- * Compañeros (antes "Duplas"; une las antiguas tablas "Duplas" y "Con y sin", pedido del usuario):
+ * Compañeros (antes "Duplas"; une las antiguas tablas "Duplas" y "Con y sin"):
  *  1. El equipo con y sin cada jugador (con gráfica de la diferencia en % de victorias).
  *  2. Un jugador elegido: cómo le va al equipo CON él junto a cada compañero, y SIN él.
  * Todo es correlación: también influyen el rival, la posición y la suerte.
@@ -3462,7 +3462,7 @@ function renderPairs() {
   const roster = matchRoster(state.timeline);
   const all = [...roster.values()];
   const people = state.ranking.filter((r) => r.matches >= 1).sort((a, b) => b.matches - a.matches);
-  $('#pairs-combos')?.replaceChildren(findCombos()); // 0.71.0: antes en Hallazgos
+  $('#pairs-combos')?.replaceChildren(findCombos()); // Antes en Hallazgos
 
   // 1. Con y sin cada jugador
   const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('#impact-period button'));
@@ -3522,7 +3522,7 @@ function renderPairs() {
                 el('td', {}, sampleLabel(Math.min(a.n, b.n))),
                 el('td', {}, `${fmtNum(a.gf, 2)} / ${fmtNum(b.gf, 2)}`),
                 el('td', {}, `${fmtNum(a.ga, 2)} / ${fmtNum(b.ga, 2)}`),
-                // 0.69.1 (pedido del usuario): diferencia de goles por partido con y sin él.
+                // Diferencia de goles por partido con y sin él.
                 el('td', {}, `${fmtSigned2(a.gf - a.ga)} / ${b.n ? fmtSigned2(b.gf - b.ga) : '—'}`),
                 deltaCell(b.n ? a.gf - a.ga - (b.gf - b.ga) : null, 2, '', Math.min(a.n, b.n) < 5),
               ),
@@ -3848,7 +3848,7 @@ function renderRecon(rows) {
 }
 
 /**
- * v2.60 (pedido del usuario: transparencia): "¿Los datos son confiables?". Corre en vivo el
+ * "¿Los datos son confiables?". Corre en vivo el
  * chequeo de la migración 030 (cada dato guardado frente al JSON original de EA) para el club
  * elegido. Cualquiera lo puede correr; también corre a diario (integrity.yml).
  */
@@ -3870,7 +3870,7 @@ async function renderIntegrity(requestId) {
     const when = `${fmtDate(r.checked_at)}${r.cached ? ' (se vuelve a calcular como máximo cada 5 minutos)' : ''}`;
     const scope = `${fmtNum(r.matches)} partidos y ${fmtNum(r.player_rows)} registros de jugadores`;
     const missingRaw = r.matches - r.raw_matches;
-    // v2.62 (pedido del usuario: "ocupa mucho espacio"): todo en una línea; la explicación,
+    // Todo en una línea; la explicación,
     // en el desplegable de index.html.
     const meta = () => el('span', { class: 'muted small integrity-meta' }, `Revisado: ${when} · `, again());
     if (!r.mismatch_count) {
@@ -4039,7 +4039,7 @@ async function renderMembers(requestId) {
 // ---------------------------------------------------------------------------
 
 function renderClub() {
-  // v2.53: la gráfica del nivel también respeta el período elegido (temporada, fechas o
+  // La gráfica del nivel también respeta el período elegido (temporada, fechas o
   // últimos N partidos). Las fotos son diarias: se toman las de los días del período.
   const f = readFilters();
   const dayOf = (iso) => (iso ? iso.slice(0, 10) : null);
@@ -4090,7 +4090,7 @@ function renderClub() {
   renderGoalsPerMatch($('#club-goals'), games);
   renderDivisionPath($('#club-division'), games, state.timeline);
   renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
-  // 0.71.0: la tabla semanal (antes en Hallazgos) va junto a la gráfica semanal.
+  // La tabla semanal (antes en Hallazgos) va junto a la gráfica semanal.
   $('#club-trends')?.replaceChildren(findTrends());
   renderSeasonCompare();
   // "Temporada actual" es lo último que dice EA, no depende del período.
@@ -4113,11 +4113,11 @@ function renderClub() {
   );
 }
 
-// v2.54 (pedido del usuario, 2026-11-30): se quitó "Logros en play-off" (v2.34). Los datos
+// Se quitó "Logros en play-off". Los datos
 // siguen guardándose en la base (ea_snapshots, vista v_playoff_achievements).
 
 /**
- * v2.46 (pedido del usuario; era el "paso 2" de la v2.29): nuestros humanos frente a los
+ * Nuestros humanos frente a los
  * humanos rivales en los mismos partidos (026/027, sin identificar), por jugador y por 90
  * min o en proporción. Filtro de partidos: todos, victorias o derrotas.
  */
@@ -4231,7 +4231,7 @@ function renderUsVsThem(box) {
 }
 
 /**
- * v2.48 (pedido del usuario, 2026-11-29): "Por dónde nos hacen daño". Goles recibidos de
+ * "Por dónde nos hacen daño". Goles recibidos de
  * humanos rivales y de la IA, por posición del rival, y tiros del rival por zona en
  * victorias y derrotas. Medido el 2026-11-29: 91–93 % de los goles los meten humanos,
  * sobre todo delanteros; en derrotas nos tiran ~6,8 veces desde el área, en victorias ~3,5.
@@ -4386,7 +4386,7 @@ function renderWhereHurt(box) {
 }
 
 /**
- * v2.29 (pedido del usuario): "Para mejorar como equipo".
+ * "Para mejorar como equipo".
  * 1) Victorias frente a derrotas: datos del equipo por jugador humano y por 90 min
  *    (así no pesa cuántos humanos éramos), sin partidos abandonados.
  * 2) Situaciones: puntos por partido según humanos propios y rivales, nivel del rival
@@ -4535,7 +4535,7 @@ function renderTeamImprove(box, games, timeline) {
 }
 
 /**
- * v2.28: división de cada partido, en escalones (arriba la más alta). Sale de
+ * División de cada partido, en escalones (arriba la más alta). Sale de
  * club_division de cada partido (anotada al capturar o, si falta, la foto del día).
  * El color del punto es el del resultado, con la letra en la ayuda.
  */
@@ -4613,7 +4613,7 @@ function renderDivisionPath(box, games, timeline) {
 }
 
 /**
- * v2.28: resultados del equipo según los humanos del rival (023): puntos por partido
+ * Resultados del equipo según los humanos del rival (023): puntos por partido
  * en barras, con PJ y goles a favor y en contra por partido de cada grupo.
  */
 function renderTeamByOppHumans(box, games, timeline) {
@@ -4743,7 +4743,7 @@ function renderGoalsPerMatch(box, games) {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// v2.29 (pedido del usuario): "Puntos fuertes y para mejorar". Compara al jugador con
+// "Puntos fuertes y para mejorar". Compara al jugador con
 // los demás en su posición principal, dato por dato (los mismos de la fórmula, SUB),
 // sin ajustes: valores tal cual, para que se lean fácil. Prioriza lo que más se
 // relaciona con ganar según la revisión con datos del 2026-11-22: ataque 1, defensa
@@ -4752,7 +4752,7 @@ function renderGoalsPerMatch(box, games) {
 const IMPROVE_IMPORTANCE = { attack: 1, defense: 0.8, passing: 0.5, defenseGk: 1 };
 
 /**
- * Barras divergentes desde el centro (v2.29). items: { label, value (−1..1), text, title, sub }.
+ * Barras divergentes desde el centro. items: { label, value (−1..1), text, title, sub }.
  * Negativo = izquierda (naranja), positivo = derecha (azul). legend: [izquierda, derecha].
  * El texto de cada fila dice el número, así no se depende solo del color.
  */
@@ -4779,7 +4779,7 @@ function divergingBars(items, legend) {
 }
 
 /**
- * v2.46 (pedido del usuario): "Puntos fuertes y para mejorar" con selector "Comparar con".
+ * "Puntos fuertes y para mejorar" con selector "Comparar con".
  * Todos los humanos (por defecto) = compañeros habituales + humanos rivales de esa posición
  * (026/027, sin identificar): "un jugador de nuestro nivel". Compañeros = como antes.
  */
@@ -4833,7 +4833,7 @@ function improveSection(personId, ref = 'team') {
   const posRows = mine.filter((t) => t.position === pos);
   if (posRows.length < IMPROVE_MIN) return note(`Hacen falta al menos ${IMPROVE_MIN} partidos de ${posName} para comparar (tiene ${posRows.length}).`);
   // Referencia: los demás en esa posición, solo quienes la jugaron 3+ veces (sin ocasionales);
-  // con "Todos los humanos" (v2.46) se suman los humanos rivales de esa posición.
+  // con "Todos los humanos" se suman los humanos rivales de esa posición.
   const reference = (keep) => {
     const count = new Map();
     for (const t of all) if (t.position === pos && t.person_id !== personId && keep(t)) count.set(t.person_id, (count.get(t.person_id) ?? 0) + 1);
@@ -4901,7 +4901,7 @@ function improveSection(personId, ref = 'team') {
   const top = (list) => list.sort((p, q) => q.score - p.score).slice(0, 3);
   const weak = top(items.filter((x) => x.r < 1)),
     strong = top(items.filter((x) => x.r > 1));
-  // Gráfica divergente (v2.29): a la izquierda (naranja) lo que está por debajo de los
+  // Gráfica divergente: a la izquierda (naranja) lo que está por debajo de los
   // demás, a la derecha (azul) lo que está por encima. El largo es la razón en escala
   // logarítmica (×2 y ×½ miden lo mismo), hasta ×2,5.
   const rows = [...weak.sort((p, q) => p.r - q.r), ...strong.sort((p, q) => p.r - q.r)];
@@ -4960,7 +4960,7 @@ function openPerson(personId) {
 }
 
 // ---------------------------------------------------------------------------
-// v2.36 (pedido del usuario): indicadores de carga. Una barra animada arriba y el
+// Indicadores de carga. Una barra animada arriba y el
 // contenido atenuado mientras se piden datos; en la primera carga, un esqueleto.
 // Aparecen con un pequeño retraso (CSS) para no parpadear en cargas rápidas.
 // ---------------------------------------------------------------------------
@@ -5504,7 +5504,7 @@ function photoControls(personId, name) {
 /**
  * Totales del jugador en ESTE club según EA (members/stats, última foto), sumando sus
  * cuentas. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el
- * club). v2.50: antes era la carrera de EA (members/career/stats), que suma todos sus clubes.
+ * club). Antes era la carrera de EA (members/career/stats), que suma todos sus clubes.
  */
 function careerTiles(rows) {
   if (!rows.length) return null;
@@ -5527,7 +5527,7 @@ function careerTiles(rows) {
   );
 }
 
-/** v2.34: perfil del Pro (nombre, altura, posición favorita y nacionalidad), según EA. */
+/** Perfil del Pro (nombre, altura, posición favorita y nacionalidad), según EA. */
 function profileTiles(rows) {
   if (!rows.length) return null;
   const posName = (p) => POS_LABEL[p] ?? (p == null ? '—' : 'Posición favorita sin identificar');
@@ -6031,7 +6031,7 @@ async function drawPerson(box, personId, filters, isCurrent) {
       sec('Su Pro', profileSection),
       el('div', { class: 'grid-2' }, chartBox, overallBox),
     ],
-    // Orden por importancia (decisión del usuario): rendimiento, relativo a la posición,
+    // Orden por importancia: rendimiento, relativo a la posición,
     // evolución y, al final, la posición recomendada (orientativa).
     rendimiento: [
       sec('Su lugar en el equipo', teamPlaceSection(personId)),
@@ -6213,7 +6213,7 @@ async function drawPerson(box, personId, filters, isCurrent) {
 }
 
 // ---------------------------------------------------------------------------
-// Gráficas del equipo (v2.9). Un color fijo por jugador (--s1..--s8, en orden de
+// Gráficas del equipo. Un color fijo por jugador (--s1..--s8, en orden de
 // aparición, nunca por puesto: filtrar no repinta a nadie) y SIEMPRE el nombre al
 // lado de la marca, porque en modo claro algunos colores tienen poco contraste.
 // ---------------------------------------------------------------------------
@@ -6226,7 +6226,7 @@ const colValue = (key, r) => {
   const c = RANKING_COLUMNS.find((x) => x.key === key);
   return c?.render ? null : fmtNum(r[key], c?.digits ?? 0);
 };
-/** 0.69.1 (pedido del usuario): opciones de un desplegable agrupadas por tema, como en Comparar. */
+/** Opciones de un desplegable agrupadas por tema, como en Comparar. */
 function groupedOptions(cols, labelOf) {
   const groups = new Map();
   for (const c of cols) {
@@ -6446,7 +6446,7 @@ function renderRoleDots(rows, group) {
         svg('line', { x1: sx(100), x2: sx(v), y1: y, y2: y, style: `stroke:${personColor(r.person_id)}`, class: 'lolli' }),
         svg('circle', { cx: sx(v), cy: y, r: 6, style: out ? `fill:none;stroke:${personColor(r.person_id)};stroke-width:2.5` : `fill:${personColor(r.person_id)}` }),
       );
-      // v0.83.2: si queda por debajo de la escala, el número va encima del punto: a la izquierda está el nombre de la fila.
+      // Si queda por debajo de la escala, el número va encima del punto: a la izquierda está el nombre de la fila.
       if (out)
         g.append(
           v > 100 ? svgText(sx(v) + 9, y + 4, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'start' }) : svgText(sx(v), y - 10, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'middle' }),
@@ -6695,8 +6695,8 @@ function bestBallcareHelp() {
 
 /** Gráfica de la evolución del puntaje (dentro del desglose del jugador). */
 function bestHistoryChart(personId) {
-  const pts = bestHistory(personId);
   const box = el('div', { class: 'best-history' });
+  const loading = el('p', { class: 'muted small' }, 'Calculando la evolución…');
   box.append(
     el('h4', {}, 'Cómo ha cambiado su puntaje'),
     el(
@@ -6704,7 +6704,18 @@ function bestHistoryChart(personId) {
       { class: 'muted small' },
       'Cada punto usa los partidos hasta ese día y los filtros actuales. El rendimiento de los demás también influye en el puntaje. La gráfica empieza cuando el jugador alcanza el mínimo de partidos.',
     ),
+    loading,
   );
+  requestAnimationFrame(async () => {
+    const pts = await bestHistory(personId, () => box.isConnected);
+    if (!pts) return;
+    loading.remove();
+    drawBestHistory(box, pts);
+  });
+  return box;
+}
+
+function drawBestHistory(box, pts) {
   if (pts.length < 2) {
     box.append(
       el(
@@ -6713,27 +6724,23 @@ function bestHistoryChart(personId) {
         pts.length ? 'Todavía hay un solo día con el mínimo de partidos: hace falta más historia para la gráfica.' : 'Todavía no tiene el mínimo de partidos en ningún día.',
       ),
     );
-    return box;
+    return;
   }
   const holder = el('div', { class: 'chart' });
   box.append(holder);
-  // Se dibuja cuando ya está en la página (necesita su ancho real).
-  requestAnimationFrame(() =>
-    drawLineChart(holder, pts, {
-      value: (p) => p.score,
-      date: (p) => `${p.date}T12:00:00Z`,
-      min: 0,
-      max: 100,
-      pad: 3,
-      step: 5,
-      label: 'Puntaje de mejor jugador por día',
-      tooltip: (p) => [
-        el('div', {}, el('strong', {}, fmtNum(p.score, 1)), ` · ${p.place}.º de ${p.n}`),
-        el('div', { class: 'muted' }, `${fmtDate(`${p.date}T12:00:00Z`, false)} · ${p.matches} PJ de ${p.clubMatches}`),
-      ],
-    }),
-  );
-  return box;
+  drawLineChart(holder, pts, {
+    value: (p) => p.score,
+    date: (p) => `${p.date}T12:00:00Z`,
+    min: 0,
+    max: 100,
+    pad: 3,
+    step: 5,
+    label: 'Puntaje de mejor jugador por día',
+    tooltip: (p) => [
+      el('div', {}, el('strong', {}, fmtNum(p.score, 1)), ` · ${p.place}.º de ${p.n}`),
+      el('div', { class: 'muted' }, `${fmtDate(`${p.date}T12:00:00Z`, false)} · ${p.matches} PJ de ${p.clubMatches}`),
+    ],
+  });
 }
 
 function bestTable(headers, rows) {
@@ -6993,7 +7000,7 @@ function bestTrend(rows, matches) {
     const points = [];
     for (let i = start; i <= matches.length; i++) {
       if (!cache.has(i)) {
-        if (i % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
         if (token !== version || !panel.isConnected) return;
         cache.set(i, new Map(scoreReviewMatches(matches.slice(0, i), {}).map((x) => [x.id, x.total])));
       }
@@ -7138,7 +7145,11 @@ async function renderBest(requestId) {
   );
   $('#best-archetype-share').textContent = pct(ARCH_SPLIT.balanced.attack + ARCH_SPLIT.balanced.defense);
 
-  renderBestEval(); // 0.70.0: valores en evaluación (en vivo)
+  // Las mediciones van aparte, después de pintar el ranking.
+  $('#best-eval').replaceChildren();
+  setTimeout(() => {
+    if (requestId === state.requestId && state.view === 'best') renderBestEval();
+  }, 50);
   $('#best-min').textContent = clubMatches
     ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
       ? `${min} partidos, el mínimo fijo (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales da menos)`
@@ -7186,7 +7197,7 @@ async function renderBest(requestId) {
           `${r.parts.length - r.neutral.length - r.missing.length} criterios con datos · ${r.neutral.length} en 100 por falta de referencia · ${r.missing.length} con peso repartido`,
         ),
         r.difficulty != null ? el('p', { class: 'muted small' }, `Ajuste medio por la diferencia de nivel con el rival: ×${fmtNum(r.difficulty, 2)}. Con ×1,00 el dato conserva su valor.`) : null,
-        // v2.52: el factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
+        // El factor de nivel está apagado; sus líneas solo se muestran si se vuelve a usar.
         LEVEL_FACTOR_ON && r.level != null
           ? el(
               'p',
@@ -7212,7 +7223,7 @@ async function renderBest(requestId) {
               `Jugó de arquero el ${fmtNum(100 * r.keeperShare, 0)} % de sus minutos: esos minutos se miden con la defensa de arquero y no cuentan en el ataque.${r.onlyKeeper ? ' Es el único arquero del club en estos partidos: sin nadie con quién compararlo, esos minutos no cuentan en la defensa.' : ''}`,
             )
           : null,
-        // 0.60.0: qué hace la fórmula con sus minutos fuera de su posición principal.
+        // Qué hace la fórmula con sus minutos fuera de su posición principal.
         r.rotatedShare > 0.005
           ? el(
               'p',
@@ -7315,7 +7326,7 @@ async function renderBest(requestId) {
           onclick: () => {
             detail.hidden = !detail.hidden;
             head.setAttribute('aria-expanded', String(!detail.hidden));
-            // v2.58: la evolución se calcula y dibuja la primera vez que se abre (visible = con ancho).
+            // La evolución se calcula y dibuja la primera vez que se abre (visible = con ancho).
             if (!detail.hidden && !detail.querySelector('.best-history')) detail.append(bestHistoryChart(r.p.person_id));
           },
         },
@@ -8308,7 +8319,7 @@ function renderFewData() {
  * Clubes seguidos: el elegido sale de la URL (?club=ID, para compartir enlaces); si no
  * viene, del último abierto en este aparato (v2.50: así la app instalada abre el club de
  * quien la usa), y si no, del más reciente. El selector solo aparece si hay más de uno.
- * Regla del usuario (2026-11-29): fuera del selector, el dashboard de un club no menciona
+ * Fuera del selector, el dashboard de un club no menciona
  * al otro en ninguna parte.
  */
 const LAST_CLUB_KEY = 'proclubs.lastClub';
@@ -9226,7 +9237,7 @@ async function init() {
     state.split = v;
     refresh();
   });
-  // Comparar: menú de datos agrupado por tema (v2.23). * = experimental.
+  // Comparar: menú de datos agrupado por tema. * = experimental.
   {
     const sel = $('#split-metric');
     const themes = [...new Set(Object.values(METRIC).map((m) => m.theme))];
@@ -9266,7 +9277,7 @@ init().finally(() => {
 });
 
 // ===========================================================================
-// 0.67.0 (pedido del usuario): pestaña "Hallazgos". Todo se calcula en vivo con los partidos del
+// Pestaña "Hallazgos". Todo se calcula en vivo con los partidos del
 // club y los filtros de arriba; en el código solo van parámetros decididos (mínimos y el filtro de
 // casualidades), nunca resultados medidos. Son correlaciones, no causas.
 // ===========================================================================
@@ -9277,7 +9288,7 @@ function renderFindings() {
   const box = $('#findings');
   if (!box) return;
 
-  // 0.71.0: duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
+  // Duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
   const formula = findFormula();
   if (formula) formula.id = 'formula-finding';
   box.replaceChildren(...[findDecide()].filter(Boolean));
@@ -9325,7 +9336,7 @@ function findWhenMore() {
   const data = findWhenMoreData();
   if (!data) return null;
   const { keep, nearly, tests } = data;
-  // 0.69.1 (pedido del usuario: "este diseño es muy mediocre"): una tarjeta por hallazgo.
+  // Una tarjeta por hallazgo.
   const card = (t, faint) => {
     const better = t.Y.good === 'high' ? t.b > 0 : t.b < 0;
     return el(
@@ -9410,7 +9421,7 @@ function findCombos() {
               el('td', {}, fmtNum(e.n)),
               el('td', {}, el('strong', {}, fmtNum(e.p / e.n, 2))),
               el('td', {}, `${fmtNum(e.gf / e.n, 1)} – ${fmtNum(e.ga / e.n, 1)}`),
-              // 0.100.0: vuelve el nivel medio del rival, como contexto de la columna ajustada.
+              // Vuelve el nivel medio del rival, como contexto de la columna ajustada.
               el('td', {}, levelWithGap(e.sk / e.n, e.gap)),
               el('td', { class: e.summary.n < OUTCOME_MIN ? 'muted' : null }, outcomeMargin(e.summary)),
             ),
@@ -9674,7 +9685,7 @@ function findFormula() {
 }
 
 // ===========================================================================
-// 0.70.0 (pedido del usuario): "Valores en evaluación" en Mejor jugador. Cada tema de la revisión
+// "Valores en evaluación" en Mejor jugador. Cada tema de la revisión
 // periódica con su valor actual (parámetro decidido), el dato que lo sustenta (calculado en vivo con
 // los partidos del club y los filtros) y una alerta si los datos ya piden revisarlo. Nada medido se
 // escribe a mano: si cambia un partido, cambia lo que se ve.
@@ -9898,7 +9909,7 @@ function renderBestEval() {
           `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. En Ataque y Pase, cada resultado corresponde a una desviación típica más en el dato. Una alerta exige una señal clara en la misma dirección en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
         ),
         // #153: la regla de evidencia (#149) se comprueba en la revisión periódica, no aquí. Sin
-        // nombrar otros clubes (regla del dueño): "todos los partidos que mira la revisión".
+        // nombrar otros clubes: "todos los partidos que mira la revisión".
         el(
           'p',
           {},

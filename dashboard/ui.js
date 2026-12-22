@@ -29,7 +29,7 @@ function el(tag, props = {}, ...children) {
   }
   for (const c of children.flat(Infinity)) {
     if (c == null || c === false) continue;
-    // 0.64.1: "25 %" no se parte en dos líneas (espacio duro antes de %).
+    // "25 %" no se parte en dos líneas (espacio duro antes de %).
     node.append(c instanceof Node ? c : String(c).replace(/ %/g, '\u00a0%'));
   }
   return node;

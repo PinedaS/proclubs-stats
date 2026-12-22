@@ -1,4 +1,4 @@
-// Cálculos del dashboard sin DOM (0.73.0): fórmula de Mejor jugador, regresiones, alineación,
+// Cálculos del dashboard sin DOM: fórmula de Mejor jugador, regresiones, alineación,
 // "Con el balón" y temporadas. Se trasladaron tal cual desde app.js para poder probarlos con
 // datos fijos (dashboard/test/). No importa nada: así Node lo carga directo en las pruebas.
 // app.js le pasa su estado con setState(state); las pruebas, uno armado a mano.
@@ -19,7 +19,7 @@ export function fmtNum(value, digits = 0) {
   return fmtCache.get(digits).format(Number(value));
 }
 // ---------------------------------------------------------------------------
-// Nivel del rival frente al nuestro (0.106.0, #288)
+// Nivel del rival frente al nuestro
 // Nuestro nivel cambia en la temporada: un mismo rival puede ser superior al principio e
 // inferior un mes después. Por eso la fuerza del rival es la diferencia de ese partido.
 // ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ export const ROTATION_FORMULA_TEXT = {
 };
 
 /**
- * 0.61.1 (pedido del usuario: "no podemos quemar datos que deberían ser dinámicos"): cuánto baja
+ * Cuánto baja
  * la calificación al jugar fuera de la posición principal, calculado con los partidos que recibe
  * (los del club con los filtros): cada jugador contra sí mismo, con la diferencia de nivel y los humanos.
  * La fórmula divide por factor = 1 + baja ÷ calificación media, entre ×0,85 y ×1 (rotar nunca
@@ -98,8 +98,7 @@ export const ROTATION_FORMULA_TEXT = {
  */
 export const ROTATION_FACTOR_MIN = 0.85;
 /**
- * 0.63.0 (pedido del usuario: "que las rotaciones no solo sean por posición sino también en
- * arquetipo"): kind 'position' = fuera de la posición principal; 'archetype' = en su posición
+ * `kind`: 'position' = fuera de la posición principal; 'archetype' = en su posición
  * principal, pero con otro arquetipo que el habitual ahí (el de más minutos). Si cambia de
  * posición, cuenta como rotar de posición (el arquetipo casi siempre cambia con ella).
  */
@@ -114,8 +113,7 @@ export const ROTATION_KINDS = {
   },
 };
 /**
- * 0.64.0 (aprobado por el usuario: "a medias + ataque"; se evalúa en cada revisión periódica):
- * el descuento cuenta según cuántas PERSONAS rotan (con 3+ partidos fuera de lo habitual),
+ * * el descuento cuenta según cuántas PERSONAS rotan (con 3+ partidos fuera de lo habitual),
  * personas ÷ (personas + 1), como la referencia de pocas personas: con una sola, la mitad. Así
  * quien rota solo nunca queda sin compensar, pero tampoco se le compensa con su propia baja entera.
  */
@@ -150,7 +148,7 @@ export function rotationRatingCost(timeline, kind = 'position') {
 }
 
 /**
- * 0.64.0: factor de cada dato de Ataque (SUB.attack) en los minutos fuera de la posición
+ * Factor de cada dato de Ataque (SUB.attack) en los minutos fuera de la posición
  * principal. Solo si la baja del equipo es clara (|b| ≥ 2 errores típicos) y va en contra;
  * factor = 1 + baja ÷ índice medio en la posición principal × confianza por personas, ≥ ×0,5.
  * Defensa y pase no se ajustan (con nuestros datos, rotar no les cambia nada claro).
@@ -203,7 +201,7 @@ export function rotationAttackFactors(timeline) {
 }
 
 /**
- * 0.61.0 (pedido del usuario): la misma medición, en vivo, con los partidos del club y los filtros
+ * La misma medición, en vivo, con los partidos del club y los filtros
  * de arriba, para todo el equipo o para un jugador. Equipo: cada jugador contra sí mismo (efecto
  * fijo por persona); jugador: solo sus partidos. Siempre con la diferencia de nivel y los humanos.
  * Dato del partido ÷ promedio de los DEMÁS del club en esa posición (como compara la fórmula).
@@ -401,7 +399,7 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
           : `El ajuste de la calificación usa el cambio observado en «Todo el equipo».`;
     }
     if (kind === 'position' && (m.rating || m.formula === ROTATION_FORMULA_TEXT.attack)) formula = 'Cambiar de posición no modifica la calificación ni los datos de ataque.';
-    // 0.63.1 (pedido del usuario): sin llegar a "claro", si pasa de una vez su margen se dice hacia
+    // Sin llegar a "claro", si pasa de una vez su margen se dice hacia
     // dónde va y que faltan partidos para confirmarlo (las dos cosas a la vez).
     const lean = !clear && Math.abs(fit.b) >= fit.se ? (better ? 'good' : 'bad') : null;
     return { ...m, value, formula, b: fit.b, se: fit.se, mean: meanRating, effect: clear ? (better ? 'good' : 'bad') : null, lean };
@@ -410,7 +408,7 @@ export function rotationEffectsLive(personId, timeline = state.timeline, ratingO
 }
 
 // ---------------------------------------------------------------------------
-// v2.41 (pedido del usuario): "Con el balón". Distingue a quien retiene mucho y genera
+// "Con el balón". Distingue a quien retiene mucho y genera
 // poco de quien retiene y le sirve al equipo. Fuera de la fórmula del mejor jugador.
 // Medido el 2026-11-25: quienes más retienen también son los que
 // más peligro generan por toque; nadie quedaba en "amarra sin generar".
@@ -446,7 +444,7 @@ function compareRates(own, group, minDen = 0) {
  * por nivel. 'team' = solo los compañeros de club (como hasta la v2.44).
  */
 export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position') {
-  // 0.72.0 (pedido del usuario): agrupar por arquetipo en vez de posición. Los rivales
+  // Agrupar por arquetipo en vez de posición. Los rivales
   // traen su arquetipo desde la migración 034; sin él, solo cuentan por posición.
   const gk = by === 'archetype' ? (t) => (t.archetype_id == null ? null : `a${t.archetype_id}`) : (t) => t.position;
   const valid = (t) => Number(t.seconds_played) >= 2700 && t.carries_exp != null && ['forward', 'midfielder'].includes(t.position) && gk(t) != null;
@@ -542,7 +540,7 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
 }
 
 /**
- * v2.45 (pedido del usuario): qué dicen NUESTROS resultados de cada dato. Cada jugador
+ * Qué dicen NUESTROS resultados de cada dato. Cada jugador
  * contra sí mismo (mismo club y posición, 6+ partidos): puntos del equipo en sus partidos
  * del tercio alto del dato frente a los del tercio bajo. Medido el 2026-11-25: peligro por
  * toque 2,00 frente a 0,72; elige un pase peor 1,14 frente a 1,60; retener, sin efecto.
@@ -782,7 +780,7 @@ const lineupSampleTrust = (matches) => matches / (matches + 8);
 const LINEUP_RATING_WEIGHT = 0.55; // puntos por cada punto del índice de calificación
 const LINEUP_FORMATION_SHARE = 1 / 3; // si destacan más formaciones que esta parte del catálogo, no se señala ninguna
 const lineupRatingGap = (acc) => Math.max(-30, Math.min(30, acc.idx - 100));
-// Datos de cada puesto (pedido del usuario: volumen Y eficacia, todos los útiles).
+// Datos de cada puesto.
 // p90: cantidad por 90 min; num/den: proporción, acercada al promedio de la línea con
 // k intentos de "peso"; low: menos es mejor; w: importancia. * = experimental (contador
 // sin documentar, ver docs/datos-ea.md).
@@ -1139,7 +1137,7 @@ export function expectedPoints(timeline) {
 const pointsOverExpected = (t, expected) => POINTS_OF[t.outcome] - Math.min(3, Math.max(0, expected(t)));
 
 /**
- * 0.72.0 (pedido del usuario: alineación más precisa, en vivo). Lo que no depende del
+ * 0.72.0. Lo que no depende del
  * jugador se descuenta con lo medido en los datos del rango:
  *  - calificación: humanos propios y diferencia de nivel con el rival, cada jugador contra sí mismo
  *    (olsFE); solo se descuenta un efecto claro (|b| ≥ 2 errores típicos);
@@ -1221,12 +1219,12 @@ export function lineupData(timeline) {
       // gana la línea donde tiene más partidos (con 5 PJ el margen es mayor que con 25).
       const sd = a.rn > 1 ? Math.sqrt(Math.max(0, (a.r2 - (a.r * a.r) / a.rn) / (a.rn - 1))) : 0;
       a.se = (100 * Math.max(sd, LINEUP_MIN_SD)) / (others ?? own ?? 7) / Math.sqrt(Math.max(a.rn || a.n, 1));
-      // Contexto (pedido del usuario): puntos por partido del equipo con él en esa línea
+      // Contexto: puntos por partido del equipo con él en esa línea
       // frente al promedio del club, acercado a 0 con pocos partidos (n / (n + 15)). Cada
       // punto por partido de diferencia vale LINEUP_CTX_WEIGHT puntos de índice.
       const played = a.w + a.d + a.l;
       a.ppm = played ? (3 * a.w + a.d) / played : null;
-      // 0.72.0: puntos sobre lo esperado por la diferencia de nivel, no sobre el promedio.
+      // Puntos sobre lo esperado por la diferencia de nivel, no sobre el promedio.
       a.overPpm = played ? a.over / played : null;
       // 0.99.0 (#240): el mismo dato por partido, con su margen, para mostrarlo. No cambia la ubicación.
       a.outcome = outcomeOverExpected(a.rows, ctx.expected);
@@ -1702,14 +1700,14 @@ export const POINTS_OF = { win: 3, draw: 1, loss: 0 };
 
 // ---------------------------------------------------------------------------
 // Mejor jugador (EXPERIMENTAL). Fórmula aprobada por el usuario el 2026-11-16
-// (v2.10) y ampliada el mismo día (v2.12): criterios y pesos FIJOS (todos ven el
+// y ampliada el mismo día: criterios y pesos FIJOS (todos ven el
 // mismo ranking) y un mínimo de partidos para entrar (BEST_MIN_*). No cambia ningún
 // dato de EA: es un cálculo encima.
 //
 //   1. Cada criterio es un índice: 100 = promedio (de la posición, cuando aplica).
 //      Calificación, ataque, defensa y pase se comparan con el promedio del club
 //      en las posiciones que jugó, ponderado por sus minutos en cada una.
-//   2. Dificultad (v2.12; v2.40; 0.106.0): en esos cuatro, cada partido pesa según la
+//   2. Dificultad: en esos cuatro, cada partido pesa según la
 //      diferencia de nivel con el rival (ver difficultyOf, entre ×0,85 y ×1,15) y la media del
 //      Pro. Lo bueno se multiplica; lo malo se divide. Desde la v2.40 la división ya
 //      no premia (los datos no lo respaldan) y el promedio de los demás se ajusta
@@ -1732,7 +1730,7 @@ export function missingGamesByPerson(rows) {
   return missing;
 }
 
-// 0.83.0 (aprobado por el usuario, 2026-12-09, #186): para entrar hace falta el 20 % de los
+// Para entrar hace falta el 20 % de los
 // partidos del club en el rango filtrado y al menos 5 PJ (antes, solo el 30 %). El 20 % deja
 // entrar antes a quien llega a mitad de temporada; el piso evita que al inicio de una
 // temporada entre alguien con 1 o 2 partidos (el 5 es el mismo de la corrección).
@@ -1741,11 +1739,11 @@ export const BEST_MIN_MATCHES = 5;
 /** Partidos que hacen falta para entrar a Mejor jugador con `clubMatches` partidos del club. */
 export const bestMinMatches = (clubMatches) => Math.max(BEST_MIN_MATCHES, Math.ceil(BEST_MIN_SHARE * clubMatches));
 export const BEST_SHRINK_K = 5;
-// v2.21 (decisión del usuario): para servir de comparación en los promedios por posición
+// Para servir de comparación en los promedios por posición
 // hace falta el 15 % de los partidos del club y al menos 5 PJ (el mismo 5 de la corrección).
 export const BEST_PEER_SHARE = 0.15;
 export const BEST_PEER_MIN = 5;
-// Nota (v2.16): 50 + BEST_NOTE_PER_SD × (índice corregido − 100) / dispersión del criterio.
+// Nota: 50 + BEST_NOTE_PER_SD × (índice corregido − 100) / dispersión del criterio.
 // La dispersión mínima evita que diferencias mínimas se agranden con pocos jugadores.
 export const BEST_NOTE_PER_SD_1033 = 15;
 export const BEST_NOTE_STRETCH = 1.5;
@@ -1753,7 +1751,7 @@ export const BEST_NOTE_PER_SD = BEST_NOTE_PER_SD_1033 * BEST_NOTE_STRETCH;
 export const BEST_REFERENCE_SPREAD = 5;
 export const BEST_SCALE_A_SPREAD = 10;
 export const BEST_MIN_SPREAD = BEST_SCALE_A_SPREAD;
-// v2.17 (aprobado por el usuario): en la fórmula, un amistoso vale la mitad que un
+// En la fórmula, un amistoso vale la mitad que un
 // partido de liga o de play-off. Los datos y las demás pestañas no cambian.
 export const BEST_FRIENDLY_WEIGHT = 0.5;
 // El umbral fijo solo se conserva para reproducir fórmulas históricas.
@@ -1761,7 +1759,7 @@ const BEST_IMPACT_MIN_WITHOUT = 5;
 export const BEST_IMPACT_WINDOW = 20;
 export const BEST_IMPACT_FULL = 15;
 export const matchWeight = (t) => (t.match_type === 'friendlyMatch' ? BEST_FRIENDLY_WEIGHT : 1);
-// v2.40 (revisión con 91 partidos, aprobada por el usuario el 2026-11-25): dentro de cada
+// Dentro de cada
 // persona, la calificación de EA SUBE +0,18 por división más alta (±0,08), así que el
 // premio de +5 % por división no se sostiene: queda en 0. El nivel del rival baja la
 // calificación −0,24 por cada 100 (±0,06), la mitad de lo que corregía el factor
@@ -1769,13 +1767,13 @@ export const matchWeight = (t) => (t.match_type === 'friendlyMatch' ? BEST_FRIEN
 export const DIV_STEP = 0; // antes 0,05 (+5 % por división sobre la 5ª)
 export const RIVAL_ELASTICITY = 0.5;
 export const RIVAL_CAP = 0.15; // factor del rival entre ×0,85 y ×1,15
-export const LEVEL_CAP = 0.1; // factor de nivel del jugador entre ×0,90 y ×1,10 (v2.13)
-// v2.27 (aprobado por el usuario): el factor de nivel vale la mitad. Factor =
+export const LEVEL_CAP = 0.1; // factor de nivel del jugador entre ×0,90 y ×1,10
+// El factor de nivel vale la mitad. Factor =
 // (media del equipo / su media) ^ 0,5. Con los datos del 2026-11-22 (128 partidos con la
 // media exacta) la calificación subía ~0,05 por punto de media (± 0,16), y el factor
 // proporcional suponía ~0,10. Revisar con ~50 partidos por club.
 export const LEVEL_ELASTICITY = 0.5;
-// v2.52 (aprobado por el usuario, 2026-11-30): el factor de nivel se APAGA. La media del Pro
+// El factor de nivel se APAGA. La media del Pro
 // también sube con consumibles (monedas ganadas o compradas con dinero real) y en otros
 // modos, y se congela en el tope de la temporada; además, con nuestros partidos no se ve que
 // cambie el rendimiento (+0,045 ± 0,08 de calificación por punto). Simulado antes: ningún
@@ -1783,7 +1781,7 @@ export const LEVEL_ELASTICITY = 0.5;
 export const LEVEL_FACTOR_ON = false;
 
 /**
- * Media del Pro de una cuenta el día del partido (v2.13, aprobado por el usuario):
+ * Media del Pro de una cuenta el día del partido:
  * la foto diaria de ese día o la anterior más cercana; si el partido es anterior a
  * la primera foto, la primera. null si EA no tiene fotos de esa cuenta.
  */
@@ -1820,12 +1818,12 @@ export const BEST_CRITERIA = [
     weight: 10,
     help: 'Compara la precisión, la cantidad y la elección de pases* con los demás en su posición, con ajuste por la diferencia de nivel con el rival. Los pases a fuera de juego* restan. Ve los datos en el desglose.',
   },
-  // v2.47 (aprobado por el usuario, 2026-11-29): las pérdidas por toque salen de Pase (pesaban
-  // ~1,6 % del total) y son un criterio propio. Motivo del usuario: hay quien la amarra de más
+  // Las pérdidas por toque salen de Pase (pesaban
+  // ~1,6 % del total) y son un criterio propio. Motivo: hay quien la amarra de más
   // y la termina perdiendo. Castiga perderla, no conducir: quien conduce mucho sin perderla no
   // pierde nada. Simulado antes con datos reales: ningún puesto cambió.
-  // 0.59.0 (aprobado por el usuario, opción 3 de 4 simuladas): suma "Amarra y la pierde*" (código 212,
-  // SIN CONFIRMAR) y el criterio pasa de 10 a 15. Motivo del usuario: castigar a quien se queda con el
+  // Suma "Amarra y la pierde*" (código 212,
+  // SIN CONFIRMAR) y el criterio pasa de 10 a 15. Motivo: castigar a quien se queda con el
   // balón y lo pierde. Con nuestros partidos, más 212 va con más goles en contra (+0,18 ± 0,06 por 90).
   {
     key: 'ballcare',
@@ -1833,7 +1831,7 @@ export const BEST_CRITERIA = [
     weight: 15,
     help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por la diferencia de nivel con el rival. Menos pérdidas y avisos mejoran la nota. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
   },
-  // Ubicación (aprobada por el usuario): su propio % en posición, sin compararlo con los demás de su posición
+  // Ubicación: su propio % en posición, sin compararlo con los demás de su posición
   // ni corregirlo por pocos partidos. La nota es el % tal cual.
   {
     key: 'positioning',
@@ -1854,14 +1852,14 @@ export const BEST_CRITERIA = [
     help: 'Compara su porcentaje de MVP con el promedio de la clasificación. Cada premio se ajusta por la diferencia de nivel con el rival y el número de humanos de ambos equipos.',
   },
   { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
-  // v2.42 (aprobado por el usuario, 2026-11-25): se quitó "Regularidad" (5). Medida con 91
+  // Se quitó "Regularidad" (5). Medida con 91
   // partidos: las diferencias entre jugadores eran ruido (mitades par/impar r −0,21), las
   // caídas crecen con la media (r 0,59, premiaba calificaciones bajas) y un mal partido no
   // cuesta más que lo que suma uno bueno. Su peso se reparte en proporción entre los demás.
 ];
 
 // Datos de cada criterio por posición. kind: 'p90' = por 90 min; 'ratio' = num / den.
-// low: menos es mejor. w: peso dentro del criterio (aprobado por el usuario).
+// low: menos es mejor. w: peso dentro del criterio.
 export const n = (k) => (t) => Number(t[k] ?? 0);
 export const sum =
   (...ks) =>
@@ -1875,7 +1873,7 @@ export const SUB = {
   attack: [
     { label: 'G+A por 90 min', w: 30, kind: 'p90', num: sum('goals', 'assists') },
     { label: 'Conversión de tiros', w: 15, kind: 'ratio', num: n('goals'), den: n('shots') },
-    // 0.69.0 (aprobado por el usuario: variante A): regates y rival superado no se relacionan con los
+    // Regates y rival superado no se relacionan con los
     // puntos (medido el 2026-12-02, cada uno contra sí mismo); los tiros sí. Se revisa periódicamente.
     { label: 'Regates por 90 min*', w: 5, kind: 'p90', num: n('dribbles_exp'), ok: has('dribbles_exp') },
     { label: 'Rivales superados por 90 min*', w: 5, kind: 'p90', num: n('beats_exp'), ok: has('beats_exp') },
@@ -1884,7 +1882,7 @@ export const SUB = {
     { label: '% de tiros a puerta*', w: 5, kind: 'ratio', num: n('shots_on_target_exp'), den: sum('shots_on_target_exp', 'shots_off_target_exp'), ok: has('shots_on_target_exp') },
     { label: 'Conducciones por 90 min*', w: 5, kind: 'p90', num: n('carries_exp'), ok: has('carries_exp') },
     { label: 'Faltas recibidas por 90 min*', w: 5, kind: 'p90', num: n('fouls_won_exp'), ok: has('fouls_won_exp') },
-    // v2.33 (aprobado por el usuario): selección de tiro, qué parte de sus tiros fueron desde el
+    // Selección de tiro, qué parte de sus tiros fueron desde el
     // área. Con los datos del 2026-11-22 se relaciona con los puntos del equipo (r 0,20) y casi
     // no repite lo que ya se cuenta (0,21 con G+A/90). Tiros por zona verificados (166/176).
     {
@@ -1897,7 +1895,7 @@ export const SUB = {
     },
   ],
   defense: [
-    // 0.68.0 (aprobado por el usuario: "aplica con 45"): la eficacia pesa 45 de 90 (antes 15) y la
+    // La eficacia pesa 45 de 90 (antes 15) y la
     // cantidad 45 (antes 75). Medido el 2026-12-02: ir más a cortar no se relaciona con puntos ni con
     // goles recibidos; ganar más las entradas apunta a menos tiros rivales desde el área (no claro aún).
     // Se revisa en cada revisión periódica.
@@ -1907,13 +1905,13 @@ export const SUB = {
     { label: 'Recuperaciones por 90 min*', w: 10, kind: 'p90', num: n('possession_won_exp'), ok: has('possession_won_exp') },
     { label: 'Balones quitados por 90 min*', w: 5, kind: 'p90', num: n('dispossessed_exp'), ok: has('dispossessed_exp') },
     { label: 'Duelos aéreos ganados por 90 min*', w: 5, kind: 'p90', num: n('aerial_duels_won_exp'), ok: has('aerial_duels_won_exp') },
-    // v2.32: quitados "% de entradas limpias*" (código 164) y "Entradas peligrosas por 90*"
+    // Quitados "% de entradas limpias*" (código 164) y "Entradas peligrosas por 90*"
     // (163). Verificado el 2026-11-22 con los datos oficiales: 164 es igual a las entradas
     // ganadas (168 de 176 registros), así que el % daba ~100 % para todos; 163 es siempre
     // una parte de las entradas perdidas (175 de 176) y no coincide con las faltas (133 de
     // 176), así que no son "peligrosas". Los demás pesos se reparten solos (suman 90).
   ],
-  // Arquero (aprobado por el usuario el 2026-11-16): se usa en los minutos que jugó de arquero.
+  // Arquero: se usa en los minutos que jugó de arquero.
   defenseGk: [
     { label: 'Arquero · % de atajadas', w: 50, kind: 'ratio', num: n('saves'), den: sum('saves', 'goals_conceded') },
     { label: 'Arquero · Goles recibidos por 90 min', w: 20, kind: 'p90', low: true, num: n('goals_conceded') },
@@ -1924,7 +1922,7 @@ export const SUB = {
     { label: 'Precisión de pase', w: 25, kind: 'ratio', num: n('passes_made'), den: n('pass_attempts') },
     { label: 'Pases completados por 90 min', w: 15, kind: 'p90', num: n('passes_made') },
     { label: 'Pases filtrados por 90 min*', w: 15, kind: 'p90', num: n('through_passes_exp'), ok: has('through_passes_exp') },
-    // v2.47: "Pérdidas por toque*" pasó a su propio criterio (SUB.ballcare, "Cuida el balón*").
+    // "Pérdidas por toque*" pasó a su propio criterio (SUB.ballcare, "Cuida el balón*").
     {
       label: '% de acierto en pases hacia adelante*',
       w: 10,
@@ -1938,12 +1936,12 @@ export const SUB = {
     { label: '% de mejores decisiones de pase*', w: 5, kind: 'ratio', num: n('best_option_exp'), den: sum('best_option_exp', 'should_have_passed_exp'), ok: has('best_option_exp') },
     { label: 'Pases a fuera de juego por 90 min*', w: 5, kind: 'p90', low: true, num: n('offside_passes_exp'), ok: has('offside_passes_exp') },
   ],
-  // v2.47 (aprobado por el usuario): criterio propio "Cuida el balón*". Pérdidas por cada vez
+  // Criterio propio "Cuida el balón*". Pérdidas por cada vez
   // que tiene el balón (pases completados + conducciones*), no por 90 min, para no castigar a
-  // quien participa más (v2.40).
+  // quien participa más.
   ballcare: [
     { label: 'Pérdidas por toque*', w: 67, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
-    // 0.59.0: código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
+    // Código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
     {
       label: '«Amarra y la pierde» por toque*',
       w: 33,
@@ -1958,7 +1956,7 @@ export const SUB = {
 
 /**
  * Factor de dificultad de un partido: división × rival (1 si falta el dato).
- * Desde la 0.106.0 (aprobado por el usuario, #288) el rival se mide por la diferencia con
+ * Desde la 0.106.0 el rival se mide por la diferencia con
  * nuestro nivel ese día, no por su nivel solo. `base` = { level, gap }: medias del nivel de
  * los rivales y de la diferencia en los partidos del filtro. El nivel medio lleva la
  * diferencia a la misma escala de antes, así el exponente y el tope significan lo mismo.
@@ -1975,7 +1973,7 @@ export function difficultyOf(t, base) {
 /** MI-100 compara tasas por posición y combina los índices por minutos efectivos.
  * legacy reproduce la 0.90.0 solo para la revisión periódica. */
 export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = new Set(), legacy = false) {
-  const rf = rotF?.get(spec)?.f ?? 1; // 0.64.0: compensación por rotar (solo Ataque)
+  const rf = rotF?.get(spec)?.f ?? 1; // Compensación por rotar (solo Ataque)
   const valid = (t) => (spec.ok ? spec.ok(t) : true) && Number(t.seconds_played ?? 0) > 0;
   const self = rows[0]?.person_id;
   const sizeF = teamSizeFactors(all, spec, valid);
@@ -1986,18 +1984,18 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
   const denominator = (t) => (spec.kind === 'p90' ? Number(t.seconds_played) : spec.den(t));
   // 0.98.0 (corrección de un error): en un porcentaje, una actuación sin intentos no dice nada de
   // la eficacia. Antes contaba como partido y persona de referencia (subía peerTrust) y sumaba
-  // minutos al jugador. Ahora no cuenta, salvo en el modo histórico (0.90.0).
+  // minutos al jugador. Ahora no cuenta, salvo en el modo histórico.
   const exposed = (t) => legacy || spec.kind !== 'ratio' || Number(spec.den(t)) > 0;
   // La referencia del encuentro usa las mismas unidades que el histórico.
   // El peso del partido se aplica después, al acumular el dato del jugador.
-  // v2.21: el promedio de la posición sale solo de los jugadores del ranking (peers).
+  // El promedio de la posición sale solo de los jugadores del ranking (peers).
   for (const t of peers) {
     if (!t.position || t.person_id === self) continue;
     // La posición sigue teniendo compañeros aunque ninguno haya tenido intentos.
     positions.add(t.position);
     if (!valid(t) || !exposed(t)) continue;
     const b = base.get(t.position) ?? { num: 0, den: 0, n: 0, people: new Map(), matches: new Map() };
-    const mw = t._mw ?? 1; // v2.17: amistoso = ½
+    const mw = t._mw ?? 1; // Amistoso = ½
     // v2.40 (corrección de un error): el promedio de los demás se ajusta por la dificultad
     // y el nivel igual que los partidos del jugador. Antes solo se ajustaban los del
     // jugador, y en un club de división alta todos quedaban "por encima del promedio".
@@ -2061,7 +2059,7 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
   return w ? 100 * (acc / w) : null;
 }
 
-// Familias de arquetipo (v2.16, aprobadas por el usuario) y su reparto de los 30
+// Familias de arquetipo y su reparto de los 30
 // puntos de ataque + defensa. Números según la comunidad (ver ARCHETYPES).
 export const ARCH_FAMILY = {
   9: 'offensive',
@@ -2082,7 +2080,7 @@ export const archFamily = (id) => ARCH_FAMILY[Number(id)] ?? 'balanced';
 export const knownArchFamily = (id) => (id == null ? null : (ARCH_FAMILY[Number(id)] ?? null));
 
 /**
- * v2.18 (aprobado por el usuario): jugadores en cancha. Con menos humanos cada uno toca
+ * Jugadores en cancha. Con menos humanos cada uno toca
  * más el balón y sus datos por 90 min se inflan. Para cada dato por 90, factor = lo que
  * produce el club por 90 min con ese número de humanos ÷ lo que produce en general,
  * acercado a 1 con pocos partidos (n ÷ (n + 5)) y recortado a ×0,5–×2. Los % no se ajustan.
@@ -2115,7 +2113,7 @@ export function teamSizeFactors(all, spec, valid) {
   return (t) => f.get(Number(t.team_size) || 0) ?? 1;
 }
 
-// 0.97: solo cambia la diversidad de la referencia, no el promedio observado.
+// Solo cambia la diversidad de la referencia, no el promedio observado.
 // Cada mapa corresponde a un dato y una posición. 0.90 conserva personas enteras.
 export const BEST_PEER_FULL = 10;
 function referenceCount(people, legacy, self) {
@@ -2130,7 +2128,7 @@ export function peerTrust(peerMatches, peerPeople) {
   return (peerMatches / (peerMatches + BEST_SHRINK_K)) * (peerPeople / (peerPeople + BEST_PEER_PEOPLE_K));
 }
 
-/** 0.66.0: dato de Ubicación* (ver bestIndices): avisos fuera de posición ÷ todos los avisos de ubicación. */
+/** Dato de Ubicación* (ver bestIndices): avisos fuera de posición ÷ todos los avisos de ubicación. */
 export const POSITIONING_SPEC = {
   label: 'Fuera de posición %*',
   w: 1,
@@ -2249,10 +2247,10 @@ export function bestIndices(
   const roster = [...matchRoster(timeline).values()];
   const levels = roster.filter((m) => m.gap != null);
   const rivalBase = levels.length ? { level: avg(levels.map((m) => Number(m.opp))), gap: avg(levels.map((m) => m.gap)) } : null;
-  // Nivel (v2.13): la misma actuación vale más con una media del Pro más baja.
+  // Nivel: la misma actuación vale más con una media del Pro más baja.
   // Factor = media del equipo / su media ese día, entre ×0,90 y ×1,10; se combina con la dificultad.
   // Media del partido (022, por arquetipo) si existe; si no, la foto diaria (aproximada).
-  // v2.18: un partido abandonado cuenta según los minutos que duró (el mayor tiempo de
+  // Un partido abandonado cuenta según los minutos que duró (el mayor tiempo de
   // juego de sus jugadores ÷ 90 min). Los datos se siguen mostrando tal cual.
   const matchSec = new Map();
   for (const t of timeline) matchSec.set(t.match_id, Math.max(matchSec.get(t.match_id) ?? 0, Number(t.seconds_played ?? 0)));
@@ -2264,7 +2262,7 @@ export function bestIndices(
     const lvl = LEVEL_FACTOR_ON && t._ovr && meanOvr ? Math.min(1 + LEVEL_CAP, Math.max(1 - LEVEL_CAP, (meanOvr / t._ovr) ** LEVEL_ELASTICITY)) : 1;
     return { ...t, _diff: diff, _lvl: lvl, _d: diff * lvl, _mw: matchWeight(t) * abandonedWeight(t) };
   });
-  // v2.21 (aprobado por el usuario): la calificación de EA sube con menos humanos en
+  // La calificación de EA sube con menos humanos en
   // cancha (8,13 con 2 frente a 7,17 con 3 al 18-nov). Factor por número de humanos =
   // calificación media del club con ese número ÷ la general, acercado a 1 con
   // n ÷ (n + 5) partidos y recortado a ×0,8–×1,25. _rat = calificación ÷ factor.
@@ -2298,7 +2296,7 @@ export function bestIndices(
   }
   const supplyDeltas = !legacy && supply ? bestSupply(rows, typeof supply === 'function' ? supply : undefined).deltas : new Map();
   const mwOf = new Map(rows.map((t) => [t.match_id, t._mw]));
-  // 0.107.0 (aprobado por el usuario, #290): Impacto usa los puntos menos los esperados ante ese
+  // Impacto usa los puntos menos los esperados ante ese
   // rival. El factor casi no corregía y una derrota valía 0 contra cualquiera.
   const { expected } = expectedPoints(timeline);
   const impactPoints = new Map();
@@ -2311,8 +2309,8 @@ export function bestIndices(
     if (!byPerson.has(t.person_id)) byPerson.set(t.person_id, []);
     byPerson.get(t.person_id).push(t);
   }
-  // 0.59.0: posición principal de cada uno (la de más minutos en el rango); las demás son "rotó".
-  // 0.63.0: en la posición principal, otro arquetipo que el habitual ahí = "rotó de arquetipo".
+  // Posición principal de cada uno (la de más minutos en el rango); las demás son "rotó".
+  // En la posición principal, otro arquetipo que el habitual ahí = "rotó de arquetipo".
   {
     const { mainPos, mainArch } = mainPositionAndArchetype(rows);
     for (const t of rows) {
@@ -2320,21 +2318,21 @@ export function bestIndices(
       t._archRotated = isArchRotated(t, mainPos, mainArch);
     }
   }
-  // 0.61.1: cuánto se descuenta al rotar, calculado con estos mismos partidos (ver rotationRatingCost).
+  // Cuánto se descuenta al rotar, calculado con estos mismos partidos (ver rotationRatingCost).
   const rotCost = rotationRatingCost(timeline);
   const rotFactor = legacy ? rotCost.factor : 1;
   const archFactor = rotationRatingCost(timeline, 'archetype').factor;
-  const atkF = legacy ? rotationAttackFactors(timeline) : new Map(); // 0.64.0: datos de Ataque con baja clara al rotar
+  const atkF = legacy ? rotationAttackFactors(timeline) : new Map(); // Datos de Ataque con baja clara al rotar
 
   // Calificación frente a la posición, con dificultad: Σ seg × (calif × d / promedio de la posición) / Σ seg.
-  // v2.21 (aprobado por el usuario): los promedios por posición salen solo de los
+  // Los promedios por posición salen solo de los
   // jugadores con al menos el 15 % de los partidos del club y 5 PJ (peerIds), para que
   // un jugador ocasional no baje ni suba el promedio contra el que se comparan los demás.
   const peerRows = appearances.filter((t) => peerIds.has(t.person_id));
   const posAvg = new Map();
   for (const t of peerRows) {
     if (t.rating == null || !t.position) continue;
-    // v2.40: el promedio se ajusta igual que el jugador (calificación × dificultad y nivel).
+    // El promedio se ajusta igual que el jugador (calificación × dificultad y nivel).
     const e = posAvg.get(t.position) ?? { s: 0, n: 0, people: new Map() };
     e.people.set(t.person_id, (e.people.get(t.person_id) ?? 0) + t._mw);
     e.s += t._mw * t._rat * t._d;
@@ -2344,7 +2342,7 @@ export function bestIndices(
   for (const p of people) {
     const mine = byPerson.get(p.person_id) ?? [];
     const compared = new Set();
-    // v2.16: promedio de los DEMÁS en la posición (se le restan sus propios partidos).
+    // Promedio de los DEMÁS en la posición (se le restan sus propios partidos).
     const own = new Map();
     for (const t of mine) {
       if (t.rating == null || !t.position) continue;
@@ -2386,7 +2384,7 @@ export function bestIndices(
     o.meanOvr = meanOvr;
     o.exactLevels = mine.filter((t) => t._exact).length;
     o.levelRows = mine.length;
-    // Por posición (aprobado por el usuario): los minutos de arquero se miden con la
+    // Por posición: los minutos de arquero se miden con la
     // defensa de arquero y no cuentan en el ataque; los de campo, con la de campo.
     // Si jugó de las dos formas, la defensa combina ambas según sus minutos.
     const field = mine.filter((t) => t.position !== 'goalkeeper');
@@ -2414,7 +2412,7 @@ export function bestIndices(
     o.rotAttack = [...atkF.values()];
     o.archRotatedShare = mine.length ? secs(mine.filter((t) => t._archRotated)) / (secs(mine) || 1) : 0; // 0.63.0
     o.archFactor = archFactor;
-    // v2.16: ataque y defensa (30 % entre los dos) se reparten según la familia del
+    // Ataque y defensa (30 % entre los dos) se reparten según la familia del
     // arquetipo de cada partido de campo, por minutos. Sin arquetipo conocido: 15/15.
     const fs = secs(field);
     const share = (fam) => (fs ? secs(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
@@ -2427,7 +2425,7 @@ export function bestIndices(
     o.ballcare = care.v;
     o.sub.ballcare = care.parts;
   }
-  // v2.16: si jugó pero nadie más jugó sus posiciones, el criterio frente a la posición queda
+  // Si jugó pero nadie más jugó sus posiciones, el criterio frente a la posición queda
   // neutro (100): ni premia ni castiga. Sin esto, su peso se repartía entre el resto.
   for (const p of people) {
     const o = out.get(p.person_id);
@@ -2437,7 +2435,7 @@ export function bestIndices(
     o.neutral = Object.keys(can).filter((k) => can[k] && o[k] == null);
     for (const k of o.neutral) o[k] = 100;
   }
-  // Ubicación* (0.66.0, aprobado por el usuario: "Aplica la A"): % de avisos "fuera de posición"
+  // Ubicación*: % de avisos "fuera de posición"
   // frente a los DEMÁS en su misma posición (como los otros criterios; menos es mejor), solo minutos
   // de campo. Antes (hasta la 0.65.0) era su % en posición tal cual: todos sacaban 79–99 y castigaba
   // a los delanteros, que salen más por naturaleza. Medido el 2026-12-02: con AlxCampu de medio, salir
@@ -2504,7 +2502,7 @@ export function bestIndices(
     o.impact = den && (!previousImpact || nWithout >= BEST_IMPACT_MIN_WITHOUT) ? 100 + num / den : null;
     if (o.impact == null && debut >= 0) o.impactNeutral = true;
   }
-  // v2.26: el MVP se elige entre los humanos de LOS DOS equipos (verificado el
+  // El MVP se elige entre los humanos de LOS DOS equipos (verificado el
   // 2026-11-22), así que cada MVP vale según el total de humanos en cancha: nuestros
   // + del rival (023). Si falta el dato del rival, se usa el promedio de los rivales.
   const oppOf = new Map(rows.filter((t) => t.opponent_humans != null).map((t) => [t.match_id, Number(t.opponent_humans)]));
@@ -2515,7 +2513,7 @@ export function bestIndices(
   const mvpPct = (p) => {
     const mine = byPerson.get(p.person_id) ?? [];
     const n = mine.reduce((a, t) => a + t._mw, 0);
-    // v2.18: cada MVP vale según la dificultad del partido y su nivel (_d), y según
+    // Cada MVP vale según la dificultad del partido y su nivel (_d), y según
     // cuántos humanos había en cancha: ganarlo entre 8 vale el doble que entre 4. Se
     // divide por el promedio para no inflar el total.
     return n ? (100 * mine.reduce((a, t) => a + (t.is_mom ? t._mw * t._d * ((totalHumans(t) || meanTotal) / meanTotal) : 0), 0)) / n : null;
@@ -2531,7 +2529,7 @@ export function bestIndices(
     const mine = byPerson.get(p.person_id) ?? [];
     const sec = mine.reduce((a, t) => a + t._mw * Number(t.seconds_played ?? 0), 0);
     if (!sec) return null;
-    // v2.18: lo malo se divide por la dificultad y el nivel (_d), como en los otros criterios.
+    // Lo malo se divide por la dificultad y el nivel (_d), como en los otros criterios.
     const pts = mine.reduce(
       (a, t) => a + (t._mw / t._d) * (3 * Number(t.red_cards ?? 0) + Number(t.yellow_cards_exp ?? 0) + Number(t.penalties_conceded_exp ?? 0) + 0.25 * Number(t.fouls_exp ?? 0)),
       0,
@@ -2546,7 +2544,7 @@ export function bestIndices(
     const eps = Math.max(0.05, 0.1 * (sMean ?? 0));
     out.get(p.person_id).fairplay = s == null || sMean == null ? null : (100 * (sMean + eps)) / (s + eps);
   }
-  // v2.42: "Regularidad" se quitó de la fórmula (ver BEST_CRITERIA).
+  // "Regularidad" se quitó de la fórmula (ver BEST_CRITERIA).
   return out;
 }
 
@@ -2599,7 +2597,7 @@ export function computeBest(
   const min = bestMinMatches(clubMatches);
   const eligible = ranking.filter((r) => r.matches >= min);
   const others = ranking.filter((r) => r.matches < min);
-  // Quiénes sirven de comparación en los promedios por posición (v2.21).
+  // Quiénes sirven de comparación en los promedios por posición.
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
   const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply, impactByFactor, archSplit);
@@ -2609,12 +2607,12 @@ export function computeBest(
     const parts = BEST_CRITERIA.map(
       /** @returns {any} */ (c) => {
         const v = raw[c.key];
-        // Peso de la persona: ataque y defensa según su arquetipo (v2.16); Impacto según la muestra comparable.
+        // Peso de la persona: ataque y defensa según su arquetipo; Impacto según la muestra comparable.
         // El modo histórico conserva el peso anterior al cambio de 0.96.
         const base = c.key === 'impact' && previousImpact ? 10 : (raw.weights?.[c.key] ?? c.weight);
         const weight = c.key === 'impact' && !previousImpact ? base * Math.min(1, raw.impactN / BEST_IMPACT_FULL) : base;
         if (v == null || !Number.isFinite(v)) return { c, weight, idx: null, adj: null, sub: raw.sub[c.key] };
-        // v2.17: partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.
+        // Partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.
         const n = c.key === 'impact' ? (raw.impactN ?? 0) : (raw.effMatches ?? p.matches);
         const adj = c.absolute ? v : 100 + (v - 100) * (n / (n + BEST_SHRINK_K));
         return { c, weight, idx: v, adj, sub: raw.sub[c.key] };
@@ -2622,7 +2620,7 @@ export function computeBest(
     );
     return { p, raw, parts };
   });
-  // 2) Dispersión de cada criterio entre los jugadores del ranking (v2.16): así cada
+  // 2) Dispersión de cada criterio entre los jugadores del ranking: así cada
   //    criterio mueve el puntaje según su peso y no según lo disperso que sea.
   const spread = new Map(
     BEST_CRITERIA.map((c, k) => {
@@ -2845,12 +2843,22 @@ export function scaleReviewMatches(timeline) {
   return [...matches.values()].sort((a, b) => Date.parse(a.played_at) - Date.parse(b.played_at) || String(a.match_id).localeCompare(String(b.match_id)));
 }
 
+/** Cede el hilo si el tramo ya duró lo de un par de cuadros: la página sigue respondiendo. */
+function createYielder(budget = 24) {
+  let start = performance.now();
+  return async () => {
+    if (performance.now() - start < budget) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    start = performance.now();
+  };
+}
+
 /**
- * 0.57.0 (pedido del usuario en la revisión de los 50 partidos): qué tan firme es el orden.
+ * Qué tan firme es el orden.
  * Repite la fórmula BEST_SURE_RUNS veces, cada una con el 80 % de los partidos elegidos al
  * azar (semilla fija: el resultado no cambia al recargar), y cuenta en qué puesto queda
  * cada uno y cuántas veces cada par de puestos seguidos se invierte. No cambia el puntaje.
- * Se calcula por tandas para no congelar la página; `alive()` corta si se volvió a dibujar.
+ * Cede el hilo entre pruebas; `alive()` corta si se volvió a dibujar.
  */
 export const BEST_SURE_RUNS = 100;
 export const BEST_SURE_SHARE = 0.8;
@@ -2865,11 +2873,12 @@ export async function bestUncertainty(order, tl, ranking, alive) {
   const pairs = order.slice(1).map(() => ({ compared: 0, swaps: 0, tied: 0 }));
   const excluded = new Map(order.map((id) => [id, 0]));
   let runs = 0;
+  // Deja pintar el ranking antes de la primera prueba.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const yieldIfLong = createYielder();
   for (let b = 0; b < BEST_SURE_RUNS; b++) {
-    if (b % 10 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
-      if (!alive()) return null;
-    }
+    await yieldIfLong();
+    if (!alive()) return null;
     const keep = new Set(ids.filter(() => rnd() < BEST_SURE_SHARE));
     const sub = tl.filter((t) => keep.has(t.match_id));
     const per = new Map();
@@ -2944,7 +2953,7 @@ export function findGames() {
 }
 
 /**
- * Temporada a temporada (pedido del usuario): los mismos datos de la tabla semanal, por
+ * Temporada a temporada: los mismos datos de la tabla semanal, por
  * temporada del juego, y la calificación y G+A/90 de cada jugador. Usa los partidos que
  * dejan los filtros: con "Todas las del juego" compara todas.
  */
@@ -3152,7 +3161,7 @@ export function streakText(recent) {
  */
 export function archLevelsByPerson(rows) {
   const by = new Map();
-  // v2.57 (pedido del usuario): TODOS los arquetipos jugados, aunque sea un partido y aunque
+  // TODOS los arquetipos jugados, aunque sea un partido y aunque
   // no haya media registrada para él (ovr null: se muestra solo el nombre).
   for (const t of rows) {
     if (t.archetype_id == null) continue;
@@ -3167,7 +3176,7 @@ export function archLevelsByPerson(rows) {
     }
     m.set(t.archetype_id, e);
   }
-  // 0.61.1 (pedido del usuario): el más usado primero (más partidos con él); a igualdad, el más reciente.
+  // El más usado primero (más partidos con él); a igualdad, el más reciente.
   return new Map([...by].map(([id, m]) => [id, [...m.values()].sort((a, b) => b.n - a.n || b.at.localeCompare(a.at))]));
 }
 
@@ -3336,7 +3345,7 @@ const PER90_KEYS = [
  */
 export function addExtraCounters(rows, timeline, extraCounters) {
   const sums = new Map();
-  const gaps = new Map(); // persona → partido → diferencia de nivel con el rival (0.106.0)
+  const gaps = new Map(); // persona → partido → diferencia de nivel con el rival
   for (const t of timeline) {
     if (!sums.has(t.person_id)) sums.set(t.person_id, {});
     const s = sums.get(t.person_id);
@@ -3351,18 +3360,18 @@ export function addExtraCounters(rows, timeline, extraCounters) {
     if (t.outside_goals_exp != null) s.goals_with_counters = (s.goals_with_counters ?? 0) + Number(t.goals ?? 0);
     // Segundos solo de los partidos con conducciones (para el por 90 sin mezclar partidos sin dato).
     if (t.carries_exp != null) s.carries_sec = (s.carries_sec ?? 0) + Number(t.seconds_played ?? 0);
-    // v2.59: "% de pases con aviso «debió pasar a otro»*" (código 182) y los pases intentados de esos mismos partidos.
+    // "% de pases con aviso «debió pasar a otro»*" (código 182) y los pases intentados de esos mismos partidos.
     if (t.should_have_passed_exp != null) {
       s.should_have_passed_exp = (s.should_have_passed_exp ?? 0) + Number(t.should_have_passed_exp);
       s.shp_attempts = (s.shp_attempts ?? 0) + Number(t.pass_attempts ?? 0);
     }
-    // 0.65.0: ubicación (en / fuera de posición) y fuera de posición de nivel 3, con sus segundos.
+    // Ubicación (en / fuera de posición) y fuera de posición de nivel 3, con sus segundos.
     if (t.in_position_exp != null) {
       s.pos_in = (s.pos_in ?? 0) + Number(t.in_position_exp);
       s.pos_out = (s.pos_out ?? 0) + Number(t.out_of_position_exp ?? 0);
     }
     if (t.out_of_position_sev3_exp != null) s.sev3_sec = (s.sev3_sec ?? 0) + Number(t.seconds_played ?? 0);
-    // 0.58.0: código 212 (sin confirmar), con los segundos y los toques (pases completados +
+    // Código 212 (sin confirmar), con los segundos y los toques (pases completados +
     // conducciones) de esos mismos partidos.
     if (t.fb_use_the_ball_exp != null && t.carries_exp != null) {
       s.ub_sec = (s.ub_sec ?? 0) + Number(t.seconds_played ?? 0);
@@ -3404,7 +3413,7 @@ export function addExtraCounters(rows, timeline, extraCounters) {
 /** Agrega a cada fila de person_stats los datos derivados (por 90 min, % de victorias). */
 export function deriveRow(r) {
   const out = { ...r, win_pct: r.matches ? Math.round((1000 * r.wins) / r.matches) / 10 : null };
-  // 0.71.1: MVP sobre los partidos del club = MVP en sus partidos × presencia.
+  // MVP sobre los partidos del club = MVP en sus partidos × presencia.
   out.mom_club_pct = r.mom_pct != null && r.attendance_pct != null ? (Number(r.mom_pct) * Number(r.attendance_pct)) / 100 : null;
   for (const k of PER90_KEYS) out[`${k}_p90`] = r[k] == null || !Number(r.minutes_played) ? null : (Number(r[k]) * 90) / Number(r.minutes_played);
   return out;
@@ -3598,7 +3607,7 @@ export const perMatch = (r, key) => (r[key] == null || !r.matches ? null : Numbe
 /**
  * 'a', 'b', 'tie' o null (sin dato o no se juzga). Empate solo si los dos valores
  * son iguales tal como se muestran (redondeados a `digits` decimales): 6,90 vs 6,70
- * tiene ganador (decisión del usuario, 2026-11-15; antes había un margen del 3 %).
+ * tiene ganador.
  */
 export function h2hWinner(va, vb, better, digits = 0) {
   if (!better || va == null || vb == null || Number.isNaN(va) || Number.isNaN(vb)) return null;
@@ -3713,7 +3722,7 @@ export const METRIC = {
   oop_sev3_p90: { label: 'Avisos del nivel más grave por 90 min* (menos es mejor)', digits: 2, theme: 'Ubicación', p90: n0('out_of_position_sev3_exp'), exp: 'out_of_position_sev3_exp', low: true },
 };
 
-/** Grupo de un partido, igual que person_split_stats en la base (misma etiqueta), salvo 'rival' (0.106.0). */
+/** Grupo de un partido, igual que person_split_stats en la base (misma etiqueta), salvo 'rival'. */
 function splitBucket(t, split) {
   if (split === 'rival') return rivalGroup(t) ?? 'Sin dato';
   if (split === 'type') return t.match_type === 'leagueMatch' ? 'Liga' : t.match_type === 'playoffMatch' ? 'Play-off' : 'Amistoso';
@@ -3724,7 +3733,7 @@ function splitBucket(t, split) {
 }
 
 /**
- * v2.28: grupos que la base no calcula (humanos del rival, nivel del rival frente al nuestro). Arma las mismas filas que
+ * Grupos que la base no calcula (humanos del rival, nivel del rival frente al nuestro). Arma las mismas filas que
  * person_split_stats (PJ, V-E-D, calificación, G+A/90, % victorias, % MVP) desde la
  * línea de tiempo, con los mismos criterios que el SQL de la 011.
  */
@@ -3824,7 +3833,7 @@ export function coverage(rows, get) {
 }
 
 /**
- * v2.34: foto de EA del rival (`v_opponent_snapshots`): la del día del partido o la
+ * Foto de EA del rival (`v_opponent_snapshots`): la del día del partido o la
  * anterior más cercana; sin `before`, la más reciente. Lista ordenada de vieja a nueva.
  */
 export function opponentSnapshot(oppId, before) {
@@ -3897,7 +3906,7 @@ export function usVsThemData(metrics, which = 'all') {
 }
 
 /**
- * v2.48 (pedido del usuario, 2026-11-29): "La clave del partido". En cada partido, ¿quién
+ * "La clave del partido". En cada partido, ¿quién
  * tuvo más de cada dato, nosotros o el rival (por humano y por 90 min, o en proporción)?
  * Puntos por partido cuando se lo ganamos frente a cuando nos lo ganan. Medido el
  * 2026-11-29 con 104 partidos: tiros desde el área* 2,08 frente a 0,61 (r 0,47), tiros
@@ -3968,7 +3977,7 @@ export function photoNames(ranking, photos) {
   return new Map(ranking.filter((r) => photos.has(r.person_id)).map((r) => [r.person_name, photos.get(r.person_id)]));
 }
 
-// v2.38: los colores se asignan POR CLUB y en un orden que no depende de los filtros
+// Los colores se asignan POR CLUB y en un orden que no depende de los filtros
 // (más partidos según EA primero, luego por id). Antes se asignaban en orden de aparición
 // en toda la sesión, y un club podía quedar con dos verdes.
 const SERIES_SLOTS = 5; // ver --s1..--s5 en styles.css: más de 5 colores no se distinguen bien
@@ -4009,25 +4018,29 @@ export function niceRange(vals, pad = 0.1) {
     hi += 1;
   }
   const p = (hi - lo) * pad;
-  // 0.64.1: un dato que no puede ser negativo no muestra un eje negativo.
+  // Un dato que no puede ser negativo no muestra un eje negativo.
   const min = Math.min(...vals);
   return [min >= 0 ? Math.max(0, lo - p) : lo - p, hi + p];
 }
 
 /**
- * v2.58 (pedido del usuario): cómo cambió el puntaje de una persona. Para cada día con
+ * Cómo cambió el puntaje de una persona. Para cada día con
  * partidos del rango, la misma fórmula con los partidos jugados HASTA ese día (acumulado):
  * el último punto es el puntaje de hoy. PJ y partidos del club salen de la línea de tiempo.
  * Devuelve [{ date, score, place, n, matches }] solo de los días en que tenía el mínimo.
+ * Cede el hilo entre días; `alive()` corta si ya no hace falta (devuelve null).
  */
-export function bestHistory(personId) {
+export async function bestHistory(personId, alive = () => true) {
   // Día en hora de Colombia (como el resto del dashboard), no el UTC.
   const dayOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
   const tl = (state.timeline ?? []).map((t) => ({ t, day: dayOf(t.played_at) }));
   const days = [...new Set(tl.map((x) => x.day))].sort();
   const names = new Map(state.ranking.map((r) => [r.person_id, r.person_name]));
   const out = [];
+  const yieldIfLong = createYielder();
   for (const day of days) {
+    await yieldIfLong();
+    if (!alive()) return null;
     const sub = tl.filter((x) => x.day <= day).map((x) => x.t);
     const club = new Set(sub.map((t) => t.match_id)).size;
     const per = new Map();
@@ -4148,7 +4161,7 @@ export function findWhenMoreData() {
     if (t.p <= ((i + 1) / sorted.length) * FIND_FDR) k = i + 1;
   });
   const keep = sorted.slice(0, k);
-  // 0.68.1 (pedido del usuario): si nada pasa el filtro estricto, el bloque no se muestra.
+  // Si nada pasa el filtro estricto, el bloque no se muestra.
   if (!keep.length) return null;
   const nearly = sorted.slice(k).filter((t) => Math.abs(t.b) >= 2 * t.se);
   return { keep, nearly, tests };
@@ -4581,7 +4594,7 @@ export function evalItems() {
     evidence: aFits.map((x) => ev(`${x.l} por encima de su valor habitual · cambio en puntos por partido`, x.fit, 'pts')),
   });
 
-  // 2b. Pase: avanzar o acumular (0.71.2). Efecto de una desviación típica en los puntos y en los goles a favor.
+  // 2b. Pase: avanzar o acumular. Efecto de una desviación típica en los puntos y en los goles a favor.
   const pct2 = (ok, ko) => (t) => {
     const a = ok.reduce((s, k) => s + Number(t[k] ?? 0), 0),
       b = ko.reduce((s, k) => s + Number(t[k] ?? 0), 0);
@@ -4684,7 +4697,7 @@ export function evalItems() {
     evidence: [ev('+1 punto de media → calificación (con el paso de las semanas como control)', lvl, 'de calificación')],
   });
 
-  // 7. Diferencia de nivel (0.106.0, #288): usar la resta supone que, con el mismo rival, un nivel
+  // 7. Diferencia de nivel: usar la resta supone que, con el mismo rival, un nivel
   // propio más alto va con mejores resultados. Con las semanas como control: el nivel sube con el tiempo.
   const weekOf = (at) => (Date.parse(at) - t0) / 6048e5;
   const gapControls = ['opp', 'own', 'wk'];

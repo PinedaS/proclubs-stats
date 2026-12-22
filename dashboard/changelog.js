@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.115.1',
+    date: '2026-12-21',
+    title: 'Mejor jugador ya no congela la página',
+    changes: ['Puedes desplazarte y cambiar de vista mientras se calculan las pruebas, la evolución de un jugador y los valores en evaluación. Los puntajes no cambian.'],
+  },
+  {
     version: '0.115.0',
     date: '2026-12-21',
     title: 'Plan de equipo en la alineación',
