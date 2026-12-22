@@ -27,7 +27,7 @@ El paso del club de prueba al real ya se hizo: el de prueba se borró el 15 de n
 
 1. **Decidir el mejor jugador de FC 27**, que es el objetivo del proyecto, con los datos del dashboard.
    - La fórmula experimental está en **Mejor jugador**, con el desglose de criterios y el estado del título.
-2. **Hacer un respaldo a mano:** *Actions → Respaldo → Run workflow*. Así no depende del domingo siguiente.
+2. **Hacer un respaldo a mano:** *Actions → Respaldo → Run workflow*. Así no depende del siguiente respaldo programado.
 3. **Revisar la fecha de vencimiento del token** de GitHub, si vence pronto. Ver `CLAUDE.md`, sección "Arquitectura" (disparo del colector).
 
 ### Cuando salga FC 28 (todo esto es supuesto hasta comprobarlo)

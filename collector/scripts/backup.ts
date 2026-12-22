@@ -19,7 +19,7 @@ const counts = await exportConsistentTables(createServiceClient(url, key), dir, 
 const readme = [
   '# Respaldo de proclubs-stats',
   '',
-  'Rama generada automáticamente por `.github/workflows/backup.yml` (semanal). Cada commit es un respaldo completo.',
+  'Rama generada automáticamente por `.github/workflows/backup.yml`. Cada commit es un respaldo completo.',
   '',
   '| Tabla | Filas |',
   '|---|---|',

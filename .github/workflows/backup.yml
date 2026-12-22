@@ -1,4 +1,4 @@
-# Respaldo semanal CIFRADO de toda la base (gratis).
+# Respaldo CIFRADO de toda la base, tres veces por semana (gratis).
 # Supabase Free no tiene respaldos y EA no deja recuperar partidos viejos.
 # El repo es público: el respaldo se cifra con AES-256 usando el secreto
 # BACKUP_PASSPHRASE antes de subirlo a la rama `backups`. Sin esa contraseña es ilegible.
@@ -6,7 +6,7 @@ name: Respaldo
 
 on:
   schedule:
-    - cron: '23 6 * * 0' # domingos 06:23 UTC
+    - cron: '23 6 * * 0,3,5' # domingos, miércoles y viernes, 06:23 UTC
   workflow_dispatch:
 
 concurrency:
@@ -44,7 +44,7 @@ jobs:
 
       # 2026-12-01: la rama `backups` está protegida (no se puede borrar ni reescribir).
       # Cada respaldo es un commit NUEVO encima del anterior: los que salen de la
-      # rotación de 12 siguen en el historial, así que ninguno se pierde.
+      # rotación siguen en el historial, así que ninguno se pierde.
       - name: Traer los respaldos anteriores
         run: |
           if git fetch --depth=1 origin backups; then
@@ -57,7 +57,7 @@ jobs:
       - name: Comprimir y cifrar
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-        run: bash collector/scripts/encrypt-backup.sh "$RUNNER_TEMP/export" "$RUNNER_TEMP/branch" 12
+        run: bash collector/scripts/encrypt-backup.sh "$RUNNER_TEMP/export" "$RUNNER_TEMP/branch" 36
 
       - name: Borrar la exportación sin cifrar
         if: always()
