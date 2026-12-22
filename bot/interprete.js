@@ -18,7 +18,7 @@ const SIN_CONSULTA = Object.keys(AVISOS);
 /** El título explica cómo se calcula; el otro nombre es el que la gente ve y escribe. */
 const nombresDe = (c) => {
   const visible = c.pick ?? c.label;
-  return visible.length > 2 && normalizar(visible) !== normalizar(c.title) ? `${visible.replace('*', '')} (${c.title})` : c.title;
+  return visible.length > 2 && normalizar(visible) !== normalizar(c.title) ? `${visible.replaceAll('*', '')} (${c.title})` : c.title;
 };
 
 const INSTRUCCIONES = `Clasificas preguntas en español sobre un equipo de fútbol de un videojuego. No las respondes. Devuelve solo JSON con "nombres", "cantidad", "datos" y "consulta", en ese orden.
