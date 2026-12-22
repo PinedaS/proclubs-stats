@@ -25,7 +25,7 @@ export function searchTargets() {
     const icon = document.querySelector(`.tab[data-area="${area.key}"] svg`);
     const several = Object.keys(area.views).length > 1;
     return Object.entries(area.views).flatMap(([view, label]) => {
-      const name = several ? `${area.label} › ${plainLabel(label)}` : area.label;
+      const name = several ? `${area.label} › ${label}` : area.label;
       const sections = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#view-${view} > .section-nav button`));
       return [null, ...sections].map((section) => ({ view, section, icon, label: section ? `${name} › ${section.textContent}` : name }));
     });

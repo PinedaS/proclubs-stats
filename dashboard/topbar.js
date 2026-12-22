@@ -95,6 +95,8 @@ function setupSearch(onSelect, players) {
     dialog.close();
     onSelect(view);
     section?.click();
+    // Al cerrar, el diálogo devuelve el foco al botón del buscador.
+    $('#current-view').focus({ preventScroll: true });
   };
   const draw = () => {
     const words = plain(input.value).split(/\s+/).filter(Boolean);

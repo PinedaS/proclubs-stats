@@ -5,8 +5,9 @@
 export const NEW_MATCHES_CHECK_MS = 60_000;
 
 /**
- * @typedef {{ match_id: string | number, first_collected_at: string }} LatestRow
- * @typedef {{ clubId: number | null, key: string | null }} Known
+ * `recent`: los últimos partidos guardados que ya tienen estadísticas.
+ * @typedef {{ match_id: string | number, first_collected_at: string, recent?: Array<string | number> }} LatestRow
+ * @typedef {{ clubId: number | null, key: string | null, recent?: Array<string | number> }} Known
  */
 
 /**
@@ -32,7 +33,7 @@ export function latestKey(row) {
 export function nextKnown(known, clubId, latest, fresh) {
   if (latest === undefined) return known?.clubId === clubId ? known : null;
   if (known?.clubId === clubId && !fresh) return known;
-  return { clubId, key: latestKey(latest) };
+  return { clubId, key: latestKey(latest), recent: latest?.recent ?? [] };
 }
 
 /**
@@ -61,6 +62,8 @@ export function decideNewMatches({ known, clubId, checkedClubId, latest, hidden,
   if (!known || known.clubId !== clubId) return busy ? 'none' : 'resync';
   if (!latest) return 'none';
   const key = latestKey(latest);
-  if (known.key != null && /** @type {string} */ (key) <= known.key) return 'none';
+  // Un partido guardado antes puede recibir sus estadísticas después que otro más reciente.
+  const completed = (latest.recent ?? []).some((id) => !(known.recent ?? []).includes(id));
+  if (known.key != null && /** @type {string} */ (key) <= known.key && !completed) return 'none';
   return busy ? 'notify' : 'refresh';
 }

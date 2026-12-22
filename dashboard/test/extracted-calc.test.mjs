@@ -611,4 +611,14 @@ test('la comparación con los rivales usa los mismos partidos en los dos lados',
   );
   C.setState({ timeline: ours, oppPlayers: null });
   assert.equal(C.usVsThemData([shots]).nGames, 0);
+  // Una tasa sin intentos en un lado no se compara: ese partido sale de los dos.
+  const pct = { kind: 'ratio', num: (r) => r.made, den: (r) => r.tried };
+  C.setState({
+    timeline: [1, 2, 3, 4, 5, 6].map((m) => row(m, m === 6 ? { made: 0, tried: 0 } : { made: 2, tried: 2 })),
+    oppPlayers: [1, 2, 3, 4, 5, 6].map((m) => row(m, m === 6 ? { made: 0, tried: 10 } : { made: 2, tried: 2 })),
+  });
+  assert.deepEqual(
+    C.usVsThemData([pct]).items.map(({ a, b }) => [a, b]),
+    [[1, 1]],
+  );
 });

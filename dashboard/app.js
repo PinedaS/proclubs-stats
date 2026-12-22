@@ -352,7 +352,7 @@ function renderCrest(box, club) {
 
 // Desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
 
-/** @param {unknown} err @param {'stale' | 'partial' | null} [left] lo que sigue en pantalla: datos anteriores, datos nuevos incompletos o nada */
+/** @param {unknown} err @param {'stale' | 'partial' | 'timeline' | null} [left] lo que sigue en pantalla: datos anteriores, datos nuevos incompletos o nada */
 function showError(err, left = null) {
   const box = $('#error');
   if (!err) {
@@ -363,6 +363,7 @@ function showError(err, left = null) {
   const text = {
     stale: 'No pudimos actualizar los datos. Ves los de la carga anterior, que pueden no coincidir con los filtros elegidos. ',
     partial: 'Una parte de esta sección no cargó. ',
+    timeline: 'No cargaron las actuaciones de los partidos. Algunas vistas pueden verse vacías o incompletas. ',
   }[left];
   box.replaceChildren(text ?? 'No pudimos cargar los datos del club. ', el('button', { type: 'button', class: 'link-btn', onclick: () => refresh() }, 'Reintentar'));
   box.hidden = false;
@@ -2117,7 +2118,14 @@ function renderLineup(box) {
   const clubMatches = new Set(state.timeline.map((t) => t.match_id)).size;
   const eligible = [...per].filter(([, p]) => [...p.lines.values()].some((a) => a.n >= LINEUP_MIN)).sort((a, b) => b[1].ids.size - a[1].ids.size);
   if (!eligible.length) {
-    box.replaceChildren(controls, el('p', { class: 'muted small lineup-empty' }, `Hace falta que alguien tenga ${LINEUP_MIN}+ partidos en una posición con estos filtros.`));
+    box.replaceChildren(
+      controls,
+      el(
+        'p',
+        { class: 'muted small lineup-empty' },
+        state.timelineFailed ? 'No cargaron las actuaciones de los partidos.' : `Hace falta que alguien tenga ${LINEUP_MIN}+ partidos en una posición con estos filtros.`,
+      ),
+    );
     return;
   }
   // Recalcula los habituales según el filtro y conserva las elecciones explícitas del club.
@@ -7348,6 +7356,10 @@ async function refreshData() {
     await Promise.all(tasks);
     if (!isCurrent()) return false;
     document.body.classList.remove('club-pending');
+    if (timelineFailed) {
+      showError(new Error('timeline'), 'timeline');
+      return false;
+    }
     // La referencia avanza solo cuando la vista activa terminó de cargar bien: si algo falla,
     // la próxima revisión vuelve a intentar.
     rememberLatest(clubId, latest, fresh);
@@ -7414,6 +7426,8 @@ async function checkNewMatches() {
   if (action === 'notify') showNewMatches('notify');
   else if (action === 'refresh') autoRefresh();
   else if (action === 'resync') reloadFresh();
+  // Las actuaciones no cargaron: se reintenta aunque no haya partidos nuevos.
+  else if (state.timelineFailed && state.dataClubId === state.clubId && !document.hidden && !isBusy()) reloadFresh();
 }
 
 /** Recarga sin caché, para que la referencia corresponda a lo que se ve. */
@@ -8852,8 +8866,9 @@ async function init() {
     prefs,
     onSelect: openView,
     club: () => String(state.clubId ?? ''),
+    // Mientras llega otro club, el ranking y los filtros cargados aún son del anterior.
     players: () =>
-      state.ranking.map((r) => ({
+      (state.dataClubId === state.clubId ? state.ranking : []).map((r) => ({
         name: r.person_name,
         icon: avatar(r.person_name),
         open: () => {
@@ -8870,7 +8885,7 @@ async function init() {
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     const oldHash = event ? new URL(event.oldURL).hash : '';
-    if (!location.hash && SECTION_VIEWS[oldHash]) await setView(viewFromUrl());
+    if (!location.hash && (SECTION_VIEWS[oldHash] || oldHash === '#verificacion')) await setView(viewFromUrl());
     if (location.hash === '#verificacion') await setView('members');
     const { hash } = location;
     const view = SECTION_VIEWS[hash];
