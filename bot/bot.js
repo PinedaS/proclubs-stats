@@ -7,7 +7,6 @@ import {
   SIN_AGENTE,
   TARDA,
   buscarJugador,
-  clave,
   columnaDe,
   minimoDe,
   COLUMNAS,
@@ -73,7 +72,7 @@ const MES =
   /\b(?:en|durante|desde|hasta|de|del) (?:(?:el |la )?(?:mes|temporada|semana)|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|20\d\d|\d{1,2}\/\d{1,2})\b/;
 const POSICION = 'delanteros?|defensor(?:es)?|defensas?(?: centrales?)?|mediocampistas?|volantes?|porteros?|arqueros?|lateral(?:es)?|central(?:es)?';
 const FILTRO = new RegExp(
-  String.raw`\b(?:partidos? (?:amistosos?|de (?:liga|play ?-?offs?)|ganados?|perdidos?|empatados?)|(?:en|de|solo) (?:(?:los|las|la) )?(?:amistosos?|liga|play ?-?offs?|victorias|derrotas)|primer(?:os|as)? (?:(?:${N}) )?(?:${JUEGOS})|(?:minimo|al menos|mas de|menos de) (?:de )?(?:${N}) (?:${JUEGOS}|pj)|(?:mejor|peor|como|de) (?:${POSICION})|de (?:local|visitante)|contra \S+)\b`,
+  String.raw`\b(?:partidos? (?:amistosos?|de (?:liga|play ?-?offs?)|ganados?|perdidos?|empatados?)|(?<!(?:porcenta[jg]e|cuantas|numero) )(?<!% )(?:en|de|solo) (?:(?:los|las|la) )?(?:amistosos?|liga|play ?-?offs?|victorias|derrotas)|primer(?:os|as)? (?:(?:${N}) )?(?:${JUEGOS})|(?:minimo|al menos|mas de|menos de) (?:de )?(?:${N}) (?:${JUEGOS}|pj)|(?:mejor|peor|como|de) (?:${POSICION})|de (?:local|visitante)|(?<!\ben )contra \S+)\b`,
 );
 
 const simplificar = (texto) =>
@@ -91,6 +90,8 @@ export function cantidadDe(texto) {
   const hallado = RECIENTES.exec(simple);
   if (!hallado && /\bultim[oa]s$/.test(simple)) return ULTIMOS;
   if (!hallado && /\bultim[oa]$/.test(simple)) return 1;
+  // "El juego de ahorita" o "el partido pasado" es el último.
+  if (!hallado && new RegExp(String.raw`\b(?:partido|juego|encuentro) (?:(?:de )?(?:ahorita|ahora|recien)|pasado|anterior)\b`).test(simple)) return 1;
   if (!hallado) return null;
   const numero = hallado[1] ?? hallado[2];
   if (!numero) return hallado[3].endsWith('s') ? ULTIMOS : 1;
@@ -114,7 +115,8 @@ export function entender(texto) {
     .normalize('NFC')
     .replace(/[¿?¡!]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .replace(/ (partido|juego|encuentro) (?:(?:de )?(?:ahorita|ahora|reci[eé]n)|pasado|anterior)(?=[,;:.]*$)/iu, ' último $1');
   // "… en los últimos 8 partidos" vale para cualquier consulta: se separa y se conserva la cantidad.
   const limpia = completa.replace(/[,;:.]+$/, '');
   const simple = simplificar(limpia);
@@ -131,6 +133,11 @@ export function entender(texto) {
   const filtros = jugador ? simplificar(jugador[1]) : comparar ? comparar.slice(1).map(simplificar).join(' / ') : simple;
   if (/^contra quien (?:jugamos|fue) (?:la ultima vez|el ultimo partido)(?: y como quedo)?$/.test(simple)) return { tipo: 'ultimo' };
   if (FECHA.test(filtros) || MES.test(filtros)) return { tipo: 'aviso', motivo: 'periodo' };
+  // "Uno contra Dos en goles" compara a dos personas; "goleadores contra Rival" pide un filtro que no hay.
+  const frente = /^(\S+) contra (\S+) (?:en|por) (.+)$/iu.exec(original);
+  const enDato = frente && !/^(?:goleador|todos|equipo)/i.test(frente[1]) && !columnaPorNombre(frente[1]) && columnaPorNombre(frente[3]);
+  if (enDato && cantidad === 0) return { tipo: 'aviso', motivo: 'periodo' };
+  if (enDato) return { tipo: 'comparar', nombres: [frente[1], frente[2]], ...(cantidad && { cantidad }), datos: [{ dato: enDato.key, orden: 'mayor' }] };
   if (FILTRO.test(filtros)) return { tipo: 'aviso', motivo: 'filtro' };
   if (cantidad === 0 || (RESUMEN.test(simple) && cantidadDe(simple) === 0)) return { tipo: 'aviso', motivo: 'periodo' };
   const recientes = cantidad ? { cantidad } : {};
@@ -149,7 +156,14 @@ export function entender(texto) {
   if (jugador) return cantidad ? { tipo: 'reciente', nombres: [jugador[1]], cantidad } : { tipo: 'jugador', nombres: [jugador[1]] };
 
   const base = simplificar(original);
-  if (/^quien (?:va|esta) (?:de )?primero en el ranking$/.test(base)) return mejorDe(null, cantidad);
+  if (
+    /^(?:quien (?:va|esta) (?:de )?primero en el ranking|(?:como va )?(?:el |la )?(?:tabla|ranking|clasificacion|top)(?: (?:de(?: los| las)?|del) (?:mejores(?: jugadores)?|mejor jugador))?)$/.test(
+      base,
+    )
+  )
+    return mejorDe(null, cantidad);
+  if (/^quien (?:va|esta|quedo|es) (?:(?:de|el) )?ultimo(?: en (?:el |la )?(?:ranking|tabla|clasificacion|mejor jugador)(?: de (?:mejor jugador|mejores|jugadores))?)?$/.test(base))
+    return mejorDe('peor', cantidad);
   const forma = /^c[oó]mo (?:le (?:est[aá] yendo|ha ido|va) a|jug[oó]) (.+)$/iu.exec(original);
   const tarjetas = /^cu[aá]ntas (?:tarjetas )?(rojas|amarillas) (?:tiene|lleva) (.+)$/iu.exec(original);
   if (tarjetas) {
@@ -157,8 +171,30 @@ export function entender(texto) {
     return cantidad ? { tipo: 'reciente', nombres: [tarjetas[2]], cantidad, datos } : { tipo: 'jugador', nombres: [tarjetas[2]], datos };
   }
   if (forma) return { tipo: 'reciente', nombres: [forma[1]], cantidad: cantidad ?? ULTIMOS };
+  const cuantos = /^cu[aá]nt[oa]s? (.+?) (?:ha (?:hecho|dado|metido|tenido|cometido)|hizo|tiene|tuvo|lleva|dio|meti[oó]|cometi[oó]) (?:(?:el|la|ese|esa) )?(?:(?:man|parcero|parce) )?(\S+)$/iu.exec(
+    original,
+  );
+  const contado = cuantos && !/^(?:equipo|club|cada|todos|total|rival)$/i.test(cuantos[2]) && columnaPorNombre(cuantos[1]);
+  if (contado) {
+    const pedido = { nombres: [cuantos[2]], datos: [{ dato: contado.key, orden: /** @type {Orden} */ ('mayor') }] };
+    return cantidad ? { tipo: 'reciente', cantidad, ...pedido } : { tipo: 'jugador', ...pedido };
+  }
+  // EA no dice quién le pasa a quién.
+  if (/^quien(?:es)? (?:mas )?recib(?:e|en|io|ieron) .*\b(?:pases?|asistencias?|balon(?:es)?)\b/.test(base)) return { tipo: 'aviso', motivo: 'sin_dato' };
+  if (/\b(?:a )?quien(?:es)? (?:mas )?(?:le|les) (?:da|dan|dio|dieron|pasa|pasan|paso|asiste|asisten|asistio)\b.*\b(?:pases?|asistencias?|balon(?:es)?|goles)\b/.test(base))
+    return { tipo: 'aviso', motivo: 'sin_dato' };
+  if (
+    cantidad &&
+    /^(?:cuantos )?goles (?:en contra|recibidos|que nos (?:han hecho|han metido|hicieron|metieron)|del equipo|del club)(?: (?:del|tiene el) (?:club|equipo))?$/.test(
+      base.replace(PEDIR, '').replace(/^los /, ''),
+    )
+  )
+    return cantidad === 1 ? { tipo: 'ultimo' } : { tipo: 'ultimos', cantidad };
+  const nombrados = soloDatos(base);
+  if (nombrados) return { tipo: 'dato', datos: nombrados, ...recientes };
   if (cantidad) {
-    for (const de of original.matchAll(/ de /giu)) {
+    // Desde el final: en "precisión de pase de Uno", el nombre va tras el último «de».
+    for (const de of [...original.matchAll(/ de /giu)].reverse()) {
       const metrica = columnaPorNombre(original.slice(0, de.index));
       const nombre = original.slice(de.index + de[0].length);
       if (metrica && nombre && !/ (?:o|y|vs) /iu.test(nombre)) return { tipo: 'reciente', nombres: [nombre], cantidad, datos: [{ dato: metrica.key, orden: 'mayor' }] };
@@ -176,7 +212,77 @@ export function entender(texto) {
   return { tipo: 'ayuda' };
 }
 
-const columnaPorNombre = (texto) => COLUMNAS.find((c) => [c.title, c.label, c.pick].some((nombre) => nombre && clave(nombre) === clave(texto)));
+/** Otras formas de decir un dato, escritas como las deja claveDato(). */
+const TAMBIEN = {
+  precision: 'pass_accuracy_pct',
+  'efectividad pase': 'pass_accuracy_pct',
+  'acierto pase': 'pass_accuracy_pct',
+  calificacion: 'avg_rating',
+  nota: 'avg_rating',
+  rating: 'avg_rating',
+  recuperacion: 'possession_won_exp',
+  'balon recuperado': 'possession_won_exp',
+  'gol fallado': 'shots_missed',
+  'tiro fallado': 'shots_missed',
+  '% victoria': 'win_pct',
+  '% asistencia a partido': 'attendance_pct',
+  forma: 'form_rating',
+  'nota forma': 'form_rating',
+};
+
+/** Compara nombres de datos sin importar tildes, plurales ni artículos: "precisión de los pases" es "precision pase". */
+function claveDato(texto) {
+  return simplificar(texto)
+    .replace(/\bporcenta[jg]es?\b/g, '%')
+    .replace(/\b(?:por|cada|x|p) ?90\b(?: min\w*)?/g, 'por 90 min')
+    .split(/[^\p{L}\p{N}%+]+/u)
+    .filter((p) => p && !/^(?:de|del|el|la|los|las|en)$/.test(p))
+    .map((p) => p.replace(/(?<=[lnrd])es$|(?<=[^s])s$/, '').replace(/^minuto$/, 'min'))
+    .join(' ');
+}
+// Las abreviaturas de una o dos letras ("G", "A") no son una pregunta. Si dos datos comparten nombre, queda el primero.
+const POR_NOMBRE = new Map(Object.entries(TAMBIEN).map(([nombre, dato]) => [nombre, columnaDe(dato)]));
+for (const columna of COLUMNAS)
+  for (const nombre of [columna.title, columna.label, columna.pick]) if (nombre && nombre.length > 2 && !POR_NOMBRE.has(claveDato(nombre))) POR_NOMBRE.set(claveDato(nombre), columna);
+/** Cuántas letras hay que cambiar, quitar o poner para pasar de una palabra a otra. */
+function distancia(a, b) {
+  let fila = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nueva = [i];
+    for (let j = 1; j <= b.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    fila = nueva;
+  }
+  return fila[b.length];
+}
+const numerosDe = (texto) => (texto.match(/\d+/g) ?? []).join();
+/** El dato que se llama así. Perdona una letra equivocada ("asistensias") o dos en los nombres largos, si no hay duda de cuál es. */
+function columnaPorNombre(texto) {
+  const buscada = claveDato(texto);
+  const exacta = POR_NOMBRE.get(buscada);
+  if (exacta || buscada.length < 6) return exacta;
+  const permitidas = buscada.length < 10 ? 1 : 2;
+  const cercanas = new Set();
+  for (const [nombre, columna] of POR_NOMBRE)
+    if (
+      Math.abs(nombre.length - buscada.length) <= permitidas &&
+      !nombre.includes('+') &&
+      numerosDe(nombre) === numerosDe(buscada) &&
+      nombre.includes('%') === buscada.includes('%') &&
+      distancia(nombre, buscada) <= permitidas
+    )
+      cercanas.add(columna);
+  return cercanas.size === 1 ? [...cercanas][0] : undefined;
+}
+
+const PEDIR = /^(?:(?:dame|muestrame|pasame|quiero|ver|cual (?:es|fue)|cuales (?:son|fueron)|como (?:va|van|estuvo|estuvieron)|(?:la |el )?(?:tabla|ranking|clasificacion|lista|top)) )+/;
+/** Los datos de una frase que solo los nombra, como "goles y precisión de pases"; null si dice algo más. */
+function soloDatos(base) {
+  const nombres = base.replace(PEDIR, '').replace(/ (?:de todos|de cada uno)$/, '');
+  const entera = columnaPorNombre(nombres);
+  const columnas = entera ? [entera] : nombres.split(/ y (?:de )?/).map(columnaPorNombre);
+  if (columnas.length > 3 || columnas.some((c) => !c)) return null;
+  return [...new Set(columnas)].map((c) => ({ dato: c.key, orden: /** @type {Orden} */ ('mayor') }));
+}
 
 function separarDato(texto) {
   for (const separador of texto.matchAll(/\s+(?:en|por)\s+/giu)) {
