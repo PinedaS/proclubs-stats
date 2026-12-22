@@ -30,36 +30,36 @@ jobs:
       - name: Traer las huellas ya publicadas
         run: |
           if git ls-remote --exit-code --heads origin refs/heads/huellas; then
-            opciones=()
+            options=()
             if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-              opciones+=(--unshallow)
+              options+=(--unshallow)
             fi
-            git fetch "${opciones[@]}" origin "$GITHUB_REF" +refs/heads/huellas:refs/remotes/origin/huellas
+            git fetch "${options[@]}" origin "$GITHUB_REF" +refs/heads/huellas:refs/remotes/origin/huellas
             test "$(git rev-parse --is-shallow-repository)" = false
             git worktree add --detach "$RUNNER_TEMP/huellas" origin/huellas
             echo "HAS_BRANCH=1" >> "$GITHUB_ENV"
-            ultima=$(git log -1 --full-history --format=%H origin/huellas -- huellas-contenido-v2.csv)
-            if [ -z "$ultima" ]; then echo "ARRANQUE_V2=1" >> "$GITHUB_ENV"; fi
+            last_commit=$(git log -1 --full-history --format=%H origin/huellas -- huellas-contenido-v2.csv)
+            if [ -z "$last_commit" ]; then echo "BOOTSTRAP_V2=1" >> "$GITHUB_ENV"; fi
           else
-            estado=$?
-            if [ "$estado" -ne 2 ]; then exit "$estado"; fi
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
             mkdir -p "$RUNNER_TEMP/huellas"
-            echo "ARRANQUE_V2=1" >> "$GITHUB_ENV"
+            echo "BOOTSTRAP_V2=1" >> "$GITHUB_ENV"
           fi
       - name: Agregar las nuevas y comprobar las publicadas
         id: check
         run: |
-          opciones=()
-          if [ "${ARRANQUE_V2:-}" = 1 ]; then opciones+=(--arranque-v2); fi
-          node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas" "${opciones[@]}"
+          options=()
+          if [ "${BOOTSTRAP_V2:-}" = 1 ]; then options+=(--arranque-v2); fi
+          node .github/scripts/huellas.mjs "$RUNNER_TEMP/huellas" "$RUNNER_TEMP/huellas-listas" "${options[@]}"
       - name: Publicar en la rama huellas (commit nuevo, sin reescribir la historia)
         if: steps.check.outcome == 'success'
         working-directory: ${{ runner.temp }}/huellas
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          salida="$RUNNER_TEMP/huellas-listas"
-          cat > "$salida/README.md" <<'EOF'
+          output="$RUNNER_TEMP/huellas-listas"
+          cat > "$output/README.md" <<'EOF'
           # Huellas de los partidos
 
           Cuatro archivos con huellas SHA-256 y su fecha de publicación.
@@ -80,9 +80,9 @@ jobs:
           [Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/huellas.md).
           EOF
           if [ -z "${HAS_BRANCH:-}" ]; then git init -q -b huellas; fi
-          git --work-tree="$salida" add -- README.md huellas.csv huellas-contenido-v1.csv huellas-perfil-v1.csv huellas-contenido-v2.csv
+          git --work-tree="$output" add -- README.md huellas.csv huellas-contenido-v1.csv huellas-perfil-v1.csv huellas-contenido-v2.csv
           if git diff --cached --quiet; then echo "Sin huellas nuevas."; exit 0; fi
-          git --work-tree="$salida" -c user.name="github-actions[bot]" \
+          git --work-tree="$output" -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "Huellas $(date -u +%Y-%m-%d)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/huellas

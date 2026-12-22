@@ -1,14 +1,14 @@
 // Tipos de huella.mjs, para usarla desde TypeScript (collector/scripts/auditar.ts).
-export declare const METODO_ORIGINAL: 'original-v1';
-export declare const METODO_CONTENIDO: 'contenido-v1';
-export declare const METODO_CONTENIDO_V2: 'contenido-v2';
-export declare const METODO_PERFIL: 'perfil-v1';
-export declare const METODOS_CONTENIDO: Readonly<Record<string, (payload: unknown) => unknown>>;
-export declare const METODOS_PERFIL: Readonly<Record<string, (payload: unknown) => Record<string, unknown>>>;
-export declare function numeroPostgres(n: number): string;
+export declare const METHOD_ORIGINAL: 'original-v1';
+export declare const METHOD_CONTENT: 'contenido-v1';
+export declare const METHOD_CONTENT_V2: 'contenido-v2';
+export declare const METHOD_PROFILE: 'perfil-v1';
+export declare const CONTENT_METHODS: Readonly<Record<string, (payload: unknown) => unknown>>;
+export declare const PROFILE_METHODS: Readonly<Record<string, (payload: unknown) => Record<string, unknown>>>;
+export declare function postgresNumber(n: number): string;
 export declare function jsonbText(v: unknown): string;
-export declare function contenidoDe<T>(payload: T, metodo?: string): T;
-export declare function perfilDe(payload: unknown, metodo?: string): Record<string, unknown>;
-export declare function huellaOriginal(payload: unknown): string;
-export declare function huellaContenido(payload: unknown, metodo?: string): string;
-export declare function huellaPerfil(payload: unknown, metodo?: string): string;
+export declare function contentOf<T>(payload: T, method?: string): T;
+export declare function profileOf(payload: unknown, method?: string): Record<string, unknown>;
+export declare function originalHash(payload: unknown): string;
+export declare function contentHash(payload: unknown, method?: string): string;
+export declare function profileHash(payload: unknown, method?: string): string;

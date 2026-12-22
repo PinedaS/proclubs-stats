@@ -3,61 +3,61 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ejecutar } from './huellas-lib.mjs';
+import { run } from './huellas-lib.mjs';
 
-export { ejecutar };
+export { run };
 
 // El lote solo aparece en la ruta de salida tras escribir todos los archivos.
-export function escribirLote(salida, archivos, disco = fs) {
-  const destino = path.resolve(salida);
-  if (disco.existsSync(destino)) throw new Error('La carpeta de salida debe ser nueva.');
-  const temporal = disco.mkdtempSync(path.join(path.dirname(destino), '.huellas-'));
+export function writeBatch(outputDir, files, disk = fs) {
+  const target = path.resolve(outputDir);
+  if (disk.existsSync(target)) throw new Error('La carpeta de salida debe ser nueva.');
+  const tempDir = disk.mkdtempSync(path.join(path.dirname(target), '.huellas-'));
   try {
-    for (const [nombre, texto] of archivos) disco.writeFileSync(path.join(temporal, nombre), texto, { flag: 'wx' });
-    disco.renameSync(temporal, destino);
+    for (const [name, text] of files) disk.writeFileSync(path.join(tempDir, name), text, { flag: 'wx' });
+    disk.renameSync(tempDir, target);
   } catch (error) {
-    disco.rmSync(temporal, { recursive: true, force: true });
+    disk.rmSync(tempDir, { recursive: true, force: true });
     throw error;
   }
 }
 
-async function main(dir, salida, opcion) {
-  if (!dir || !salida) throw new Error('Indica la carpeta de la rama huellas y una carpeta nueva de salida.');
-  if (opcion !== undefined && opcion !== '--arranque-v2') throw new Error(`Opción desconocida: ${opcion}.`);
+async function main(dir, outputDir, option) {
+  if (!dir || !outputDir) throw new Error('Indica la carpeta de la rama huellas y una carpeta nueva de salida.');
+  if (option !== undefined && option !== '--arranque-v2') throw new Error(`Opción desconocida: ${option}.`);
   const cfg = fs.readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
   const url = cfg.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
   const key = cfg.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
   if (!url || !key) throw new Error('No se encontró la configuración pública en dashboard/config.js.');
 
-  const r = await ejecutar({
-    leerArchivo(nombre) {
+  const r = await run({
+    readFile(name) {
       try {
-        return fs.readFileSync(path.join(dir, nombre), 'utf8');
+        return fs.readFileSync(path.join(dir, name), 'utf8');
       } catch (err) {
         if (err.code === 'ENOENT') return null;
         throw err;
       }
     },
-    escribirArchivos: (archivos) => escribirLote(salida, archivos),
-    rpc: (nombre, cuerpo) =>
-      fetch(`${url}/rest/v1/rpc/${nombre}`, {
+    writeFiles: (files) => writeBatch(outputDir, files),
+    rpc: (name, body) =>
+      fetch(`${url}/rest/v1/rpc/${name}`, {
         method: 'POST',
         headers: { apikey: key, 'Content-Type': 'application/json' },
-        body: JSON.stringify(cuerpo),
+        body: JSON.stringify(body),
       }),
-    conciliacion: JSON.parse(fs.readFileSync(new URL('./huellas-conciliacion.json', import.meta.url), 'utf8')),
-    excepcionesContenido: JSON.parse(fs.readFileSync(new URL('./huellas-excepciones-contenido.json', import.meta.url), 'utf8')),
-    arranqueV2: opcion === '--arranque-v2',
-    fecha: new Date().toISOString().slice(0, 10),
+    reconciliation: JSON.parse(fs.readFileSync(new URL('./huellas-conciliacion.json', import.meta.url), 'utf8')),
+    contentExceptions: JSON.parse(fs.readFileSync(new URL('./huellas-excepciones-contenido.json', import.meta.url), 'utf8')),
+    bootstrapV2: option === '--arranque-v2',
+    date: new Date().toISOString().slice(0, 10),
   });
-  for (const linea of r.resumen) console.log(linea);
-  for (const aviso of r.avisos) console.log(`AVISO: ${aviso}`);
-  if (r.noResueltas.length) {
+  for (const line of r.summary) console.log(line);
+  for (const notice of r.notices) console.log(`AVISO: ${notice}`);
+  if (r.unresolved.length) {
     console.log('\nDiscrepancias históricas NO RESUELTAS registradas en los archivos de conciliación:');
-    for (const linea of r.noResueltas) console.log(`  - ${linea}`);
+    for (const line of r.unresolved) console.log(`  - ${line}`);
   }
-  for (const falla of r.fallas) console.error(`PROBLEMA: ${falla}`);
-  return r.codigo;
+  for (const failure of r.failures) console.error(`PROBLEMA: ${failure}`);
+  return r.exitCode;
 }
 
 // Se ejecuta solo como programa (no al importarlo en las pruebas). No se usa import.meta.main:

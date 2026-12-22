@@ -1,15 +1,15 @@
 // Tipos para usar las reglas de huellas desde collector/scripts/auditar.ts.
-export interface Publicada {
+export interface PublishedRow {
   club: string;
   sha: string;
-  fecha: string;
-  shaOriginal?: string;
+  date: string;
+  originalSha?: string;
 }
-export interface CsvHuellas {
-  texto: string;
-  publicadas: Map<string, Publicada>;
+export interface HashCsv {
+  text: string;
+  published: Map<string, PublishedRow>;
 }
-export interface Captura {
+export interface Capture {
   match_id: string;
   club_id: number | string;
   sha256_original: string;
@@ -17,64 +17,64 @@ export interface Captura {
   sha256_contenido_v2: string;
   sha256_perfil: string;
 }
-export interface Conciliada {
+export interface ReconciledMatch {
   match_id: string;
   sha256_original_publicada: string;
   estado: 'explicada' | 'no-resuelta';
   causa: string;
   sha256_contenido_al_conciliar: string;
 }
-export interface ExcepcionContenido {
+export interface ContentException {
   match_id: string;
-  estado: Conciliada['estado'];
+  estado: ReconciledMatch['estado'];
   causa: string;
   sha256_contenido_v1_publicada: string;
   sha256_contenido_v1_al_conciliar: string;
   sha256_contenido_v2_al_conciliar: string;
 }
-type RegistroConciliacion = { partidos?: Conciliada[] } | null | undefined;
-type RespuestaRpc = { ok: boolean; status: number; json(): Promise<unknown> };
+type ReconciliationRegistry = { partidos?: ReconciledMatch[] } | null | undefined;
+type RpcResponse = { ok: boolean; status: number; json(): Promise<unknown> };
 
-export declare const ENCABEZADO_ORIGINAL: string;
-export declare const ENCABEZADO_CONTENIDO: string;
-export type Rpc = (nombre: string, parametros: { p_despues: string | null; p_limite: number }) => RespuestaRpc | Promise<RespuestaRpc>;
-export declare const RPC_CAPTURAS: 'raw_match_capture_hashes_v2_page';
-export declare const PARTIDOS_POR_PAGINA: number;
-export declare const ARCHIVO_CONTENIDO_V2: string;
-export declare const AVISO_NOMBRE: string;
-export declare const AVISO_PERFIL: string;
-export declare function archivoContenido(metodo?: string): string;
-export declare function archivoPerfil(metodo?: string): string;
-export declare function leerCsv(texto: string | null | undefined, encabezado: string, opciones?: { historial?: boolean; requerido?: boolean }): CsvHuellas;
-export declare function leerCapturas(rpc: Rpc): Promise<Map<string, Captura>>;
-export declare function leerConciliacion(registro: RegistroConciliacion): Map<string, Conciliada>;
-export declare function leerExcepcionesContenido(registro: unknown): Map<string, ExcepcionContenido>;
-export declare function listarNoResueltas(conciliacion: Map<string, Conciliada>, excepciones: Map<string, ExcepcionContenido>): string[];
-export declare function compararHuellas(args: {
-  original: CsvHuellas;
-  contenido: CsvHuellas;
-  contenidoV2: CsvHuellas;
-  perfil: CsvHuellas;
-  capturas: Map<string, Captura>;
-  fecha: string;
-  conciliacion: Map<string, Conciliada>;
-  excepciones: Map<string, ExcepcionContenido>;
-  arranqueV2?: boolean;
+export declare const HEADER_ORIGINAL: string;
+export declare const HEADER_CONTENT: string;
+export type Rpc = (name: string, params: { p_despues: string | null; p_limite: number }) => RpcResponse | Promise<RpcResponse>;
+export declare const RPC_CAPTURES: 'raw_match_capture_hashes_v2_page';
+export declare const MATCHES_PER_PAGE: number;
+export declare const CONTENT_V2_FILE: string;
+export declare const NAME_NOTICE: string;
+export declare const PROFILE_NOTICE: string;
+export declare function contentFile(method?: string): string;
+export declare function profileFile(method?: string): string;
+export declare function parseCsv(text: string | null | undefined, header: string, options?: { history?: boolean; required?: boolean }): HashCsv;
+export declare function readCaptures(rpc: Rpc): Promise<Map<string, Capture>>;
+export declare function parseReconciliation(record: ReconciliationRegistry): Map<string, ReconciledMatch>;
+export declare function parseContentExceptions(record: unknown): Map<string, ContentException>;
+export declare function listUnresolved(reconciliation: Map<string, ReconciledMatch>, exceptions: Map<string, ContentException>): string[];
+export declare function compareHashes(args: {
+  original: HashCsv;
+  content: HashCsv;
+  contentV2: HashCsv;
+  profile: HashCsv;
+  captures: Map<string, Capture>;
+  date: string;
+  reconciliation: Map<string, ReconciledMatch>;
+  exceptions: Map<string, ContentException>;
+  bootstrapV2?: boolean;
 }): {
-  nuevasOriginal: string[];
-  nuevasContenido: string[];
-  nuevasContenidoV2: string[];
-  nuevasPerfil: string[];
-  avisos: string[];
-  fallas: string[];
-  faltanLineas: string[];
+  newOriginal: string[];
+  newContent: string[];
+  newContentV2: string[];
+  newProfile: string[];
+  notices: string[];
+  failures: string[];
+  missingLines: string[];
 };
-export declare function ejecutar(args: {
-  leerArchivo(nombre: string): string | null | undefined | Promise<string | null | undefined>;
-  escribirArchivos(archivos: ReadonlyMap<string, string>): void | Promise<void>;
+export declare function run(args: {
+  readFile(name: string): string | null | undefined | Promise<string | null | undefined>;
+  writeFiles(files: ReadonlyMap<string, string>): void | Promise<void>;
   rpc: Rpc;
-  conciliacion?: RegistroConciliacion;
-  excepcionesContenido: unknown;
-  arranqueV2?: boolean;
-  fecha: string;
-}): Promise<{ codigo: number; avisos: string[]; noResueltas: string[]; fallas: string[]; resumen: string[] }>;
+  reconciliation?: ReconciliationRegistry;
+  contentExceptions: unknown;
+  bootstrapV2?: boolean;
+  date: string;
+}): Promise<{ exitCode: number; notices: string[]; unresolved: string[]; failures: string[]; summary: string[] }>;

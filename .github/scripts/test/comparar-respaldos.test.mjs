@@ -1,10 +1,10 @@
 // Pruebas offline de comparar-respaldos.mjs con datos inventados.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparar, diferencias, informe, leerPartidos } from '../comparar-respaldos.mjs';
-import { huellaContenido } from '../huella.mjs';
+import { compare, differences, report, parseMatches } from '../comparar-respaldos.mjs';
+import { contentHash } from '../huella.mjs';
 
-const partido = () => ({
+const buildMatch = () => ({
   matchId: '1',
   timeAgo: { number: 1, unit: 'days' },
   clubs: { 10: { goals: '2', details: { name: 'Local' } }, 20: { goals: '1', details: { name: 'Visita' } } },
@@ -13,83 +13,83 @@ const partido = () => ({
     20: { 777888: { playername: 'NombreViejo', goals: '1', match_event_aggregate_0: '12:5' } },
   },
 });
-const con = (cambiar) => {
-  const p = partido();
-  cambiar(p);
+const withChange = (mutate) => {
+  const p = buildMatch();
+  mutate(p);
   return p;
 };
-const publicada = huellaContenido(partido());
+const publishedHash = contentHash(buildMatch());
 
 test('un cambio de nombre se demuestra y no se muestra por defecto', () => {
-  const despues = con((p) => (p.players[20][777888].playername = 'NombreNuevo'));
-  const r = comparar({ antes: partido(), despues, publicada });
-  assert.equal(r.estado, 'solo-nombres');
-  const texto = informe('1', '10', r);
-  assert.match(texto, /players\.rival\.jugador-1\.playername: \(oculto\) -> \(oculto\)/);
-  assert.doesNotMatch(texto, /NombreViejo|NombreNuevo|777888/);
-  assert.match(informe('1', '10', r, { mostrarNombres: true }), /777888\.playername: "NombreViejo" -> "NombreNuevo"/);
+  const after = withChange((p) => (p.players[20][777888].playername = 'NombreNuevo'));
+  const r = compare({ before: buildMatch(), after, publishedHash });
+  assert.equal(r.outcome, 'solo-nombres');
+  const text = report('1', '10', r);
+  assert.match(text, /players\.rival\.jugador-1\.playername: \(oculto\) -> \(oculto\)/);
+  assert.doesNotMatch(text, /NombreViejo|NombreNuevo|777888/);
+  assert.match(report('1', '10', r, { showNames: true }), /777888\.playername: "NombreViejo" -> "NombreNuevo"/);
 });
 
 test('un nombre y una estadística a la vez no cuentan como solo nombres', () => {
-  const despues = con((p) => {
+  const after = withChange((p) => {
     p.players[20][777888].playername = 'NombreNuevo';
     p.players[10][501].goals = '3';
   });
-  const r = comparar({ antes: partido(), despues, publicada });
-  assert.equal(r.estado, 'otros-datos');
-  assert.match(informe('1', '10', r), /players\.nuestro-club\.jugador-\d\.goals: "2" -> "3"/);
+  const r = compare({ before: buildMatch(), after, publishedHash });
+  assert.equal(r.outcome, 'otros-datos');
+  assert.match(report('1', '10', r), /players\.nuestro-club\.jugador-\d\.goals: "2" -> "3"/);
 });
 
 test('los contadores se comparan por código', () => {
-  const campo = 'match_event_aggregate_0';
-  const ruta = [campo];
-  assert.deepEqual(diferencias('12:3,40:1', '12:4,41:2', ruta), [
-    { ruta: [campo, '12'], antes: '3', despues: '4' },
-    { ruta: [campo, '40'], antes: '1', despues: undefined },
-    { ruta: [campo, '41'], antes: undefined, despues: '2' },
+  const field = 'match_event_aggregate_0';
+  const keyPath = [field];
+  assert.deepEqual(differences('12:3,40:1', '12:4,41:2', keyPath), [
+    { keyPath: [field, '12'], before: '3', after: '4' },
+    { keyPath: [field, '40'], before: '1', after: undefined },
+    { keyPath: [field, '41'], before: undefined, after: '2' },
   ]);
   // El orden también está en la huella: se informa solo o junto con otro cambio.
-  assert.deepEqual(diferencias('12:3,40:1', '40:1,12:3', ruta), [{ ruta, antes: '12:3,40:1', despues: '40:1,12:3' }]);
-  assert.deepEqual(diferencias('12:3,40:1', '40:2,12:3', ruta), [
-    { ruta: [campo, '40'], antes: '1', despues: '2' },
-    { ruta, antes: '12:3,40:1', despues: '40:2,12:3' },
+  assert.deepEqual(differences('12:3,40:1', '40:1,12:3', keyPath), [{ keyPath, before: '12:3,40:1', after: '40:1,12:3' }]);
+  assert.deepEqual(differences('12:3,40:1', '40:2,12:3', keyPath), [
+    { keyPath: [field, '40'], before: '1', after: '2' },
+    { keyPath, before: '12:3,40:1', after: '40:2,12:3' },
   ]);
 });
 
 test('un nombre con forma de contador sigue siendo un nombre y se oculta', () => {
-  const antes = con((p) => (p.players[20][777888].playername = '12:3,40:1'));
-  const despues = con((p) => (p.players[20][777888].playername = '12:4,40:1'));
-  const r = comparar({ antes, despues, publicada: huellaContenido(antes) });
-  assert.equal(r.estado, 'solo-nombres');
-  assert.doesNotMatch(informe('1', '10', r), /12:|40:|"3"|"4"/);
+  const before = withChange((p) => (p.players[20][777888].playername = '12:3,40:1'));
+  const after = withChange((p) => (p.players[20][777888].playername = '12:4,40:1'));
+  const r = compare({ before, after, publishedHash: contentHash(before) });
+  assert.equal(r.outcome, 'solo-nombres');
+  assert.doesNotMatch(report('1', '10', r), /12:|40:|"3"|"4"/);
 });
 
 test('un jugador que aparece no muestra su contenido', () => {
-  const despues = con((p) => (p.players[20][999] = { playername: 'Secreto' }));
-  const r = comparar({ antes: partido(), despues, publicada });
-  assert.equal(r.estado, 'otros-datos');
-  assert.match(informe('1', '10', r), /\(no existe\) -> \(objeto\)/);
-  assert.doesNotMatch(informe('1', '10', r), /Secreto|999/);
+  const after = withChange((p) => (p.players[20][999] = { playername: 'Secreto' }));
+  const r = compare({ before: buildMatch(), after, publishedHash });
+  assert.equal(r.outcome, 'otros-datos');
+  assert.match(report('1', '10', r), /\(no existe\) -> \(objeto\)/);
+  assert.doesNotMatch(report('1', '10', r), /Secreto|999/);
 });
 
 test('no concluye nada si el primer respaldo no es la versión publicada', () => {
-  const nuevo = con((p) => (p.players[10][501].goals = '3'));
-  const medio = con((p) => (p.players[10][501].goals = '4'));
-  assert.equal(comparar({ antes: nuevo, despues: nuevo, publicada }).estado, 'ya-cambiado');
-  assert.equal(comparar({ antes: medio, despues: nuevo, publicada }).estado, 'intermedia');
+  const newer = withChange((p) => (p.players[10][501].goals = '3'));
+  const middle = withChange((p) => (p.players[10][501].goals = '4'));
+  assert.equal(compare({ before: newer, after: newer, publishedHash }).outcome, 'ya-cambiado');
+  assert.equal(compare({ before: middle, after: newer, publishedHash }).outcome, 'intermedia');
 });
 
 test('campos volátiles, partidos ausentes y partidos sin huella', () => {
-  const volatil = con((p) => {
+  const volatileOnly = withChange((p) => {
     p.timeAgo.number = 9;
     p.clubs[20].details.name = 'Otro';
   });
-  assert.equal(comparar({ antes: partido(), despues: volatil, publicada }).estado, 'sin-cambio');
-  assert.equal(comparar({ antes: undefined, despues: partido(), publicada }).estado, 'falta');
-  assert.equal(comparar({ antes: partido(), despues: partido() }).estado, 'sin-huella');
+  assert.equal(compare({ before: buildMatch(), after: volatileOnly, publishedHash }).outcome, 'sin-cambio');
+  assert.equal(compare({ before: undefined, after: buildMatch(), publishedHash }).outcome, 'falta');
+  assert.equal(compare({ before: buildMatch(), after: buildMatch() }).outcome, 'sin-huella');
 });
 
 test('leerPartidos toma solo los pedidos', () => {
   const jsonl = '{"match_id":"1","payload":{"a":1}}\n{"match_id":"2","payload":{"a":2}}\n';
-  assert.deepEqual([...leerPartidos(jsonl, ['2'])], [['2', { a: 2 }]]);
+  assert.deepEqual([...parseMatches(jsonl, ['2'])], [['2', { a: 2 }]]);
 });

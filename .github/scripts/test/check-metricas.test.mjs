@@ -1,40 +1,40 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { ARCHIVOS, extraerMetricas, faltantes } from '../check-metricas.mjs';
+import { FILES, extractMetrics, findMissing } from '../check-metricas.mjs';
 
-const leer = (ruta) => readFileSync(new URL(`../../../${ruta}`, import.meta.url), 'utf8');
-const app = leer('dashboard/app.js');
-const calc = leer('dashboard/calc.js');
-const catalogo = leer('docs/metricas.md');
+const read = (filePath) => readFileSync(new URL(`../../../${filePath}`, import.meta.url), 'utf8');
+const app = read('dashboard/app.js');
+const calc = read('dashboard/calc.js');
+const catalog = read('docs/metricas.md');
 
 test('el catálogo cubre las listas de métricas de los módulos del dashboard', () => {
-  assert.deepEqual(faltantes(extraerMetricas(ARCHIVOS.map(leer)), catalogo), []);
+  assert.deepEqual(findMissing(extractMetrics(FILES.map(read)), catalog), []);
 });
 
 test('falla si se borra del catálogo una métrica construida mediante map', () => {
-  const clave = 'use_the_ball_p90_exp';
-  const fila = `| \`${clave}\` |`;
-  const incompleto = catalogo
+  const key = 'use_the_ball_p90_exp';
+  const row = `| \`${key}\` |`;
+  const incomplete = catalog
     .split('\n')
-    .filter((linea) => !linea.includes(fila))
+    .filter((line) => !line.includes(row))
     .join('\n');
 
-  assert.notEqual(incompleto, catalogo);
-  assert.deepEqual(faltantes(extraerMetricas([app, calc]), incompleto), [clave]);
+  assert.notEqual(incomplete, catalog);
+  assert.deepEqual(findMissing(extractMetrics([app, calc]), incomplete), [key]);
 });
 
 test('detecta una columna y un subcriterio nuevos en los dos módulos', () => {
-  const conColumna = app.replace('const RANKING_COLUMNS = [', "export const RANKING_COLUMNS = [{ key: 'prueba_columna', label: 'Columna de prueba' },");
-  const conSubcriterio = calc.replace('attack: [', "attack: [{ label: 'Subcriterio de prueba*' },");
-  assert.notEqual(conColumna, app);
-  assert.notEqual(conSubcriterio, calc);
-  assert.deepEqual(faltantes(extraerMetricas([conSubcriterio, conColumna]), catalogo), ['Columna de prueba', 'Subcriterio de prueba*', 'prueba_columna']);
+  const withColumn = app.replace('const RANKING_COLUMNS = [', "export const RANKING_COLUMNS = [{ key: 'prueba_columna', label: 'Columna de prueba' },");
+  const withSubcriterion = calc.replace('attack: [', "attack: [{ label: 'Subcriterio de prueba*' },");
+  assert.notEqual(withColumn, app);
+  assert.notEqual(withSubcriterion, calc);
+  assert.deepEqual(findMissing(extractMetrics([withSubcriterion, withColumn]), catalog), ['Columna de prueba', 'Subcriterio de prueba*', 'prueba_columna']);
 });
 
 test('detecta un renombre en el dashboard aunque la clave siga igual', () => {
   // Caso real de #166: la métrica conservó su clave y cambió su nombre visible.
-  const renombrado = calc.replace("label: 'Pérdidas por oportunidad*'", "label: 'Nombre nuevo de prueba*'");
-  assert.notEqual(renombrado, calc);
-  assert.deepEqual(faltantes(extraerMetricas([app, renombrado]), catalogo), ['Nombre nuevo de prueba*']);
+  const renamed = calc.replace("label: 'Pérdidas por oportunidad*'", "label: 'Nombre nuevo de prueba*'");
+  assert.notEqual(renamed, calc);
+  assert.deepEqual(findMissing(extractMetrics([app, renamed]), catalog), ['Nombre nuevo de prueba*']);
 });
