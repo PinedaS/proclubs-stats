@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.3',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Consultas completas con más de 1000 filas',
+    changes: ['Las consultas del tablero leen todas las páginas: ya no se cortan al superar 1000 filas.'],
+  },
+  {
     version: '0.109.2',
     date: '2026-12-21',
     title: 'Aviso si no cargan los clubes',
