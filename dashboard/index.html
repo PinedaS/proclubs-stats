@@ -216,7 +216,7 @@
             </details>
           </div>
           <label class="sort-mobile">Ordenar por <select id="sort-select"></select></label></div>
-        <div class="table-wrap ranking-table-wrap"><table id="ranking-table" class="data"></table></div>
+        <div class="table-wrap ranking-table-wrap"><table id="ranking-table" class="data" data-share-cols></table></div>
         <div id="ranking-cards" class="ranking-cards"></div>
       </div>
       <div data-section="Dispersión" class="card chart-card">
@@ -298,8 +298,8 @@
             </label>
             <p class="muted small" id="role-average-note"><strong>100 es el promedio del club en esa posición.</strong> Cada posición pesa según los minutos jugados ahí.<span data-share-skip> Toca una fila para ver el desglose.</span></p>
           </div>
-          <div id="roles-chart" data-chart class="viz"></div>
-          <div class="table-wrap"><table id="roles-table" class="data"></table></div>
+          <div id="roles-chart" data-chart data-share-part="Gráfica" class="viz"></div>
+          <div class="table-wrap" data-share-part="Tabla"><table id="roles-table" class="data"></table></div>
         </div>
         <div id="positions-card" hidden>
           <div class="card-head role-options">
@@ -391,8 +391,8 @@
           <label class="field metric-pick">Dato <select id="split-metric" aria-label="Dato a comparar"></select></label>
           <p class="muted small" id="split-help"></p>
         </div>
-        <div id="compare-chart" data-chart class="viz"></div>
-        <div class="table-wrap"><table id="compare-table" class="data"></table></div>
+        <div id="compare-chart" data-chart data-share-part="Gráfica" class="viz"></div>
+        <div class="table-wrap" data-share-part="Tabla"><table id="compare-table" class="data"></table></div>
       </div>
     </section>
 
@@ -408,20 +408,20 @@
         </div>
         <p id="impact-context" class="small muted" role="status"></p>
         <div id="impact-overlap" class="small"></div>
-        <div id="impact-chart" data-chart class="impact-chart"></div>
-        <div class="table-wrap"><table id="impact-table" class="data"></table></div>
+        <div id="impact-chart" data-chart data-share-part="Gráfica" class="impact-chart"></div>
+        <div class="table-wrap" data-share-part="Tabla"><table id="impact-table" class="data"></table></div>
       </div>
       <div data-section="Parejas" class="card table-card">
         <div class="card-head">
           <h2>Compañeros que juegan juntos</h2>
-          <p class="muted small">Cada casilla es el % de victorias cuando esos dos juegan juntos.</p>
+          <p class="muted small" data-share-part="Parejas">Cada casilla es el % de victorias cuando esos dos juegan juntos.</p>
         </div>
-        <div id="pairs-matrix" data-chart class="viz"></div>
-        <div class="card-head">
+        <div id="pairs-matrix" data-chart data-share-part="Parejas" class="viz"></div>
+        <div class="card-head" data-share-part="Con y sin el jugador">
           <label class="field pairs-pick">Jugador <select id="pairs-person"></select></label>
           <p class="muted small"><span data-share-skip>Elige un jugador. </span>Las tablas comparan los resultados del equipo y las calificaciones de sus compañeros <strong>con él</strong> y <strong>sin él</strong>.</p>
         </div>
-        <div class="grid-2 pairs-grid">
+        <div class="grid-2 pairs-grid" data-share-part="Con y sin el jugador">
           <div><p class="section-title" id="pairs-with-title">Con él</p><div class="table-wrap"><table id="pairs-with" class="data"></table></div></div>
           <div><p class="section-title" id="pairs-without-title">Sin él</p><div class="table-wrap"><table id="pairs-without" class="data"></table></div></div>
         </div>
@@ -431,9 +431,9 @@
 
     <section id="view-matches" class="view" hidden>
       <div data-section="Historial" class="card table-card">
-        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel sale de la foto del día anterior.<span data-share-skip> Toca un partido para ver a los jugadores.</span></p></div>
-        <div id="matches-chart" data-chart class="viz"></div>
-        <div class="table-wrap"><table id="matches-table" class="data"></table></div>
+        <div class="card-head"><h2>Partidos</h2><p class="muted small share-m-hide"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel sale de la foto del día anterior.<span data-share-skip> Toca un partido para ver a los jugadores.</span></p></div>
+        <div id="matches-chart" data-chart data-share-part="Gráfica" class="viz"></div>
+        <div class="table-wrap" data-share-part="Lista" data-share-main><table id="matches-table" class="data" data-share-rows></table></div>
       </div>
       <div data-section="Rivales repetidos" class="card"><div class="card-head"><h2>Rivales repetidos</h2><p class="muted small">Rivales que enfrentamos al menos dos veces con estos filtros.<span data-share-skip> Abre uno para ver los partidos y cómo rindió cada jugador frente a su promedio.</span></p></div><div id="rivals-repeat" class="rivals-repeat"></div></div>
     </section>
@@ -496,7 +496,7 @@
         <div class="card chart-card"><div class="card-head"><h2>División partido a partido</h2><p class="muted small">División del club en cada partido con estos filtros. Más arriba indica una división más alta. El color muestra el resultado.</p></div><div id="club-division" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Resultados según los jugadores humanos del rival</h2><p class="muted small">Compara puntos y goles por partido según cuántos jugadores humanos tenía el rival. Lee con cautela los grupos con pocos partidos.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
       </div>
-      <div data-section="Evolución" class="card chart-card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart class="chart"></div><div id="club-trends"></div></div>
+      <div data-section="Evolución" class="card chart-card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart data-share-part="Gráfica" class="chart"></div><div id="club-trends" data-share-part="Tendencias"></div></div>
       <div data-section="Temporada" class="card"><div class="card-head"><h2>Temporada a temporada</h2><p class="muted small">El equipo y cada jugador en cada temporada, con los filtros actuales.</p></div><div id="club-seasons"></div></div>
     </section>
 
@@ -615,6 +615,7 @@
       <form method="dialog"><button type="submit" class="close">Cerrar</button></form>
     </div>
     <div class="share-image-body">
+      <div id="share-options" class="share-options" hidden></div>
       <img id="share-preview" alt="">
       <p id="share-status" role="status"></p>
       <div class="share-image-actions">

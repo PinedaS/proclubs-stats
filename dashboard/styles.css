@@ -1188,7 +1188,16 @@ p.best-missing { margin: 0 0 8px; }
 .share-piece .best-sub { display: none; }
 .share-value { color: var(--ink); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0; text-transform: none; }
 .share-image-body { display: grid; gap: 12px; padding: 12px 16px 16px; }
+.share-options { display: grid; gap: 10px; }
+.share-options[hidden], .share-option[hidden] { display: none; }
+.share-option { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.share-options .chips-btn button:disabled { cursor: default; }
+.share-cols-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0; }
+.share-cols > .chips-btn { max-height: 24dvh; overflow-y: auto; }
+.share-note { margin: 0; padding: 8px 18px; }
+.viz > .share-note { padding-inline: 0; }
 #share-preview { display: block; width: 100%; max-height: 55dvh; object-fit: contain; }
+#share-preview[aria-busy="true"] { opacity: .45; }
 #share-status { margin: 0; color: var(--ink-2); }
 #share-status:empty { display: none; }
 .share-image-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -1278,6 +1287,10 @@ circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circ
 /* Cancha y resultados a la izquierda, fichas a la derecha. En una columna, las fichas siguen a la cancha. */
 .lineup-grid { display: grid; grid-template: auto 1fr / minmax(280px, 420px) 1fr; gap: 12px 18px; padding: 0 18px 12px; align-items: start; }
 .lineup-grid > .lineup-side { grid-area: 1 / 2 / span 2; }
+/* Imagen de Compartir con la cancha sin los motivos: una sola columna. */
+.lineup-grid:not(:has(> .lineup-side)) { grid-template: none / minmax(0, 1fr); }
+.lineup-grid:not(:has(> .pitch, > .lineup-outcomes)) { grid-template: none / minmax(0, 1fr); }
+.lineup-grid:not(:has(> .pitch, > .lineup-outcomes)) > .lineup-side { grid-area: auto; }
 .lineup-outcomes { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; }
 .lineup-outcomes h3, .lineup-outcomes h4 { margin: 0; font-size: var(--fs-base); }
 .lineup-outcomes p { margin: 4px 0 0; }
@@ -1642,6 +1655,8 @@ body.first-load .foot { visibility: hidden; }
   .lineup-grid { grid-template: none / minmax(0, 1fr); padding: 0 12px 12px; }
   .lineup-grid > .lineup-side { grid-area: auto; }
   .lineup-controls { padding: 0 12px 12px; }
+  /* Explica columnas que en el celular no se ven: sobra en la imagen (la copia lleva inert). */
+  .card[inert] .share-m-hide { display: none; }
   .data.contribution-table th, .data.contribution-table td { padding-inline: 8px; }
   .data.combo-results th, .data.combo-results td { min-width: 0; padding-inline: 5px; white-space: normal; overflow-wrap: anywhere; }
   .data.combo-results th:first-child { width: 33%; }
