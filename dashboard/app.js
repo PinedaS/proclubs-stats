@@ -53,6 +53,7 @@ import { initMatchesView } from './views/matches.js?v=__V__';
 import { hasMatchingMatch, missingMatchIncidents } from './missing-matches.js?v=__V__';
 // Cálculos sin DOM: ver calc.js y sus pruebas en dashboard/test/.
 import {
+  stackLabels,
   setState,
   datesFilterLabel,
   shareFilterChips,
@@ -2493,8 +2494,7 @@ function renderLineup(box) {
             resultLine('Con él ahí', midfield?.outcome),
             resultLine('De delantero', attack.outcome),
           ),
-          archetypeChoice(p.id, p.slot.line),
-          slotChoiceFor(p.id, p.slot),
+          el('div', { class: 'lineup-choices' }, archetypeChoice(p.id, p.slot.line), slotChoiceFor(p.id, p.slot)),
         );
       }
       const a = per.get(p.id).lines.get(p.slot.line);
@@ -2575,8 +2575,7 @@ function renderLineup(box) {
           { class: 'muted small' },
           manualArchetypes.has(id) ? `Sin puesto automático con ${ARCHETYPES[manualArchetypes.get(id)].name}.` : 'Sin cupo en las líneas donde tiene suficientes partidos.',
         ),
-        archetypeChoice(id, line),
-        slotChoiceFor(id, null),
+        el('div', { class: 'lineup-choices' }, archetypeChoice(id, line), slotChoiceFor(id, null)),
       );
     }),
     evNote,
@@ -4240,6 +4239,8 @@ function renderTeamImprove(box, games, timeline) {
   );
 }
 
+const SEASON_LABEL_WIDTH = 100; // píxeles que ocupa «Temporadas 2 y 3»
+
 /**
  * División de cada partido, en escalones (arriba la más alta). Sale de
  * club_division de cada partido (anotada al capturar o, si falta, la foto del día).
@@ -4270,14 +4271,20 @@ function renderDivisionPath(box, games, timeline) {
   const seasonsLabel = (nos) => (nos.length === 1 ? `Temporada ${nos[0].season_no}` : `Temporadas ${nos.map((x) => x.season_no).join(' y ')}`);
   const startsText = [...starts.values()].map((nos) => `; ${nos.length === 1 ? 'empieza la' : 'empiezan las'} ${seasonsLabel(nos).toLowerCase()} el ${fmtDate(nos.at(-1).started_at, false)}`).join('');
   // Los nombres de temporada van en una franja propia, encima de los puntos.
-  const seasonBand = starts.size ? 18 : 0;
   const W = widthOf(box),
-    H = Math.max(140, 60 + 34 * levels.length) + seasonBand,
     L = 92,
-    R = 14,
+    R = 14;
+  const sx = (i) => L + (list.length === 1 ? 0 : (i / (list.length - 1)) * (W - L - R));
+  const seasonMarks = [...starts].map(([i, nos]) => {
+    const x = (sx(i - 1) + sx(i)) / 2;
+    const nearEnd = x > W - R - SEASON_LABEL_WIDTH;
+    return { x, nearEnd, label: seasonsLabel(nos), from: nearEnd ? x - SEASON_LABEL_WIDTH : x, to: nearEnd ? x : x + SEASON_LABEL_WIDTH };
+  });
+  const seasonRows = stackLabels(seasonMarks);
+  const seasonBand = 18 * (Math.max(-1, ...seasonRows) + 1);
+  const H = Math.max(140, 60 + 34 * levels.length) + seasonBand,
     T = 14 + seasonBand,
     B = 26;
-  const sx = (i) => L + (list.length === 1 ? 0 : (i / (list.length - 1)) * (W - L - R));
   const sy = (d) => T + (levels.length === 1 ? (H - T - B) / 2 : ((d - top) / (bottom - top)) * (H - T - B));
   const s = svg('svg', {
     viewBox: `0 0 ${W} ${H}`,
@@ -4293,14 +4300,10 @@ function renderDivisionPath(box, games, timeline) {
       svgText(L - 8, sy(d) + 4, d > 1 ? `${gameDivision(d)} división` : TOP_DIVISION_NAME, { class: 'axis', 'text-anchor': 'end' }),
     );
   const pts = list.map((g, i) => [sx(i), sy(divOf.get(g.id))]);
-  for (const [i, nos] of starts) {
-    const x = (pts[i - 1][0] + pts[i][0]) / 2;
-    const nearEnd = x > W - R - 90;
-    s.append(
-      svg('line', { x1: x, x2: x, y1: 4, y2: H - B, class: 'season-line' }),
-      svgText(nearEnd ? x - 4 : x + 4, 14, seasonsLabel(nos), { class: 'axis', 'text-anchor': nearEnd ? 'end' : 'start' }),
-    );
-  }
+  seasonMarks.forEach(({ x, nearEnd, label }, i) => {
+    const y = 18 * seasonRows[i];
+    s.append(svg('line', { x1: x, x2: x, y1: y + 4, y2: H - B, class: 'season-line' }), svgText(nearEnd ? x - 4 : x + 4, y + 14, label, { class: 'axis', 'text-anchor': nearEnd ? 'end' : 'start' }));
+  });
   // Escalón: horizontal hasta el partido siguiente y luego vertical.
   const path = pts.map(([x, y], i) => (i === 0 || starts.has(i) ? `M${x} ${y}` : `H${x} V${y}`)).join(' ');
   s.append(svg('path', { d: path, class: 'step-line' }));
@@ -4370,12 +4373,13 @@ function renderTeamByOppHumans(box, games, timeline) {
   );
 }
 
+const WEEK_LABEL_WIDTH = 58; // píxeles por fecha, con su separación
+
 /**
  * Resultados por semana: columnas apiladas de victorias, empates y derrotas. Los
  * colores de resultado son los mismos de las fichas V/E/D y la leyenda lleva la letra,
  * para no depender solo del color.
  */
-const WEEK_LABEL_WIDTH = 58; // píxeles por fecha, con su separación
 function renderResultsByWeek(box, games) {
   if (!games.length) {
     box.replaceChildren(el('p', { class: 'muted chart-empty' }, 'Sin partidos en este rango.'));
@@ -9110,18 +9114,13 @@ function renderFormulaFinding() {
 function findDecide() {
   const { games, rows, max } = findDecideData();
   const bar = (points, n, side, color) =>
-    el(
-      'div',
-      { class: 'fr-bar' },
-      el('i', { style: `width:${(100 * points) / max}%;background:var(${color})` }),
-      el('span', {}, el('span', { class: 'visually-hidden' }, `${side}: `), n ? `${fmtNum(points, 2)} · ${n} PJ` : 'Sin partidos'),
-    );
+    el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * points) / max}%;background:var(${color})` }), el('span', {}, `${side} · ${n ? `${fmtNum(points, 2)} · ${n} PJ` : 'sin partidos'}`));
   const row = (r) =>
     el(
       'div',
       { class: `find-row${r.clear ? '' : ' muted'}` },
       el('div', { class: 'fr-label' }, r.m.label),
-      el('div', { class: 'fr-bars' }, bar(r.win, r.nw, 'Ventaja del club', '--good'), bar(r.lose, r.nl, 'Ventaja del rival', '--loss')),
+      el('div', { class: 'fr-bars' }, bar(r.win, r.nw, 'Club', '--good'), bar(r.lose, r.nl, 'Rival', '--loss')),
     );
   const clear = rows.filter((r) => r.clear);
   const unclear = rows.filter((r) => !r.clear);
