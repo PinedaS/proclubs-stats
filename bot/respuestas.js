@@ -1,5 +1,6 @@
 // Textos del bot: reciben datos ya leídos y devuelven texto con el formato de WhatsApp (*negrita*, _cursiva_). Sin red ni estado.
 import { PODIUM_MIN_MATCHES, fmtDate, fmtNum, fmtPct, metricOptionLabel } from '../dashboard/calc.js';
+import { conProporcion, llevaNota, notaEquipo } from './proporciones.js';
 import { RANKING_COLUMNS } from '../dashboard/metrics.js';
 
 const TIPO = { leagueMatch: 'Liga', playoffMatch: 'Play-off', friendlyMatch: 'Amistoso' };
@@ -171,6 +172,9 @@ export function textoBalance(nombres, { partidos, personas }, jugadores, { lado 
   ]);
 }
 
+/** Un total del jugador con su proporción. */
+const totalDe = (j, dato, corto = false) => conProporcion(j, { key: dato, kind: 'abs' }, fmtNum(j[dato]), corto);
+
 /** Suma los goles y asistencias de cada persona en varios partidos. */
 function sumar(filas) {
   const personas = new Map();
@@ -199,7 +203,7 @@ export function textoUltimosPartidos({ partidos, filas }, pedidos) {
   const asistencias = conCantidad(personas, 'assists');
   const encabezado = [
     negrita(partidos.length === 1 ? 'Último partido' : `Últimos ${partidos.length} partidos`),
-    `${contar(cuantos('win'), 'victoria', 'victorias')}, ${contar(cuantos('draw'), 'empate', 'empates')} y ${contar(cuantos('loss'), 'derrota', 'derrotas')} · Goles: ${total('goals_for')} a favor y ${total('goals_against')} en contra`,
+    `${contar(cuantos('win'), 'victoria', 'victorias')}, ${contar(cuantos('draw'), 'empate', 'empates')} y ${contar(cuantos('loss'), 'derrota', 'derrotas')}${partidos.length > 1 ? ` (${fmtPct((100 * cuantos('win')) / partidos.length, 0)} ganados)` : ''} · Goles: ${total('goals_for')} a favor y ${total('goals_against')} en contra`,
   ];
   const resultados = [
     ...partidos.slice(0, MAX_ULTIMOS).map((p) => {
@@ -237,14 +241,25 @@ export function textoJugadorReciente(nombre, { partidos, filas }, jugadores, ped
     return Number.isFinite(total) ? total : '—';
   };
   const [p] = partidos;
+  // Los mismos nombres que usa el resumen de un jugador, para calcular sus proporciones.
+  const totales = {
+    matches: jugados,
+    club_matches: partidos.length,
+    goals: suma('goals'),
+    shots: suma('shots'),
+    assists: suma('assists'),
+    team_goals: partidos.filter((x) => suyas.some((f) => f.match_id === x.match_id)).reduce((total, x) => total + Number(x.goals_for ?? NaN), 0),
+    mom_count: suyas.filter((f) => f.is_mom).length,
+  };
+  const escrito = (dato) => conProporcion(totales, { key: dato, kind: 'abs' }, String(totales[dato]));
   return bloques(
     [`${j.person_name} · ${periodo} del equipo`, uno && marcador(p)],
     [
-      !uno && campo('Jugó', `${jugados} de ${partidos.length}`),
+      !uno && campo('Jugó', escrito('matches')),
       campo(`Calificación${uno ? '' : ' promedio'}`, promedio(suyas, uno ? 1 : 2)),
-      campo('Goles', suma('goals')),
-      campo('Asistencias', suma('assists')),
-      campo('MVP', uno ? (suyas.some((f) => f.is_mom) ? 'sí' : 'no') : suyas.filter((f) => f.is_mom).length),
+      campo('Goles', escrito('goals')),
+      campo('Asistencias', escrito('assists')),
+      campo('MVP', uno ? (totales.mom_count ? 'sí' : 'no') : escrito('mom_count')),
     ],
     avisos,
   );
@@ -405,8 +420,10 @@ export const textoNombres = () =>
   );
 export const columnaDe = (dato) => COLUMNAS.find((c) => c.key === dato);
 const valorDe = (fila, columna) => (columna.key.includes('pct') ? fmtPct(fila[columna.key], columna.digits ?? 1) : fmtNum(fila[columna.key], columna.digits ?? 0));
-/** "*Precisión de pase:* 88,1 %" */
-export const nombreDe = (fila, columna) => campo(rotulo(columna), fila[columna.key] == null ? 'sin datos' : valorDe(fila, columna));
+/** "23 de 26 (88 %)" */
+const completo = (fila, columna, corto = false) => (fila[columna.key] == null ? 'sin datos' : conProporcion(fila, columna, valorDe(fila, columna), corto));
+/** "*Precisión de pase:* 88,1 % (23 de 26)" */
+export const nombreDe = (fila, columna) => campo(rotulo(columna), completo(fila, columna));
 
 /** 1 si va de menor a mayor. Mejor y peor dependen de si en ese dato más es mejor. */
 export const sentido = (columna, orden) => ({ mayor: -1, menor: 1, mejor: columna.better === 'low' ? 1 : -1, peor: columna.better === 'low' ? -1 : 1 })[orden];
@@ -433,8 +450,11 @@ export function textoDato(columna, orden, jugadores, ultimos, pedidos = ultimos)
   const textos = filas.map((j) => valorDe(j, columna));
   // Las medallas son para lo bueno: no para quien pierde más balones.
   const medallas = sentido(columna, orden) === sentido(columna, 'mejor');
-  const lineas = filas.map((j, i) => `${puestoDe(textos.indexOf(textos[i]) + 1, medallas)} ${j.person_name}: ${textos[i]}${columna.kind === 'abs' && ultimos !== 1 ? ` (${j.matches} PJ)` : ''}`);
-  const notas = [minimo > 1 && cursiva(`Mínimo: ${minimo} PJ`), pedidos > MAX_FILTRO && LIMITE];
+  const lineas = filas.map(
+    (j, i) =>
+      `${puestoDe(textos.indexOf(textos[i]) + 1, medallas)} ${j.person_name}: ${completo(j, columna, true)}${columna.kind === 'abs' && columna.key !== 'mom_count' && ultimos !== 1 ? ` · ${j.matches} PJ` : ''}`,
+  );
+  const notas = [llevaNota(columna.key, filas) && cursiva(notaEquipo(rotulo(columna))), minimo > 1 && cursiva(`Mínimo: ${minimo} PJ`), pedidos > MAX_FILTRO && LIMITE];
   return bloques([titulo], lineas, notas);
 }
 
@@ -450,9 +470,9 @@ export function textoJugador(nombre, { jugadores, puestos, minimo }, pedidos = [
     [
       campo('Mejor jugador', `${puntaje}${puntaje === SIN_PUNTAJE ? ` (mínimo ${minimo} PJ)` : ''}`),
       campo('Calificación', fmtNum(j.avg_rating, 2)),
-      campo('Goles', fmtNum(j.goals)),
-      campo('Asistencias', fmtNum(j.assists)),
-      campo('MVP', fmtNum(j.mom_count)),
+      campo('Goles', totalDe(j, 'goals')),
+      campo('Asistencias', totalDe(j, 'assists')),
+      campo('MVP', totalDe(j, 'mom_count')),
     ],
   );
 }
@@ -473,17 +493,18 @@ export function textoComparar(nombres, { jugadores, puestos, minimo, todos = nul
   if (columnas.length)
     return bloques(
       [encabezado],
-      columnas.map((c) => fila(rotulo(c), (j) => (j[c.key] == null ? 'sin datos' : valorDe(j, c)))),
-      limite,
+      columnas.map((c) => fila(rotulo(c), (j) => completo(j, c, true))),
+      [...columnas.filter((c) => llevaNota(c.key, [a, b])).map((c) => cursiva(notaEquipo(rotulo(c)))), ...limite],
     );
+  const total = (dato) => (j) => totalDe(j, dato, true);
   const lineas = [
     fila('Mejor jugador', puntaje),
-    fila('Partidos', (j) => fmtNum(j.matches)),
+    fila('Partidos', total('matches')),
     fila('Calificación', (j) => fmtNum(j.avg_rating, 2)),
-    fila('Goles', (j) => fmtNum(j.goals)),
-    fila('Asistencias', (j) => fmtNum(j.assists)),
-    fila('MVP', (j) => fmtNum(j.mom_count)),
+    fila('Goles', total('goals')),
+    fila('Asistencias', total('assists')),
+    fila('MVP', total('mom_count')),
   ];
   const nota = elegidos.some((j) => puntaje(j) === SIN_PUNTAJE) && cursiva(`Puntaje: mínimo ${minimo} PJ`);
-  return bloques([encabezado], lineas, [nota, ...limite]);
+  return bloques([encabezado], lineas, [llevaNota('assists', [a, b]) && cursiva(notaEquipo('Asistencias')), nota, ...limite]);
 }

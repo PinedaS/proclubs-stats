@@ -21,7 +21,7 @@ describe('consultas nuevas', () => {
   });
   test('goleadores ordena de más a menos y los empatados comparten puesto', () => {
     const lista = [jugador(1, 'A', { goals: 5, matches: 1 }), jugador(2, 'B', { goals: 5 }), jugador(3, 'C', { goals: 9 }), jugador(4, 'D', { goals: null })];
-    assert.equal(textoDato(columnaDe('goals'), 'mayor', lista, null), '*Goles*\n\n🥇 C: 9 (10 PJ)\n🥈 A: 5 (1 PJ)\n🥈 B: 5 (10 PJ)');
+    assert.equal(textoDato(columnaDe('goals'), 'mayor', lista, null), '*Goles*\n\n🥇 C: 9 · 10 PJ\n🥈 A: 5 · 1 PJ\n🥈 B: 5 · 10 PJ');
   });
   test('mejor y peor respetan los datos en los que menos es mejor', () => {
     const [pase, perdidos] = ['pass_accuracy_pct', 'possession_lost_exp'].map(columnaDe);

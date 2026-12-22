@@ -10,6 +10,13 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.9.0',
+    date: '2026-12-22',
+    title: 'Proporciones en las respuestas',
+    internal: true,
+    changes: ['Los totales llevan su proporción: «23 de 26 (88 %)» o «12 (1,3 por 90 min)».'],
+  },
+  {
     version: '0.8.1',
     date: '2026-12-22',
     title: 'Dos datos abreviados',
