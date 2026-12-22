@@ -189,24 +189,23 @@
     <section id="view-ranking" class="view">
       <div id="podium" data-section="Tabla" class="podium" aria-label="Los tres primeros según la columna ordenada"></div>
       <div data-section="Tabla" class="card table-card">
-        <div class="card-head"><h2>Estadísticas de jugadores <span class="tag">partidos capturados</span></h2><p class="muted small" data-share-skip>Ordena por columna. Toca un jugador para ver su detalle.</p>
+        <div class="card-head"><h2>Estadísticas de jugadores <span class="tag m-hide">partidos capturados</span></h2><p class="muted small" data-share-skip>Ordena por columna. Toca un jugador para ver su detalle.</p>
           <div class="data-toolbar">
-            <div class="chips-btn" role="group" aria-label="Qué datos mostrar" id="data-kinds">
-              <span class="muted small">Datos:</span>
-              <button type="button" data-kind="abs" title="Totales: goles, asistencias, entradas…">Totales</button>
-              <button type="button" data-kind="rate" title="Tasas y promedios: por 90 min, por partido y porcentajes">Tasas y promedios</button>
-              <button type="button" data-kind="official" title="Datos que EA publica tal cual">Oficiales</button>
-              <button type="button" data-kind="exp" title="Datos que EA no documenta: aproximaciones, marcadas con *">Experimentales*</button>
-            </div>
             <details class="pop" id="col-picker">
-              <summary><span>+ Añadir dato</span><span class="pop-value" id="col-picker-count"></span></summary>
+              <summary><span>Datos</span><span class="pop-value" id="col-picker-count"></span></summary>
               <div class="pop-panel picker-panel">
-                <p class="muted small">Toca un dato para añadirlo. Los añadidos salen primero y se quitan al tocarlos.</p>
+                <div class="chips-btn" role="group" aria-label="Qué datos mostrar" id="data-kinds">
+                  <button type="button" data-kind="abs" title="Totales: goles, asistencias, entradas…">Totales</button>
+                  <button type="button" data-kind="rate" title="Tasas y promedios: por 90 min, por partido y porcentajes">Tasas y promedios</button>
+                  <button type="button" data-kind="official" title="Datos que EA publica tal cual">Oficiales</button>
+                  <button type="button" data-kind="exp" title="Datos que EA no documenta: aproximaciones, marcadas con *">Experimentales*</button>
+                </div>
+                <input type="search" id="col-picker-search" aria-label="Buscar un dato para añadir" placeholder="Buscar un dato para añadir" autocomplete="off">
                 <div id="col-picker-body"></div>
               </div>
             </details>
-          </div>
-          <label class="sort-mobile">Ordenar por <select id="sort-select"></select></label></div>
+            <label class="sort-mobile"><span class="visually-hidden">Ordenar por</span><span aria-hidden="true">⇅</span><select id="sort-select"></select></label>
+          </div></div>
         <div class="table-wrap ranking-table-wrap"><table id="ranking-table" class="data" data-share-cols></table></div>
         <div id="ranking-cards" class="ranking-cards"></div>
       </div>
@@ -236,11 +235,10 @@
           <p class="muted small">No compara en términos absolutos a un volante con un delantero.</p>
         </div>
         <div class="best-how">
+          <p>En cada criterio, rendir igual que la referencia da una nota de 50 y rendir mejor la sube. El puntaje suma las notas según su peso. <span class="muted small">Fórmula 0.107.0.</span></p>
           <p><strong>Mínimo para entrar:</strong> <span id="best-min-rule">—</span>.</p>
-          <p><strong>Cambio en 5 PJ:</strong> compara el puntaje actual con el de hace cinco partidos del club, si ya clasificaba.</p>
-          <p>Fórmula 0.107.0 · En cada criterio, rendir igual que la referencia da una nota de 50 y rendir mejor la sube. El puntaje final suma las notas según su peso.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
-          <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
+          <p class="muted small">Los pesos de cada jugador están en su desglose. * Dato experimental.</p>
           <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. Para medir la diversidad de la referencia, cada compañero cuenta desde el primer partido y alcanza su aporte completo con 10 partidos efectivos en esa posición. Con 5 cuenta como medio compañero. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
           <li><strong>Corrección por pocos partidos</strong>. Con pocos partidos, el índice se acerca a 100. Para <strong>Impacto</strong>, cada ventana empieza un partido después de la anterior. Se suma el menor recuento ponderado con y sin el jugador por ventana y tamaño de equipo y se divide entre 20. Así, una ausencia cuenta como máximo una vez.</li></ul></details>
           <details><summary>Posiciones, arquetipos y portería</summary><ul><li><strong>Rotar de posición</strong>. Tu posición principal es donde más minutos juegas con los filtros actuales. El cambio de posición no da compensaciones en ataque ni en calificación. Si cambias de <strong>arquetipo</strong> en tu posición principal, solo puede compensar la calificación.</li>
@@ -252,7 +250,8 @@
           <li><strong>El pase de sus compañeros</strong>. El ajuste usa la proporción de pases que completaron sus compañeros humanos en el partido. No distingue si los pases iban a él. <span id="best-supply-rule"></span></li>
           <li><strong>MVP, Juego limpio e Impacto</strong> también tienen en cuenta la diferencia de nivel con el rival. El MVP vale más si hubo más humanos entre ambos equipos. Juego limpio ajusta las sanciones por esa diferencia. Impacto compara partidos con el mismo número de jugadores del club y usa los puntos obtenidos menos los que el club suele sacar con esa diferencia de nivel. Empatar contra un rival muy superior suma.</li>
           <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li></ul></details>
-          <details><summary>Conversión a puntos</summary><ul><li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
+          <details><summary>Conversión a puntos</summary><ul><li><strong>Cambio en 5 PJ:</strong> compara el puntaje actual con el de hace cinco partidos del club, si ya clasificaba.</li>
+          <li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
           <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li></ul></details>
         </div>
       </div>
@@ -517,7 +516,7 @@
       <p>La web de EA muestra hasta <strong>10 partidos recientes por tipo</strong>. Buscamos partidos nuevos cada 15 minutos y la página se actualiza sola cuando llegan. Puedes filtrar por tipo (liga, play-off o amistoso), fechas y mínimo de partidos.</p>
 
       <h3>Ranking</h3>
-      <p>Toca un encabezado para ordenar (en el celular, usa «Ordenar por») y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, tasas y promedios, y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> para añadir o quitar otros.</p>
+      <p>Toca un encabezado para ordenar (en el celular, usa el menú ⇅) y un jugador para abrir su detalle. En <strong>Datos</strong> eliges qué tipos mostrar (totales, tasas y promedios, oficiales o experimentales*) y añades o quitas otros.</p>
       <p>Con <strong>Posición</strong> y <strong>Arquetipo</strong>, la tabla y las gráficas cuentan solo los partidos que cada uno jugó así. Puedes combinarlos. El mínimo de partidos se aplica sobre esos partidos.</p>
       <p>En Ranking, abre «Filtros» y elige una posición o un arquetipo en «Solo Ranking». Puedes combinar los dos. Si hay filtros en uso, aparecen arriba en <strong>Filtros activos</strong>. Toca uno para quitarlo.</p>
       <p>En <strong>Su aporte</strong> puedes comparar los puntos del equipo cuando marca, asiste o supera su calificación media y cuando no. Abre «Por posición» o «Por arquetipo» para ver los mismos cortes según dónde jugó o con qué arquetipo. La calificación se compara siempre con su media de todos los partidos del filtro.</p>
@@ -568,7 +567,7 @@
       <h3>Qué datos se guardan</h3>
       <p>Se conserva <strong>todo</strong> lo que entrega EA, incluidos datos que todavía no se muestran.</p>
       <ul>
-        <li><strong>Más contadores del juego.</strong> En «+ Añadir dato» hay pases por distancia, tiros por zona y avisos del juego marcados como estimaciones*. Otros contadores siguen sin identificar.</li>
+        <li><strong>Más contadores del juego.</strong> En Ranking → «Datos» hay pases por distancia, tiros por zona y avisos del juego marcados como estimaciones*. Otros contadores siguen sin identificar.</li>
         <li><strong>Datos de los rivales.</strong> En Partidos puedes ver el rival, su nivel y su división cuando hay datos suficientes. <strong>«Rivales repetidos»</strong> muestra su último registro.</li>
         <li><strong>Datos históricos.</strong> En Verificación están los totales de jugadores según EA y en Club está la <strong>ficha de la temporada</strong>. También se guardan <strong>logros de play-off</strong>.</li>
         <li>Se guardan otros tiempos de juego que aún no aparecen en las pestañas.</li>

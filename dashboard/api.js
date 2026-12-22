@@ -333,7 +333,7 @@ export async function getLatestMatch(clubId) {
 }
 
 /**
- * Contadores que se suman por persona en el navegador para "+ Añadir dato"
+ * Contadores que se suman por persona en el navegador para el menú "Datos"
  * (columnas de v_player_match_stats, migración 020). _exp = experimental.
  */
 export const EXTRA_COUNTERS = [
