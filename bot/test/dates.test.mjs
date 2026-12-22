@@ -115,12 +115,28 @@ test('las estadísticas de pases premian la precisión, y el total solo si lo pi
   assert.equal(ambos.match(/Nube/g).length, 1, 'una sola tabla');
 });
 
-test('quien jugó poco también sale, sin medalla', async () => {
-  const pocos = [...JUGADORES, jugador(3, 'Zorro_7', 20, 20, 1)];
-  const texto = await crearBot(/** @type {any} */ ({ ...DATOS, jugadores: async () => pocos }), assert.fail)('pases de cada jugador en los últimos 8 partidos');
-  const nadie = await crearBot(/** @type {any} */ ({ ...DATOS, jugadores: async () => pocos.slice(2) }), assert.fail)('pases de los últimos 8 partidos');
-  assert.match(nadie, /• Zorro_7/);
-  assert.match(texto, /🥇 Lince[^]*_Con menos de 3 PJ:_\n• Zorro_7: 100,0\s% \(20 de 20\)/);
+test('con pocos partidos, o poca diferencia, todos van en la misma tabla', async () => {
+  const tabla = (texto, partidos, jugados) => {
+    const jugadores = [jugador(1, 'Nube', 114, 159, jugados[0]), jugador(2, 'Lince', 61, 71, jugados[1]), jugador(3, 'Zorro_7', 20, 20, jugados[2])];
+    return crearBot(/** @type {any} */ ({ ...DATOS, jugadores: async () => jugadores.map((j) => ({ ...j, club_matches: partidos })) }), assert.fail)(texto);
+  };
+  for (const [partidos, jugados] of [
+    [6, [6, 2, 1]],
+    [10, [10, 9, 1]],
+    [40, [5, 3, 2]],
+  ]) {
+    const texto = await tabla(`pases de los últimos ${partidos} partidos`, partidos, jugados);
+    assert.match(texto, /🥇 Zorro_7: 100,0\s% \(20 de 20\)\n🥈 Lince[^]*\n🥉 Nube/, String(partidos));
+    assert.doesNotMatch(texto, /menos de|Mínimo|minimo=| PJ/);
+  }
+  // Con muchos partidos, uno suelto no le gana a quien los jugó casi todos.
+  const largo = await tabla('pases de los últimos 40 partidos', 40, [40, 30, 2]);
+  assert.match(largo, /🥇 Lince[^]*_Con menos de 6 PJ:_\n• Zorro_7: 100,0\s% \(20 de 20\)/);
+  assert.match(largo, /"minimo":6/);
+  const solo = { ...jugador(1, 'Nube', 20, 20, 1), club_matches: 40 };
+  const unico = await crearBot(/** @type {any} */ ({ ...DATOS, jugadores: async () => [solo] }), assert.fail)('pases de los últimos 40 partidos');
+  assert.match(unico, /_Con menos de 6 PJ:_\n• Nube/);
+  assert.doesNotMatch(unico, /🥇/);
 });
 
 test('la respuesta dice la fecha, y el enlace no promete un corte que no tiene', async () => {
