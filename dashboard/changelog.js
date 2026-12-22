@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.7',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Revisión de la API de EA con el club configurado',
+    changes: ['La revisión semanal de la API de EA consulta el primer club configurado y falla si no hay ninguno. Antes consultaba un club de ejemplo.'],
+  },
+  {
     version: '0.109.6',
     date: '2026-12-21',
     internal: true,

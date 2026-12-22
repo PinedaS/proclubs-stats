@@ -4,10 +4,11 @@
 // Sale con código 1 si hay cambios que requieren revisión, para que GitHub avise.
 import { appendFile } from 'node:fs/promises';
 import { runCompatibilityCheck } from 'proclubs-sdk';
+import { readClubNames } from '../src/config.ts';
 
 const result = await runCompatibilityCheck({
   platform: 'common-gen5',
-  searchQuery: process.env.EA_CLUB_NAME || 'Aston Huila',
+  searchQuery: readClubNames(process.env)[0]!,
   timeoutMs: 20_000,
 });
 const { report } = result;

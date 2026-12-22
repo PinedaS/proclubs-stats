@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { ConfigError, loadConfig } from '../src/config.ts';
+import { ConfigError, loadConfig, readClubNames } from '../src/config.ts';
 
 const base = {
   SUPABASE_URL: 'https://abc.supabase.co',
@@ -57,4 +57,9 @@ describe('loadConfig', () => {
     const { EA_CLUB_NAME: _omit, ...rest } = base;
     assert.throws(() => loadConfig({ ...rest, EA_CLUB_NAMES: ' ; ' }), /EA_CLUB_NAMES/);
   });
+});
+
+test('readClubNames no necesita las claves de Supabase y falla sin clubes', () => {
+  assert.deepEqual(readClubNames({ EA_CLUB_NAMES: ' Norte FC ; Sur FC;norte fc' }), ['Norte FC', 'Sur FC']);
+  assert.throws(() => readClubNames({ EA_CLUB_NAMES: ' ; ' }), ConfigError);
 });
