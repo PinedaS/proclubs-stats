@@ -2,7 +2,7 @@
 // Uso: node --env-file-if-exists=.env scripts/backup.ts <directorio>
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BACKUP_TABLES, exportTables } from '../src/backup.ts';
+import { BACKUP_TABLES, exportConsistentTables } from '../src/backup.ts';
 import { createServiceClient } from '../src/repository.ts';
 
 const dir = process.argv[2];
@@ -13,7 +13,9 @@ if (!dir || !url || !key) {
   process.exit(1);
 }
 
-const counts = await exportTables(createServiceClient(url, key), dir);
+const counts = await exportConsistentTables(createServiceClient(url, key), dir, {
+  onRetry: (problems) => console.warn(`Las tablas no coinciden; se repite la exportación. ${problems.join('; ')}`),
+});
 const readme = [
   '# Respaldo de proclubs-stats',
   '',

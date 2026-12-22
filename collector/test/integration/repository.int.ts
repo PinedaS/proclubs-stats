@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildRestoreSql, exportTables } from '../../src/backup.ts';
+import { buildRestoreSql, exportConsistentTables } from '../../src/backup.ts';
 import { describe, test } from 'node:test';
 import type { ClubMatch } from 'proclubs-sdk';
 import { collect } from '../../src/collect.ts';
@@ -273,7 +273,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
 
   test('respaldo: exporta todas las tablas y genera el SQL de restauración', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pc-backup-'));
-    const counts = await exportTables(service, dir);
+    const counts = await exportConsistentTables(service, dir, { attempts: 1 });
     assert.equal(counts.matches, 11);
     assert.equal(counts.member_snapshots, 1);
     assert.equal(counts.collector_runs, 7);
