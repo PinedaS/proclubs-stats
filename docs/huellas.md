@@ -68,7 +68,7 @@ EA puede actualizar el nombre de usuario de un jugador al volver a entregar un p
 
 - Cada método tiene nombre y versión (`contenido-v1`, `contenido-v2`, `perfil-v1`) y su propia implementación, que **no se modifica nunca**:
   - en SQL, `public.match_payload_content_v1(jsonb)`, `public.match_payload_content_v2(jsonb)` y `public.match_payload_profile_v1(jsonb)`;
-  - en JavaScript, las entradas de `METODOS_CONTENIDO` y `METODOS_PERFIL` en [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs).
+  - en JavaScript, las entradas de `CONTENT_METHODS` y `PROFILE_METHODS` en [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs).
 - La RPC pública `raw_match_capture_hashes_v2_page(p_despues, p_limite)` devuelve las cuatro huellas de cada captura en páginas de hasta 100 partidos, ordenadas por `match_id`. Se pide la siguiente con el último `match_id` recibido, hasta que llega una página vacía. Así el tiempo de cada consulta no crece con el total de partidos: la clave pública tiene un límite de 3 s. Un partido guardado mientras se leen las páginas puede quedar para la siguiente ejecución, sin falla ni pérdida. La RPC de la 041, `raw_match_capture_hashes_v2(p_club_id)`, da lo mismo en una sola consulta y ya no se usa. La RPC de la 037 sigue disponible para pedir métodos explícitos. Si se le pide un método desconocido, da error aunque no haya partidos.
 - Cada método publica en su propio archivo (`huellas-<método>.csv`).
 - **Para cambiar el método** (por ejemplo, para excluir otro campo) hace falta:
@@ -81,7 +81,7 @@ EA puede actualizar el nombre de usuario de un jugador al volver a entregar un p
 ### Implementaciones de referencia y pruebas comunes
 
 - **SQL:** migraciones 037 (métodos v1) y [041](../supabase/migrations/20261221000041_content_hash_v2.sql) (v2) y [042](../supabase/migrations/20261221000042_content_hash_pages.sql) (RPC por páginas). La 032 (`raw_match_hashes`) sigue disponible. Las RPC de huellas devuelven IDs y huellas. El JSON queda en `match_raw`.
-- **JavaScript (sin dependencias):** [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs) (`jsonbText`, `contenidoDe`, `perfilDe`, `huellaOriginal`, `huellaContenido`, `huellaPerfil`).
+- **JavaScript (sin dependencias):** [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs) (`jsonbText`, `contentOf`, `profileOf`, `originalHash`, `contentHash`, `profileHash`).
 - **Pruebas comunes:**
   - Las pruebas SQL y las de JavaScript calculan las cuatro huellas del mismo JSON de prueba (`2b1393d7…` original, `1a9a0963…` contenido-v1, `729e145e…` contenido-v2 y `ad0820da…` perfil). También cubren claves ausentes y tipos inesperados dentro de `players`.
   - Además se prueban 35 casos límite de escritura, verificados contra Postgres 17 en Supabase: números grandes y pequeños, `-0`, `NaN`, `Infinity`, caracteres de control, emojis, claves vacías, numéricas o multibyte, `__proto__` y orden por bytes. Están en [`.github/scripts/test/casos-jsonb.json`](../.github/scripts/test/casos-jsonb.json).

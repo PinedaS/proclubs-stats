@@ -10,59 +10,59 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { contenidoDe, huellaContenido, jsonbText } from './huella.mjs';
-import { ENCABEZADO_CONTENIDO, archivoContenido, leerCsv } from './huellas-lib.mjs';
+import { contentOf, contentHash, jsonbText } from './huella.mjs';
+import { HEADER_CONTENT, contentFile, parseCsv } from './huellas-lib.mjs';
 
-const esObjeto = (v) => v !== null && typeof v === 'object';
-const CONTADORES = /^\d+:-?\d+(,\d+:-?\d+)*$/;
+const isObject = (v) => v !== null && typeof v === 'object';
+const COUNTERS = /^\d+:-?\d+(,\d+:-?\d+)*$/;
 
 /** "12:3,40:1" -> Map { 12 => '3', 40 => '1' }, en su orden; null si no es una lista de contadores o repite códigos. */
-function leerContadores(v) {
-  if (typeof v !== 'string' || !CONTADORES.test(v)) return null;
-  const pares = v.split(',').map((p) => p.split(':'));
-  const contadores = new Map(pares);
-  return contadores.size === pares.length ? contadores : null;
+function parseCounters(v) {
+  if (typeof v !== 'string' || !COUNTERS.test(v)) return null;
+  const pairs = v.split(',').map((p) => p.split(':'));
+  const counters = new Map(pairs);
+  return counters.size === pairs.length ? counters : null;
 }
 
 /** Diferencias por código. Si los códigos comunes cambiaron de orden, agrega los textos completos. */
-function diferenciasDeContadores(antes, despues, ruta) {
-  const a = leerContadores(antes);
-  const b = leerContadores(despues);
-  if (!a || !b) return [{ ruta, antes, despues }];
-  const comunes = (x, y) => [...x.keys()].filter((k) => y.has(k)).join();
-  const porCodigo = diferencias(Object.fromEntries(a), Object.fromEntries(b), ruta);
+function counterDifferences(before, after, keyPath) {
+  const a = parseCounters(before);
+  const b = parseCounters(after);
+  if (!a || !b) return [{ keyPath, before, after }];
+  const commonKeys = (x, y) => [...x.keys()].filter((k) => y.has(k)).join();
+  const byCode = differences(Object.fromEntries(a), Object.fromEntries(b), keyPath);
   // Sin diferencias por código (p. ej. "1:0" y "1:00" sí la tienen), solo pudo cambiar el orden.
-  return comunes(a, b) === comunes(b, a) && porCodigo.length ? porCodigo : [...porCodigo, { ruta, antes, despues }];
+  return commonKeys(a, b) === commonKeys(b, a) && byCode.length ? byCode : [...byCode, { keyPath, before, after }];
 }
 
-/** Diferencias entre dos valores JSON: [{ ruta, antes, despues }]. `undefined` = no existe. */
-export function diferencias(antes, despues, ruta = []) {
-  if (esObjeto(antes) && esObjeto(despues) && Array.isArray(antes) === Array.isArray(despues)) {
-    const claves = [...new Set([...Object.keys(antes), ...Object.keys(despues)])];
-    const valor = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
-    return claves.flatMap((k) => diferencias(valor(antes, k), valor(despues, k), [...ruta, k]));
+/** Diferencias entre dos valores JSON: [{ keyPath, before, after }]. `undefined` = no existe. */
+export function differences(before, after, keyPath = []) {
+  if (isObject(before) && isObject(after) && Array.isArray(before) === Array.isArray(after)) {
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+    const getValue = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
+    return keys.flatMap((k) => differences(getValue(before, k), getValue(after, k), [...keyPath, k]));
   }
-  if (antes === undefined || despues === undefined) return antes === despues ? [] : [{ ruta, antes, despues }];
-  if (jsonbText(antes) === jsonbText(despues)) return [];
+  if (before === undefined || after === undefined) return before === after ? [] : [{ keyPath, before, after }];
+  if (jsonbText(before) === jsonbText(after)) return [];
   // Solo estos campos traen contadores: un nombre de usuario podría tener el mismo formato.
-  if (/^match_event_aggregate_/.test(ruta.at(-1) ?? '')) return diferenciasDeContadores(antes, despues, ruta);
-  return [{ ruta, antes, despues }];
+  if (/^match_event_aggregate_/.test(keyPath.at(-1) ?? '')) return counterDifferences(before, after, keyPath);
+  return [{ keyPath, before, after }];
 }
 
 /** El nombre de usuario de un jugador: players.<club>.<jugador>.playername. */
-const esNombre = (ruta) => ruta.length === 4 && ruta[0] === 'players' && ruta[3] === 'playername';
+const isUsername = (keyPath) => keyPath.length === 4 && keyPath[0] === 'players' && keyPath[3] === 'playername';
 
 /** Estado de un partido según la huella publicada y sus dos versiones guardadas. */
-export function comparar({ antes, despues, publicada }) {
-  if (!publicada) return { estado: 'sin-huella', cambios: [] };
-  if (!antes || !despues) return { estado: 'falta', cambios: [] };
-  const huellaAntes = huellaContenido(antes);
-  const huellaDespues = huellaContenido(despues);
-  const base = { huellaAntes, huellaDespues, cambios: diferencias(contenidoDe(antes), contenidoDe(despues)) };
-  if (huellaDespues === publicada) return { ...base, estado: 'sin-cambio' };
+export function compare({ before, after, publishedHash }) {
+  if (!publishedHash) return { outcome: 'sin-huella', changes: [] };
+  if (!before || !after) return { outcome: 'falta', changes: [] };
+  const hashBefore = contentHash(before);
+  const hashAfter = contentHash(after);
+  const base = { hashBefore, hashAfter, changes: differences(contentOf(before), contentOf(after)) };
+  if (hashAfter === publishedHash) return { ...base, outcome: 'sin-cambio' };
   // Solo se sabe qué cambió si la versión de antes es, exactamente, la que se publicó.
-  if (huellaAntes !== publicada) return { ...base, estado: huellaAntes === huellaDespues ? 'ya-cambiado' : 'intermedia' };
-  return { ...base, estado: base.cambios.every((c) => esNombre(c.ruta)) ? 'solo-nombres' : 'otros-datos' };
+  if (hashBefore !== publishedHash) return { ...base, outcome: hashBefore === hashAfter ? 'ya-cambiado' : 'intermedia' };
+  return { ...base, outcome: base.changes.every((c) => isUsername(c.keyPath)) ? 'solo-nombres' : 'otros-datos' };
 }
 
 const CONCLUSION = {
@@ -75,73 +75,73 @@ const CONCLUSION = {
   'otros-datos': 'DEMOSTRADO: cambiaron datos que no son nombres de usuario. Revisar la lista antes de decidir.',
 };
 
-/** Texto del resultado. Sin `mostrarNombres`, oculta los nombres y los ID de cuenta. */
-export function informe(matchId, clubId, r, { mostrarNombres = false } = {}) {
-  const lineas = [`Partido ${matchId}`, `  ${CONCLUSION[r.estado]}`];
-  if (r.huellaAntes) lineas.push(`  Huella en el primer respaldo:  ${r.huellaAntes}`, `  Huella en el segundo respaldo: ${r.huellaDespues}`);
-  if (!r.cambios.length) return lineas.join('\n');
-  const cuentas = [];
-  const etiqueta = (ruta) =>
-    ruta
-      .map((parte, i) => {
-        if (i === 1 && ['players', 'clubs', 'aggregate'].includes(ruta[0])) return parte === String(clubId) ? 'nuestro-club' : 'rival';
-        if (i !== 2 || ruta[0] !== 'players' || mostrarNombres) return parte;
-        if (!cuentas.includes(parte)) cuentas.push(parte);
-        return `jugador-${cuentas.indexOf(parte) + 1}`;
+/** Texto del resultado. Sin `showNames`, oculta los nombres y los ID de cuenta. */
+export function report(matchId, clubId, r, { showNames = false } = {}) {
+  const lines = [`Partido ${matchId}`, `  ${CONCLUSION[r.outcome]}`];
+  if (r.hashBefore) lines.push(`  Huella en el primer respaldo:  ${r.hashBefore}`, `  Huella en el segundo respaldo: ${r.hashAfter}`);
+  if (!r.changes.length) return lines.join('\n');
+  const accountIds = [];
+  const label = (keyPath) =>
+    keyPath
+      .map((part, i) => {
+        if (i === 1 && ['players', 'clubs', 'aggregate'].includes(keyPath[0])) return part === String(clubId) ? 'nuestro-club' : 'rival';
+        if (i !== 2 || keyPath[0] !== 'players' || showNames) return part;
+        if (!accountIds.includes(part)) accountIds.push(part);
+        return `jugador-${accountIds.indexOf(part) + 1}`;
       })
       .join('.');
-  const texto = (v, ruta) => {
+  const text = (v, keyPath) => {
     if (v === undefined) return '(no existe)';
-    if (mostrarNombres) return JSON.stringify(v);
+    if (showNames) return JSON.stringify(v);
     // Un objeto entero (p. ej. un jugador que aparece) puede traer nombres o ID adentro.
-    if (esObjeto(v)) return '(objeto)';
-    return /name|id$/i.test(ruta.at(-1)) ? '(oculto)' : JSON.stringify(v);
+    if (isObject(v)) return '(objeto)';
+    return /name|id$/i.test(keyPath.at(-1)) ? '(oculto)' : JSON.stringify(v);
   };
-  lineas.push(`  Diferencias entre los respaldos (${r.cambios.length}):`);
-  for (const { ruta, antes, despues } of r.cambios) lineas.push(`    ${etiqueta(ruta)}: ${texto(antes, ruta)} -> ${texto(despues, ruta)}`);
-  return lineas.join('\n');
+  lines.push(`  Diferencias entre los respaldos (${r.changes.length}):`);
+  for (const { keyPath, before, after } of r.changes) lines.push(`    ${label(keyPath)}: ${text(before, keyPath)} -> ${text(after, keyPath)}`);
+  return lines.join('\n');
 }
 
 /** Los JSON de los partidos pedidos, desde el texto de match_raw.jsonl. */
-export function leerPartidos(jsonl, ids) {
-  const partidos = new Map();
-  for (const linea of jsonl.split('\n')) {
-    if (!linea) continue;
-    const fila = JSON.parse(linea);
-    if (ids.includes(String(fila.match_id))) partidos.set(String(fila.match_id), fila.payload);
+export function parseMatches(jsonl, ids) {
+  const matches = new Map();
+  for (const line of jsonl.split('\n')) {
+    if (!line) continue;
+    const row = JSON.parse(line);
+    if (ids.includes(String(row.match_id))) matches.set(String(row.match_id), row.payload);
   }
-  return partidos;
+  return matches;
 }
 
-function correr(comando, args, input) {
+function runCommand(command, args, input) {
   // Sin `input`, gpg conserva la terminal para pedir la contraseña.
-  const r = spawnSync(comando, args, { input, stdio: [input ? 'pipe' : 'inherit', 'pipe', 'inherit'], maxBuffer: 2 ** 30 });
-  if (r.error) throw new Error(`No se pudo ejecutar ${comando}: ${r.error.message}`);
-  if (r.status !== 0) throw new Error(`${comando} terminó con un error (código ${r.status}).`);
+  const r = spawnSync(command, args, { input, stdio: [input ? 'pipe' : 'inherit', 'pipe', 'inherit'], maxBuffer: 2 ** 30 });
+  if (r.error) throw new Error(`No se pudo ejecutar ${command}: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`${command} terminó con un error (código ${r.status}).`);
   return r.stdout;
 }
 
-function leerRespaldo(archivo, ids) {
-  console.error(`\nDescifrando ${path.basename(archivo)} (gpg pide la contraseña)...`);
-  const tar = correr('gpg', ['--quiet', '--no-symkey-cache', '--pinentry-mode', 'loopback', '--decrypt', '--', archivo]);
-  return leerPartidos(correr('tar', ['-xzO', '-f', '-', './match_raw.jsonl'], tar).toString('utf8'), ids);
+function readBackup(file, ids) {
+  console.error(`\nDescifrando ${path.basename(file)} (gpg pide la contraseña)...`);
+  const tar = runCommand('gpg', ['--quiet', '--no-symkey-cache', '--pinentry-mode', 'loopback', '--decrypt', '--', file]);
+  return parseMatches(runCommand('tar', ['-xzO', '-f', '-', './match_raw.jsonl'], tar).toString('utf8'), ids);
 }
 
-function main(argumentos) {
-  const mostrarNombres = argumentos.includes('--mostrar-nombres');
-  const [antes, despues, ...ids] = argumentos.filter((a) => a !== '--mostrar-nombres');
+function main(cliArgs) {
+  const showNames = cliArgs.includes('--mostrar-nombres');
+  const [before, after, ...ids] = cliArgs.filter((a) => a !== '--mostrar-nombres');
   if (!ids.length || ids.some((id) => !/^\d+$/.test(id))) {
     throw new Error('Uso: node .github/scripts/comparar-respaldos.mjs [--mostrar-nombres] <antes.gpg> <después.gpg> <match_id>...');
   }
-  const csv = correr('git', ['show', `origin/huellas:${archivoContenido()}`]).toString('utf8');
-  const { publicadas } = leerCsv(csv, ENCABEZADO_CONTENIDO);
-  const viejos = leerRespaldo(antes, ids);
-  const nuevos = leerRespaldo(despues, ids);
+  const csv = runCommand('git', ['show', `origin/huellas:${contentFile()}`]).toString('utf8');
+  const { published } = parseCsv(csv, HEADER_CONTENT);
+  const oldMatches = readBackup(before, ids);
+  const newMatches = readBackup(after, ids);
   console.log('');
   for (const id of ids) {
-    const p = publicadas.get(id);
-    const r = comparar({ antes: viejos.get(id), despues: nuevos.get(id), publicada: p?.sha });
-    console.log(`${informe(id, p?.club, r, { mostrarNombres })}\n`);
+    const p = published.get(id);
+    const r = compare({ before: oldMatches.get(id), after: newMatches.get(id), publishedHash: p?.sha });
+    console.log(`${report(id, p?.club, r, { showNames })}\n`);
   }
 }
 

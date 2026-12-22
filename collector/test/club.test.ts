@@ -25,8 +25,8 @@ test('club: después del corte, la actual sale de los contadores aunque el núme
   const row = toClubSnapshotRow({ bestDivision: '4' }, { bestDivision: '4', currentDivision: '6', promotions: '4', relegations: '1' }, '1', after);
   assert.equal(row?.best_division, 3);
   // Club nuevo: actual 6 en la escala vieja (= 5ª), sin ascensos: no inventa una 2ª.
-  const nuevo = toClubSnapshotRow({ bestDivision: '6' }, { bestDivision: '6', currentDivision: '6', promotions: '0', relegations: '0' }, '1', after);
-  assert.equal(nuevo?.best_division, 6);
+  const newClub = toClubSnapshotRow({ bestDivision: '6' }, { bestDivision: '6', currentDivision: '6', promotions: '0', relegations: '0' }, '1', after);
+  assert.equal(newClub?.best_division, 6);
 });
 
 test('club: un número impar ≥ 7 sin contadores solo puede ser de la escala nueva', () => {

@@ -3,9 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const ruta = (relativa: string) => fileURLToPath(new URL(relativa, import.meta.url));
+const resolvePath = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
-for (const [caso, codigo, detalle] of [
+for (const [scenario, exitCode, detail] of [
   ['completo', 0, /Auditoría satisfactoria, con las discrepancias históricas/],
   ['perfil-404', 0, /huellas-perfil-v1\.csv: HTTP 404/],
   ['contenido-404', 2, /huellas-contenido-v1\.csv \(HTTP 404\)/],
@@ -30,21 +30,21 @@ for (const [caso, codigo, detalle] of [
   ['diferencia', 1, /goles a favor = 2 en la base, 1 según EA/],
   ['diferencia-e-incompleta', 2, /goles a favor = 2 en la base, 1 según EA/],
 ] as const) {
-  test('auditar: ' + caso, () => {
-    const proceso = spawnSync(process.execPath, ['--import', ruta('fixtures/auditar-preload.mjs'), ruta('../scripts/auditar.ts')], {
-      env: { ...process.env, PCS_AUDIT_CASE: caso },
+  test('auditar: ' + scenario, () => {
+    const child = spawnSync(process.execPath, ['--import', resolvePath('fixtures/auditar-preload.mjs'), resolvePath('../scripts/auditar.ts')], {
+      env: { ...process.env, PCS_AUDIT_CASE: scenario },
       encoding: 'utf8',
       timeout: 10_000,
     });
-    assert.ifError(proceso.error);
-    const salida = proceso.stdout + proceso.stderr;
-    assert.equal(proceso.status, codigo, salida);
-    assert.match(salida, detalle);
-    assert.doesNotMatch(salida, /usuario-anterior|usuario-actual/);
-    assert.match(salida, /212042828170461/);
-    assert.match(salida, /246798352190300/);
-    assert.equal(salida.includes('Auditoría satisfactoria'), codigo === 0);
-    assert.equal(salida.includes('Auditoría incompleta'), codigo === 2);
-    assert.equal(salida.includes('Discrepancias de integridad'), codigo === 1 || caso === 'diferencia-e-incompleta');
+    assert.ifError(child.error);
+    const output = child.stdout + child.stderr;
+    assert.equal(child.status, exitCode, output);
+    assert.match(output, detail);
+    assert.doesNotMatch(output, /usuario-anterior|usuario-actual/);
+    assert.match(output, /212042828170461/);
+    assert.match(output, /246798352190300/);
+    assert.equal(output.includes('Auditoría satisfactoria'), exitCode === 0);
+    assert.equal(output.includes('Auditoría incompleta'), exitCode === 2);
+    assert.equal(output.includes('Discrepancias de integridad'), exitCode === 1 || scenario === 'diferencia-e-incompleta');
   });
 }
