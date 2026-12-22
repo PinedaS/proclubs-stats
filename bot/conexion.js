@@ -78,7 +78,7 @@ export function mantener({ crear, guardar, vinculado, alAbrir, alRecibir = async
       intentos++;
       if (siguiente.esperaMs) anotar(`Sin conexión. Reintento en ${siguiente.esperaMs / 1000} s.`);
       await esperar(siguiente.esperaMs);
-      if (!cerrando) abrir();
+      if (!cerrando && socket === actual) abrir();
     }
 
     /** Junta lo que llegó con el bot apagado: WhatsApp lo entrega por partes y sin avisar cuál es la última. */
@@ -106,6 +106,7 @@ export function mantener({ crear, guardar, vinculado, alAbrir, alRecibir = async
         guardado.catch(cerrar);
       });
       actual.ev.on('messages.upsert', ({ messages, type }) => {
+        if (cerrando || socket !== actual) return;
         if (type === 'notify') for (const mensaje of messages) void alRecibir(actual, mensaje);
         // "append" son los que llegaron con el bot apagado, y también los que envía él mismo.
         else if (type === 'append') {
@@ -116,6 +117,7 @@ export function mantener({ crear, guardar, vinculado, alAbrir, alRecibir = async
       actual.ev.on('connection.update', (cambio) => void alCambiar(actual, cambio).catch(cerrar));
     }
 
+    if (apagado?.aborted) return terminar(undefined);
     apagado?.addEventListener('abort', () => void cerrar(), { once: true });
     abrir();
   });

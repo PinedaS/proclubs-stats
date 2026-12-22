@@ -89,6 +89,7 @@ export function validar(salida, texto) {
   const { consulta, nombres = [], cantidad, datos = [] } = salida ?? {};
   const deLaFrase = cantidadDe(texto);
   if (deLaFrase === 0) return { tipo: 'aviso', motivo: 'periodo' };
+  if (typeof consulta !== 'string') return null;
   if (SIN_CONSULTA.includes(consulta)) return { tipo: 'aviso', motivo: consulta };
   if (!Object.hasOwn(NOMBRES, consulta)) return null;
   const cuantos = NOMBRES[consulta];
@@ -96,7 +97,7 @@ export function validar(salida, texto) {
   const pedidos = deLaFrase ?? (Number.isSafeInteger(cantidad) && cantidad > 0 ? cantidad : null);
   const partidos = pedidos ?? ULTIMOS;
   const validos = Array.isArray(datos) && datos.length <= MAX_DATOS && datos.every((d) => columnaDe(d?.dato) && ORDENES.includes(d.orden));
-  if (!validos || !Array.isArray(nombres)) return null;
+  if (!validos || !Array.isArray(nombres) || nombres.length > texto.length) return null;
   const pedidosDe = datos.map(({ dato, orden }) => ({ dato, orden })).filter((d, i, todos) => todos.findIndex((o) => o.dato === d.dato && o.orden === d.orden) === i);
   const palabras = (s) =>
     s
@@ -132,6 +133,16 @@ export function validar(salida, texto) {
   return pedidos === 1 ? { tipo: 'ultimo' } : { tipo: consulta, cantidad: partidos };
 }
 
+/** El código con el que Cloudflare avisa que se gastó la cuota gratis del día; otros 429 son pasajeros. */
+const CUOTA_AGOTADA = 4006;
+async function codigos(respuesta) {
+  try {
+    return (await respuesta.json()).errors.map((e) => e.code);
+  } catch {
+    return [];
+  }
+}
+
 /** El JSON llega como objeto o como texto, según el modelo. */
 function leerSalida(cuerpo) {
   const contenido = cuerpo?.result?.response ?? cuerpo?.result?.choices?.[0]?.message?.content;
@@ -144,11 +155,14 @@ function leerSalida(cuerpo) {
 }
 
 /**
- * @param {{ cuenta: string, token: string, modelo?: string, pedir?: typeof fetch, esperaMs?: number }} opciones
+ * @param {{ cuenta: string, token: string, modelo?: string, pedir?: typeof fetch, esperaMs?: number, ahora?: () => number }} opciones
  * @returns {(texto: string) => Promise<ReturnType<typeof validar>>} null si la pregunta no corresponde a ninguna consulta.
  */
-export function crearInterprete({ cuenta, token, modelo = MODELO, pedir = fetch, esperaMs = ESPERA_MS }) {
+export function crearInterprete({ cuenta, token, modelo = MODELO, pedir = fetch, esperaMs = ESPERA_MS, ahora = Date.now }) {
+  let sinCuotaHasta = 0;
+  const sinCuota = () => Object.assign(new Error('se acabó la cuota diaria de Cloudflare'), { definitivo: true, sinCuota: true });
   const consultar = async (pregunta) => {
+    const pedida = ahora();
     const respuesta = await pedir(`https://api.cloudflare.com/client/v4/accounts/${cuenta}/ai/run/${modelo}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -165,6 +179,11 @@ export function crearInterprete({ cuenta, token, modelo = MODELO, pedir = fetch,
       }),
       signal: AbortSignal.timeout(esperaMs / 2),
     });
+    if (respuesta.status === 429 && (await codigos(respuesta)).includes(CUOTA_AGOTADA)) {
+      // La cuota vuelve a las 00:00 UTC, las 7 p. m. de Colombia: hasta entonces no se insiste.
+      sinCuotaHasta = new Date(pedida).setUTCHours(24, 0, 0, 0);
+      throw sinCuota();
+    }
     // Sin el cuerpo del error: podría repetir la pregunta.
     if (!respuesta.ok) throw Object.assign(new Error(`Cloudflare respondió ${respuesta.status}`), { definitivo: respuesta.status < 500 });
     return validar(leerSalida(await respuesta.json()), pregunta);
@@ -172,6 +191,7 @@ export function crearInterprete({ cuenta, token, modelo = MODELO, pedir = fetch,
   return async (texto) => {
     const pregunta = sinNumeros(texto);
     if (!pregunta) return null;
+    if (ahora() < sinCuotaHasta) throw sinCuota();
     try {
       return await consultar(pregunta);
     } catch (error) {

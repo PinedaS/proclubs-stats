@@ -1,5 +1,6 @@
 // Mide cuántas preguntas inventadas entiende cada modelo: npm run evaluar -- [modelo...]
-// Gasta cuota de Cloudflare. No lee los datos del club.
+// Gasta la misma cuota diaria que usa el bot (unas 550 preguntas): no repetirla el mismo día.
+// No lee los datos del club.
 import { resolver } from './bot.js';
 import { crearInterprete, leerAcceso, MODELO } from './interprete.js';
 import { clave } from './respuestas.js';

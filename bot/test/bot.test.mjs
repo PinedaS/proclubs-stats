@@ -122,7 +122,7 @@ describe('el bot completo', () => {
     assert.match(mejor, /🥇 Jugador A: 73,1/);
     assert.match(comparar, /^Jugador A \/ Jugador B\n\n\*Mejor jugador:\* 73,1 \/ 51,9/);
     assert.equal(ayuda, AYUDA);
-    assert.equal(api.llamadas.cache, 3, 'cada consulta de datos descarta lo guardado');
+    assert.equal(api.llamadas.cache, 4, 'cada consulta de datos descarta lo guardado, también la que busca nombres');
     assert.ok(api.llamadas.clubes.every((id) => id === 1));
     for (const texto of [ultimo, mejor, comparar, ayuda]) assert.doesNotMatch(texto, /Otro club/);
   });

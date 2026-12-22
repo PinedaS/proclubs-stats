@@ -29,11 +29,13 @@ export const AYUDA = [
   '• datos de A',
   '• datos de A en los últimos 5 partidos',
   '• comparar A con B',
+  '• qué hizo bien y mal A en el último partido, o cada jugador',
 ].join('\n');
 export const ERROR = 'No pude leer los datos en este momento. Intenta de nuevo en unos minutos.';
 export const TARDA = 'Estoy tardando más de lo normal. Intenta de nuevo en un minuto.';
 export const LARGA = 'La pregunta es muy larga. Escríbela en menos de 300 caracteres.';
 export const SIN_AGENTE = `Ahora mismo solo entiendo las preguntas de esta lista.\n\n${AYUDA}`;
+export const SIN_CUOTA = `Por hoy se me acabó la cuota para entender preguntas libres. Vuelve a las 7 p. m.; mientras tanto, sigo con las de esta lista.\n\n${AYUDA}`;
 const VER_AYUDA = 'Escribe "ayuda" para ver qué puedes preguntar.';
 /** Qué contestar cuando la pregunta se entiende, pero no hay una consulta para ella. */
 export const AVISOS = {
@@ -67,7 +69,7 @@ export function buscarJugador(nombre, jugadores) {
 
 const conCantidad = (jugadores, campo) =>
   jugadores
-    .filter((j) => Number(j[campo]) > 0)
+    .filter((j) => Number.isFinite(Number(j[campo])) && Number(j[campo]) > 0)
     .sort((a, b) => b[campo] - a[campo])
     .map((j) => (Number(j[campo]) > 1 ? `${j.person_name} (${j[campo]})` : j.person_name));
 
@@ -87,12 +89,63 @@ const diaMes = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'numeri
 const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 /** Promedio de las calificaciones que hay: una ausente no es un cero. */
 function promedio(filas, decimales) {
-  const notas = filas.filter((f) => f.rating != null).map((f) => Number(f.rating));
+  const notas = filas
+    .filter((f) => f.rating != null)
+    .map((f) => Number(f.rating))
+    .filter(Number.isFinite);
   return notas.length ? fmtNum(notas.reduce((suma, n) => suma + n, 0) / notas.length, decimales) : 'sin datos';
 }
 
 /** "*Victoria 3-1* contra Rival". etiquetar() reconoce esta forma para no tocar el nombre del rival. */
-const marcador = (p) => `${negrita(`${RESULTADO[p.outcome] ?? 'Partido'} ${p.goals_for}-${p.goals_against}`)} contra ${p.opponent_name ?? 'un rival sin nombre'}`;
+const marcador = (p) => {
+  const favor = Number.isFinite(Number(p.goals_for ?? NaN)) ? p.goals_for : '—';
+  const contra = Number.isFinite(Number(p.goals_against ?? NaN)) ? p.goals_against : '—';
+  return `${negrita(`${RESULTADO[p.outcome] ?? 'Partido'} ${favor}-${contra}`)} contra ${p.opponent_name ?? 'un rival sin nombre'}`;
+};
+
+const valorHallado = (h, valor) => (h.forma === 'porcentaje' ? fmtPct(100 * valor, 0) : fmtNum(valor, h.forma === 'promedio' || !Number.isInteger(valor) ? 1 : 0));
+const LADOS = { bien: '✅', mal: '⚠️' };
+/**
+ * Qué hizo bien y mal cada uno, frente a lo habitual en su posición.
+ * @param {string[]} nombres Vacío: todos los que jugaron.
+ * @param {{ partidos: any[], personas: any[] }} balance
+ * @param {any[]} jugadores Todos los del club: quien no jugó también existe.
+ * @param {{ lado?: 'bien' | 'mal' | null, pedidos: number }} opciones
+ */
+export function textoBalance(nombres, { partidos, personas }, jugadores, { lado = null, pedidos }) {
+  if (!partidos.length) return conLimite('Todavía no hay partidos guardados.', pedidos);
+  const { aviso, elegidos } = nombres.length ? elegir(nombres, jugadores) : { aviso: null, elegidos: personas };
+  if (aviso) return aviso;
+  const uno = partidos.length === 1;
+  const periodo = uno ? 'último partido' : `últimos ${partidos.length} partidos`;
+  if (!personas.length) return conLimite('Las estadísticas de los jugadores todavía no están guardadas.', pedidos);
+  const maximo = nombres.length ? 3 : 2;
+  const lados = lado ? [lado] : ['bien', 'mal'];
+  let experimental = false;
+  const partes = elegidos.map(({ person_id, person_name }) => {
+    const p = personas.find((x) => x.person_id === person_id);
+    if (!p) return [`${person_name}: no jugó`];
+    const lineas = lados.flatMap((l) =>
+      p[l].slice(0, maximo).map((h) => {
+        experimental ||= h.nombre.includes('*');
+        return `${LADOS[l]} ${h.nombre.replaceAll('*', '∗')}: ${valorHallado(h, h.valor)} (habitual: ${valorHallado(h, h.habitual)})`;
+      }),
+    );
+    const nada = !p.comparado
+      ? 'Faltan partidos de otros en su posición para comparar.'
+      : lado
+        ? `Nada se alejó de lo habitual ${lado === 'bien' ? 'para bien' : 'para mal'}.`
+        : 'Todo cerca de lo habitual.';
+    return [`${person_name}${uno || p.partidos === partidos.length ? '' : ` · jugó ${p.partidos} de ${partidos.length}`}`, ...(lineas.length ? lineas : [nada])];
+  });
+  const abandonado = personas.some((p) => p.incompletos);
+  return bloques([negrita(`Qué hizo ${lado ?? 'bien y mal'} · ${periodo}`), uno && marcador(partidos[0])], ...partes, [
+    cursiva('Habitual: lo de compañeros y rivales en su misma posición, en los mismos minutos.'),
+    experimental && cursiva('∗ Dato experimental.'),
+    abandonado && cursiva(uno ? 'Partido abandonado.' : 'Incluye partidos abandonados.'),
+    pedidos > MAX_FILTRO && LIMITE,
+  ]);
+}
 
 /** Suma los goles y asistencias de cada persona en varios partidos. */
 function sumar(filas) {
@@ -110,7 +163,10 @@ function sumar(filas) {
 export function textoUltimosPartidos({ partidos, filas }, pedidos) {
   if (!partidos.length) return conLimite('Todavía no hay partidos guardados.', pedidos);
   const cuantos = (resultado) => partidos.filter((p) => p.outcome === resultado).length;
-  const total = (campo) => partidos.reduce((suma, p) => suma + Number(p[campo]), 0);
+  const total = (campo) => {
+    const suma = partidos.reduce((suma, p) => suma + Number(p[campo] ?? NaN), 0);
+    return Number.isFinite(suma) ? suma : '—';
+  };
   const conDatos = new Set(filas.map((f) => f.match_id));
   const sinTerminar = new Set(filas.filter((f) => f.incomplete).map((f) => f.match_id));
   const sinDatos = partidos.filter((p) => !conDatos.has(p.match_id)).length;
@@ -122,7 +178,10 @@ export function textoUltimosPartidos({ partidos, filas }, pedidos) {
     `${contar(cuantos('win'), 'victoria', 'victorias')}, ${contar(cuantos('draw'), 'empate', 'empates')} y ${contar(cuantos('loss'), 'derrota', 'derrotas')} · Goles: ${total('goals_for')} a favor y ${total('goals_against')} en contra`,
   ];
   const resultados = [
-    ...partidos.slice(0, MAX_ULTIMOS).map((p) => `• ${diaMes.format(new Date(p.played_at))} ${marcador(p)} (${TIPO[p.match_type] ?? 'Partido'}${sinTerminar.has(p.match_id) ? ', abandonado' : ''})`),
+    ...partidos.slice(0, MAX_ULTIMOS).map((p) => {
+      const fecha = new Date(p.played_at ?? NaN);
+      return `• ${Number.isFinite(fecha.getTime()) ? diaMes.format(fecha) : '—'} ${marcador(p)} (${TIPO[p.match_type] ?? 'Partido'}${sinTerminar.has(p.match_id) ? ', abandonado' : ''})`;
+    }),
     partidos.length > MAX_ULTIMOS && `…y ${partidos.length - MAX_ULTIMOS} más`,
   ];
   return bloques(
@@ -149,7 +208,10 @@ export function textoJugadorReciente(nombre, { partidos, filas }, jugadores, ped
   if (abandonados) avisos.push(cursiva(uno ? 'Partido abandonado.' : `Incluye ${contar(abandonados, 'partido abandonado', 'partidos abandonados')}.`));
   if (pedidos > MAX_FILTRO) avisos.push(LIMITE);
   if (extras.length) return bloques([`${j.person_name} · ${periodo}`], extras, avisos);
-  const suma = (campo) => suyas.reduce((total, f) => total + Number(f[campo]), 0);
+  const suma = (campo) => {
+    const total = suyas.reduce((total, f) => total + Number(f[campo] ?? NaN), 0);
+    return Number.isFinite(total) ? total : '—';
+  };
   const [p] = partidos;
   return bloques(
     [`${j.person_name} · ${periodo} del equipo`, uno && marcador(p)],
@@ -168,7 +230,8 @@ export function textoUltimoPartido(datos) {
   if (!datos) return 'Todavía no hay partidos guardados.';
   const { partido, jugadores } = datos;
   const abandonado = jugadores.some((j) => j.incomplete) ? ' · Abandonado' : '';
-  const encabezado = [marcador(partido), `${TIPO[partido.match_type] ?? 'Partido'} · ${fmtDate(partido.played_at)}${abandonado}`];
+  const fecha = new Date(partido.played_at ?? NaN);
+  const encabezado = [marcador(partido), `${TIPO[partido.match_type] ?? 'Partido'} · ${Number.isFinite(fecha.getTime()) ? fmtDate(fecha) : '—'}${abandonado}`];
   if (!jugadores.length) return bloques(encabezado, ['Las estadísticas de los jugadores todavía no están guardadas.']);
   const goles = conCantidad(jugadores, 'goals');
   const asistencias = conCantidad(jugadores, 'assists');
@@ -263,7 +326,9 @@ export function minimoDe(columna, orden, jugadores) {
 /** Clasificación por un dato. */
 export function textoDato(columna, orden, jugadores, ultimos, pedidos = ultimos) {
   const minimo = minimoDe(columna, orden, jugadores);
-  const filas = jugadores.filter((j) => j[columna.key] != null && Number(j.matches) >= minimo).sort((a, b) => (Number(a[columna.key]) - Number(b[columna.key])) * sentido(columna, orden));
+  const filas = jugadores
+    .filter((j) => j[columna.key] != null && Number.isFinite(Number(j[columna.key])) && Number(j.matches) >= minimo)
+    .sort((a, b) => (Number(a[columna.key]) - Number(b[columna.key])) * sentido(columna, orden));
   const periodo = periodoDe(ultimos, jugadores);
   const titulo = `${negrita(rotulo(columna))}${periodo}${DE_A[orden]}`;
   if (!filas.length) return conLimite(`${titulo}\n\nNadie tiene este dato con al menos ${contar(minimo, 'partido', 'partidos')}.`, pedidos);
@@ -284,7 +349,7 @@ export function textoJugador(nombre, { jugadores, puestos, minimo }, pedidos = [
   if (pedidos.length) return bloques([j.person_name], pedidos);
   const puntaje = puntajeDe(j, puestos);
   return bloques(
-    [`${j.person_name} · ${contar(Number(j.matches), 'partido', 'partidos')}`],
+    [`${j.person_name} · ${j.matches == null || !Number.isFinite(Number(j.matches)) ? '— partidos' : contar(Number(j.matches), 'partido', 'partidos')}`],
     [
       campo('Mejor jugador', `${puntaje}${puntaje === SIN_PUNTAJE ? ` (mínimo ${minimo} PJ)` : ''}`),
       campo('Calificación', fmtNum(j.avg_rating, 2)),
