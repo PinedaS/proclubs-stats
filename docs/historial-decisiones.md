@@ -972,3 +972,7 @@ Tercer lote de la auditoría. El usuario aprobó la maqueta («Sí, prográmala�
 ## 2026-12-21 · Simulacro de restauración (#359)
 
 Pedido por el usuario tras la auditoría: la CI solo probaba la restauración con datos inventados. Después de cada respaldo, y a mano, `restore-drill.yml` abre el último con la contraseña guardada en GitHub, lo restaura en un Postgres desechable y lo compara fila por fila. El registro es público, así que solo muestra tablas y cantidades. No se conecta a producción ni tiene costo. **Límites:** usa Postgres 17 con los roles de Supabase simulados, no un proyecto de Supabase, y no cubre las fotos ni el token de Vault. Sin contrastar con Codex.
+
+## 2026-12-21 · Tres respaldos por semana (#362)
+
+Aprobado por el usuario. El simulacro (#359) restauró completo el respaldo real del 2026-12-20: 300 partidos y 847 registros, sin diferencias. Quedaba la frecuencia: con uno por semana se podían perder casi siete días, y EA solo devuelve los últimos 10 partidos por tipo. Ahora hay respaldo los domingos, miércoles y viernes. Se descartó el diario porque cada respaldo queda para siempre en el historial (0,67 MB el 2026-12-20, y crece). La rotación pasa de 12 a 36 para conservar unas doce semanas a mano; no ocupa más, porque el historial ya guarda todos. Sin contrastar con Codex.
