@@ -278,6 +278,13 @@ Se abre al tocar un jugador. Tiene cuatro pestañas:
 
 Cualquiera puede poner, cambiar o quitar la foto de cualquier jugador.
 
+### Compartir como imagen
+
+- El botón **Compartir** crea una imagen de una sección. En el celular la muestra primero y ahí eliges enviarla o descargarla. En el computador se descarga.
+- Para compartir solo una parte, usa el botón de esa parte: un partido abierto en Partidos, un jugador abierto en Mejor jugador, o la ficha y cada bloque del detalle de un jugador.
+- La imagen lleva arriba los filtros usados, y conserva los datos elegidos en cada lista. La de un partido va sin filtros, porque no cambia con ellos.
+- Los botones, las instrucciones, «¿Cómo se calcula?» y los desplegables cerrados quedan fuera. Si quieres que un desplegable salga, ábrelo antes. En la imagen de un jugador de Mejor jugador va la nota de cada criterio, sin el dato por dato.
+
 ## 4b. ¿Los datos son confiables?
 
 Al pie de la página está el enlace **Verificar los datos**.

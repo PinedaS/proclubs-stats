@@ -195,7 +195,7 @@
     <section id="view-ranking" class="view">
       <div id="podium" data-section="Tabla" class="podium" aria-label="Los tres primeros según la columna ordenada"></div>
       <div data-section="Tabla" class="card table-card">
-        <div class="card-head"><h2>Estadísticas de jugadores <span class="tag">partidos capturados</span></h2><p class="muted small">Ordena por columna. Toca un jugador para ver su detalle.</p>
+        <div class="card-head"><h2>Estadísticas de jugadores <span class="tag">partidos capturados</span></h2><p class="muted small" data-share-skip>Ordena por columna. Toca un jugador para ver su detalle.</p>
           <div class="data-toolbar">
             <div class="chips-btn" role="group" aria-label="Qué datos mostrar" id="data-kinds">
               <span class="muted small">Datos:</span>
@@ -217,7 +217,7 @@
         <div id="ranking-cards" class="ranking-cards"></div>
       </div>
       <div data-section="Dispersión" class="card chart-card">
-        <div class="card-head"><h2>Comparar dos estadísticas</h2><p class="muted small">Elige qué comparar en cada eje. Toca un punto para ver al jugador.</p>
+        <div class="card-head"><h2>Comparar dos estadísticas</h2><p class="muted small" data-share-skip>Elige qué comparar en cada eje. Toca un punto para ver al jugador.</p>
           <div class="sc-axes"><label class="field">Eje horizontal <select id="sc-x"></select></label><label class="field">Eje vertical <select id="sc-y"></select></label></div></div>
         <div id="rk-scatter" data-chart class="viz"></div>
       </div>
@@ -232,7 +232,7 @@
         <div class="card-head">
           <h2>Mejor jugador <span class="tag tag-exp">*</span></h2>
           <p class="muted small">El puntaje muestra cuánto destaca cada uno frente a los de su posición. No compara en términos absolutos a un volante con un delantero.</p>
-          <p class="muted small">Puntaje de 0 a 100 · Abre una fila para ver el desglose. El cambio de puntaje en 5 PJ compara el acumulado actual con el de hace cinco partidos del club, si ya clasificaba.</p><p class="muted small">Mínimo para entrar · <span id="best-min">—</span>.</p>
+          <p class="muted small">Puntaje de 0 a 100. <span data-share-skip>Abre una fila para ver el desglose. </span>El cambio de puntaje en 5 PJ compara el acumulado actual con el de hace cinco partidos del club, si ya clasificaba.</p><p class="muted small">Mínimo para entrar · <span id="best-min">—</span>.</p>
           <div id="best-eval-alert"></div>
         </div>
         <div id="best-body"></div>
@@ -265,7 +265,7 @@
         <div class="card-head">
           <h2><span>Alineación sugerida<span id="lineup-formation-title"></span></span> <span class="tag tag-exp">Experimental*</span></h2>
           <p class="muted small">Ustedes eligen la formación y quién juega. Los datos ayudan a ubicar a los humanos y la IA cubre los puestos libres.</p>
-          <details class="small muted fold">
+          <details class="small muted fold" data-share-skip>
             <summary>¿Cómo se calcula?</summary>
             <ul>
               <li>Los partidos del filtro orientan el puesto de cada jugador.</li>
@@ -285,7 +285,7 @@
       <div data-section="Con el balón" class="card chart-card">
         <div class="card-head">
           <h2>Con el balón <span class="tag tag-exp">experimental*</span></h2>
-          <p class="muted small">Compara el uso del balón por posición o arquetipo. Elige el dato del eje vertical. Más arriba indica mejor resultado en ese dato.</p>
+          <p class="muted small">Compara el uso del balón por posición o arquetipo. <span data-share-skip>Elige el dato del eje vertical. </span>Más arriba indica mejor resultado en ese dato.</p>
           <details class="col-help small">
             <summary>¿Cómo se calcula?</summary>
             <ul>
@@ -330,7 +330,7 @@
             <label class="field role-select">Comparar por
               <select id="role-group-select"><option value="position">Posición</option><option value="archetype">Arquetipo</option></select>
             </label>
-            <p class="muted small" id="role-average-note"><strong>100 es el promedio del club en esa posición.</strong> Cada posición pesa según los minutos jugados ahí. Toca una fila para ver el desglose.</p>
+            <p class="muted small" id="role-average-note"><strong>100 es el promedio del club en esa posición.</strong> Cada posición pesa según los minutos jugados ahí.<span data-share-skip> Toca una fila para ver el desglose.</span></p>
           </div>
           <div id="roles-chart" data-chart class="viz"></div>
           <div class="table-wrap"><table id="roles-table" class="data"></table></div>
@@ -373,7 +373,7 @@
             <button type="button" class="swap" id="h2h-swap" title="Intercambiar" aria-label="Intercambiar jugadores">⇄</button>
             <label class="field">Jugador B <select id="h2h-b"></select></label>
           </div>
-          <p class="muted small">El color fuerte indica quién gana cada dato. <strong>↓</strong> significa que menos es mejor. En los datos que suman al marcador, dos valores iguales en pantalla cuentan como empate. * indica una estimación. Toca o pasa el cursor sobre un dato para ver el detalle.</p>
+          <p class="muted small">El color fuerte indica quién gana cada dato. <strong>↓</strong> significa que menos es mejor. En los datos que suman al marcador, dos valores iguales en pantalla cuentan como empate. * indica una estimación.<span data-share-skip> Toca o pasa el cursor sobre un dato para ver el detalle.</span></p>
         </div>
         <div id="h2h-body" class="h2h-body"></div>
       </div>
@@ -421,7 +421,7 @@
         <div id="pairs-matrix" data-chart class="viz"></div>
         <div class="card-head">
           <label class="field pairs-pick">Jugador <select id="pairs-person"></select></label>
-          <p class="muted small">Elige un jugador. Las tablas comparan los resultados del equipo y las calificaciones de sus compañeros <strong>con él</strong> y <strong>sin él</strong>.</p>
+          <p class="muted small"><span data-share-skip>Elige un jugador. </span>Las tablas comparan los resultados del equipo y las calificaciones de sus compañeros <strong>con él</strong> y <strong>sin él</strong>.</p>
         </div>
         <div class="grid-2 pairs-grid">
           <div><p class="section-title" id="pairs-with-title">Con él</p><div class="table-wrap"><table id="pairs-with" class="data"></table></div></div>
@@ -433,11 +433,11 @@
 
     <section id="view-matches" class="view" hidden>
       <div data-section="Historial" class="card table-card">
-        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel sale de la foto del día anterior. Toca un partido para ver a los jugadores.</p></div>
+        <div class="card-head"><h2>Partidos</h2><p class="muted small"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel sale de la foto del día anterior.<span data-share-skip> Toca un partido para ver a los jugadores.</span></p></div>
         <div id="matches-chart" data-chart class="viz"></div>
         <div class="table-wrap"><table id="matches-table" class="data"></table></div>
       </div>
-      <div data-section="Rivales repetidos" class="card"><div class="card-head"><h2>Rivales repetidos</h2><p class="muted small">Rivales que enfrentamos al menos dos veces con estos filtros. Abre uno para ver los partidos y cómo rindió cada jugador frente a su promedio.</p></div><div id="rivals-repeat" class="rivals-repeat"></div></div>
+      <div data-section="Rivales repetidos" class="card"><div class="card-head"><h2>Rivales repetidos</h2><p class="muted small">Rivales que enfrentamos al menos dos veces con estos filtros.<span data-share-skip> Abre uno para ver los partidos y cómo rindió cada jugador frente a su promedio.</span></p></div><div id="rivals-repeat" class="rivals-repeat"></div></div>
     </section>
 
     <!-- Vista oculta: solo se abre con el enlace …/#verificacion (no está en las pestañas). -->

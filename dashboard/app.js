@@ -263,7 +263,7 @@ const state = {
 };
 setState(state);
 const { avatar, playerCell } = createPlayerCells(state);
-const renderMatches = initMatchesView({ state, openPerson, playerCell });
+const renderMatches = initMatchesView({ state, openPerson, playerCell, pieceShareButton });
 
 /**
  * Preferencias de vista guardadas en este navegador (localStorage). Solo son
@@ -2194,7 +2194,8 @@ function renderBallUse(box) {
     el(
       'p',
       { class: 'ball-legend muted small' },
-      `100 = referencia de ${reference} en ${grp}. Punto más grande = más toques aproximados por 90 min*. Toca un punto para ver sus tasas.`,
+      `100 = referencia de ${reference} en ${grp}. Punto más grande = más toques aproximados por 90 min*.`,
+      el('span', { 'data-share-skip': '' }, ' Toca un punto para ver sus tasas.'),
       missing.length ? ` Sin índice para este dato: ${missing.join(', ')}.` : '',
     ),
     detail,
@@ -2317,7 +2318,8 @@ function renderDefenseProfile(box) {
     el(
       'p',
       { class: 'ball-legend muted small' },
-      `100 = referencia de ${reference} en la misma posición. Toca un punto para ver las tasas y su muestra.`,
+      `100 = referencia de ${reference} en la misma posición.`,
+      el('span', { 'data-share-skip': '' }, ' Toca un punto para ver las tasas y su muestra.'),
       data.length < all.length ? ` Con este eje aparecen ${fmtNum(data.length)} de ${fmtNum(all.length)} perfiles.` : '',
     ),
     detail,
@@ -3240,7 +3242,7 @@ function renderH2h() {
     ...[
       el('div', { class: 'h2h-heads' }, card(A, relA, 'a'), el('div', { class: 'vs' }, 'vs'), card(B, relB, 'b')),
       scoreboard,
-      differentRoles ? el('p', { class: 'h2h-note' }, 'Juegan en posiciones distintas. Abre «Comparado con su posición» para ver sus índices.') : null,
+      differentRoles ? el('p', { class: 'h2h-note' }, 'Juegan en posiciones distintas.', el('span', { 'data-share-skip': '' }, ' Abre «Comparado con su posición» para ver sus índices.')) : null,
       lowSample ? el('p', { class: 'h2h-note' }, `Alguno tiene menos de ${MIN_FIT_MATCHES} partidos: las diferencias pueden ser casualidad.`) : null,
       el(
         'div',
@@ -5957,7 +5959,18 @@ async function renderPerson(filters, requestId) {
             ),
           ),
         ),
-        el('div', { class: 'detail-actions' }, el('button', { type: 'button', class: 'close', onclick: () => compareWith(state.personId) }, 'Comparar con…'), close),
+        el(
+          'div',
+          { class: 'detail-actions' },
+          pieceShareButton({
+            title: name,
+            hint: 'Compartir la ficha del jugador',
+            origin: () => box.querySelector('.detail-tabs'),
+            content: () => [box.querySelector('.detail-head').cloneNode(true), basics.cloneNode(true)],
+          }),
+          el('button', { type: 'button', class: 'close', onclick: () => compareWith(state.personId) }, 'Comparar con…'),
+          close,
+        ),
       ),
       el('div', { class: 'detail-tabs', role: 'tablist', 'aria-label': 'Secciones del jugador', onkeydown: moveTabFocus }, tabButtons),
       ...Object.values(panelEls),
@@ -6268,7 +6281,12 @@ function renderRoleDots(rows, group) {
       { class: 'chart-legend muted small' },
       people.map((r) => el('span', {}, el('span', { class: 'sw', style: `background:${personColor(r.person_id)}` }), ` ${r.person_name}  `)),
     ),
-    el('p', { class: 'muted small' }, 'Pasa el cursor sobre un punto para ver el jugador y su índice. Un círculo hueco indica un valor fuera de la escala, con el índice al lado.'),
+    el(
+      'p',
+      { class: 'muted small' },
+      el('span', { 'data-share-skip': '' }, 'Pasa el cursor sobre un punto para ver el jugador y su índice. '),
+      'Un círculo hueco indica un valor fuera de la escala, con el índice al lado.',
+    ),
   );
 }
 
@@ -6955,6 +6973,17 @@ async function renderBest(requestId) {
       const detail = el(
         'div',
         { class: 'best-detail', hidden: true },
+        el(
+          'div',
+          { class: 'share-tools' },
+          pieceShareButton({
+            title: `Mejor jugador - ${r.p.person_name}`,
+            hint: 'Compartir solo este jugador',
+            heading: 'Mejor jugador*',
+            origin: () => detail.parentElement,
+            content: () => [detail.parentElement.cloneNode(true)],
+          }),
+        ),
         profile.detail,
         el(
           'span',
@@ -8166,7 +8195,14 @@ function switchClub(club) {
  * Compartir como imagen: copia de la tarjeta, con los estilos calculados,
  * dibujada en un canvas a partir de un SVG con foreignObject.
  */
-const SHARE_SKIP = '.share-btn, .chart-toggle, .more-row, .col-remove, .data-toolbar, .sort-mobile';
+const SHARE_SKIP = [
+  // Botones y controles.
+  '.share-btn, .chart-toggle, .more-row, .col-remove, .data-toolbar, .sort-mobile, .h2h-pickers, .duel-jumps, .link-btn, .photo-actions, .detail-actions',
+  // De un grupo de opciones queda solo la elegida.
+  ':is(.segmented, .chips-btn, .lineup-chips) > button[aria-pressed="false"]',
+  // Instrucciones, explicaciones de los cálculos y desplegables cerrados. Se quedan los que ya dicen algo en su título.
+  '[data-share-skip], .col-help, .best-how, .best-detail > p, details:not([open]):not(.rival-item, .best-sure)',
+].join(', ');
 const SHARE_PADDING = 16;
 
 function inlineShareStyles(src, dst, images) {
@@ -8184,7 +8220,7 @@ function inlineShareStyles(src, dst, images) {
     if (!prop.startsWith('--')) css += `${prop}:${cs.getPropertyValue(prop)};`;
   }
   dst.setAttribute('style', css);
-  if (cs.position === 'sticky') dst.style.position = 'static';
+  if (cs.position === 'sticky') Object.assign(dst.style, { position: 'static', boxShadow: 'none' });
   if (src.matches('.card, .card-head, .card-head > h2, table, tbody')) dst.style.height = 'auto';
   if (src.matches('.card-head')) dst.style.gridTemplateRows = 'none';
 
@@ -8197,9 +8233,6 @@ function inlineShareStyles(src, dst, images) {
     dst.style.overflow = 'visible';
   }
 
-  if (src instanceof HTMLSelectElement && dst instanceof HTMLSelectElement) {
-    for (const [i, option] of Array.from(dst.options).entries()) option.toggleAttribute('selected', src.options[i].selected);
-  }
   if (src instanceof HTMLImageElement && dst instanceof HTMLImageElement) {
     images.push({ node: dst, url: src.currentSrc || src.src });
   }
@@ -8243,26 +8276,33 @@ function shareScrollAreas(card) {
   });
 }
 
-async function cardToPng(card, clubName) {
+/** Deja en la copia solo lo que se lee en una imagen: sin controles, y cada lista con su valor elegido. */
+function trimShareSource(source, card) {
+  const chosen = [...card.querySelectorAll('select')].map((select) => select.selectedOptions[0]?.textContent ?? '');
+  for (const [i, select] of [...source.querySelectorAll('select')].entries()) select.replaceWith(el('span', { class: 'share-value' }, chosen[i]));
+  for (const part of source.querySelectorAll(SHARE_SKIP)) part.remove();
+}
+
+async function cardToPng(card, clubName, { filters: withFilters = true } = {}) {
   const baseWidth = Math.ceil(card.getBoundingClientRect().width);
   const areas = shareScrollAreas(card);
   const extra = Math.max(0, ...areas.map((area) => area.overflow));
   let width = baseWidth + extra;
   const images = [];
   let clone;
-  if (extra > 0) {
-    // Recalcular la distribución completa antes de fijar los estilos de una tabla más ancha.
-    const source = card.cloneNode(true);
-    const selects = source.querySelectorAll('select');
-    for (const [i, select] of [...card.querySelectorAll('select')].entries()) selects[i].selectedIndex = select.selectedIndex;
-    Object.assign(source.style, { position: 'fixed', inset: '0 auto auto -100000px', width: `${width}px`, maxWidth: 'none' });
-    source.setAttribute('inert', '');
-    source.setAttribute('aria-hidden', 'true');
-    card.before(source);
-    try {
+  // Se trabaja sobre una copia fuera de la vista: el navegador recalcula la distribución sin
+  // los controles y con el ancho completo de las tablas antes de fijar los estilos.
+  const source = card.cloneNode(true);
+  Object.assign(source.style, { position: 'fixed', inset: '0 auto auto -100000px', width: `${width}px`, maxWidth: 'none' });
+  source.setAttribute('inert', '');
+  source.setAttribute('aria-hidden', 'true');
+  const parts = [...source.querySelectorAll('*')]; // antes de recortar: mismos índices que la tarjeta
+  trimShareSource(source, card);
+  card.before(source);
+  try {
+    if (extra > 0) {
       // Al compartir dos tablas lado a lado, cada una recibe solo parte del ancho adicional.
       // Medir cuánto ganó cada una permite calcular el ancho que todavía necesita.
-      const parts = source.querySelectorAll('*');
       const remaining = areas.map((area) => {
         const part = parts[area.index];
         const overflow = part.scrollWidth - part.clientWidth;
@@ -8273,14 +8313,11 @@ async function cardToPng(card, clubName) {
       });
       width += Math.max(0, ...remaining);
       source.style.width = `${width}px`;
-      clone = source.cloneNode(true);
-      inlineShareStyles(source, clone, images);
-    } finally {
-      source.remove();
     }
-  } else {
-    clone = card.cloneNode(true);
-    inlineShareStyles(card, clone, images);
+    clone = source.cloneNode(true);
+    inlineShareStyles(source, clone, images);
+  } finally {
+    source.remove();
   }
   Object.assign(clone.style, { position: 'static', inset: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' });
   const bodyCs = getComputedStyle(document.body);
@@ -8300,7 +8337,7 @@ async function cardToPng(card, clubName) {
     { style: 'margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere' },
     `${clubName} · ${new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${location.host}${location.pathname}`,
   );
-  const filters = shareFiltersRow(card);
+  const filters = withFilters ? shareFiltersRow(card) : null;
   if (filters) wrap.append(filters);
   wrap.append(clone, foot);
 
@@ -8319,8 +8356,8 @@ async function cardToPng(card, clubName) {
       }
       const container = node.closest('.div-value');
       const division = container?.querySelector('.div-text');
+      if (container) container.style.width = 'auto'; // sin el hueco del ícono
       if (division) {
-        container.style.width = 'auto';
         Object.assign(division.style, { position: 'static', width: 'auto', height: 'auto', clip: 'auto', overflow: 'visible' });
       }
       node.remove();
@@ -8400,18 +8437,36 @@ function showShareImage(file, title, trigger) {
   dialog.showModal();
 }
 
+/**
+ * Imagen de una parte de la página (un partido, un jugador, una gráfica): se arma una
+ * tarjeta temporal junto al original, para que le apliquen los mismos estilos.
+ * @param {{ origin: () => Element, content: () => Element[], heading?: string, filters?: boolean }} piece
+ */
+function pieceToPng({ origin, content, heading, filters }, clubName) {
+  const place = origin();
+  const card = el('section', { class: 'card share-piece' }, heading ? el('h2', {}, heading) : null, content());
+  card.style.width = `${Math.ceil(place.getBoundingClientRect().width) + 2 * SHARE_PADDING}px`;
+  place.after(card);
+  try {
+    // cardToPng copia la tarjeta antes de su primera espera: después ya se puede quitar.
+    return cardToPng(card, clubName, { filters });
+  } finally {
+    card.remove();
+  }
+}
+
 let creatingShareImage = false;
-async function shareCard(card, btn) {
-  if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open || !cardHasShareContent(card)) return;
+/** @param {(clubName: string) => Promise<Blob>} draw */
+async function shareImage(btn, title, draw) {
+  if (creatingShareImage || /** @type {HTMLDialogElement} */ ($('#share-image')).open) return;
   const clubName = $('#club-name').textContent.trim();
-  const title = btn.parentElement?.firstChild?.textContent.trim() || 'Sección';
   const name = `${title} - ${clubName}`.replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) + '.png';
   const label = btn.querySelector('.share-label');
   creatingShareImage = true;
   label.textContent = 'Creando imagen…';
   btn.disabled = true;
   try {
-    const blob = await cardToPng(card, clubName);
+    const blob = await draw(clubName);
     const file = new File([blob], name, { type: 'image/png' });
     if (matchMedia('(pointer: coarse)').matches) {
       // El envío nativo requiere un gesto reciente. Se inicia al tocar
@@ -8444,19 +8499,64 @@ function cardHasShareContent(card) {
   });
 }
 
-function addShareButton(card, heading) {
+/** @param {(btn: HTMLElement) => void} share */
+function newShareButton(hint, share) {
   const icon = svg('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
   icon.append(
     svg('rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }),
     svg('circle', { cx: 5.5, cy: 6.5, r: 1.3, fill: 'currentColor' }),
     svg('path', { d: 'M2.5 12 6.5 8.5 9 10.5 11.5 8 14 10.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
   );
-  const btn = el('button', { type: 'button', class: 'share-btn', title: 'Descargar o compartir esta sección como imagen' }, icon, el('span', { class: 'share-label' }, 'Compartir'));
+  const btn = el('button', { type: 'button', class: 'share-btn', title: hint }, icon, el('span', { class: 'share-label' }, 'Compartir'));
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    shareCard(card, btn);
+    share(btn);
   });
-  heading.append(btn);
+  return btn;
+}
+
+const headingText = (heading) => heading.firstChild?.textContent.trim() || 'Sección';
+
+function addShareButton(card, heading) {
+  heading.append(
+    newShareButton('Descargar o compartir esta sección como imagen', (btn) => {
+      if (cardHasShareContent(card)) shareImage(btn, headingText(heading), (clubName) => cardToPng(card, clubName));
+    }),
+  );
+}
+
+/**
+ * Botón Compartir de una sola parte. Las funciones se leen al tocarlo, con lo que se ve en ese momento.
+ * @param {{ title: string, hint: string, origin: () => Element, content: () => Element[], heading?: string, filters?: boolean }} options
+ */
+function pieceShareButton({ title, hint, ...piece }) {
+  return newShareButton(hint, (btn) => shareImage(btn, title, (clubName) => pieceToPng(piece, clubName)));
+}
+
+/** En el detalle del jugador, cada bloque con título se comparte por separado y lleva su nombre. */
+function addPersonShareButtons() {
+  const box = $('#person-detail');
+  const name = box.querySelector('.detail-head h2')?.textContent;
+  if (box.hidden || !name) return;
+  for (const heading of box.querySelectorAll('.detail-panel:not([hidden]) h3, .detail-panel:not([hidden]) > .section-title, .person-strengths > .section-title')) {
+    if (heading.querySelector('.share-btn') || !heading.getClientRects().length) continue;
+    // Con h3, el bloque es su caja. Con un título suelto, lo que sigue hasta el próximo bloque.
+    const parts = () => {
+      if (heading.matches('h3')) return [heading.parentElement];
+      const out = [heading];
+      for (let next = heading.nextElementSibling; next && !next.matches('.section-title, .grid-2, .chart, .contribution, .person-overview'); next = next.nextElementSibling) out.push(next);
+      return out;
+    };
+    heading.append(
+      pieceShareButton({
+        title: `${name} - ${headingText(heading)}`,
+        hint: `Compartir solo «${headingText(heading)}»`,
+        heading: name,
+        origin: () => parts().at(-1),
+        content: () => parts().map((part) => part.cloneNode(true)),
+      }),
+    );
+  }
 }
 
 function setupShareButtons() {
@@ -8476,6 +8576,7 @@ function setupShareButtons() {
         if (canShare && !button) addShareButton(card, heading);
         if (!canShare) button?.remove();
       }
+      addPersonShareButtons();
     });
   });
   observer.observe(document.querySelector('main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'] });
@@ -8637,7 +8738,7 @@ async function init() {
     $('#role-average-note').replaceChildren(
       el('strong', {}, byArchetype ? '100 es el promedio del club con el mismo arquetipo.' : '100 es el promedio del club en esa posición.'),
       ' Cada arquetipo o posición cuenta según los minutos jugados ahí.',
-      ' Toca una fila para ver el desglose.',
+      el('span', { 'data-share-skip': '' }, ' Toca una fila para ver el desglose.'),
     );
     refresh();
   });

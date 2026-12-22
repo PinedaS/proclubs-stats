@@ -50,8 +50,9 @@ import {
  * @param {{requestId: number, clubId: any, clubs: any[], timeline: any[], oppSnaps: any[], matchById: Map<any, any>, showExp: boolean}} deps.state
  * @param {(personId: any) => void} deps.openPerson
  * @param {(name: string, sub?: string) => HTMLElement} deps.playerCell
+ * @param {(options: any) => HTMLElement} deps.pieceShareButton
  */
-export function initMatchesView({ state, openPerson, playerCell }) {
+export function initMatchesView({ state, openPerson, playerCell, pieceShareButton }) {
   /** Etiqueta "Parcial": el dato falta en algunos partidos porque empezamos a guardarlo después. */
   const partialBadge = (cov) => (cov?.partial ? el('span', { class: 'badge partial', title: `Disponible en ${cov.have} de ${cov.total} partidos.` }, 'Parcial') : null);
 
@@ -441,6 +442,22 @@ export function initMatchesView({ state, openPerson, playerCell }) {
   /** Datos del partido abierto que en el celular solo se ven al tocar a cada jugador. */
   const PLAYER_DETAIL_COLS = new Set(['Tiros', 'Pases', 'Entradas', 'Atajadas', 'MVP']);
 
+  /** Compartir solo este partido: la tabla con su encabezado, su fila y el detalle abierto. */
+  function shareMatchButton(row, m) {
+    return pieceShareButton({
+      title: `Partido contra ${m?.opponent_name ?? 'rival'} ${m ? shortDay(m.played_at) : ''}`.trim(),
+      hint: 'Compartir solo este partido',
+      origin: () => row.closest('table'),
+      filters: false, // un partido es el mismo con cualquier filtro
+      content: () => {
+        const table = row.closest('table');
+        const copy = table.cloneNode(false);
+        copy.append(table.tHead.cloneNode(true), el('tbody', {}, row.cloneNode(true), row.nextElementSibling.cloneNode(true)));
+        return [copy];
+      },
+    });
+  }
+
   async function toggleMatchPlayers(row, matchId, colspan, flags) {
     const next = row.nextElementSibling;
     if (next?.classList.contains('match-players')) {
@@ -457,6 +474,7 @@ export function initMatchesView({ state, openPerson, playerCell }) {
       const m = state.matchById?.get(matchId);
       const rival = m ? opponentLine(opponentSnapshot(m.opponent_club_id, m.played_at), 'Rival según EA') : null;
       cell.replaceChildren(
+        el('div', { class: 'share-tools' }, shareMatchButton(row, m)),
         rival ?? '',
         (m && hiddenMatchData(m, flags, Boolean(rival))) ?? '',
         el(
