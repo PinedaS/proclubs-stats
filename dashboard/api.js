@@ -323,20 +323,22 @@ export function getRecentMatches(clubId, limit = 30) {
 
 /**
  * Último partido GUARDADO del club (por first_collected_at, no por fecha de juego) que ya tiene
- * estadísticas de jugadores, sin caché: lo usa el refresco automático cada minuto (una fila).
- * Un partido a medias se omite, así no tapa a otro anterior que ya está listo.
- * @returns {Promise<{match_id: string, first_collected_at: string} | null>}
+ * estadísticas de jugadores, sin caché: lo usa el refresco automático cada minuto.
+ * Un partido a medias se omite, así no tapa a otro anterior que ya está listo. `recent` trae los
+ * últimos ya listos (30: EA da 10 por cada uno de los tres tipos), para notar el que se completa después de otro más reciente.
+ * @returns {Promise<{match_id: string, first_collected_at: string, recent: string[]} | null>}
  */
 export async function getLatestMatch(clubId) {
   const p = new URLSearchParams({
     select: 'match_id,first_collected_at,player_match_stats!inner(match_id)',
     order: 'first_collected_at.desc,match_id.desc',
-    limit: '1',
+    limit: '30',
     'player_match_stats.limit': '1',
   });
   if (clubId) p.set('club_id', `eq.${Number(clubId)}`);
-  const row = (await request(`matches?${p}`, { fresh: true }))[0];
-  return row ? { match_id: row.match_id, first_collected_at: row.first_collected_at } : null;
+  const rows = await request(`matches?${p}`, { fresh: true });
+  const row = rows[0];
+  return row ? { match_id: row.match_id, first_collected_at: row.first_collected_at, recent: rows.map((r) => r.match_id) } : null;
 }
 
 /**

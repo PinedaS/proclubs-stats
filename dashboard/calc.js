@@ -53,7 +53,7 @@ export const POS_SHORT = { forward: 'DEL', midfielder: 'MED', defender: 'DEF', g
  * Latinoamérica (nota de EA del 19-oct-2026, "Actualización de arquetipos", versión es-MX;
  * aquí sin la "/a"). EA solo manda el número: la relación número -> arquetipo es de la
  * comunidad (Interactive-63/eafc-pro-clubs-api-research, issue #5), no oficial.
- * how: 'game' verificado con el juego por nosotros (11 = Mago, PinedaDS, 2026-11-30);
+ * how: 'game' verificado con el juego por nosotros (11 = Mago);
  * 'player' confirmado por jugadores de la comunidad; 'elimination' por descarte (EA confirma
  * 13 arquetipos: 2 arqueros, y el 1 y el 4 son el único nombre que queda para su posición);
  * 'stats' (sure=false) deducido por estadísticas.
@@ -2463,8 +2463,7 @@ export function bestIndices(
   // Ubicación*: % de avisos "fuera de posición"
   // frente a los DEMÁS en su misma posición (como los otros criterios; menos es mejor), solo minutos
   // de campo. Antes (hasta la 0.65.0) era su % en posición tal cual: todos sacaban 79–99 y castigaba
-  // a los delanteros, que salen más por naturaleza. Medido el 2026-12-02: con AlxCampu de medio, salir
-  // más va con más goles recibidos; para todo el equipo aún no se ve (se revisa en cada revisión).
+  // a los delanteros, que salen más por naturaleza.
   const fieldPeers = peerRows.filter((t) => t.position !== 'goalkeeper');
   for (const p of people) {
     const mine = (byPerson.get(p.person_id) ?? []).filter((t) => t.position !== 'goalkeeper');
@@ -3915,7 +3914,9 @@ export function usVsThemData(metrics, which = 'all') {
   };
   const items = metrics.map((m) => {
     const has = (t) => !m.ok || m.ok(t);
-    const paired = games.map((g) => ({ us: g.us.filter(has), them: g.them.filter(has) })).filter((g) => g.us.length && g.them.length);
+    // Sin intentos en un lado no hay tasa que comparar: ese partido no cuenta en ninguno.
+    const rated = (rows) => rows.length > 0 && (m.kind !== 'ratio' || rows.reduce((a, t) => a + m.den(t), 0) > 0);
+    const paired = games.map((g) => ({ us: g.us.filter(has), them: g.them.filter(has) })).filter((g) => rated(g.us) && rated(g.them));
     return {
       m,
       a: value(

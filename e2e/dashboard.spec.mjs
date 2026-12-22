@@ -51,7 +51,7 @@ const panelSnapshots = [4, 12, 16, 19].map((day, i) => ({
   season_goals_against: 9,
 }));
 
-const recentRequest = (url) => url.pathname.endsWith('/matches') && url.searchParams.get('limit') === '30';
+const recentRequest = (url) => url.pathname.endsWith('/matches') && url.searchParams.get('limit') === '30' && !url.searchParams.get('select').includes('player_match_stats');
 const snapshotRequest = (url) => url.pathname.endsWith('/club_snapshots') && url.searchParams.get('select')?.includes('season_games');
 
 test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL }) => {
@@ -401,11 +401,14 @@ test('buscador de vistas y avisos por club', async ({ page, baseURL }) => {
   await page.keyboard.press('Enter');
   await expect(search).toBeHidden();
   await expect(page.locator('#current-view')).toHaveText('Posiciones');
+  await expect(page.locator('#current-view')).toBeFocused();
   await expect(page.locator('.view:visible .section-nav [aria-pressed=true]')).toHaveText('Rotación');
   await page.locator('#open-search').click();
   await input.fill('club');
   await page.keyboard.press('ArrowDown');
   await expect(search.getByRole('option', { selected: true })).toHaveText('Club › Evolución');
+  await input.fill('hallazgos');
+  await expect(search.getByRole('option').first()).toHaveText('Club › Hallazgos*');
   await input.fill('zzz');
   await expect(page.locator('#view-search-empty')).toBeVisible();
   await page.keyboard.press('Enter');
@@ -430,9 +433,14 @@ test('buscador de vistas y avisos por club', async ({ page, baseURL }) => {
   await expect(page.locator('#recon-alert')).toHaveAttribute('hidden', '');
   await chooseClub(page, '1');
   await bell.click();
+  await page.locator('#notices-panel').getByRole('button', { name: 'Cerrar' }).click();
+  await chooseView(page, 'compare');
+  await bell.click();
   await page.locator('#recon-alert').click();
   await expect(page.locator('#notices-panel')).toBeHidden();
   await expect(page.locator('#current-view')).toHaveText('Verificación');
+  await page.goBack();
+  await expect(page.locator('#current-view')).toHaveText('Comparar');
 });
 
 test('el panel reutiliza los últimos partidos y permite cambiar de club sin perder el foco', async ({ page, baseURL }) => {
@@ -589,6 +597,12 @@ test('si falla la carga al cambiar de club, no quedan datos del club anterior', 
   await expect(page.locator('#club-season')).not.toContainText('partido');
   await expect(page.locator('#recent-games')).toContainText('Rival 0');
   await expect(page.locator('#club-level')).toContainText('1.080');
+  // El buscador tampoco ofrece jugadores del club anterior.
+  await page.keyboard.press('Control+k');
+  await page.locator('#view-search-input').fill(ranking[0].person_name);
+  await expect(page.locator('#view-search').getByRole('option').filter({ has: page.getByText('Jugador', { exact: true }) })).toHaveCount(0);
+  await page.locator('#close-search').click();
+  await page.locator('#open-club').click();
   await clubChoice(page, 1).click();
   await expect(page.locator('#club-season')).toContainText('en total');
   await expect(page.locator('#view-ranking')).toBeVisible();
@@ -718,6 +732,47 @@ test('buscar jugadores, datos añadidos, ficha abierta y controles sin efecto', 
   await page.locator('#h2h-b').selectOption({ index: 0 });
   await expect(page.locator('#h2h-swap')).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('si no cargan las actuaciones, lo dice y no anuncia los datos como actualizados', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  let failing = false;
+  let latest = { match_id: '10', first_collected_at: '2026-12-01T10:00:00Z' };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname.endsWith('/matches') && url.searchParams.get('select')?.includes('player_match_stats!inner')) return route.fulfill({ json: [latest] });
+    if (failing && url.pathname.endsWith('/v_player_match_stats')) return route.fulfill({ status: 500, json: {} });
+    return route.fulfill({ json: { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline }[url.pathname.split('/').pop()] ?? [] });
+  });
+  const check = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const error = page.locator('#error');
+  await page.goto('/?view=lineup');
+  await page.locator('#dismiss-release-update').click();
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(error).toBeHidden();
+  failing = true;
+  latest = { match_id: '11', first_collected_at: '2026-12-01T10:15:00Z' };
+  await check();
+  await expect(error).toContainText('No cargaron las actuaciones');
+  await expect(page.locator('#lineup')).not.toContainText('Hace falta que alguien');
+  await expect(page.locator('#new-matches')).toBeHidden();
+  // La siguiente revisión vuelve a intentar sin que nadie toque nada.
+  failing = false;
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  await check();
+  await expect(page.locator('#new-matches')).toContainText('Datos actualizados con partidos nuevos');
+  await expect(error).toBeHidden();
+  // Si falla al cambiar un filtro, también se reintenta sin partidos nuevos.
+  failing = true;
+  await page.locator('#open-filters').click();
+  await page.locator('.chip').getByText('Amistoso').click();
+  await expect(error).toContainText('No cargaron las actuaciones');
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  failing = false;
+  await check();
+  await expect(error).toBeHidden();
 });
 
 test('volver a un club ya visitado detecta sus partidos nuevos', async ({ page, baseURL }) => {

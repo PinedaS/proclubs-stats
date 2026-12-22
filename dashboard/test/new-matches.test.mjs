@@ -4,7 +4,7 @@ import { decideNewMatches, latestKey, nextKnown } from '../new-matches.js';
 
 const oldRow = { match_id: '111', first_collected_at: '2026-12-08T01:17:00+00:00' };
 const newRow = { match_id: '222', first_collected_at: '2026-12-08T01:32:10+00:00' };
-const known = { clubId: 1, key: latestKey(oldRow) };
+const known = { clubId: 1, key: latestKey(oldRow), recent: [] };
 const base = { known, clubId: 1, checkedClubId: 1, latest: newRow, hidden: false, busy: false };
 
 test('recarga cuando se guardó un partido nuevo con sus estadísticas', () => {
@@ -47,13 +47,20 @@ test('la referencia avanza solo en la primera carga del club o con datos sin cac
   // Carga desde caché (cambio de pestaña o filtro): no avanza aunque haya uno nuevo.
   assert.equal(nextKnown(known, 1, newRow, false), known);
   // Refresco automático (caché vaciada): avanza.
-  assert.deepEqual(nextKnown(known, 1, newRow, true), { clubId: 1, key: latestKey(newRow) });
+  assert.deepEqual(nextKnown(known, 1, newRow, true), { clubId: 1, key: latestKey(newRow), recent: [] });
   // Otro club: empieza de cero.
-  assert.deepEqual(nextKnown(known, 2, newRow, false), { clubId: 2, key: latestKey(newRow) });
+  assert.deepEqual(nextKnown(known, 2, newRow, false), { clubId: 2, key: latestKey(newRow), recent: [] });
 });
 
 test('un error en la consulta conserva la referencia del mismo club', () => {
   assert.equal(nextKnown(known, 1, undefined, true), known);
   assert.equal(nextKnown(known, 2, undefined, false), null);
   assert.equal(nextKnown(null, 1, undefined, false), null);
+});
+
+test('recarga si un partido guardado antes recibe después sus estadísticas', () => {
+  const before = nextKnown(null, 1, { ...newRow, recent: ['222'] }, true);
+  const after = { ...newRow, recent: ['222', '111'] };
+  assert.equal(decideNewMatches({ ...base, known: before, latest: after }), 'refresh');
+  assert.equal(decideNewMatches({ ...base, known: nextKnown(before, 1, after, true), latest: after }), 'none');
 });

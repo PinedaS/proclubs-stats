@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.118.3',
+    date: '2026-12-21',
+    title: 'Avisos y buscador más confiables',
+    changes: [
+      'Si no cargan los partidos, el dashboard lo avisa y vuelve a intentarlo. Antes podía decir «Datos actualizados» con vistas vacías.',
+      'Al cambiar de club, el buscador espera los jugadores del nuevo.',
+      'En «Nosotros contra los rivales», los porcentajes solo cuentan partidos en los que los dos equipos lo intentaron.',
+    ],
+  },
+  {
     version: '0.118.2',
     date: '2026-12-21',
     title: 'Ajustes de captura y respaldo',
