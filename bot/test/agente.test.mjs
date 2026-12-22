@@ -43,7 +43,7 @@ describe('consultas nuevas', () => {
     assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, null), /^Precisión de pase\n1\. Fijo: 81,3 %\nMínimo: 6 PJ$/);
     assert.match(textoDato(columnaDe('dribbles_exp_p90'), 'mayor', lista, null), /^[^\n]*\*\n/);
     assert.match(textoDato(columnaDe('red_cards'), 'mayor', [jugador(1, 'A', { red_cards: 0 })], 10, 40), /últimos 10 partidos\nTodos están en cero/);
-    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, 10, 40), /Reviso hasta 10 partidos\.$/);
+    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, 100, 101), /Reviso hasta 100 partidos\.$/);
     assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'peor', [], 5), /últimos 5 partidos \(de peor a mejor\)\nNadie/);
   });
   test('se pide un dato con su nombre, sin agente', () => {
@@ -80,7 +80,7 @@ describe('lo que se envía a Cloudflare', () => {
     assert.doesNotMatch(opciones.body, /300|4567|token-inventado/);
   });
   test('conserva los nombres con números y no envía textos vacíos', async () => {
-    assert.equal(sinNumeros('cómo va Jugador061298'), 'cómo va Jugador061298');
+    assert.equal(sinNumeros('cómo va Jugador0612987'), 'cómo va Jugador0612987');
     assert.equal(await crearInterprete({ ...ACCESO, pedir: assert.fail })('@573001234567'), null);
   });
 });

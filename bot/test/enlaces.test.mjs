@@ -46,6 +46,35 @@ describe('enlaces del bot', () => {
   test('sin un destino claro no hay enlace', async () => {
     for (const pregunta of ['hola', 'datos de nadie', 'datos de jugador', 'comparar Jugador A con Jugador A']) assert.equal(await enlaceDe(pregunta), null, pregunta);
   });
+  test('mejor, comparar y dato usan el mismo corte en la lectura y el enlace', async () => {
+    const cortes = [];
+    const datos = crearDatos(
+      {
+        ...api,
+        getNthLatestMatchDate: async (f, n) => {
+          cortes.push(n);
+          return api.getNthLatestMatchDate(f, n);
+        },
+        getPersonStats: async (f) => {
+          cortes.push(f.from);
+          return api.getPersonStats(f);
+        },
+      },
+      'Club',
+    );
+    const responder = crearBot(datos, assert.fail);
+    for (const [frase, destino, comparacion] of [
+      ['quién fue el mejor de los últimos 8 partidos', { view: 'best' }, false],
+      ['más goles en los últimos 8 partidos', { dato: 'goals', orden: 'desc' }, false],
+      ['comparar Jugador A con Jugador B por goles en los últimos 8 partidos', { a: id('Jugador A'), b: id('Jugador B'), dato: 'goals' }, true],
+    ]) {
+      const texto = await responder(frase);
+      assert.match(texto.split('\n')[0], / · últimos 8 partidos$/);
+      const enlace = new URL(texto.split('\n').at(-1));
+      assert.deepEqual(Object.fromEntries(enlace.searchParams), { club: '7', ultimos: '8', ...destino });
+      assert.deepEqual(cortes.splice(0), [...(comparacion ? [null] : []), 8, partidos[7].played_at]);
+    }
+  });
 });
 
 describe('links.js', () => {

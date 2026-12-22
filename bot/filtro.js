@@ -5,7 +5,7 @@ import { LARGA } from './respuestas.js';
 export const LIMITES = { texto: 300, antiguedadMs: 2 * 60_000, porMinuto: 10, recordados: 500 };
 
 /** Quita el dispositivo: "123:4@lid" y "123@lid" son la misma cuenta. */
-const cuenta = (jid) => String(jid ?? '').replace(/:\d+@/, '@');
+export const cuenta = (jid) => String(jid ?? '').replace(/:\d+@/, '@');
 
 /**
  * @param {{ grupos: { has(id: string): boolean }, ahora?: () => number }} opciones

@@ -118,7 +118,7 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
     message: { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: ['111@lid'] } } },
   });
 
-  function encendido({ alAbrir = async () => false, guardar = async () => {}, responder = async (p) => `Respuesta a ${p}`, falla = false } = {}) {
+  function encendido({ alAbrir = async () => false, guardar = async () => {}, responder = async ({ texto }) => `Respuesta a ${texto}`, falla = false } = {}) {
     const visto = { sockets: [], enviados: [], notas: [], esperas: [] };
     const control = new AbortController();
     const fin = mantener({
@@ -161,6 +161,23 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
     apagar();
     await fin;
     assert.ok(socket.cerrado);
+  });
+  test('pasa quién pregunta y envía las etiquetas', async () => {
+    const recibido = [];
+    const { visto, fin, apagar } = encendido({
+      responder: async ({ autor, participantes, grupo }) => (recibido.push(autor, await participantes(), grupo), { text: '@333', mentions: ['333@lid'] }),
+    });
+    const [socket] = visto.sockets;
+    socket.groupMetadata = async () => ({ participants: [{ id: '333@lid' }] });
+    const pregunta = mensaje('a');
+    Object.assign(pregunta.key, { participant: '333@lid', participantAlt: '444@s.whatsapp.net' });
+    socket.ev.emit('messages.upsert', { type: 'notify', messages: [pregunta] });
+    await pausa();
+    assert.deepEqual(visto.notas, ['Contestó con etiquetas.']);
+    assert.deepEqual(recibido, [['333@lid', '444@s.whatsapp.net'], [{ id: '333@lid' }], GRUPO]);
+    assert.deepEqual(visto.enviados, [[GRUPO, { text: '@333', mentions: ['333@lid'] }, { quoted: pregunta }]]);
+    apagar();
+    await fin;
   });
   test('tras un corte abre otra conexión y no repite una pregunta ya contestada', async () => {
     const { visto, fin, apagar } = encendido();

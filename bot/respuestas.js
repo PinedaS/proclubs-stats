@@ -10,7 +10,7 @@ export const AYUDA = [
   'Puedes preguntarme:',
   '• último partido',
   '• últimos 5 partidos',
-  '• mejor jugador',
+  '• mejor jugador, también en los últimos 20 partidos',
   '• goleadores',
   '• más asistencias, mejor precisión de pase, peor % de entradas ganadas…',
   '• datos de A',
@@ -26,9 +26,10 @@ const VER_AYUDA = 'Escribe "ayuda" para ver qué puedes preguntar.';
 export const AVISOS = {
   saludo: `¡Hola! Respondo con los stats del equipo.\n${AYUDA}`,
   gracias: '¡Con gusto!',
-  periodo: 'No puedo filtrar por fechas, meses ni temporadas. Puedo darte el total o hasta los últimos 10 partidos; en el dashboard sí puedes elegir las fechas.',
+  periodo: 'Puedo darte el total o los últimos partidos que digas, de 1 a 100. Para filtrar por fechas, meses o temporadas, usa el dashboard.',
+  filtro: 'No puedo separar por tipo de partido, posición, rival ni mínimo de partidos. Puedo darte el total o los últimos partidos que digas, hasta 100; en el dashboard hay más filtros.',
   sin_dato: `Ese dato no lo tengo. ${VER_AYUDA}`,
-  varios: 'Comparo a dos jugadores a la vez, con todos los partidos. Por ejemplo: comparar A con B.',
+  varios: 'Comparo a dos jugadores a la vez. Por ejemplo: comparar A con B en los últimos 10 partidos.',
   ajena: `Solo respondo sobre los stats del equipo. ${VER_AYUDA}`,
 };
 
@@ -57,8 +58,18 @@ const conCantidad = (jugadores, campo) =>
     .sort((a, b) => b[campo] - a[campo])
     .map((j) => (Number(j[campo]) > 1 ? `${j.person_name} (${j[campo]})` : j.person_name));
 
-/** Hasta cuántos partidos caben en una respuesta. */
-export const MAX_ULTIMOS = 10;
+/** Cuántos partidos se escriben uno por uno. */
+const MAX_ULTIMOS = 10;
+/** Hasta cuántos partidos recientes se puede recortar: lo mismo que acepta un enlace al dashboard. */
+export const MAX_FILTRO = 100;
+const LIMITE = `Reviso hasta ${MAX_FILTRO} partidos.`;
+const conLimite = (texto, pedidos) => (pedidos > MAX_FILTRO ? `${texto}\n${LIMITE}` : texto);
+/** " · últimos 8 partidos", con los que de verdad hay. */
+function periodoDe(ultimos, jugadores = []) {
+  const hay = Math.max(0, ...jugadores.map((j) => Number(j.club_matches ?? 0)));
+  const n = ultimos && hay ? Math.min(ultimos, hay) : ultimos;
+  return !n ? '' : n === 1 ? ' · último partido' : ` · últimos ${n} partidos`;
+}
 const diaMes = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'numeric', timeZone: 'America/Bogota' });
 const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 /** Promedio de las calificaciones que hay: una ausente no es un cero. */
@@ -81,7 +92,7 @@ function sumar(filas) {
 
 /** @param {number} pedidos Los que pidió la persona, que pueden ser más de los que se muestran. */
 export function textoUltimosPartidos({ partidos, filas }, pedidos) {
-  if (!partidos.length) return 'Todavía no hay partidos guardados.';
+  if (!partidos.length) return conLimite('Todavía no hay partidos guardados.', pedidos);
   const cuantos = (resultado) => partidos.filter((p) => p.outcome === resultado).length;
   const total = (campo) => partidos.reduce((suma, p) => suma + Number(p[campo]), 0);
   const conDatos = new Set(filas.map((f) => f.match_id));
@@ -91,23 +102,26 @@ export function textoUltimosPartidos({ partidos, filas }, pedidos) {
   const lineas = [
     partidos.length === 1 ? 'Último partido' : `Últimos ${partidos.length} partidos`,
     `${contar(cuantos('win'), 'victoria', 'victorias')}, ${contar(cuantos('draw'), 'empate', 'empates')} y ${contar(cuantos('loss'), 'derrota', 'derrotas')} · Goles: ${total('goals_for')} a favor y ${total('goals_against')} en contra`,
-    ...partidos.map(
-      (p) =>
-        `• ${diaMes.format(new Date(p.played_at))} ${RESULTADO[p.outcome] ?? 'Partido'} ${p.goals_for}-${p.goals_against} contra ${p.opponent_name ?? 'un rival sin nombre'} (${TIPO[p.match_type] ?? 'Partido'}${sinTerminar.has(p.match_id) ? ', abandonado' : ''})`,
-    ),
+    ...partidos
+      .slice(0, MAX_ULTIMOS)
+      .map(
+        (p) =>
+          `• ${diaMes.format(new Date(p.played_at))} ${RESULTADO[p.outcome] ?? 'Partido'} ${p.goals_for}-${p.goals_against} contra ${p.opponent_name ?? 'un rival sin nombre'} (${TIPO[p.match_type] ?? 'Partido'}${sinTerminar.has(p.match_id) ? ', abandonado' : ''})`,
+      ),
   ];
+  if (partidos.length > MAX_ULTIMOS) lineas.push(`…y ${partidos.length - MAX_ULTIMOS} más`);
   const goles = conCantidad(personas, 'goals');
   const asistencias = conCantidad(personas, 'assists');
   if (goles.length) lineas.push(`Goles: ${goles.join(', ')}`);
   if (asistencias.length) lineas.push(`Asistencias: ${asistencias.join(', ')}`);
   if (sinDatos) lineas.push(`Faltan las estadísticas de ${contar(sinDatos, 'partido', 'partidos')}.`);
-  if (pedidos > MAX_ULTIMOS) lineas.push(`Muestro hasta ${MAX_ULTIMOS} partidos.`);
+  if (pedidos > MAX_FILTRO) lineas.push(LIMITE);
   return lineas.join('\n');
 }
 
 /** Los datos de un jugador en los últimos partidos del club, que pudo no jugar completos. */
 export function textoJugadorReciente(nombre, { partidos, filas }, jugadores, pedidos, extras = []) {
-  if (!partidos.length) return 'Todavía no hay partidos guardados.';
+  if (!partidos.length) return conLimite('Todavía no hay partidos guardados.', pedidos);
   const { aviso, elegidos } = elegir([nombre], jugadores);
   if (aviso) return aviso;
   const [j] = elegidos;
@@ -115,11 +129,11 @@ export function textoJugadorReciente(nombre, { partidos, filas }, jugadores, ped
   const jugados = new Set(suyas.map((f) => f.match_id)).size;
   const uno = partidos.length === 1;
   const periodo = uno ? 'último partido' : `últimos ${partidos.length} partidos`;
-  if (!jugados) return `${j.person_name} no aparece en ${uno ? 'el' : 'los'} ${periodo} del equipo.`;
+  if (!jugados) return conLimite(`${j.person_name} no aparece en ${uno ? 'el' : 'los'} ${periodo} del equipo.`, pedidos);
   const avisos = [];
   const abandonados = new Set(suyas.filter((f) => f.incomplete).map((f) => f.match_id)).size;
   if (abandonados) avisos.push(uno ? 'Partido abandonado.' : `Incluye ${contar(abandonados, 'partido abandonado', 'partidos abandonados')}.`);
-  if (pedidos > MAX_ULTIMOS) avisos.push(`Reviso hasta ${MAX_ULTIMOS} partidos.`);
+  if (pedidos > MAX_FILTRO) avisos.push(LIMITE);
   if (extras.length) return [`${j.person_name} · ${periodo}`, ...extras, ...avisos].join('\n');
   const suma = (campo) => suyas.reduce((total, f) => total + Number(f[campo]), 0);
   const [p] = partidos;
@@ -157,18 +171,22 @@ export function textoUltimoPartido(datos) {
   ].join('\n');
 }
 
-export function textoMejorJugador({ puestos, minimo }, liderato, alReves = false) {
-  if (!puestos.length) return `Nadie llega todavía al mínimo de ${minimo} partidos.`;
+/** @param {{ alReves?: boolean, ultimos?: number | null, pedidos?: number }} [recorte] */
+export function textoMejorJugador({ puestos, minimo, jugadores }, liderato, { alReves = false, ultimos = null, pedidos } = {}) {
+  const titulo = `Mejor jugador${periodoDe(ultimos, jugadores)}`;
+  if (!puestos.length)
+    return conLimite(`${titulo}\nNadie llega todavía al mínimo de ${minimo} partidos.${ultimos ? ` Prueba con "mejor calificación en los últimos ${ultimos} partidos".` : ''}`, pedidos);
   const lineas = puestos.map((p, i) => `${i + 1}. ${p.nombre}: ${fmtNum(p.puntaje, 1)}`);
   // El mínimo y la fórmula se explican en el enlace.
   if (alReves) lineas.reverse();
   const avisos = liderato.empates.map(({ start, end }) => `Empate técnico: ${lista.format(puestos.slice(start, end + 1).map((p) => p.nombre))}`);
   if (!liderato.firme && !liderato.empates.some((e) => e.start === 0)) avisos.push('Primer puesto por confirmar');
-  return ['Mejor jugador', ...lineas, ...avisos].join('\n');
+  if (pedidos > MAX_FILTRO) avisos.push(LIMITE);
+  return [titulo, ...lineas, ...avisos].join('\n');
 }
 
 /** Los jugadores de esos nombres o, si alguno no está claro, el texto que lo explica. */
-function elegir(nombres, jugadores) {
+export function elegir(nombres, jugadores) {
   const elegidos = [];
   for (const nombre of nombres) {
     const encontrados = buscarJugador(nombre, jugadores);
@@ -212,9 +230,9 @@ const OTROS = [
 /** Los datos por los que se puede preguntar: los que el ranking muestra por defecto y algunos más. */
 export const COLUMNAS = RANKING_COLUMNS.filter((c) => c.important || OTROS.includes(c.key));
 export const columnaDe = (dato) => COLUMNAS.find((c) => c.key === dato);
-const valor = (fila, columna) => (columna.key.includes('pct') ? fmtPct(fila[columna.key], columna.digits ?? 1) : fmtNum(fila[columna.key], columna.digits ?? 0));
+const valorDe = (fila, columna) => (columna.key.includes('pct') ? fmtPct(fila[columna.key], columna.digits ?? 1) : fmtNum(fila[columna.key], columna.digits ?? 0));
 /** "Precisión de pase: 88,1 %" */
-export const nombreDe = (fila, columna) => `${metricOptionLabel(columna)}: ${fila[columna.key] == null ? 'sin datos' : valor(fila, columna)}`;
+export const nombreDe = (fila, columna) => `${metricOptionLabel(columna)}: ${fila[columna.key] == null ? 'sin datos' : valorDe(fila, columna)}`;
 
 /** 1 si va de menor a mayor. Mejor y peor dependen de si en ese dato más es mejor. */
 export const sentido = (columna, orden) => ({ mayor: -1, menor: 1, mejor: columna.better === 'low' ? 1 : -1, peor: columna.better === 'low' ? -1 : 1 })[orden];
@@ -232,13 +250,13 @@ export function minimoDe(columna, orden, jugadores) {
 export function textoDato(columna, orden, jugadores, ultimos, pedidos = ultimos) {
   const minimo = minimoDe(columna, orden, jugadores);
   const filas = jugadores.filter((j) => j[columna.key] != null && Number(j.matches) >= minimo).sort((a, b) => (Number(a[columna.key]) - Number(b[columna.key])) * sentido(columna, orden));
-  const periodo = !ultimos ? '' : ultimos === 1 ? ' · último partido' : ` · últimos ${ultimos} partidos`;
+  const periodo = periodoDe(ultimos, jugadores);
   const titulo = `${metricOptionLabel(columna)}${periodo}${DE_A[orden]}`;
-  if (!filas.length) return `${titulo}\nNadie tiene este dato con al menos ${contar(minimo, 'partido', 'partidos')}.`;
-  if (columna.kind === 'abs' && sentido(columna, orden) < 0 && filas.every((j) => Number(j[columna.key]) === 0)) return `${titulo}\nTodos están en cero.`;
-  const textos = filas.map((j) => valor(j, columna));
+  if (!filas.length) return conLimite(`${titulo}\nNadie tiene este dato con al menos ${contar(minimo, 'partido', 'partidos')}.`, pedidos);
+  if (columna.kind === 'abs' && sentido(columna, orden) < 0 && filas.every((j) => Number(j[columna.key]) === 0)) return conLimite(`${titulo}\nTodos están en cero.`, pedidos);
+  const textos = filas.map((j) => valorDe(j, columna));
   const lineas = filas.map((j, i) => `${textos.indexOf(textos[i]) + 1}. ${j.person_name}: ${textos[i]}${columna.kind === 'abs' && ultimos !== 1 ? ` (${j.matches} PJ)` : ''}`);
-  const notas = [minimo > 1 && `Mínimo: ${minimo} PJ`, pedidos > MAX_ULTIMOS && `Reviso hasta ${MAX_ULTIMOS} partidos.`].filter(Boolean);
+  const notas = [minimo > 1 && `Mínimo: ${minimo} PJ`, pedidos > MAX_FILTRO && LIMITE].filter(Boolean);
   return [titulo, ...lineas, ...notas].join('\n');
 }
 
@@ -256,15 +274,22 @@ export function textoJugador(nombre, { jugadores, puestos, minimo }, pedidos = [
   ].join('\n');
 }
 
-export function textoComparar(nombres, { jugadores, puestos, minimo }) {
-  const { aviso, elegidos } = elegir(nombres, jugadores);
+/** @param {{ ultimos?: number | null, pedidos?: number, columnas?: any[] }} [recorte] Las columnas son los datos por los que preguntaron. */
+export function textoComparar(nombres, { jugadores, puestos, minimo, todos = null }, { ultimos = null, pedidos, columnas = [] } = {}) {
+  const { aviso, elegidos } = elegir(nombres, todos ?? jugadores);
   if (aviso) return aviso;
-  const [a, b] = elegidos;
-  if (a.person_id === b.person_id) return 'Elige dos jugadores distintos.';
+  if (elegidos[0].person_id === elegidos[1].person_id) return 'Elige dos jugadores distintos.';
+  const periodo = periodoDe(ultimos, jugadores);
+  const [a, b] = elegidos.map((e) => jugadores.find((j) => j.person_id === e.person_id));
+  const ausentes = elegidos.filter((_, i) => ![a, b][i]).map((e) => e.person_name);
+  if (ausentes.length) return conLimite(`${lista.format(ausentes)} no ${ausentes.length > 1 ? 'jugaron' : 'jugó'} en ese periodo${periodo}.`, pedidos);
   const puntaje = (j) => puntajeDe(j, puestos);
   const fila = (titulo, valor) => `${titulo}: ${valor(a)} / ${valor(b)}`;
+  const encabezado = `${a.person_name} / ${b.person_name}${periodo}`;
+  const limite = pedidos > MAX_FILTRO ? [LIMITE] : [];
+  if (columnas.length) return [encabezado, ...columnas.map((c) => fila(metricOptionLabel(c), (j) => (j[c.key] == null ? 'sin datos' : valorDe(j, c)))), ...limite].join('\n');
   const lineas = [
-    `${a.person_name} / ${b.person_name}`,
+    encabezado,
     fila('Mejor jugador', puntaje),
     fila('Partidos', (j) => fmtNum(j.matches)),
     fila('Calificación', (j) => fmtNum(j.avg_rating, 2)),
@@ -273,5 +298,5 @@ export function textoComparar(nombres, { jugadores, puestos, minimo }) {
     fila('MVP', (j) => fmtNum(j.mom_count)),
   ];
   if (elegidos.some((j) => puntaje(j) === SIN_PUNTAJE)) lineas.push(`Puntaje: mínimo ${minimo} PJ`);
-  return lineas.join('\n');
+  return [...lineas, ...limite].join('\n');
 }
