@@ -1,10 +1,10 @@
 // Mediciones de la fórmula del mejor jugador (revisión cada 15 partidos de un club).
-// Uso: node tools/evaluar-formula/medir.mjs <carpeta con r50.json> [--desde FECHA_ISO]
+// Uso: node tools/evaluate-formula/measure.mjs <carpeta con r50.json> [--desde FECHA_ISO]
 // En las regresiones de criterios, cada jugador se compara consigo mismo (efecto fijo).
 // La salida lleva nombres de jugadores: es para mirarla en la terminal, NO para publicarla.
 import fs from 'node:fs';
 import { olsFE } from '../../dashboard/calc.js';
-import { clubSkills, parseSince, printReview } from './revision.mjs';
+import { clubSkills, parseSince, printReview } from './review.mjs';
 import { feOls, fmt } from './ols.mjs';
 const [, , S, flag, cutoff] = process.argv;
 if (flag && flag !== '--desde') throw new Error(`Opción desconocida: ${flag}`);

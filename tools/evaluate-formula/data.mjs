@@ -1,5 +1,5 @@
 // Baja los datos con la clave PÚBLICA del dashboard (no hace falta ninguna clave privada).
-// Uso: node tools/evaluar-formula/datos.mjs <carpeta de salida>   (crea <carpeta>/r50.json)
+// Uso: node tools/evaluate-formula/data.mjs <carpeta de salida>   (crea <carpeta>/r50.json)
 import fs from 'node:fs';
 const cfg = fs.readFileSync(new URL('../../dashboard/config.js', import.meta.url), 'utf8');
 const URL_ = cfg.match(/SUPABASE_URL\s*=\s*['"]([^'"]+)/)[1];

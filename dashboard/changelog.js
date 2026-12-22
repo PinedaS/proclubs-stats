@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.1',
+    date: '2026-12-22',
+    title: 'Nombres de archivos en inglés',
+    internal: true,
+    changes: ['Los programas internos tienen nombres en inglés. El dashboard no cambia.'],
+  },
+  {
     version: '0.118.5',
     date: '2026-12-22',
     title: 'Los partidos aparecen antes',

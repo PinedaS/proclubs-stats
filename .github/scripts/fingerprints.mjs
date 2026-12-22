@@ -1,9 +1,9 @@
 // Publica las huellas de cada captura en la rama huellas. Ver docs/huellas.md.
-// Uso: node .github/scripts/huellas.mjs <carpeta-de-la-rama-huellas> <carpeta-nueva-de-salida> [--arranque-v2]
+// Uso: node .github/scripts/fingerprints.mjs <carpeta-de-la-rama-huellas> <carpeta-nueva-de-salida> [--arranque-v2]
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { run } from './huellas-lib.mjs';
+import { run } from './fingerprints-lib.mjs';
 
 export { run };
 
@@ -45,8 +45,8 @@ async function main(dir, outputDir, option) {
         headers: { apikey: key, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    reconciliation: JSON.parse(fs.readFileSync(new URL('./huellas-conciliacion.json', import.meta.url), 'utf8')),
-    contentExceptions: JSON.parse(fs.readFileSync(new URL('./huellas-excepciones-contenido.json', import.meta.url), 'utf8')),
+    reconciliation: JSON.parse(fs.readFileSync(new URL('./fingerprints-reconciliation.json', import.meta.url), 'utf8')),
+    contentExceptions: JSON.parse(fs.readFileSync(new URL('./fingerprints-content-exceptions.json', import.meta.url), 'utf8')),
     bootstrapV2: option === '--arranque-v2',
     date: new Date().toISOString().slice(0, 10),
   });

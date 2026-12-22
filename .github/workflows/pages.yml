@@ -31,7 +31,7 @@ jobs:
       - name: Guardar los cortes de revisión por club
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node .github/scripts/revision-formula.mjs --snapshot > dashboard/reviews.json || echo '[]' > dashboard/reviews.json
+        run: node .github/scripts/formula-review.mjs --snapshot > dashboard/reviews.json || echo '[]' > dashboard/reviews.json
       - name: Versionar archivos (evita mezclar versiones viejas desde la caché)
         run: |
           V="${GITHUB_SHA::7}"

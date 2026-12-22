@@ -15,7 +15,7 @@ import {
   scaleEvidence,
   scaleReviewMatches,
 } from '../calc.js';
-import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluar-formula/revision.mjs';
+import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluate-formula/review.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };

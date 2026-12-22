@@ -113,7 +113,7 @@ datos="select md5(coalesce(jsonb_agg(to_jsonb(r) - 'fetched_at' order by match_i
 captura="select to_jsonb(h) from public.raw_match_capture_hashes() h order by match_id"
 original="select string_agg(match_id || ':' || sha256, ',' order by match_id) from public.raw_match_hashes()"
 huella_match_raw() {
-  q -f /supabase/scripts/huellas-tablas.sql | awk -F'|' '
+  q -f /supabase/scripts/fingerprint-tables.sql | awk -F'|' '
     $1 == "match_raw (contenido-v1)" { cantidad++; huella = $3 }
     END { if (cantidad != 1 || huella == "") exit 1; print huella }
   '
@@ -125,25 +125,25 @@ captura_v2="select to_jsonb(h) from public.raw_match_capture_hashes_v2() h order
 captura_v2_antes=$(q -c "$captura_v2")
 fila_041_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION_041') on conflict (version) do nothing returning version")
 original_antes=$(q -c "$original")
-huella_antes=$(huella_match_raw) || fail "huellas-tablas.sql antes de revertir"
+huella_antes=$(huella_match_raw) || fail "fingerprint-tables.sql antes de revertir"
 [[ -n "$captura_antes" ]] || fail "sin huellas de captura antes de revertir"
 
 # La 042 usa funciones de la 037 y la 041: hay que revertirla antes.
 paginas="select to_jsonb(h) from public.raw_match_capture_hashes_v2_page() h order by match_id"
 paginas_antes=$(q -c "$paginas")
 fila_042_creada=$(q -c "insert into supabase_migrations.schema_migrations (version) values ('$VERSION_042') on conflict (version) do nothing returning version")
-for reversion in revertir-041.sql revertir-037.sql; do
+for reversion in revert-041.sql revert-037.sql; do
   if rechazo=$(q -f "/supabase/scripts/$reversion" 2>&1); then fail "$reversion se confirmó con la 042 aplicada"; fi
-  [[ "$rechazo" == *"ejecuta antes revertir-042.sql"* && "$(q -c "$paginas")" == "$paginas_antes" ]] || fail "$reversion no protegió la 042"
+  [[ "$rechazo" == *"ejecuta antes revert-042.sql"* && "$(q -c "$paginas")" == "$paginas_antes" ]] || fail "$reversion no protegió la 042"
 done
-q -f /supabase/scripts/revertir-042.sql >/dev/null
-q -f /supabase/scripts/revertir-042.sql >/dev/null
+q -f /supabase/scripts/revert-042.sql >/dev/null
+q -f /supabase/scripts/revert-042.sql >/dev/null
 [[ -z "$(registro "$VERSION_042")" && "$(q -c "$captura_v2")" == "$captura_v2_antes" &&
   "$(q -c "select to_regprocedure('public.raw_match_capture_hashes_v2_page(text, integer)') is null")" == t ]] ||
   fail "revertir la 042 cambió la 041 o dejó la función o su registro"
 ok "la 042 se revierte primero y no cambia las huellas"
 
-if rechazo=$(q -f /supabase/scripts/revertir-037.sql 2>&1); then
+if rechazo=$(q -f /supabase/scripts/revert-037.sql 2>&1); then
   fail "se permitió revertir con un registro de producción distinto"
 fi
 [[ "$rechazo" == *"reversión cancelada"* && "$(q -c "$captura")" == "$captura_antes" && "$(q -c "$captura_v2")" == "$captura_v2_antes" ]] ||
@@ -158,7 +158,7 @@ fila_supabase_creada=false
 q -c "insert into supabase_migrations.schema_migrations (version, name, statements)
   values ('$OTRA_VERSION_041', 'content_hash_v2', array['select 3;', 'select 4;'])"
 otra_fila_041_creada=true
-for reversion in revertir-041.sql revertir-037.sql; do
+for reversion in revert-041.sql revert-037.sql; do
   if rechazo=$(q -f "/supabase/scripts/$reversion" 2>&1); then
     fail "$reversion se confirmó con una entrada de la 041 sin cotejar"
   fi
@@ -172,8 +172,8 @@ q -c "insert into supabase_migrations.schema_migrations (version, name, statemen
 fila_supabase_creada=true
 ok "una entrada de la 041 sin cotejar cancela las dos reversiones"
 
-q -f /supabase/scripts/revertir-041.sql >/dev/null
-q -f /supabase/scripts/revertir-041.sql >/dev/null
+q -f /supabase/scripts/revert-041.sql >/dev/null
+q -f /supabase/scripts/revert-041.sql >/dev/null
 [[ -z "$(registro "$VERSION_041")" && "$(q -c "$captura")" == "$captura_antes" ]] ||
   fail "revertir solo la 041 cambió la RPC de la 037 o dejó su registro"
 [[ "$(q -c "select to_regprocedure('public.raw_match_capture_hashes_v2(bigint)') is null")" == t ]] ||
@@ -193,7 +193,7 @@ ok "se puede revertir y reaplicar la 041 por separado"
   cat "$SCRIPTS/../migrations/20261203000037_content_hashes.sql"
   printf "\044sql037\044] where version = '%s';\n" "$VERSION_SUPABASE"
 } | q
-q -f /supabase/scripts/revertir-037.sql >/dev/null
+q -f /supabase/scripts/revert-037.sql >/dev/null
 [[ $(q -c "select not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname in ('raw_match_capture_hashes', 'match_payload_content',
     'match_payload_content_v1', 'match_payload_profile', 'match_payload_profile_v1',
@@ -203,12 +203,12 @@ ok "esquema sin las funciones ni el registro de la 037"
 [[ "$(q -c "$datos")" == "$datos_antes" ]] || fail "la reversión cambió los datos"
 [[ "$(q -c "$original")" == "$original_antes" ]] || fail "la reversión cambió la huella original (032)"
 ok "datos y huella original (032) intactos"
-q -f /supabase/scripts/revertir-037.sql >/dev/null || fail "repetir la reversión dio error"
+q -f /supabase/scripts/revert-037.sql >/dev/null || fail "repetir la reversión dio error"
 ok "la reversión se puede repetir"
 
-huella_sin_037=$(huella_match_raw) || fail "huellas-tablas.sql sin la 037"
+huella_sin_037=$(huella_match_raw) || fail "fingerprint-tables.sql sin la 037"
 [[ "$huella_sin_037" == "$huella_antes" ]] || fail "cambió la huella de match_raw sin la 037"
-q -f /supabase/scripts/conciliar-huellas.sql >/dev/null || fail "conciliar-huellas.sql sin la 037"
+q -f /supabase/scripts/reconcile-fingerprints.sql >/dev/null || fail "reconcile-fingerprints.sql sin la 037"
 
 # Dos huellas para el mismo partido (con y sin foto), más una entrada ausente.
 huellas_publicadas=$(q <<SQL
@@ -224,7 +224,7 @@ SQL
 IFS='|' read -r sha_tiempo sha_foto <<< "$huellas_publicadas"
 [[ -n "$sha_tiempo" && -n "$sha_foto" ]] || fail "faltan las huellas publicadas de prueba"
 sed "s/('<match_id>', '<sha256 publicada>')/('reversion-037', '$sha_tiempo'), ('reversion-037', '$sha_foto'), ('ausente-037', '$sha_foto')/" \
-  "$SCRIPTS/conciliar-huellas.sql" | q | awk -F'|' -v tiempo="$sha_tiempo" -v foto="$sha_foto" '
+  "$SCRIPTS/reconcile-fingerprints.sql" | q | awk -F'|' -v tiempo="$sha_tiempo" -v foto="$sha_foto" '
     $1 == "ausente-037" && $3 == "ausente" && $5 == "" && $7 == "" && $8 == "" && $9 == "" { ausente++ }
     $1 == "reversion-037" && $3 == "explicada" && $7 == "{\"unit\": \"days\", \"number\": 2}" {
       if ($2 == tiempo && $4 == "timeAgo" && $8 == "" && $9 == "") solo_tiempo++
@@ -232,11 +232,11 @@ sed "s/('<match_id>', '<sha256 publicada>')/('reversion-037', '$sha_tiempo'), ('
     }
     END { if (NR != 3 || ausente != 1 || solo_tiempo != 1 || con_foto != 1) exit 1 }
   ' || fail "la conciliación sin la 037 no devolvió el resultado esperado"
-ok "huellas-tablas.sql y conciliar-huellas.sql funcionan sin la 037"
+ok "fingerprint-tables.sql y reconcile-fingerprints.sql funcionan sin la 037"
 
 q -f /supabase/migrations/20261203000037_content_hashes.sql >/dev/null
 [[ "$(q -c "$captura")" == "$captura_antes" ]] || fail "al volver a aplicar, las huellas de captura cambiaron"
-huella_reaplicada=$(huella_match_raw) || fail "huellas-tablas.sql después de reaplicar"
+huella_reaplicada=$(huella_match_raw) || fail "fingerprint-tables.sql después de reaplicar"
 [[ "$huella_reaplicada" == "$huella_antes" ]] || fail "cambió la huella de match_raw después de reaplicar"
 ok "la 037 se puede reaplicar y conserva las huellas de captura y de match_raw"
 

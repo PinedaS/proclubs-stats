@@ -1,8 +1,8 @@
-// Pruebas offline de comparar-respaldos.mjs con datos inventados.
+// Pruebas offline de compare-backups.mjs con datos inventados.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compare, differences, report, parseMatches } from '../comparar-respaldos.mjs';
-import { contentHash } from '../huella.mjs';
+import { compare, differences, report, parseMatches } from '../compare-backups.mjs';
+import { contentHash } from '../fingerprint.mjs';
 
 const buildMatch = () => ({
   matchId: '1',

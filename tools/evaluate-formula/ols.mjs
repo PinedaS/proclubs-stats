@@ -1,4 +1,4 @@
-// Regresión lineal con efecto fijo por grupo (cada jugador contra sí mismo), para medir.mjs.
+// Regresión lineal con efecto fijo por grupo (cada jugador contra sí mismo), para measure.mjs.
 //
 // #151: el error típico se agrupa por partido (cluster-robust, CR1). Los compañeros de un
 // mismo partido comparten marcador, rival y estado del partido: contarlos como observaciones

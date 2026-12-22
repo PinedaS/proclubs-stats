@@ -84,7 +84,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Comprobar el catálogo de métricas
         if: always()
-        run: node .github/scripts/check-metricas.mjs
+        run: node .github/scripts/check-metrics.mjs
       # La referencia común de huellas con SQL está en supabase/tests (037).
       - name: Pruebas de los scripts de revisión
         if: always()

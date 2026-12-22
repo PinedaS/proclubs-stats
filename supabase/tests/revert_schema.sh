@@ -29,7 +29,7 @@ before=$(q -c "select md5(json_agg(s order by season_no)::text) from (select clu
 # Corrección de datos (como la 036) y reversión del esquema SIN revertir datos: debe negarse.
 q -c "select public.fix_season_reset('FC27', 2, timestamptz '2026-12-03 06:55:00+00', timestamptz '2026-12-03 06:52:00+00', '{\"correccion\":\"036\"}'::jsonb)" >/dev/null
 [[ $(q -c "select count(*) from public.club_seasons where club_id = $CLUB and season_no = 3") == 1 ]] || fail "no se abrió la temporada 3"
-if q -f /supabase/scripts/revertir-035-036.sql >/dev/null 2>&1; then fail "el esquema se revirtió con datos sin revertir"; fi
+if q -f /supabase/scripts/revert-035-036.sql >/dev/null 2>&1; then fail "el esquema se revirtió con datos sin revertir"; fi
 [[ $(q -c "select to_regclass('public.club_season_watch') is not null") == t ]] || fail "la negativa dejó el esquema a medias"
 ok "se niega mientras queden datos del mecanismo nuevo y no cambia nada"
 
@@ -38,7 +38,7 @@ q -c "select public.revert_season_reset('036')" >/dev/null
 after=$(q -c "select md5(json_agg(s order by season_no)::text) from (select club_id, season_no, started_at, ended_at, detected_by, expected_end_at, prev_games, prev_points from public.club_seasons where club_id = $CLUB) s")
 [[ "$before" == "$after" ]] || fail "los datos revertidos no son idénticos a los originales"
 ok "datos idénticos a los originales tras revertir la 036"
-q -f /supabase/scripts/revertir-035-036.sql >/dev/null
+q -f /supabase/scripts/revert-035-036.sql >/dev/null
 [[ $(q -c "select (to_regclass('public.club_season_watch') is null) and (to_regclass('public.v_club_season_status') is null)
   and not exists (select 1 from pg_proc where proname in ('advance_club_season','fix_season_reset','revert_season_reset'))
   and not exists (select 1 from information_schema.columns where table_name = 'club_seasons' and column_name in ('evidence','started_at_estimated'))") == t ]] || fail "quedan objetos de la 035/036"
@@ -46,7 +46,7 @@ ok "esquema sin objetos de la 035/036"
 after2=$(q -c "select md5(json_agg(s order by season_no)::text) from (select club_id, season_no, started_at, ended_at, detected_by, expected_end_at, prev_games, prev_points from public.club_seasons where club_id = $CLUB) s")
 [[ "$before" == "$after2" ]] || fail "la reversión del esquema cambió los datos"
 ok "la reversión del esquema no toca los datos"
-q -f /supabase/scripts/revertir-035-036.sql >/dev/null
+q -f /supabase/scripts/revert-035-036.sql >/dev/null
 ok "repetir la reversión del esquema no hace nada"
 
 # Volver a aplicar (la base queda como estaba para el resto de las pruebas).

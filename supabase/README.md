@@ -24,7 +24,7 @@ Desde WSL o Linux, con Docker:
 bash supabase/tests/run_tests.sh
 ```
 
-Levanta un Postgres 17 desechable, simula los roles de Supabase y aplica las migraciones. [01_schema_test.sql](tests/01_schema_test.sql) comprueba, entre otros, permisos, escrituras idempotentes, cuentas y personas, estadísticas, integridad, huellas y estado de temporadas. El mismo comando ejecuta las pruebas de [concurrencia de temporadas](tests/concurrencia_temporadas.sh), [esquemas parciales y reversión](tests/reversion_esquema.sh) y [reversión de la 037](tests/reversion_037.sh).
+Levanta un Postgres 17 desechable, simula los roles de Supabase y aplica las migraciones. [01_schema_test.sql](tests/01_schema_test.sql) comprueba, entre otros, permisos, escrituras idempotentes, cuentas y personas, estadísticas, integridad, huellas y estado de temporadas. El mismo comando ejecuta las pruebas de [concurrencia de temporadas](tests/season_concurrency.sh), [esquemas parciales y reversión](tests/revert_schema.sh) y [reversión de la 037](tests/revert_037.sh).
 
 **Límite:** es una imitación de Supabase. Aplicar las migraciones al proyecto real sigue siendo la validación final.
 

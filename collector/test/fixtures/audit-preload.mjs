@@ -1,6 +1,6 @@
 // Servicios controlados para probar la entrada real de npm run auditar sin usar la red.
 import { registerHooks } from 'node:module';
-import { contentHash, originalHash, profileHash } from '../../../.github/scripts/huella.mjs';
+import { contentHash, originalHash, profileHash } from '../../../.github/scripts/fingerprint.mjs';
 
 const scenario = process.env.PCS_AUDIT_CASE;
 const now = Date.parse('2026-12-03T19:00:00Z');

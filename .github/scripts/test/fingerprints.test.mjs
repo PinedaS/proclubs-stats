@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { METHOD_CONTENT, contentHash, originalHash } from '../huella.mjs';
-import { HEADER_CONTENT, HEADER_ORIGINAL, contentFile, profileFile, parseReconciliation, parseContentExceptions, parseCsv } from '../huellas-lib.mjs';
-import { run, writeBatch } from '../huellas.mjs';
+import { METHOD_CONTENT, contentHash, originalHash } from '../fingerprint.mjs';
+import { HEADER_CONTENT, HEADER_ORIGINAL, contentFile, profileFile, parseReconciliation, parseContentExceptions, parseCsv } from '../fingerprints-lib.mjs';
+import { run, writeBatch } from '../fingerprints.mjs';
 
 const O = 'huellas.csv';
 const C = contentFile();
@@ -97,7 +97,7 @@ test('archivos versionados por método', () => {
 });
 
 test('registro de conciliación: 33 partidos, 1 no resuelto, huellas válidas', () => {
-  const record = JSON.parse(fs.readFileSync(new URL('../huellas-conciliacion.json', import.meta.url), 'utf8'));
+  const record = JSON.parse(fs.readFileSync(new URL('../fingerprints-reconciliation.json', import.meta.url), 'utf8'));
   assert.equal(record.metodo_contenido, METHOD_CONTENT);
   assert.equal(record.partidos.length, 33);
   const hex = /^[0-9a-f]{64}$/;
@@ -438,7 +438,7 @@ test('v2 estable: conserva las conciliaciones y nunca cubre una diferencia de or
   }
   assertFailure(await simulate({ files, rows }), /sin registrar/);
 
-  const reconciliation = readRegistry('../huellas-conciliacion.json');
+  const reconciliation = readRegistry('../fingerprints-reconciliation.json');
   const r = await simulate({ reconciliation, httpStatus: 404 });
   assert.match(r.unresolved.join('\n'), /212042828170461/);
   const nextRun = await simulate({ files, rows, reconciliation });
@@ -446,7 +446,7 @@ test('v2 estable: conserva las conciliaciones y nunca cubre una diferencia de or
 });
 
 test('las dos excepciones requieren la v1 publicada y la v2 de hoy, antes y después de la transición', async () => {
-  const contentExceptions = readRegistry('../huellas-excepciones-contenido.json');
+  const contentExceptions = readRegistry('../fingerprints-content-exceptions.json');
   for (const p of contentExceptions.partidos) {
     const id = p.match_id;
     const files = {
@@ -479,7 +479,7 @@ test('las dos excepciones requieren la v1 publicada y la v2 de hoy, antes y desp
 });
 
 test('registro de excepciones inválido impide publicar', async () => {
-  const record = readRegistry('../huellas-excepciones-contenido.json');
+  const record = readRegistry('../fingerprints-content-exceptions.json');
   const [p] = record.partidos;
   assert.equal(parseContentExceptions(record).size, 2);
   for (const contentExceptions of [
