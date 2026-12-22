@@ -72,7 +72,7 @@ jobs:
           git add -A
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Respaldo cifrado $(date -u +%Y-%m-%d)"
+              commit -q -m "Encrypted backup $(date -u +%Y-%m-%d)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/backups
 
   # Un respaldo que no se puede restaurar no sirve: si esto falla, la ejecución sale en rojo.

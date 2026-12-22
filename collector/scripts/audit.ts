@@ -11,12 +11,12 @@
 import fs from 'node:fs';
 import { ClubNotFoundError, EaMatchSource } from '../src/ea-source.ts';
 import type { MatchType } from '../src/domain.ts';
-import { METHOD_CONTENT_V2, contentHash, profileHash } from '../../.github/scripts/huella.mjs';
+import { METHOD_CONTENT_V2, contentHash, profileHash } from '../../.github/scripts/fingerprint.mjs';
 import {
   CONTENT_V2_FILE, NAME_NOTICE, PROFILE_NOTICE, HEADER_CONTENT, HEADER_ORIGINAL,
   contentFile, profileFile, compareHashes, readCaptures, parseReconciliation, parseCsv, parseContentExceptions, listUnresolved,
   type Capture, type HashCsv,
-} from '../../.github/scripts/huellas-lib.mjs';
+} from '../../.github/scripts/fingerprints-lib.mjs';
 
 type Row = Record<string, unknown>;
 const TYPES: MatchType[] = ['leagueMatch', 'playoffMatch', 'friendlyMatch'];
@@ -165,14 +165,14 @@ if (checkedMatches === 0 || checkedContent === 0) {
 // ---------------------------------------------------------------------------------------
 // 2. Huellas de hoy frente a las publicadas
 // ---------------------------------------------------------------------------------------
-// Mismas reglas que el workflow huellas.yml (docs/huellas.md): un contenido distinto, un partido
+// Mismas reglas que el workflow fingerprints.yml (docs/huellas.md): un contenido distinto, un partido
 // que falta o un cambio del JSON original sin evidencia es un problema; un cambio demostrado solo
 // en campos volátiles es una nota; las discrepancias históricas no resueltas se listan aparte.
 let checkedHashes = 0, checkedContentHashes = 0, checkedContentV2Hashes = 0, checkedProfileHashes = 0;
-const reconciliation = parseReconciliation(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/huellas-conciliacion.json', import.meta.url), 'utf8')));
+const reconciliation = parseReconciliation(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/fingerprints-reconciliation.json', import.meta.url), 'utf8')));
 let exceptions: ReturnType<typeof parseContentExceptions> | undefined;
 try {
-  exceptions = parseContentExceptions(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/huellas-excepciones-contenido.json', import.meta.url), 'utf8')));
+  exceptions = parseContentExceptions(JSON.parse(fs.readFileSync(new URL('../../.github/scripts/fingerprints-content-exceptions.json', import.meta.url), 'utf8')));
 } catch (err) {
   incomplete.push((err as Error).message);
 }

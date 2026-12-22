@@ -31,7 +31,7 @@ for (const [scenario, exitCode, detail] of [
   ['diferencia-e-incompleta', 2, /goles a favor = 2 en la base, 1 según EA/],
 ] as const) {
   test('auditar: ' + scenario, () => {
-    const child = spawnSync(process.execPath, ['--import', resolvePath('fixtures/auditar-preload.mjs'), resolvePath('../scripts/auditar.ts')], {
+    const child = spawnSync(process.execPath, ['--import', resolvePath('fixtures/audit-preload.mjs'), resolvePath('../scripts/audit.ts')], {
       env: { ...process.env, PCS_AUDIT_CASE: scenario },
       encoding: 'utf8',
       timeout: 10_000,

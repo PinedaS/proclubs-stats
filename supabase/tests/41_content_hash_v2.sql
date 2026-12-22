@@ -1,4 +1,4 @@
--- La referencia j037 y los casos límite coinciden con .github/scripts/test/huella.test.mjs.
+-- La referencia j037 y los casos límite coinciden con .github/scripts/test/fingerprint.test.mjs.
 select pg_temp.assert_eq('041: referencia común, huella contenido-v2',
   (select encode(sha256(convert_to(public.match_payload_content_v2(j)::text, 'UTF8')), 'hex') from j037),
   '729e145e87ac0c276e2e797ed58905323713a3169b270964d2787285d20f31d4');

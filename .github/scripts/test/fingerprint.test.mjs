@@ -1,9 +1,9 @@
-// Pruebas offline de la implementación de referencia de las huellas de partido (huella.mjs,
+// Pruebas offline de la implementación de referencia de las huellas de partido (fingerprint.mjs,
 // docs/huellas.md): misma referencia común y mismos casos límite que Postgres.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { METHOD_CONTENT, METHOD_PROFILE, CONTENT_METHODS, PROFILE_METHODS, contentOf, contentHash, originalHash, profileHash, jsonbText, postgresNumber, profileOf } from '../huella.mjs';
+import { METHOD_CONTENT, METHOD_PROFILE, CONTENT_METHODS, PROFILE_METHODS, contentOf, contentHash, originalHash, profileHash, jsonbText, postgresNumber, profileOf } from '../fingerprint.mjs';
 
 const readJson = (filePath) => JSON.parse(fs.readFileSync(new URL(filePath, import.meta.url), 'utf8'));
 
@@ -24,7 +24,7 @@ test('referencia común: las cuatro huellas coinciden con Postgres', () => {
 });
 
 test('casos límite: jsonbText escribe igual que Postgres (verificado en Supabase)', () => {
-  const { casos: cases } = readJson('./casos-jsonb.json');
+  const { casos: cases } = readJson('./jsonb-cases.json');
   assert.ok(cases.length >= 35);
   for (const { caso: label, entrada: input, postgres } of cases) assert.equal(jsonbText(JSON.parse(input)), postgres, label);
 });

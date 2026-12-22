@@ -1,4 +1,4 @@
-// Nivel de nuestro club antes de cada partido. Lo usan api.js y tools/evaluar-formula.
+// Nivel de nuestro club antes de cada partido. Lo usan api.js y tools/evaluate-formula.
 
 /** La lectura de una captura termina poco después de guardar sus partidos. */
 const READ_MARGIN_MS = 5 * 60 * 1000;

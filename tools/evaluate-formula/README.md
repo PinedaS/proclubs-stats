@@ -2,7 +2,7 @@
 
 Regla del dueño: **todo el algoritmo** (cada criterio, cada dato y sus pesos) se evalúa de forma constante, **cada 15 partidos nuevos de un club**. Se pueden agregar o quitar criterios y datos, o cambiar sus pesos, según lo que muestren las mediciones. **Nada se cambia sin la aprobación del dueño:** se mide, se simula y se le propone.
 
-El workflow `Revisión de la fórmula` (`.github/workflows/revision-formula.yml`) cuenta los partidos a diario y abre una tarea cuando un club suma 15 desde su última revisión.
+El workflow `Revisión de la fórmula` (`.github/workflows/formula-review.yml`) cuenta los partidos a diario y abre una tarea cuando un club suma 15 desde su última revisión.
 
 Todo usa solo la **clave pública** del dashboard. La salida lleva nombres de jugadores: es para mirarla en la terminal, **no para publicarla** (ni en tareas ni en PR).
 
@@ -13,8 +13,8 @@ El informe local reserva también los últimos 15 partidos de cada club como tra
 La salida compara la fórmula vigente con el modo histórico de la 0.90.0, con el mismo multiplicador de notas y el mismo mínimo de dispersión para cada club. La comparación incluye las diferencias vigentes de referencia, exposición a porcentajes e Impacto. Revisa la correlación por mitades, el movimiento diario, cambios de líder, clasificación y predicción ajustada. La comparación de escalas que sigue usa solo la fórmula vigente. En cada corte de 15 partidos contrasta también a quienes rotan con los especialistas, los minutos sin pares, el cuidado del balón y la progresión de la media. Distingue los resultados del histórico de la evidencia que aportan encuentros nuevos.
 
 ```bash
-node tools/evaluar-formula/datos.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.json
-node tools/evaluar-formula/medir.mjs /tmp/ev     # todas las mediciones
+node tools/evaluate-formula/data.mjs /tmp/ev     # baja los datos a /tmp/ev/r50.json
+node tools/evaluate-formula/measure.mjs /tmp/ev     # todas las mediciones
 ```
 
 En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fijo por persona). ± es el error típico y |t| ≥ 2 indica una señal aproximada. Desde el 2026-12-08 (#151) el error se **agrupa por partido** (`ols.mjs`, CR1, la misma corrección que `olsFE` del dashboard): los compañeros de un partido comparten marcador, rival y estado del partido, y contarlos como independientes daba márgenes demasiado chicos. La salida dice `partidos=N`; si las filas no traen el partido (las del MVP), dice `error sin agrupar`.
@@ -32,7 +32,7 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 
 ### Comparación de fórmulas en cada revisión
 
-Ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara los mismos partidos de cada club. Las cuatro primeras fórmulas usan el nivel del rival solo, como hasta la 0.105.0, para que sean comparables con las revisiones anteriores.
+Ejecuta `node tools/evaluate-formula/measure.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara los mismos partidos de cada club. Las cuatro primeras fórmulas usan el nivel del rival solo, como hasta la 0.105.0, para que sean comparables con las revisiones anteriores.
 
 | Escala | Sin ajuste por el pase de sus compañeros | Con ajuste por el pase de sus compañeros |
 |---|---|---|
@@ -55,7 +55,7 @@ El tema «El pase de sus compañeros» calcula tres variantes. Para cada una inf
 
 Las variantes de dos datos promedian sus valores estandarizados por posición y requieren ambos datos en cada actuación. Se requieren actuaciones de 45 minutos o más con calificación en partidos completos y los datos oficiales de pase de todos los compañeros con tiempo jugado. El total de intentos debe ser positivo. Cada posición requiere al menos 30 actuaciones válidas en 20 partidos distintos y dos personas con 8 actuaciones válidas cada una. Las variantes se calculan localmente. El ranking del dashboard emplea la precisión oficial.
 
-Para la revisión de daños ejecuta `node tools/evaluar-formula/medir.mjs /tmp/ev --desde FECHA_ISO`. Usa como corte la fecha y hora de cierre de la captura de referencia, con su zona (por ejemplo `2026-12-15T18:52:35Z`). El informe toma los primeros 30 partidos posteriores de cada club y los divide en dos bloques de 15. Al cierre de cada bloque compara el puntaje por posición entre las personas que jugaron en esa posición durante el bloque, usando el historial acumulado. Para la escala y el pase de sus compañeros compara 0.105.0 con la que conserva solamente el otro componente. Para la diferencia de nivel compara 0.106.0 con 0.105.0. Para Impacto compara la fórmula vigente con 0.106.0. La predicción de cada bloque usa exclusivamente los partidos anteriores para calcular el puntaje, lo esperado por nivel rival y la relación entre puntaje y rendimiento. El error cuadrático se compara sobre las mismas actuaciones, con una diferencia media por partido. El estadístico t divide el cambio medio por su error típico entre partidos.
+Para la revisión de daños ejecuta `node tools/evaluate-formula/measure.mjs /tmp/ev --desde FECHA_ISO`. Usa como corte la fecha y hora de cierre de la captura de referencia, con su zona (por ejemplo `2026-12-15T18:52:35Z`). El informe toma los primeros 30 partidos posteriores de cada club y los divide en dos bloques de 15. Al cierre de cada bloque compara el puntaje por posición entre las personas que jugaron en esa posición durante el bloque, usando el historial acumulado. Para la escala y el pase de sus compañeros compara 0.105.0 con la que conserva solamente el otro componente. Para la diferencia de nivel compara 0.106.0 con 0.105.0. Para Impacto compara la fórmula vigente con 0.106.0. La predicción de cada bloque usa exclusivamente los partidos anteriores para calcular el puntaje, lo esperado por nivel rival y la relación entre puntaje y rendimiento. El error cuadrático se compara sobre las mismas actuaciones, con una diferencia media por partido. El estadístico t divide el cambio medio por su error típico entre partidos.
 
 A los 30 partidos nuevos por club solo se juzgan daños claros. Lo demás se acumula. Se revierte un componente si, en los dos bloques de 15, el puntaje medio de una misma posición cae al menos 1 punto y más de dos errores típicos, o si aumenta el error de predicción con |t| ≥ 2 en cada club. Se debe volver a comprobar la relación en otra muestra. Los filtrados* surgieron al comparar 14 datos en una misma muestra y el desmarque propio puede facilitar que lleguen. Los balones recibidos (estimados)* también dependen del propio jugador. [Mediciones de la tarea 274](../../docs/historial-decisiones.md#2026-12-15--mejor-jugador-01040-274).
 
@@ -68,11 +68,11 @@ Candidatas fijadas el 2026-12-15 para simular en la revisión:
 
 Agregada el 2026-12-17:
 
-- Ataque y defensa 18/12 para los arquetipos ofensivos y 12/18 para los defensivos, en vez de 20/10 y 10/20. Los equilibrados siguen en 15/15. `medir.mjs` la calcula en cada revisión. Se compara con la fórmula vigente y solo se propone si cumple la regla de evidencia (§3).
+- Ataque y defensa 18/12 para los arquetipos ofensivos y 12/18 para los defensivos, en vez de 20/10 y 10/20. Los equilibrados siguen en 15/15. `measure.mjs` la calcula en cada revisión. Se compara con la fórmula vigente y solo se propone si cumple la regla de evidencia (§3).
 
 ### Fiabilidad, validez predictiva, estabilidad, rivales y escala de las notas
 
-`medir.mjs` empieza con seis medidas de la revisión periódica. La fiabilidad, la validez predictiva, la estabilidad y la comparación de escalas se calculan club por club. Cada puntaje llama a `computeBest` con la línea de tiempo del corte y sus propios conteos de partidos por persona y club, como el historial del dashboard. La fórmula aplica sus pesos de amistosos y abandonos. La captura incluye los contadores de `club_snapshots` para interpretar la división propia con la misma regla del dashboard.
+`measure.mjs` empieza con seis medidas de la revisión periódica. La fiabilidad, la validez predictiva, la estabilidad y la comparación de escalas se calculan club por club. Cada puntaje llama a `computeBest` con la línea de tiempo del corte y sus propios conteos de partidos por persona y club, como el historial del dashboard. La fórmula aplica sus pesos de amistosos y abandonos. La captura incluye los contadores de `club_snapshots` para interpretar la división propia con la misma regla del dashboard.
 
 1. **Fiabilidad.** Ordena los partidos cronológicamente y separa los impares y los pares. Muestra la correlación de Pearson de los puntajes de quienes clasificaron en ambos cortes, y compara los tres primeros puestos de cada lista, incluidos los empates.
 2. **Validez predictiva.** Toma el puntaje de la primera mitad cronológica y mide en la segunda la calificación y los puntos del equipo en los partidos completos que jugó cada persona. Muestra los valores observados, la diferencia media frente a lo esperado por nivel del rival y la correlación de esas diferencias con el puntaje anterior. Lo esperado se estima solo en la primera mitad.
@@ -87,7 +87,7 @@ Para lo esperado se ajusta una recta por club al nivel rival (`opponent_skill_ra
 
 ### Alineación sugerida y humanos rivales
 
-Con la misma captura pública, ejecuta `node tools/evaluar-formula/alineacion.mjs /tmp/ev`. La revisión no hace lecturas adicionales de Supabase. La vista rival omite la identidad y el identificador de partido. Se une por club observado, fecha con hora y tipo de partido cuando esa combinación identifica un solo partido. Se comparan lados en los mismos partidos sin abandono y actuaciones de 45+ minutos; para cada tasa se requieren cinco intentos por lado. El margen se mide desde la perspectiva de cada lado. Se agrupa partido × posición × lado para evitar contar varias veces el mismo marcador. Se controla el nivel rival y los humanos en ambos lados, con efecto fijo de club observado por tipo de partido.
+Con la misma captura pública, ejecuta `node tools/evaluate-formula/lineup.mjs /tmp/ev`. La revisión no hace lecturas adicionales de Supabase. La vista rival omite la identidad y el identificador de partido. Se une por club observado, fecha con hora y tipo de partido cuando esa combinación identifica un solo partido. Se comparan lados en los mismos partidos sin abandono y actuaciones de 45+ minutos; para cada tasa se requieren cinco intentos por lado. El margen se mide desde la perspectiva de cada lado. Se agrupa partido × posición × lado para evitar contar varias veces el mismo marcador. Se controla el nivel rival y los humanos en ambos lados, con efecto fijo de club observado por tipo de partido.
 
 Primero compara cobertura de campos, minutos, denominadores y distribución de las métricas. La vista rival no trae, por ejemplo, centros, ubicación ni goles al primer toque. Tampoco permite aislar cambios dentro de una misma persona, reconstruir un puesto exacto ni controlar la fuerza de ambos equipos con el mismo criterio. Rival y club comparten partido y marcador. Una coincidencia de signos sugiere una hipótesis para comprobar en partidos nuevos. Las pendientes, errores típicos, cortes temporales y correlaciones se muestran como exploración. Revisa estado del partido, causalidad inversa y métricas redundantes. Conserva por separado los parámetros del modelo, los resultados de cada captura y las hipótesis abiertas. Los resultados rivales quedan fuera de los pesos de producción.
 
@@ -117,7 +117,7 @@ const a = S.SUB.attack, copia = a.slice(); a.splice(a.findIndex((x) => /Regates/
 S.SUB.attack.push({ label: 'prueba', w: 5, kind: 'p90', num: S.n('passes_made') }); ver(); S.SUB.attack.pop();
 ```
 
-Ataque y defensa toman su peso del arquetipo (no de `weight`). Para probar otro reparto, pasa la opción `archSplit` a `computeBest`. `medir.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
+Ataque y defensa toman su peso del arquetipo (no de `weight`). Para probar otro reparto, pasa la opción `archSplit` a `computeBest`. `measure.mjs` ya compara las escalas 5 y 10. Para otras variantes que tocan el código (escala fija, corrección por rival, rotación) se parchea la copia; los parches usados en la revisión del 2026-12-02 están descritos en `docs/historial-decisiones.md`.
 
 ## 3. Decidir si algo cambia: la regla de evidencia
 

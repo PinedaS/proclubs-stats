@@ -68,7 +68,7 @@ EA puede actualizar el nombre de usuario de un jugador al volver a entregar un p
 
 - Cada método tiene nombre y versión (`contenido-v1`, `contenido-v2`, `perfil-v1`) y su propia implementación, que **no se modifica nunca**:
   - en SQL, `public.match_payload_content_v1(jsonb)`, `public.match_payload_content_v2(jsonb)` y `public.match_payload_profile_v1(jsonb)`;
-  - en JavaScript, las entradas de `CONTENT_METHODS` y `PROFILE_METHODS` en [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs).
+  - en JavaScript, las entradas de `CONTENT_METHODS` y `PROFILE_METHODS` en [`.github/scripts/fingerprint.mjs`](../.github/scripts/fingerprint.mjs).
 - La RPC pública `raw_match_capture_hashes_v2_page(p_despues, p_limite)` devuelve las cuatro huellas de cada captura en páginas de hasta 100 partidos, ordenadas por `match_id`. Se pide la siguiente con el último `match_id` recibido, hasta que llega una página vacía. Así el tiempo de cada consulta no crece con el total de partidos: la clave pública tiene un límite de 3 s. Un partido guardado mientras se leen las páginas puede quedar para la siguiente ejecución, sin falla ni pérdida. La RPC de la 041, `raw_match_capture_hashes_v2(p_club_id)`, da lo mismo en una sola consulta y ya no se usa. La RPC de la 037 sigue disponible para pedir métodos explícitos. Si se le pide un método desconocido, da error aunque no haya partidos.
 - Cada método publica en su propio archivo (`huellas-<método>.csv`).
 - **Para cambiar el método** (por ejemplo, para excluir otro campo) hace falta:
@@ -81,14 +81,14 @@ EA puede actualizar el nombre de usuario de un jugador al volver a entregar un p
 ### Implementaciones de referencia y pruebas comunes
 
 - **SQL:** migraciones 037 (métodos v1) y [041](../supabase/migrations/20261221000041_content_hash_v2.sql) (v2) y [042](../supabase/migrations/20261221000042_content_hash_pages.sql) (RPC por páginas). La 032 (`raw_match_hashes`) sigue disponible. Las RPC de huellas devuelven IDs y huellas. El JSON queda en `match_raw`.
-- **JavaScript (sin dependencias):** [`.github/scripts/huella.mjs`](../.github/scripts/huella.mjs) (`jsonbText`, `contentOf`, `profileOf`, `originalHash`, `contentHash`, `profileHash`).
+- **JavaScript (sin dependencias):** [`.github/scripts/fingerprint.mjs`](../.github/scripts/fingerprint.mjs) (`jsonbText`, `contentOf`, `profileOf`, `originalHash`, `contentHash`, `profileHash`).
 - **Pruebas comunes:**
   - Las pruebas SQL y las de JavaScript calculan las cuatro huellas del mismo JSON de prueba (`2b1393d7…` original, `1a9a0963…` contenido-v1, `729e145e…` contenido-v2 y `ad0820da…` perfil). También cubren claves ausentes y tipos inesperados dentro de `players`.
-  - Además se prueban 35 casos límite de escritura, verificados contra Postgres 17 en Supabase: números grandes y pequeños, `-0`, `NaN`, `Infinity`, caracteres de control, emojis, claves vacías, numéricas o multibyte, `__proto__` y orden por bytes. Están en [`.github/scripts/test/casos-jsonb.json`](../.github/scripts/test/casos-jsonb.json).
+  - Además se prueban 35 casos límite de escritura, verificados contra Postgres 17 en Supabase: números grandes y pequeños, `-0`, `NaN`, `Infinity`, caracteres de control, emojis, claves vacías, numéricas o multibyte, `__proto__` y orden por bytes. Están en [`.github/scripts/test/jsonb-cases.json`](../.github/scripts/test/jsonb-cases.json).
   - Contra EA real: en 40 partidos, la huella calculada en JavaScript sobre el JSON de EA coincidió con la de la base en los 40.
 - **Límites de la referencia en JavaScript:** reproduce lo que guarda el colector, es decir, valores que ya pasaron por `JSON.stringify`. Si alguien la usa con un JSON escrito a mano con números como `7.40`, o con más de unas 17 cifras, puede obtener otra huella. Un texto con `\u0000` no se puede guardar en `jsonb`.
 
-### Cómo se comparan (workflow `huellas.yml` y `npm run auditar`)
+### Cómo se comparan (workflow `fingerprints.yml` y `npm run auditar`)
 
 Cada partido nuevo recibe una línea en los cuatro archivos. Las líneas de contenido guardan la huella original de la misma captura (`sha256_original`).
 
@@ -107,13 +107,13 @@ Las conciliaciones de la original mantienen como referencia la v1 publicada cuan
 
 **Primer arranque.** El workflow consulta el historial completo de la rama `huellas` para el archivo `huellas-contenido-v2.csv`. Habilita el arranque solo cuando Git confirma que la rama todavía no existe o que el archivo nunca apareció en su historia. Si un commit lo borró, se exige recuperar el CSV publicado. Después del primer arranque, todo partido publicado debe tener su línea v2: si falta, la publicación falla y la auditoría queda incompleta hasta recuperarla de la historia de la rama. La auditoría fija un commit de la rama y, si recibe un 404 para v2, consulta el historial de esa ruta hasta ese commit. Un error al consultar el historial deja la auditoría incompleta.
 
-Para preparar el lote en local, usa `node .github/scripts/huellas.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. El directorio padre de la salida debe existir. Usa `--arranque-v2` solo después de comprobar que el archivo nunca existió en el historial completo de la rama. Si el repositorio es superficial, completa su historia antes de ejecutar `git log --full-history origin/huellas -- huellas-contenido-v2.csv`.
+Para preparar el lote en local, usa `node .github/scripts/fingerprints.mjs <carpeta-con-los-CSV> <carpeta-nueva-de-salida>`. El directorio padre de la salida debe existir. Usa `--arranque-v2` solo después de comprobar que el archivo nunca existió en el historial completo de la rama. Si el repositorio es superficial, completa su historia antes de ejecutar `git log --full-history origin/huellas -- huellas-contenido-v2.csv`.
 
 Si la RPC responde 404, el script indica que falta aplicar la migración 042. Si falla una página o llega repetida, se descarta todo: nunca se compara ni se publica una parte. La publicación se detiene y la auditoría queda incompleta. Consulta los códigos de salida en la [guía de auditoría](auditoria.md#cómo-correrlo).
 
 ### Excepciones de contenido de la transición
 
-El [registro del 2026-12-21](../.github/scripts/huellas-excepciones-contenido.json) guarda la v1 publicada y las dos huellas de contenido al conciliar. Una excepción vale mientras coincidan la v1 publicada y la v2 de hoy con las del registro. Para detectar cambios de nombre posteriores en estos dos partidos se usa la v1 de la conciliación.
+El [registro del 2026-12-21](../.github/scripts/fingerprints-content-exceptions.json) guarda la v1 publicada y las dos huellas de contenido al conciliar. Una excepción vale mientras coincidan la v1 publicada y la v2 de hoy con las del registro. Para detectar cambios de nombre posteriores en estos dos partidos se usa la v1 de la conciliación.
 
 | Partido | Estado | Evidencia |
 |---|---|---|
@@ -125,14 +125,14 @@ El [registro del 2026-12-21](../.github/scripts/huellas-excepciones-contenido.js
 En una terminal, trae las referencias con `git fetch origin backups huellas`. Guarda dos archivos cifrados `.gpg` de la [rama de respaldos](https://github.com/PinedaS/proclubs-stats/tree/backups), uno anterior y otro posterior al cambio. Usa el más antiguo primero:
 
 ```bash
-node .github/scripts/comparar-respaldos.mjs antes.gpg despues.gpg <match_id>...
+node .github/scripts/compare-backups.mjs antes.gpg despues.gpg <match_id>...
 ```
 
 GPG pide la contraseña en la terminal. El script compara las capturas en memoria con la v1 publicada y oculta nombres de usuario e IDs de cuenta por defecto. El informe indica si el respaldo anterior reproduce la huella publicada y qué campos cambiaron. Si ambos respaldos ya traían la diferencia, se registra como pendiente de explicar. Mantén en privado cualquier salida generada con `--mostrar-nombres`.
 
 ### Conciliación de las huellas originales anteriores a `contenido-v1`
 
-El 3-dic-2026, 32 de las 147 huellas originales publicadas el 2 y 3 de diciembre ya no coincidían con el JSON guardado. Para cada una se intentó **reconstruir exactamente la huella publicada** a partir del JSON guardado, cambiando solo campos volátiles. El script es [`supabase/scripts/conciliar-huellas.sql`](../supabase/scripts/conciliar-huellas.sql): devuelve una fila por cada huella pedida, incluidos los partidos que falten, y la evidencia usada (el `timeAgo` y, si hizo falta, la fecha de la foto del rival). El resultado está en el registro de conciliación (`.github/scripts/huellas-conciliacion.json`, incorporado en la 0.73.3).
+El 3-dic-2026, 32 de las 147 huellas originales publicadas el 2 y 3 de diciembre ya no coincidían con el JSON guardado. Para cada una se intentó **reconstruir exactamente la huella publicada** a partir del JSON guardado, cambiando solo campos volátiles. El script es [`supabase/scripts/reconcile-fingerprints.sql`](../supabase/scripts/reconcile-fingerprints.sql): devuelve una fila por cada huella pedida, incluidos los partidos que falten, y la evidencia usada (el `timeAgo` y, si hizo falta, la fecha de la foto del rival). El resultado está en el registro de conciliación (`.github/scripts/fingerprints-reconciliation.json`, incorporado en la 0.73.3).
 
 | Estado | Partidos | Evidencia |
 |---|---|---|
@@ -146,7 +146,7 @@ Por separado, el chequeo de integridad (`integrity_report`) dio 0 diferencias en
 
 ## 2. Huellas de tablas (para operaciones sobre la base)
 
-Antes y después de una operación sensible (una migración que toca datos, una corrección), se calcula una huella por tabla y se comparan. Se usa [`supabase/scripts/huellas-tablas.sql`](../supabase/scripts/huellas-tablas.sql):
+Antes y después de una operación sensible (una migración que toca datos, una corrección), se calcula una huella por tabla y se comparan. Se usa [`supabase/scripts/fingerprint-tables.sql`](../supabase/scripts/fingerprint-tables.sql):
 
 - corre dentro de una transacción **de solo lectura** con la zona horaria fijada en UTC (la zona cambia cómo se escriben las fechas y, con ello, la huella);
 - cada huella es el `md5` del `jsonb_agg` de las filas **ordenadas por su llave primaria**;
@@ -158,7 +158,7 @@ Dos agentes que corran el script sobre la misma base en el mismo momento obtiene
 
 ## 3. Despliegue
 
-El cambio de la tarea #103 se dividió en dos versiones. La 0.73.2 (PR A) incorporó las funciones de la migración 037 y sus pruebas. La 0.73.3 (PR B) incorporó el consumidor en `huellas.mjs`, la auditoría y el registro de conciliación. Se separaron porque en Supabase solo se aplican migraciones que ya están en `main`, y el código que usa una migración no puede activarse antes de que esa migración exista.
+El cambio de la tarea #103 se dividió en dos versiones. La 0.73.2 (PR A) incorporó las funciones de la migración 037 y sus pruebas. La 0.73.3 (PR B) incorporó el consumidor en `fingerprints.mjs`, la auditoría y el registro de conciliación. Se separaron porque en Supabase solo se aplican migraciones que ya están en `main`, y el código que usa una migración no puede activarse antes de que esa migración exista.
 
 La versión 0.107.2 usa `raw_match_capture_hashes_v2`. Al integrar el cambio, el dueño aplica la 041 según [el procedimiento de despliegue](../CONTRIBUTING.md#base-de-datos). Después se puede ejecutar el workflow para publicar la primera v2. La migración agrega funciones y mantiene intactas las capturas y las huellas publicadas.
 
@@ -166,28 +166,28 @@ La versión 0.108.3 usa `raw_match_capture_hashes_v2_page` (migración 042), que
 
 ## 4. Reversión
 
-Para revertir la 042, restaura primero una versión de la publicación y la auditoría que use la RPC de la 041 y ejecuta [`revertir-042.sql`](../supabase/scripts/revertir-042.sql). Hay que hacerlo antes de revertir la 041 o la 037: sus scripts se cancelan si la 042 sigue aplicada.
+Para revertir la 042, restaura primero una versión de la publicación y la auditoría que use la RPC de la 041 y ejecuta [`revert-042.sql`](../supabase/scripts/revert-042.sql). Hay que hacerlo antes de revertir la 041 o la 037: sus scripts se cancelan si la 042 sigue aplicada.
 
-Para revertir la 041, restaura primero una versión de la publicación y la auditoría que use la RPC de la 037. Aplica el procedimiento de pausa y verificación del esquema. Compara `huellas-tablas.sql` antes y después de ejecutar [`revertir-041.sql`](../supabase/scripts/revertir-041.sql). El script restaura el despachador de la 037 en una transacción y se cancela si el registro de migraciones tiene una entrada de la 041 con otro SQL. El CSV v2 queda en la historia de la rama `huellas`. El workflow anterior vuelve a evaluar la v1 y fallará si sigue viendo las diferencias que motivaron las dos excepciones.
+Para revertir la 041, restaura primero una versión de la publicación y la auditoría que use la RPC de la 037. Aplica el procedimiento de pausa y verificación del esquema. Compara `fingerprint-tables.sql` antes y después de ejecutar [`revert-041.sql`](../supabase/scripts/revert-041.sql). El script restaura el despachador de la 037 en una transacción y se cancela si el registro de migraciones tiene una entrada de la 041 con otro SQL. El CSV v2 queda en la historia de la rama `huellas`. El workflow anterior vuelve a evaluar la v1 y fallará si sigue viendo las diferencias que motivaron las dos excepciones.
 
-Para revertir también la 037, sigue el procedimiento siguiente. Si ejecutas `revertir-037.sql` con la 041 aplicada, quita ambas en la misma transacción.
+Para revertir también la 037, sigue el procedimiento siguiente. Si ejecutas `revert-037.sql` con la 041 aplicada, quita ambas en la misma transacción.
 
 Se revierte en el orden inverso, y cada paso por separado:
 
 1. **Workflow y auditoría (PR B):** un PR de reversión (`git revert`), con CI y *merge*.
-   - `huellas.yml` vuelve al comportamiento anterior, que falla con los falsos positivos conocidos.
+   - `fingerprints.yml` vuelve al comportamiento anterior, que falla con los falsos positivos conocidos.
    - En la rama `huellas`, `huellas-contenido-v1.csv` y `huellas-perfil-v1.csv` quedan como historia: no se borran ni se reescriben, y sus métodos siguen documentados aquí.
 2. **Migración 037:** solo después del paso 1.
    - Pausar el colector y comprobar que no haya ejecuciones activas ni en cola.
-   - Correr `huellas-tablas.sql`.
-   - Correr [`supabase/scripts/revertir-037.sql`](../supabase/scripts/revertir-037.sql): en una sola transacción borra las funciones de la 037 y su entrada en el registro de migraciones. Reconoce el identificador del archivo `20261203000037` y las entradas del conector por el nombre `content_hashes` y el SHA-256 exacto del SQL publicado. En producción quedó registrada como `20261203201706`. Si el SQL de esa entrada difiere, se cancela la operación completa. No toca los datos ni la 032.
-   - Volver a correr `huellas-tablas.sql` (deben salir los mismos valores) y ejecutar `npm --prefix collector run check-schema`. Reactivar el colector solo si sale con código 0.
+   - Correr `fingerprint-tables.sql`.
+   - Correr [`supabase/scripts/revert-037.sql`](../supabase/scripts/revert-037.sql): en una sola transacción borra las funciones de la 037 y su entrada en el registro de migraciones. Reconoce el identificador del archivo `20261203000037` y las entradas del conector por el nombre `content_hashes` y el SHA-256 exacto del SQL publicado. En producción quedó registrada como `20261203201706`. Si el SQL de esa entrada difiere, se cancela la operación completa. No toca los datos ni la 032.
+   - Volver a correr `fingerprint-tables.sql` (deben salir los mismos valores) y ejecutar `npm --prefix collector run check-schema`. Reactivar el colector solo si sale con código 0.
 3. **PR A:** solo si hace falta quitar también el código, con un PR de reversión.
 
-La CI prueba la reversión de la 037 en cada cambio (`supabase/tests/reversion_037.sh`):
+La CI prueba la reversión de la 037 en cada cambio (`supabase/tests/revert_037.sh`):
 
 - quita las funciones y las entradas que corresponden a la 037; un registro de producción con SQL distinto cancela la operación completa;
 - no toca los datos ni la huella original;
 - se puede repetir sin efecto;
-- `huellas-tablas.sql` y `conciliar-huellas.sql` funcionan sin la 037;
+- `fingerprint-tables.sql` y `reconcile-fingerprints.sql` funcionan sin la 037;
 - al volver a aplicar la 037, salen las mismas huellas.

@@ -1,4 +1,4 @@
-// Tipos para usar las reglas de huellas desde collector/scripts/auditar.ts.
+// Tipos para usar las reglas de huellas desde collector/scripts/audit.ts.
 export interface PublishedRow {
   club: string;
   sha: string;

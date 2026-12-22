@@ -5,7 +5,7 @@ begin;
 do $$
 begin
   if to_regprocedure('public.raw_match_capture_hashes_v2_page(text, integer)') is not null then
-    raise exception 'La 042 sigue aplicada y usa funciones de la 041: ejecuta antes revertir-042.sql; reversión cancelada.';
+    raise exception 'La 042 sigue aplicada y usa funciones de la 041: ejecuta antes revert-042.sql; reversión cancelada.';
   end if;
 end;
 $$;

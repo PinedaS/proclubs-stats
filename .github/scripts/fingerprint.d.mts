@@ -1,4 +1,4 @@
-// Tipos de huella.mjs, para usarla desde TypeScript (collector/scripts/auditar.ts).
+// Tipos de fingerprint.mjs, para usarla desde TypeScript (collector/scripts/audit.ts).
 export declare const METHOD_ORIGINAL: 'original-v1';
 export declare const METHOD_CONTENT: 'contenido-v1';
 export declare const METHOD_CONTENT_V2: 'contenido-v2';

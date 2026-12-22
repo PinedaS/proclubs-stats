@@ -42,7 +42,7 @@ export const REVIEW_TOPICS = [
     title: 'Ataque y defensa según el arquetipo',
     question: `¿Cuánto más debe pesar la tarea principal de cada arquetipo? Comparamos el reparto actual con uno más parejo, de ${archMain} y ${archOther}.`,
     review:
-      'Comparar en `medir.mjs` la fórmula vigente con la del reparto candidato en cada club: puntajes, puestos, fiabilidad y predicción, también en los últimos 15 partidos. Decir a quién favorece. Solo se propone si cumple la regla de evidencia.',
+      'Comparar en `measure.mjs` la fórmula vigente con la del reparto candidato en cada club: puntajes, puestos, fiabilidad y predicción, también en los últimos 15 partidos. Decir a quién favorece. Solo se propone si cumple la regla de evidencia.',
   },
   {
     id: 'passing',
@@ -121,7 +121,7 @@ export const REVIEW_TOPICS = [
     title: 'Rotación y referencias por posición',
     question: '¿Cómo cambian los puntajes de quienes alternan posiciones y quienes se especializan? Revisamos los minutos sin referencia y el efecto del arquetipo.',
     review:
-      'Comparar MI-100 con 0.90.0 en medir.mjs por club. Revisar fiabilidad, estabilidad, predicción, cuidado del balón, media del Pro y posiciones sin pares. Ejecutar `node tools/evaluar-formula/alineacion.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción. Candidata: referencia por arquetipo.',
+      'Comparar MI-100 con 0.90.0 en measure.mjs por club. Revisar fiabilidad, estabilidad, predicción, cuidado del balón, media del Pro y posiciones sin pares. Ejecutar `node tools/evaluate-formula/lineup.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción. Candidata: referencia por arquetipo.',
   },
   {
     id: 'mvp',
@@ -139,7 +139,7 @@ export const REVIEW_TOPICS = [
     id: 'overlap',
     title: 'Goles y asistencias en varios criterios',
     question: '¿Cuánto cuentan en total los goles y las asistencias? Revisamos qué aportan además de la calificación, los tiros y la conversión de tiros.',
-    review: 'Ejecutar el bloque de solapamiento de `medir.mjs` y comprobar ambos clubes en dos tramos antes de proponer otras ponderaciones.',
+    review: 'Ejecutar el bloque de solapamiento de `measure.mjs` y comprobar ambos clubes en dos tramos antes de proponer otras ponderaciones.',
   },
   {
     id: 'ballcare',
