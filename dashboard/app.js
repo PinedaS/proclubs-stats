@@ -414,7 +414,7 @@ async function loadSeasons() {
 // ---------------------------------------------------------------------------
 
 /**
- * Aviso del disparo desde Supabase (cada 15 min). Solo aparece si hay un problema:
+ * Aviso del disparo desde Supabase (cada 5 min). Solo aparece si hay un problema:
  * sin token, GitHub lo rechazó (p. ej. token vencido) o lleva rato sin responder.
  */
 async function renderDispatchAlert() {
@@ -448,7 +448,7 @@ async function renderDispatchAlert() {
     return;
   }
   box.className = `status ${level}`;
-  box.title = 'El sistema intenta traer partidos nuevos cada 15 minutos.';
+  box.title = 'El sistema intenta traer partidos nuevos cada 5 minutos.';
   box.replaceChildren(el('span', { class: 'icon', 'aria-hidden': 'true' }, level === 'critical' ? '✕' : '⚠'), el('span', {}, text));
   box.hidden = false;
 }

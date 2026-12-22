@@ -9,15 +9,15 @@ export interface Alert {
   failures: number;
 }
 
-/** Primer aviso a la 3.ª falla seguida (~45 min); luego, uno cada 24 fallas (~6 h). */
-export const FIRST_ALERT_AT = 3;
-export const REPEAT_EVERY = 24;
+/** Con una captura cada 5 min: primer aviso a la 9.ª falla seguida (~45 min); luego, uno cada 72 (~6 h). */
+export const FIRST_ALERT_AT = 9;
+export const REPEAT_EVERY = 72;
 
 /**
  * @param statuses estados de las ejecuciones terminadas, de la MÁS RECIENTE a la más vieja.
  * Avisa solo en momentos puntuales para no llenar el canal:
- *  - la falla número 3, 27, 51…;
- *  - la primera ejecución exitosa después de 3 o más fallas.
+ *  - la falla número 9, 81, 153…;
+ *  - la primera ejecución exitosa después de 9 o más fallas.
  */
 export function decideAlert(statuses: readonly RunStatus[]): Alert | null {
   const done = statuses.filter((s) => s !== 'running');

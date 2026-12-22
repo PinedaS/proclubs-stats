@@ -1,7 +1,7 @@
 # Colector: guarda en Supabase los partidos nuevos del club.
 # EA solo muestra los últimos 10 partidos por tipo (~3 h de juego).
-# Disparo principal: Supabase (pg_cron) lo pide cada 15 min por workflow_dispatch
-# (migración 010), porque el cron de GitHub resultó poco confiable (1 de ~25
+# Disparo principal: Supabase (pg_cron) lo pide cada 5 min por workflow_dispatch
+# (migraciones 010 y 047), porque el cron de GitHub resultó poco confiable (1 de ~25
 # ejecuciones el 2026-11-11). El cron de abajo queda como respaldo.
 name: Colector
 
@@ -71,7 +71,7 @@ jobs:
         # y GitHub marca la ejecución en rojo.
         run: npm run collect
 
-      # Aviso inmediato por huecos en la captura, a la 3.ª falla seguida (y cada ~6 h si sigue)
+      # Aviso inmediato por huecos en la captura, a la 9.ª falla seguida, ~45 min (y cada ~6 h si sigue)
       # y cuando se recupera. Sin el secreto DISCORD_WEBHOOK_URL no hace nada.
       # Corre aunque el colector haya fallado (always), pero nunca lo hace fallar.
       - name: Avisar a Discord

@@ -21,6 +21,12 @@ export const CHANGELOG = [
     changes: ['La diferencia con el rival usa nuestro nivel antes de jugar. Hasta ahora, en los partidos recientes ya incluía el resultado.', 'En Mejor jugador los puntajes pueden moverse un poco.'],
   },
   {
+    version: '0.118.5',
+    date: '2026-12-22',
+    title: 'Los partidos aparecen antes',
+    changes: ['Buscamos partidos nuevos cada 5 minutos. Antes era cada 15.'],
+  },
+  {
     version: '0.118.4',
     date: '2026-12-21',
     title: 'Regla de revisión de la fórmula',

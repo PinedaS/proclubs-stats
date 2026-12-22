@@ -9,7 +9,7 @@ Para consultar los nombres, cálculos y usos de estas métricas en el dashboard,
 - 🧪 = experimental: interpretación de la comunidad, contrastada con nuestros datos.
 - ❓ = sin confirmar.
 
-## 1. Lo que ya capturamos (`clubs/matches`, cada 15 min)
+## 1. Lo que ya capturamos (`clubs/matches`, cada 5 min)
 
 **Por jugador y partido (✅):** posición, calificación, goles, asistencias, tiros, pases (intentos y completados), entradas (intentos y ganadas), MVP, rojas, atajadas (total y 6 tipos), goles recibidos, vallas invictas, segundos jugados y arquetipo.
 

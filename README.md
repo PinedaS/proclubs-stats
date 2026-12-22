@@ -6,7 +6,7 @@ Estadísticas de los clubes que seguimos en Clubes (Pro Clubs) de EA SPORTS FC, 
 
 ```mermaid
 flowchart LR
-  EA["API pública de EA"] --> C["Colector<br/>GitHub Actions, cada 15 min"] --> DB[("Supabase<br/>Postgres")] --> W["Dashboard<br/>GitHub Pages"]
+  EA["API pública de EA"] --> C["Colector<br/>GitHub Actions, cada 5 min"] --> DB[("Supabase<br/>Postgres")] --> W["Dashboard<br/>GitHub Pages"]
 ```
 
 - **100 % automático:** nadie carga datos a mano y no depende de ninguna PC.

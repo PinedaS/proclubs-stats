@@ -45,7 +45,8 @@ const { data: runs, error } = await db
   .from('collector_runs')
   .select('club_id, status, error_message, started_at')
   .order('started_at', { ascending: false })
-  .limit(200);
+  // Entre todos los clubes. Con pocas filas, la cuenta de fallas se estanca y los avisos dejan de repetirse.
+  .limit(1000);
 if (error) {
   console.error(`Avisos: no se pudieron leer las ejecuciones: ${error.message}`);
   process.exit(0);
