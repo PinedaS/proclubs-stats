@@ -65,7 +65,7 @@ describe('último partido', () => {
     assert.match(textoUltimoPartido(null), /no hay partidos/);
     const texto = textoUltimoPartido({ partido, jugadores: [jugador(1, 'Uno', { incomplete: true })] });
     assert.match(texto, /Abandonado/);
-    assert.match(texto, /MVP: ninguno de nuestros jugadores/);
+    assert.match(texto, /\nMVP: no fue nuestro$/);
   });
 });
 
@@ -79,8 +79,8 @@ describe('mejor jugador', () => {
   });
   test('avisa los empates y el liderato sin confirmar', () => {
     const datos = { minimo: 5, puestos: ['Uno', 'Dos', 'Tres'].map((nombre, i) => ({ id: i, nombre, puntaje: 60 - i })) };
-    assert.match(textoMejorJugador(datos, { empates: [{ start: 0, end: 1 }], firme: false }), /1\. Uno: 60,0[\s\S]*Empate técnico entre Uno y Dos\.\nMínimo/);
-    assert.match(textoMejorJugador(datos, { empates: [{ start: 1, end: 2 }], firme: false }), /entre Dos y Tres\.\nEl primer puesto está por confirmar/);
+    assert.match(textoMejorJugador(datos, { empates: [{ start: 0, end: 1 }], firme: false }), /1\. Uno: 60,0[\s\S]*Empate técnico: Uno y Dos$/);
+    assert.match(textoMejorJugador(datos, { empates: [{ start: 1, end: 2 }], firme: false }), /: Dos y Tres\nPrimer puesto por confirmar$/);
     assert.doesNotMatch(textoMejorJugador(datos, { empates: [], firme: true }), /Empate|confirmar/);
     assert.match(textoMejorJugador({ minimo: 5, puestos: [] }, null), /Nadie llega/);
   });
@@ -104,7 +104,7 @@ describe('comparar', () => {
   test('muestra los datos y explica por qué falta un puntaje', () => {
     const texto = textoComparar(['ana uno', 'ana dos'], datos);
     assert.match(texto, /Mejor jugador: 61,3 \/ sin puntaje\nPartidos: 10 \/ 2\nCalificación: 7,25 \/ 7,25/);
-    assert.match(texto, /exige al menos 5 partidos/);
+    assert.match(texto, /Puntaje: mínimo 5 PJ$/);
   });
   test('nombres repetidos, desconocidos o iguales', () => {
     assert.match(textoComparar(['ana', 'jose'], datos), /varios jugadores.*Ana_Uno y Ana_Dos/);

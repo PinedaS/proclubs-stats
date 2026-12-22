@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.118.0',
+    date: '2026-12-21',
+    title: 'Pases fallados y tiros sin gol',
+    changes: ['Ranking: en «Datos» puedes agregar los pases fallados y los tiros sin gol de cada jugador.'],
+  },
+  {
     version: '0.117.0',
     date: '2026-12-21',
     title: 'Enlaces directos a un dato',
