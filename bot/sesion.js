@@ -55,3 +55,26 @@ export async function reservarSesion(carpeta, ocupado = 'El bot ya está encendi
   servidor.unref();
   return servidor;
 }
+
+/** Los identificadores de los mensajes ya contestados, sin textos, para no repetir una respuesta tras reiniciar. */
+export function memoriaDeContestados(carpeta) {
+  const archivo = path.join(carpeta, 'contestados.json');
+  return {
+    leer() {
+      try {
+        const ids = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+        return Array.isArray(ids) ? ids : [];
+      } catch {
+        // Sin el archivo, o si quedó a medias, solo se pierde el recuerdo.
+        return [];
+      }
+    },
+    guardar(ids) {
+      try {
+        fs.writeFileSync(archivo, JSON.stringify(ids), { mode: 0o600 });
+      } catch {
+        // No poder recordarlo no impide contestar.
+      }
+    },
+  };
+}
