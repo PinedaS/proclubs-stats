@@ -94,24 +94,26 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
   }
 
   async function renderMatches(filters, requestId) {
-    const [matches, flags] = filters.types.length ? await Promise.all([api.getMatches(filters), api.getMatchFlags(filters)]) : [[], new Map()];
+    const any = filters.types.length > 0;
+    const [matches, appearances, oppSnaps] = await Promise.all([
+      any ? api.getMatches(filters) : [],
+      any ? api.getMatchAppearances(filters) : [],
+      api.getOpponentSnapshots(state.clubId).catch(() => []),
+    ]);
+    // Lo común del partido (humanos, abandono, división) viene repetido en cada actuación.
+    const flags = new Map(appearances.map((r) => [r.match_id, r]));
     // Un enlace puede pedir un partido más viejo que los de la lista.
     if (state.linkedMatch && filters.types.length && !matches.some((m) => m.match_id === state.linkedMatch)) matches.push(...(await api.getMatches(filters, state.linkedMatch).catch(() => [])));
     if (requestId !== state.requestId) return;
     const shown = filters.excludeIncomplete ? matches.filter((m) => !flags.get(m.match_id)?.incomplete) : matches;
-    // Goleadores y MVP de cada partido, para verlos sin abrirlo.
-    const ids = shown.map((m) => m.match_id);
-    const [hl, times] = await Promise.all([api.getMatchHighlights(ids).catch(() => []), api.getPlayerTimes(ids).catch(() => [])]);
-    if (requestId !== state.requestId) return;
-    const tflags = playerTimeFlags(times);
-    const oppSnaps = await api.getOpponentSnapshots(state.clubId).catch(() => []);
-    if (requestId !== state.requestId) return;
+    const tflags = playerTimeFlags(shown.flatMap((m) => (m.player_match_stats ?? []).map((t) => ({ ...t, match_id: m.match_id }))));
     state.oppSnaps = oppSnaps;
     state.matchById = new Map(shown.map((m) => [m.match_id, m]));
     renderRivalScatter(shown, flags);
     renderRepeatRivals($('#rivals-repeat'), shown, flags);
+    // Goleadores y MVP de cada partido, para verlos sin abrirlo.
     const byMatch = new Map();
-    for (const h of hl) {
+    for (const h of appearances) {
       if (!byMatch.has(h.match_id)) byMatch.set(h.match_id, { scorers: new Map(), mvp: [], humanGoals: 0, players: [] });
       const e = byMatch.get(h.match_id);
       if (h.goals > 0) e.scorers.set(h.person_name, (e.scorers.get(h.person_name) ?? 0) + h.goals);

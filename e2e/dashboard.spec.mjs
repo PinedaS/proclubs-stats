@@ -234,7 +234,11 @@ test('los jugadores rivales se piden solo donde se usan, y las primeras lecturas
   await expect(page.locator('#view-ranking').locator('tr.clickable:visible, .rank-card:visible').first()).toBeVisible();
   await idle();
   expect(rivalReads()).toBe(0);
-  for (const name of ['clubs', 'club_seasons', 'v_opponent_snapshots']) expect(requested.filter((item) => item === name), name).toHaveLength(1);
+  for (const name of ['clubs', 'club_seasons', 'v_opponent_snapshots'])
+    expect(
+      requested.filter((item) => item === name),
+      name,
+    ).toHaveLength(1);
 
   await page.goto('/?club=' + clubs[0].club_id + '&view=best');
   await expect(page.locator('#best-eval .best-review')).toBeAttached();
@@ -640,7 +644,12 @@ test('si falla la carga al cambiar de club, no quedan datos del club anterior', 
   // El buscador tampoco ofrece jugadores del club anterior.
   await page.keyboard.press('Control+k');
   await page.locator('#view-search-input').fill(ranking[0].person_name);
-  await expect(page.locator('#view-search').getByRole('option').filter({ has: page.getByText('Jugador', { exact: true }) })).toHaveCount(0);
+  await expect(
+    page
+      .locator('#view-search')
+      .getByRole('option')
+      .filter({ has: page.getByText('Jugador', { exact: true }) }),
+  ).toHaveCount(0);
   await page.locator('#close-search').click();
   await page.locator('#open-club').click();
   await clubChoice(page, 1).click();
@@ -1551,7 +1560,8 @@ test('Compartir deja elegir partes, partidos y columnas', async ({ page, baseURL
     if (url.origin === baseURL) return route.continue();
     if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
     // El nivel del club llega en su propia consulta, como en la API.
-    if (url.searchParams.get('select') === 'match_id,first_collected_at,club_skill_rating') return route.fulfill({ json: matches.map(({ match_id }) => ({ match_id, first_collected_at: '2026-01-01T00:00:00Z', club_skill_rating: 1050 })) });
+    if (url.searchParams.get('select') === 'match_id,first_collected_at,club_skill_rating')
+      return route.fulfill({ json: matches.map(({ match_id }) => ({ match_id, first_collected_at: '2026-01-01T00:00:00Z', club_skill_rating: 1050 })) });
     return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
   });
   const dialog = page.locator('#share-image');
@@ -1684,3 +1694,57 @@ test('un enlace abre el dato, la ficha, el partido o los últimos partidos', asy
   await expect(page.locator('#view-ranking')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('cambiar de sección no espera la revisión de partidos nuevos, y Partidos pide todo a la vez', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const ids = [...new Set(timeline.map((t) => t.match_id))];
+  const matches = ids.map((id) => ({ ...timeline.find((t) => t.match_id === id), match_type: 'leagueMatch', opponent_name: 'Rival' }));
+  const data = { clubs, matches, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  let hold = false;
+  const waiting = [];
+  const asked = new Set();
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').pop();
+    const latest = name === 'matches' && url.searchParams.get('select')?.includes('player_match_stats!inner');
+    if (hold) {
+      asked.add(latest ? 'latest' : name);
+      await new Promise((resolve) => waiting.push({ latest, resolve }));
+    }
+    return route.fulfill({ json: latest ? [{ match_id: ids.at(-1), first_collected_at: '2026-12-01T10:00:00Z' }] : (data[name] ?? []) });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  hold = true;
+  await chooseView(page, 'matches');
+  // Ninguna ha respondido y ya están todas pedidas.
+  await expect.poll(() => [...asked].sort()).toEqual(['latest', 'matches', 'v_opponent_snapshots', 'v_player_match_stats']);
+  waiting.filter((w) => !w.latest).forEach((w) => w.resolve());
+  hold = false;
+  await expect(page.locator('#matches-table > tbody > tr.clickable').first()).toContainText('Rival');
+  waiting.forEach((w) => w.resolve());
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+});
+
+for (const blocked of [false, true])
+  test(`las pruebas del orden terminan ${blocked ? 'en la página si el worker no abre' : 'en un worker'}`, async ({ page, baseURL }) => {
+    const { timeline } = makeFixture({ matches: 40 });
+    const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (blocked && url.pathname.endsWith('/uncertainty-worker.js')) return route.abort();
+      if (url.origin === baseURL) return route.continue();
+      if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+      return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+    });
+    await page.goto('/');
+    await page.locator('#dismiss-release-update').click();
+    const opened = blocked ? null : page.waitForEvent('worker');
+    await chooseView(page, 'best');
+    if (opened) expect((await opened).url()).toContain('uncertainty-worker.js');
+    await expect(page.locator('#best-leader-note')).not.toContainText('Comprobando');
+    await expect(page.locator('#best-leader-note')).toHaveText(/Empate técnico entre|Mejor jugador —|Liderazgo por confirmar/);
+  });

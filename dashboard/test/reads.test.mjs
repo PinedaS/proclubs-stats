@@ -50,7 +50,7 @@ test('la cabecera y los partidos usan los ascensos y descensos de la temporada',
     snapshots.map((row) => row.current_division_ea),
     [10, 6, 5, 4],
   );
-  const flags = await api.getMatchFlags(filters);
+  const flags = new Map((await api.getMatchAppearances(filters)).map((row) => [row.match_id, row]));
   assert.deepEqual(
     [...flags.values()].map((row) => row.club_division),
     [5, 3, 6, 5, 4],
@@ -103,7 +103,7 @@ test('sin la migración 038, usa el acumulado antes del corte y la escala vieja 
       snapshots.map((row) => row.current_division),
       [5, 3, 5, 4],
     );
-    const flags = await api.getMatchFlags(filters);
+    const flags = new Map((await api.getMatchAppearances(filters)).map((row) => [row.match_id, row]));
     assert.deepEqual(
       [...flags.values()].map((row) => row.club_division),
       [5, 3, 6, 5, 4],
@@ -407,7 +407,7 @@ test('las consultas de jugadores leen más de 1000 filas sin repetir ni perder n
   const reads = {
     getRatingsTimeline: () => api.getRatingsTimeline(filters),
     getPersonMatches: () => api.getPersonMatches(1, filters),
-    getMatchHighlights: () => api.getMatchHighlights(['m1']),
+    getMatchAppearances: () => api.getMatchAppearances(filters),
     getPlayerTimes: () => api.getPlayerTimes(['m1']),
     getOpponentSnapshots: () => api.getOpponentSnapshots(101),
     getMemberLevels: () => api.getMemberLevels(101),
@@ -421,8 +421,6 @@ test('las consultas de jugadores leen más de 1000 filas sin repetir ni perder n
     assert.equal(fetch.mock.callCount(), 3, name);
     fetch.mock.restore();
   }
-  mockPagedTable(t, table);
-  assert.equal((await api.getMatchFlags(filters)).size, 575);
 });
 
 test('los rivales se leen completos aunque un partido quede cortado entre dos páginas', async (t) => {
