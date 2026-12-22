@@ -635,6 +635,32 @@ test('las respuestas del club anterior no reemplazan el resumen ni sus avisos', 
   }
 });
 
+test('volver a un club ya visitado detecta sus partidos nuevos', async ({ page, baseURL }) => {
+  const latest = { 1: { match_id: '10', first_collected_at: '2026-12-01T10:00:00Z' }, 2: { match_id: '20', first_collected_at: '2026-12-01T10:00:00Z' } };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname.endsWith('/clubs')) return route.fulfill({ json: clubs });
+    // Solo cuentan los partidos que ya tienen estadísticas de jugadores.
+    if (url.pathname.endsWith('/matches') && url.searchParams.get('select')?.includes('player_match_stats!inner')) return route.fulfill({ json: [latest[url.searchParams.get('club_id').slice(3)]] });
+    return route.fulfill({ json: [] });
+  });
+  const check = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  await chooseClub(page, 2);
+  await expect(page.locator('#club-name')).toHaveText('Sur');
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  latest[1] = { match_id: '11', first_collected_at: '2026-12-01T10:15:00Z' };
+  await chooseClub(page, 1);
+  await expect(page.locator('#club-name')).toHaveText('Norte');
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  await check();
+  await expect(page.locator('#new-matches')).toContainText('Datos actualizados con partidos nuevos');
+});
+
 test('la comparación solo habilita posiciones compartidas con suficientes partidos', async ({ page, baseURL }) => {
   const timeline = makeFixture({ matches: 20 })
     .timeline.filter((t) => t.person_id <= 3)

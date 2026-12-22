@@ -15,6 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.113.1',
+    date: '2026-12-21',
+    title: 'Datos y textos más claros',
+    internal: true,
+    changes: [
+      'Al volver a un club ya visitado, el dashboard detecta sus partidos nuevos. Un partido a medio guardar ya no tapa a otro que está listo.',
+      '«Nosotros contra los rivales» usa los mismos partidos en los dos lados y distingue entre falta de datos y error de lectura.',
+      'Los textos de nivel, datos parciales, partidos abandonados, experimentales y nota coinciden con el cálculo.',
+    ],
+  },
+  {
     version: '0.113.0',
     date: '2026-12-21',
     title: 'Dónde recupera el balón, en una cancha',

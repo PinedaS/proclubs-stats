@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decideNewMatches, latestKey, nextKnown } from '../new-matches.js';
 
-const oldRow = { match_id: '111', first_collected_at: '2026-12-08T01:17:00+00:00', has_stats: true };
-const newRow = { match_id: '222', first_collected_at: '2026-12-08T01:32:10+00:00', has_stats: true };
+const oldRow = { match_id: '111', first_collected_at: '2026-12-08T01:17:00+00:00' };
+const newRow = { match_id: '222', first_collected_at: '2026-12-08T01:32:10+00:00' };
 const known = { clubId: 1, key: latestKey(oldRow) };
 const base = { known, clubId: 1, checkedClubId: 1, latest: newRow, hidden: false, busy: false };
 
@@ -13,10 +13,6 @@ test('recarga cuando se guardó un partido nuevo con sus estadísticas', () => {
 
 test('no hace nada si el último partido guardado es el mismo', () => {
   assert.equal(decideNewMatches({ ...base, latest: oldRow }), 'none');
-});
-
-test('espera a que el partido nuevo tenga estadísticas de jugadores', () => {
-  assert.equal(decideNewMatches({ ...base, latest: { ...newRow, has_stats: false } }), 'none');
 });
 
 test('solo avisa si la persona está en medio de algo', () => {

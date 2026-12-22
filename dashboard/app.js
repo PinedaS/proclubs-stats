@@ -186,6 +186,7 @@ import {
   vedText,
   lowNote,
   rivalGames,
+  usVsThemData,
   weekKey,
   colDay,
   addDays,
@@ -3268,7 +3269,7 @@ function compareWith(personId) {
 // ---------------------------------------------------------------------------
 
 const SPLIT_HELP = {
-  rival: `Compara el nivel del rival con el de nuestro club en ese partido. Superior: más de ${RIVAL_EVEN_GAP} puntos por encima. Inferior: más de ${RIVAL_EVEN_GAP} por debajo. Parejo: el resto. En los partidos antiguos, nuestro nivel es el de la última foto diaria anterior.`,
+  rival: `Compara el nivel del rival con el de nuestro club en ese partido. Superior: más de ${RIVAL_EVEN_GAP} puntos por encima. Inferior: más de ${RIVAL_EVEN_GAP} por debajo. Parejo: el resto. En los partidos antiguos, nuestro nivel se estima con un registro diario de EA.`,
   type: 'Compara cómo rinde cada jugador en liga, play-off y amistosos.',
   team_size: 'Cuántos jugadores del club estaban en cancha en ese partido.',
   opp_humans: 'Agrupa por número de jugadores humanos del rival. El MVP se elige entre los humanos de ambos equipos.',
@@ -4084,28 +4085,11 @@ function renderUsVsThem(box) {
   if (!box) return;
   const msg = (t) => box.replaceChildren(el('p', { class: 'muted small chart-empty' }, t));
   if (!state.oppPlayers?.length) {
-    msg('No se pudieron leer los datos de los rivales con estos filtros.');
+    msg(state.oppPlayers ? 'No hay datos de jugadores rivales con estos filtros. Prueba con más fechas.' : 'No se pudieron leer los datos de los rivales.');
     return;
   }
   const which = state.vsFilter ?? 'all';
-  // Partidos válidos: no abandonados y con el resultado pedido. Los rivales se unen por fecha y hora del partido.
-  const games = new Map();
-  for (const t of state.timeline) if (!games.has(t.played_at)) games.set(t.played_at, { incomplete: t.incomplete, outcome: t.outcome });
-  const okGame = (at) => {
-    const g = games.get(at);
-    return g && !g.incomplete && (which === 'all' || g.outcome === which);
-  };
-  const ours = state.timeline.filter((t) => okGame(t.played_at) && Number(t.seconds_played) > 0 && t.position !== 'goalkeeper');
-  const theirs = state.oppPlayers.filter((t) => okGame(t.played_at) && Number(t.seconds_played) > 0 && t.position !== 'goalkeeper');
-  const nGames = new Set(ours.map((t) => t.played_at)).size;
-  const val = (rows, m) => {
-    const ok = rows.filter((t) => (m.ok ? m.ok(t) : true));
-    if (ok.length < 5) return null;
-    if (m.kind === 'mean') return ok.reduce((a, t) => a + m.num(t), 0) / ok.length;
-    const num = ok.reduce((a, t) => a + m.num(t), 0);
-    const den = m.kind === 'p90' ? ok.reduce((a, t) => a + Number(t.seconds_played), 0) / 5400 : ok.reduce((a, t) => a + m.den(t), 0);
-    return den > 0 ? num / den : null;
-  };
+  const { nGames, nOurs, nTheirs, items: values } = usVsThemData(VS_METRICS, which);
   const picker = el(
     'div',
     { class: 'ball-ctl' },
@@ -4138,9 +4122,7 @@ function renderUsVsThem(box) {
     return;
   }
   const fmtV = (m, v) => (v == null ? '—' : m.kind === 'ratio' && !m.digits ? fmtPct(100 * v, 1) : fmtNum(v, m.digits ?? 2));
-  const items = VS_METRICS.map((m) => ({ m, a: val(ours, m), b: val(theirs, m) }))
-    .filter((x) => x.a != null && x.b != null && x.b !== 0 && x.a !== 0)
-    .map((x) => ({ ...x, r: x.m.low ? x.b / x.a : x.a / x.b }));
+  const items = values.filter((x) => x.a != null && x.b != null && x.b !== 0 && x.a !== 0).map((x) => ({ ...x, r: x.m.low ? x.b / x.a : x.a / x.b }));
   const chart = divergingBars(
     items.map((x) => ({
       label: x.m.label,
@@ -4157,7 +4139,7 @@ function renderUsVsThem(box) {
     el(
       'p',
       { class: 'muted small' },
-      `${nGames} partidos completos${which === 'win' ? ' ganados' : which === 'loss' ? ' perdidos' : ''}. Se comparan ${ours.length} actuaciones de campo del club y ${theirs.length} del rival. `,
+      `${nGames} partidos completos${which === 'win' ? ' ganados' : which === 'loss' ? ' perdidos' : ''}. Se comparan ${nOurs} actuaciones de campo del club y ${nTheirs} del rival en esos partidos. `,
       'Los datos muestran lo que hizo cada equipo frente al otro. * indica una estimación.',
     ),
   );
@@ -4173,7 +4155,7 @@ function renderWhereHurt(box) {
   if (!box) return;
   const msg = (t) => box.replaceChildren(el('p', { class: 'muted small chart-empty' }, t));
   if (!state.oppPlayers?.length) {
-    msg('No se pudieron leer los datos de los rivales con estos filtros.');
+    msg(state.oppPlayers ? 'No hay datos de jugadores rivales con estos filtros. Prueba con más fechas.' : 'No se pudieron leer los datos de los rivales.');
     return;
   }
   const games = rivalGames();
@@ -7594,23 +7576,25 @@ async function refreshData() {
 // ---------------------------------------------------------------------------
 
 const SIMULATE_NEW_MATCH = new URLSearchParams(location.search).get('simular') === '1';
-let latestKnown = /** @type {import('./new-matches.js').Known | null} */ (null);
+// Una referencia por club: al volver a un club, sus datos pueden salir de la caché.
+const latestByClub = /** @type {Map<number, import('./new-matches.js').Known>} */ (new Map());
 // true desde que un refresco automático vacía la caché hasta que una carga completa lo aprovecha.
 let latestFromFreshData = false;
 let simulatedChecks = 0;
 
 function rememberLatest(clubId, row, fresh) {
-  const otherClub = latestKnown?.clubId !== clubId;
-  latestKnown = nextKnown(latestKnown, clubId, row, fresh);
+  const known = latestByClub.get(clubId) ?? null;
+  const next = nextKnown(known, clubId, row, fresh);
+  if (next) latestByClub.set(clubId, next);
   if (fresh) latestFromFreshData = false;
   // Una carga desde caché (cambio de pestaña o filtro) no trae los partidos nuevos: el aviso sigue.
-  if (fresh || otherClub) $('#new-matches').hidden = true;
+  if (fresh || !known) $('#new-matches').hidden = true;
 }
 
 /** Último partido guardado del club, sin caché. undefined = la consulta falló. */
 async function fetchLatest(clubId) {
   const row = await api.getLatestMatch(clubId).catch(() => undefined);
-  if (SIMULATE_NEW_MATCH && row && ++simulatedChecks % 2 === 0) return { ...row, first_collected_at: new Date().toISOString(), has_stats: true };
+  if (SIMULATE_NEW_MATCH && row && ++simulatedChecks % 2 === 0) return { ...row, first_collected_at: new Date().toISOString() };
   return row;
 }
 
@@ -7622,17 +7606,22 @@ async function checkNewMatches() {
   if (document.hidden) return;
   const checkedClubId = state.clubId;
   const latest = await fetchLatest(checkedClubId);
-  const action = decideNewMatches({ known: latestKnown, clubId: state.clubId, checkedClubId, latest, hidden: document.hidden, busy: isBusy() });
+  const action = decideNewMatches({ known: latestByClub.get(checkedClubId) ?? null, clubId: state.clubId, checkedClubId, latest, hidden: document.hidden, busy: isBusy() });
   if (action === 'notify') showNewMatches('notify');
   else if (action === 'refresh') autoRefresh();
-  else if (action === 'resync') refresh();
+  else if (action === 'resync') reloadFresh();
 }
 
-async function autoRefresh() {
+/** Recarga sin caché, para que la referencia corresponda a lo que se ve. */
+function reloadFresh() {
   api.invalidateReadCache();
   latestFromFreshData = true;
   renderStatus();
-  if (await refresh()) showNewMatches('done');
+  return refresh();
+}
+
+async function autoRefresh() {
+  if (await reloadFresh()) showNewMatches('done');
 }
 
 /** Aviso junto al estado del colector: "Hay partidos nuevos · Actualizar" o "Datos actualizados". */

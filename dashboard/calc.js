@@ -3859,6 +3859,44 @@ export function rivalGames() {
 }
 
 /**
+ * Jugadores de campo del club frente a los del rival. Cada dato usa los mismos partidos en los
+ * dos lados: los completos, con el resultado pedido, donde ambos lo tienen.
+ * @param {Array<{kind: string, num: (t: any) => number, den?: (t: any) => number, ok?: (t: any) => boolean}>} metrics
+ * @param {string} which 'all' o un resultado ('win', 'loss')
+ */
+export function usVsThemData(metrics, which = 'all') {
+  const field = (list) => list.filter((t) => t.position !== 'goalkeeper');
+  const games = rivalGames()
+    .filter((g) => which === 'all' || g.outcome === which)
+    .map((g) => ({ us: field(g.us), them: field(g.them) }))
+    .filter((g) => g.us.length && g.them.length);
+  const value = (rows, m) => {
+    if (rows.length < 5) return null;
+    const sum = (f) => rows.reduce((a, t) => a + f(t), 0);
+    if (m.kind === 'mean') return sum(m.num) / rows.length;
+    const den = m.kind === 'p90' ? sum((t) => Number(t.seconds_played)) / 5400 : sum(m.den);
+    return den > 0 ? sum(m.num) / den : null;
+  };
+  const items = metrics.map((m) => {
+    const has = (t) => !m.ok || m.ok(t);
+    const paired = games.map((g) => ({ us: g.us.filter(has), them: g.them.filter(has) })).filter((g) => g.us.length && g.them.length);
+    return {
+      m,
+      a: value(
+        paired.flatMap((g) => g.us),
+        m,
+      ),
+      b: value(
+        paired.flatMap((g) => g.them),
+        m,
+      ),
+    };
+  });
+  const count = (side) => games.reduce((a, g) => a + g[side].length, 0);
+  return { nGames: games.length, nOurs: count('us'), nTheirs: count('them'), items };
+}
+
+/**
  * v2.48 (pedido del usuario, 2026-11-29): "La clave del partido". En cada partido, ¿quién
  * tuvo más de cada dato, nosotros o el rival (por humano y por 90 min, o en proporción)?
  * Puntos por partido cuando se lo ganamos frente a cuando nos lo ganan. Medido el
