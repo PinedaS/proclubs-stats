@@ -1511,7 +1511,7 @@ test('Compartir deja elegir partes, partidos y columnas', async ({ page, baseURL
     if (url.origin === baseURL) return route.continue();
     if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
     // El nivel del club llega en su propia consulta, como en la API.
-    if (url.searchParams.get('select') === 'match_id,club_skill_rating') return route.fulfill({ json: matches.map(({ match_id }) => ({ match_id, club_skill_rating: 1050 })) });
+    if (url.searchParams.get('select') === 'match_id,first_collected_at,club_skill_rating') return route.fulfill({ json: matches.map(({ match_id }) => ({ match_id, first_collected_at: '2026-01-01T00:00:00Z', club_skill_rating: 1050 })) });
     return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
   });
   const dialog = page.locator('#share-image');

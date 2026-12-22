@@ -1021,3 +1021,13 @@ Con 196 partidos del Club A y 117 del Club B; corte: 2026-12-22 03:46 UTC. Resul
 Aprobado por el dueño. La regla marcaba como daño cualquier caída repetida del puntaje medio de una posición, aunque fuera de centésimas. El puntaje es relativo y volver a calcularlo siempre mueve algo. Ahora la caída debe ser, en los dos bloques, de al menos 1 punto y mayor que dos errores típicos. La vía por peor predicción no cambia. El mínimo de 1 punto es un criterio, no sale de una medición. El error se estima entre las 2 o 3 personas de cada posición, así que es impreciso; con una sola persona no se juzga.
 
 Una segunda medición de #273 y #294, hecha en otra sesión con un partido más por club, llegó a lo mismo: ningún cambio de la fórmula. Agrega dos datos. Sin «Amarra y la pierde*» y con «Cuida el balón*» de vuelta en 10, los puntajes cambian de −1,5 a +2,0 en el Club A y de −1,9 a +1,3 en el Club B, y al dueño −0,2 y +0,5, sin pasar a primero. La variante de escala congelada el 2026-12-14 sigue sin evaluarse: el Club B completó su primer bloque de 15, y la decisión espera el segundo.
+
+## 2026-12-22 · Nivel del club antes de cada partido y puntos esperados acotados (0.119.0, #385)
+
+Pedido por el dueño después de ver la medición, contrastada con Codex. Son correcciones de cálculo, no cambios de criterio, y no se afirma que mejoren la predicción.
+
+- **El nivel anotado en un partido ya incluye su resultado**, porque se lee al capturarlo. Anotado menos previo en el Club A: +20,7 tras ganar (n=12), +1,0 tras empatar (n=4) y −16,0 tras perder (n=3). Ahora se usa la última lectura anterior al partido. El margen de 5 minutos cubre lo que tarda la captura en leer el nivel después de guardar los partidos. No se usan los 30 minutos de la revisión: la lectura del partido anterior suele hacerse menos de 20 minutos antes de que termine el siguiente.
+- **Los partidos anteriores a la primera foto** (4 y 2) usaban una lectura posterior. Quedan sin nivel propio.
+- **Alineación** no acotaba a 0–3 los puntos esperados, que se salían en 7 y 3 partidos.
+
+**Efecto** (196 y 117 partidos): en Mejor jugador, entre −0,08 y +0,08 en el Club A y entre −0,07 y 0,00 en el B, sin cambios de puesto; al dueño, −0,04 y 0,00. Ningún reparto de Alineación cambia en 1.073 combinaciones. Con el sesgo en todos los partidos, los puntajes se habrían movido entre −0,13 y +0,32. **Sin corregir:** el nivel del rival también se lee después y no hay lectura previa; ese sesgo se suma al nuestro en la diferencia.

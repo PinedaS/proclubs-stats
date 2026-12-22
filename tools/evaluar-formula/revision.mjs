@@ -26,7 +26,7 @@ import {
   skillGap,
   summarizeReview,
 } from '../../dashboard/calc.js';
-import { clubSkillAt } from '../../dashboard/club-skill.js';
+import { clubSkillAt, clubSkillReadings } from '../../dashboard/club-skill.js';
 
 const FORMULAS = {
   baseline1033: { label: '0.103.3', options: { formula1033: true } },
@@ -115,14 +115,13 @@ function predictiveValidity(matches, options = {}, middle = Math.floor(matches.l
 
 /**
  * Nuestro nivel en cada partido de la captura, con la misma regla de dashboard/api.js: el
- * anotado al capturar (migración 040) o la última foto previa. Devuelve partido → nivel.
+ * último conocido antes de jugarlo. Devuelve partido → nivel.
  */
 export function clubSkills({ matches, clubSnapshots = [] }) {
-  const snapshots = Map.groupBy(
-    clubSnapshots.filter((s) => s.skill_rating != null && s.captured_at).sort((a, b) => Date.parse(a.captured_at) - Date.parse(b.captured_at)),
-    (s) => String(s.club_id),
-  );
-  return new Map(matches.map((m) => [matchKey(m), m.club_skill_rating ?? clubSkillAt(snapshots.get(String(m.club_id)), m.played_at)]));
+  const clubId = (row) => String(row.club_id);
+  const snapshots = Map.groupBy(clubSnapshots, clubId);
+  const readings = new Map([...Map.groupBy(matches, clubId)].map(([id, rows]) => [id, clubSkillReadings(snapshots.get(id), rows)]));
+  return new Map(matches.map((m) => [matchKey(m), clubSkillAt(readings.get(clubId(m)), m.played_at)]));
 }
 
 export const RIVAL_FORECAST_START = 30;

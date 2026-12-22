@@ -59,7 +59,7 @@ test('la cabecera y los partidos usan los ascensos y descensos de la temporada',
   assert.equal(fetch.mock.callCount(), 5);
 });
 
-test('cada partido recibe el nivel anotado o, si falta, el de la última foto previa', async (t) => {
+test('cada partido recibe el último nivel conocido antes de jugarlo', async (t) => {
   for (const migrated of [true, false]) {
     const fetch = mockFetch(t, (url) => {
       const columns = url.searchParams.get('select').split(',');
@@ -69,11 +69,18 @@ test('cada partido recibe el nivel anotado o, si falta, el de la última foto pr
           { club_id: 101, snapshot_date: '2026-12-11', captured_at: '2026-12-11T23:47:00Z', skill_rating: 1700 },
         ]);
       if (url.pathname.endsWith('/matches') && columns.includes('club_skill_rating'))
-        return migrated ? Response.json([{ match_id: 'b', club_skill_rating: 1655 }]) : Response.json({ code: '42703' }, { status: 400 });
+        return migrated
+          ? Response.json([
+              { match_id: 'b', first_collected_at: '2026-12-11T21:02:00Z', club_skill_rating: 1655 },
+              { match_id: 'c', first_collected_at: '2026-12-11T21:32:00Z', club_skill_rating: 1680 },
+            ])
+          : Response.json({ code: '42703' }, { status: 400 });
       if (url.pathname.endsWith('/matches'))
         return Response.json([
           { match_id: 'a', played_at: '2026-12-11T20:00:00Z', opponent_skill_rating: 1650 },
           { match_id: 'b', played_at: '2026-12-11T21:00:00Z', opponent_skill_rating: 1650 },
+          { match_id: 'c', played_at: '2026-12-11T21:20:00Z', opponent_skill_rating: 1650 },
+          { match_id: 'z', played_at: '2026-12-10T20:00:00Z', opponent_skill_rating: 1650 },
         ]);
       return Response.json([]);
     });
@@ -81,7 +88,7 @@ test('cada partido recibe el nivel anotado o, si falta, el de la última foto pr
     const rows = await api.getMatches(filters);
     assert.deepEqual(
       rows.map((m) => [m.club_skill_rating, m.club_skill_approx]),
-      [[1600, true], migrated ? [1655, false] : [1600, true]],
+      [[1600, true], [1600, !migrated], migrated ? [1655, false] : [1600, true], [null, false]],
     );
     fetch.mock.restore();
   }

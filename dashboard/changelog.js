@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.0',
+    date: '2026-12-22',
+    title: 'Nivel del club antes de cada partido',
+    changes: ['La diferencia con el rival usa nuestro nivel antes de jugar. Hasta ahora, en los partidos recientes ya incluía el resultado.', 'En Mejor jugador los puntajes pueden moverse un poco.'],
+  },
+  {
     version: '0.118.4',
     date: '2026-12-21',
     title: 'Regla de revisión de la fórmula',
