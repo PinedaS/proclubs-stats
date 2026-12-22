@@ -424,7 +424,7 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
       el('span', { class: 'hl-tag' }, prefix),
       ' ',
       parts.flatMap((p, i) => (i ? [' · ', p] : [p])),
-      ` (foto del ${fmtDate(`${s.snapshot_date}T12:00:00Z`, false)})`,
+      ` (registro del ${fmtDate(`${s.snapshot_date}T12:00:00Z`, false)})`,
     );
   }
 

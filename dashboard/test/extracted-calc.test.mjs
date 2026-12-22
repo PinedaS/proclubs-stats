@@ -575,3 +575,40 @@ test('Ranking por posición y arquetipo: filtra partidos y ofrece solo lo jugado
     'Creador',
   ]);
 });
+
+test('la comparación con los rivales usa los mismos partidos en los dos lados', () => {
+  const row = (match, extra) => ({ played_at: `2026-11-${String(match).padStart(2, '0')}T00:00:00Z`, seconds_played: 5400, position: 'forward', incomplete: false, outcome: 'win', ...extra });
+  const shots = { kind: 'p90', num: (r) => r.shots };
+  const box = { kind: 'p90', num: (r) => r.box, ok: (r) => r.box != null };
+  const ours = [1, 2, 3, 4, 5].map((m) => row(m, { shots: 2, box: 1 }));
+  const theirs = [1, 2, 3, 4, 5].map((m) => row(m, { shots: 1, box: 1 }));
+  C.setState({
+    // El 6 no tiene datos del rival; el 7 quedó incompleto; el 8 tiene el rival sin el desglose; el 9 es una derrota.
+    timeline: [
+      ...ours,
+      row(6, { shots: 50, box: 50 }),
+      row(7, { shots: 50, box: 50, incomplete: true }),
+      row(8, { shots: 2, box: 50 }),
+      row(9, { shots: 2, box: 1, outcome: 'loss' }),
+      row(1, { shots: 50, box: 50, position: 'goalkeeper' }),
+    ],
+    oppPlayers: [...theirs, row(7, { shots: 50, box: 50 }), row(8, { shots: 1, box: null }), row(9, { shots: 1, box: 1 })],
+  });
+  const all = C.usVsThemData([shots, box]);
+  assert.deepEqual([all.nGames, all.nOurs, all.nTheirs], [7, 7, 7]);
+  assert.deepEqual(
+    all.items.map(({ a, b }) => [a, b]),
+    [
+      [2, 1],
+      [1, 1],
+    ],
+  );
+  assert.equal(C.usVsThemData([shots], 'win').nGames, 6);
+  // Con menos de cinco actuaciones por lado no hay valor.
+  assert.deepEqual(
+    C.usVsThemData([shots], 'loss').items.map(({ a, b }) => [a, b]),
+    [[null, null]],
+  );
+  C.setState({ timeline: ours, oppPlayers: null });
+  assert.equal(C.usVsThemData([shots]).nGames, 0);
+});

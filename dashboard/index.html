@@ -94,7 +94,7 @@
         <label class="switch" title="Muestra u oculta todas las gráficas.">
           <input type="checkbox" id="show-charts" checked><span class="track" aria-hidden="true"></span>Gráficas
         </label>
-        <label class="switch" title="Muestra datos aproximados que EA no documenta. Llevan un asterisco.">
+        <label class="switch" title="Muestra en las tablas los datos aproximados que EA no documenta. Llevan un asterisco. Ocultarlos no cambia los puntajes ni los análisis.">
           <input type="checkbox" id="show-exp" checked><span class="track" aria-hidden="true"></span>Experimentales*
         </label>
       </div>
@@ -241,7 +241,7 @@
         <div id="best-body"></div>
         <details class="best-how">
           <summary>¿Cómo se calcula?</summary>
-          <p>Fórmula 0.107.0 · La referencia de cada posición equivale a 50 sobre 100. Cada criterio aporta su nota multiplicada por su peso efectivo.</p>
+          <p>Fórmula 0.107.0 · En cada criterio, rendir igual que la referencia da una nota de 50 y rendir mejor la sube. El puntaje final suma las notas según su peso.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
           <details><summary>Comparación por posición y referencias</summary><ul><li>En los datos por posición, <strong>100 es la referencia</strong> de los demás compañeros habituales. En ataque, defensa, pase, cuidado del balón y ubicación, la referencia combina a partes iguales el partido y el historial filtrado del club, sin incluir al propio jugador. Por ejemplo, si las referencias son 16 y 22 pases por 90 minutos, se usan 19. Si ese partido no permite comparar, se usa el historial. Sin compañeros habituales en esa posición, los minutos con datos aportan un índice neutral de 100. Cada posición pesa según los minutos jugados y el peso de esos partidos. La comparación se acerca a 100 si hay pocos compañeros o partidos de referencia. Para medir la diversidad de la referencia, cada compañero cuenta desde el primer partido y alcanza su aporte completo con 10 partidos efectivos en esa posición. Con 5 cuenta como medio compañero. <strong>Ubicación*</strong> solo usa minutos de campo. Si faltan datos comparables, un criterio puede quedar en 100 (nota de 50) o repartir su peso entre los demás.</li>
@@ -431,7 +431,7 @@
 
     <section id="view-matches" class="view" hidden>
       <div data-section="Historial" class="card table-card">
-        <div class="card-head"><h2>Partidos</h2><p class="muted small share-m-hide"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel sale de la foto del día anterior.<span data-share-skip> Toca un partido para ver a los jugadores.</span></p></div>
+        <div class="card-head"><h2>Partidos</h2><p class="muted small share-m-hide"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel se estimó con un registro diario de EA.<span data-share-skip> Toca un partido para ver a los jugadores.</span></p></div>
         <div id="matches-chart" data-chart data-share-part="Gráfica" class="viz"></div>
         <div class="table-wrap" data-share-part="Lista" data-share-main><table id="matches-table" class="data" data-share-rows></table></div>
       </div>
@@ -477,7 +477,7 @@
     <section id="view-findings" class="view" hidden>
       <div class="card"><div class="card-head"><h2>Hallazgos<span class="tag tag-exp">*</span></h2><p class="muted small">Qué cambia cuando ganamos, empatamos o perdemos con los filtros actuales.</p></div></div>
       <div id="findings" data-section="Resultados" class="find-grid"></div>
-      <div data-section="Rivales" class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
+      <div data-section="Rivales" class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo en los mismos partidos, por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
       <div data-section="Tiros recibidos" class="card"><div class="card-head"><h2>Goles y tiros que recibimos <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde rematan cuando ganamos o perdemos.</p></div><div id="club-hurt"></div></div>
       <div data-section="Contexto" class="card"><div class="card-head"><h2>Resultados según el contexto del partido</h2><p class="muted small">Qué cambia entre victorias y derrotas, y en qué situaciones nos va mejor y peor.</p></div><div id="club-improve"></div></div>
       <div id="findings-when" data-section="Contexto" class="find-grid"></div>

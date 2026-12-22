@@ -948,3 +948,7 @@ Segunda entrega de #327, aprobada por el dueño. Las tarjetas con varias partes,
 ## 2026-12-21 · Cancha con las zonas de recuperación (0.113.0, #343)
 
 Diseño aprobado por el dueño. En el detalle del jugador, una cancha por posición reemplaza la tabla «Dónde recupera el balón*». Se descartó un mapa de calor: EA solo da tres conteos por partido, sin coordenadas ni lado, y una mancha sugeriría lugares que nadie midió. El color va por cantidad por 90 min, con el máximo del jugador entre todas sus posiciones. La referencia son los demás de esa posición, compañeros y rivales, igual que en la vista normal de Sin balón, para que las dos secciones den la misma lectura (decisión del dueño; el primer diseño usaba solo rivales). En Partidos se muestra el conteo por zona, sin índice.
+
+## 2026-12-21 · Datos y textos claros (0.113.1, #347)
+
+Primer lote de la auditoría, aprobado por el usuario para integrarse con la CI en verde. La revisión de partidos nuevos guarda una referencia por club y solo mira partidos con estadísticas. «Nosotros contra los rivales» empareja los partidos dato por dato. «Foto» pasa a ser «registro» en los textos de nivel. La fórmula no cambia. Sin contrastar con Codex.

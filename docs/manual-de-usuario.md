@@ -28,11 +28,11 @@ Deja de ser beta cuando se cumplan tres condiciones:
 
   | Etiqueta | Qué significa |
   |---|---|
-  | **Abandonado** | El partido se cortó o un equipo se salió. El marcador es el que asignó EA (por ejemplo, 0-3). |
+  | **Abandonado** | EA registró una victoria por abandono o nadie del club jugó al menos el 90 % del tiempo. No se sabe el motivo. El marcador es el que asignó EA (por ejemplo, 0-3). |
   | **↑ Entró 45'** | El jugador entró desde la banca en ese minuto. |
   | **↓ Salió 19'** | El jugador salió antes de tiempo. |
   | **IA** | Goles de los jugadores que maneja la IA de nuestro equipo. |
-  | **Parcial** | El dato se empezó a guardar después y falta en algunos partidos. Si falta en más de la mitad, no se muestra. |
+  | **Parcial** | El dato existe solo en algunos partidos. Si falta en más de la mitad, no se muestra. |
   | **\*** (fondo teñido) | Dato **experimental**: EA no lo documenta y es una aproximación. |
 
 ## 2. Cabecera
@@ -65,7 +65,7 @@ Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en
 - **Mínimos y qué mostrar:**
   - mínimo de partidos para aparecer;
   - excluir partidos abandonados;
-  - mostrar u ocultar los datos experimentales.
+  - mostrar u ocultar los datos experimentales en las tablas. Los puntajes y los análisis los siguen usando.
 
   Lo que elijas se recuerda en tu navegador.
 
@@ -105,7 +105,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
 
 ### Quién rota de posición o de arquetipo
 
-En **Por posición → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya y su calificación en cada caso. **Otro arquetipo en su posición principal** cuenta solo los partidos en esa posición con un arquetipo distinto del habitual allí. Los partidos en otras posiciones se cuentan en **Fuera de su posición**. En **Arquetipos**, el habitual en la posición principal se ve en negrita. «(fuera)» marca los que solo usó en otras posiciones. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar la calificación.
+En **Por posición → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya y su calificación en cada caso. **Otro arquetipo en su posición principal** cuenta solo los partidos en esa posición con un arquetipo distinto del habitual allí. Los partidos en otras posiciones se cuentan en **Fuera de su posición**. En **Arquetipos**, el habitual en la posición principal se ve en negrita. «(fuera)» marca los que solo usó en otras posiciones. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar el puntaje de Mejor jugador.
 
 Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error. "Mejora" o "Empeora" = efecto claro; "Parece que mejora / empeora" = va en esa dirección, pero faltan partidos para confirmarlo; "Sin efecto claro" = todavía no se sabe. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador.
 
@@ -113,7 +113,7 @@ Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera d
 
 Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio del acumulado desde hace cinco partidos del club si ya clasificaba y la frecuencia del puesto en las pruebas. Abre la ficha para ver qué criterios aportan más o menos que una nota de 50 con los pesos efectivos. El detalle por posición y arquetipo muestra los registros sin ajustes.
 
-**Faltan N PJ según EA** indica que EA contó más partidos de ese jugador en el club de los que están guardados. Es el total del club, sin los filtros. Esos partidos no cuentan en el puntaje porque no hay datos por jugador de cada uno. En la ficha, el enlace abre los posibles partidos sin guardar.
+**N posibles partidos sin guardar** indica que EA contó más partidos de ese jugador en el club de los que están guardados. Es el total del club, sin los filtros. Esos partidos no cuentan en el puntaje porque no hay datos por jugador de cada uno. En la ficha, el enlace abre los posibles partidos sin guardar.
 
 **Comparar jugadores por criterio** resta los aportes del segundo jugador a los del primero. Un criterio sin peso aporta cero. Encima de la tabla se indican los partidos equivalentes y el peso efectivo de Impacto para cada jugador. **Todas** muestra los puntos de la clasificación general. Al elegir un puesto, se recalculan los aportes en esa posición para todos los jugadores que alcanzan el mínimo del período en ese puesto. Los dos elegidos pueden haber jugado partidos distintos. Solo aparecen posiciones que ambos han jugado. Si alguno no llega al mínimo, el botón queda deshabilitado y se indican sus partidos y el mínimo. Si cambias de pareja y el puesto deja de estar disponible, vuelve a **Todas**. Jugar en otro puesto no cuenta como ausencia para Impacto. El filtro solo afecta a esta tabla.
 
@@ -153,7 +153,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Dificultad:** en calificación, ataque, defensa y pase, cada partido vale más si el rival era superior a nosotros en ese momento. Se usa el nivel del rival menos el nuestro en ese partido, así que ganarle al mismo rival vale más cuando nuestro nivel era menor. El ajuste va de −15 % a +15 % y el promedio de los demás se ajusta igual. Está en evaluación.
 - **Ataque, defensa y pase combinan varios datos:** G+A, conversión, regates*, tiros, conducciones*, faltas recibidas*, tiros desde el área %*; entradas, intercepciones*, recuperaciones*, duelos aéreos*; precisión, pases filtrados*, primer toque*, pases a fuera de juego*, entre otros.
 - **La media del Pro no cuenta** (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles (comprados con monedas que se ganan o se pagan) y jugando otros modos, se congela en el tope de la temporada y su efecto es difícil de separar del aprendizaje. El factor se sigue midiendo en Valores en evaluación.
-- **Media por arquetipo:** cada arquetipo tiene su propia media, y EA da una sola. Desde el 16-nov-2026 se guarda la media de cada partido, justo después de jugarlo. Los partidos anteriores usan la foto del día, que es una aproximación.
+- **Media por arquetipo:** cada arquetipo tiene su propia media, y EA da una sola. Desde el 16-nov-2026 se guarda la media de cada partido, justo después de jugarlo. Los partidos anteriores usan el registro de ese día, que es una aproximación.
 - **Arqueros:** los minutos de arquero se miden con una defensa propia, frente a otros arqueros, y no cuentan en el ataque:
 
   | Dato | Peso |
@@ -166,7 +166,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 - **Contra los demás:** cada uno se compara con los **demás** jugadores de su posición que tienen al menos el 15 % de los partidos del club y 5 partidos, nunca consigo mismo. Sin compañeros habituales en esa posición, los minutos con datos válidos aportan un índice neutral de 100 (nota 50) en los criterios aplicables. La confianza depende de los partidos y de la diversidad de compañeros. Para cada dato y posición, cada compañero suma sus partidos efectivos con ese dato divididos entre 10, con un máximo de 1 por persona. Por ejemplo, con 5 partidos completos y un amistoso de medio peso suma 0,55. La suma de esos aportes se divide entre esa misma suma más 1 para obtener el factor de diversidad. Tus propios minutos cuentan desde el primer partido.
 - **Amistosos:** en esta fórmula, cada amistoso vale la mitad que un partido de liga o de play-off.
-- **Partidos incompletos:** la marca reúne partidos con victoria por abandono registrada por EA y partidos en los que ningún jugador propio alcanzó 81 minutos. Su peso depende de los minutos jugados. El motivo de la salida queda sin clasificar.
+- **Partidos incompletos:** la marca reúne partidos con victoria por abandono registrada por EA y partidos en los que ningún jugador propio jugó al menos el 90 % del tiempo. Su peso depende de los minutos jugados. El motivo de la salida queda sin clasificar.
 - **Jugadores en cancha:** la calificación y los datos por 90 minutos se ajustan según cuántos humanos jugaron, porque con menos humanos cada uno toca más el balón.
 - **Dificultad:** MVP, juego limpio e impacto también tienen en cuenta la diferencia de nivel con el rival.
 - **MVP y humanos en cancha:** el MVP se elige entre los humanos de los dos equipos, así que cada MVP vale según cuántos había en total: ganarlo entre 8 vale el doble que entre 4.
@@ -245,10 +245,10 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 - **Rivales repetidos:** los equipos que enfrentamos 2 veces o más. Al tocar uno se ven sus partidos (marcador, nivel del rival, humanos de cada lado y división) y cómo rindió cada jugador contra ese rival frente a su calificación media. Se agrupan por el ID del club rival, no por el nombre, que puede cambiar.
 
 - Cada partido con el rival, su nivel y la diferencia con el nuestro (por ejemplo, «1.612 (+85)» es un rival 85 puntos por encima), la división, cuántos jugamos, el marcador, los goleadores, el MVP y las etiquetas.
-  - **«≈» en la diferencia:** los partidos capturados antes de la versión 0.106.0 no tienen guardado nuestro nivel. Se usa el de la última foto diaria anterior, que puede no incluir los partidos de ese mismo día.
+  - **«≈» en la diferencia:** los partidos capturados antes de la versión 0.106.0 no tienen guardado nuestro nivel. Se estima con el registro diario de EA anterior al partido o, si no hay, con el primero disponible. Puede no incluir los partidos de ese mismo día.
   - **División del rival:** desde el 26 de noviembre de 2026 EA envía la división en dos escalas distintas según el club. Como cada temporada todos los clubes empiezan en la 5ª, la división se deduce de los ascensos y descensos de su temporada, y coincide con la del juego. Si un rival no tiene esos datos y su número es ambiguo, sale sin división en vez de adivinarla.
 - Al tocar a un jugador dentro de un partido se ven sus datos **de ese partido**, también en qué zona recuperó el balón*; "Ver su historial" abre su detalle completo.
-- Toca un partido para ver a cada jugador y, arriba, los datos del rival según EA el día del partido: nivel, división, récord en FC 27 y puntos de la temporada. Solo hay foto del rival desde el 16 de noviembre de 2026.
+- Toca un partido para ver a cada jugador y, arriba, los datos del rival según EA: nivel, división, récord en FC 27 y puntos de la temporada, con la fecha del registro. Hay registros desde el 16 de noviembre de 2026.
 
 ### Club
 

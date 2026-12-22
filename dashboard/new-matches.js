@@ -5,7 +5,7 @@
 export const NEW_MATCHES_CHECK_MS = 60_000;
 
 /**
- * @typedef {{ match_id: string | number, first_collected_at: string, has_stats: boolean }} LatestRow
+ * @typedef {{ match_id: string | number, first_collected_at: string }} LatestRow
  * @typedef {{ clubId: number | null, key: string | null }} Known
  */
 
@@ -38,7 +38,7 @@ export function nextKnown(known, clubId, latest, fresh) {
 /**
  * Qué hacer al revisar:
  *  - 'none': nada nuevo, o no se puede saber todavía;
- *  - 'refresh': hay partidos nuevos completos, recargar y avisar;
+ *  - 'refresh': hay partidos nuevos, recargar y avisar;
  *  - 'notify': hay partidos nuevos pero la persona está en medio de algo, solo avisar;
  *  - 'resync': no había referencia del club (falló su consulta al cargar), recargar sin avisar.
  * @param {{
@@ -62,8 +62,5 @@ export function decideNewMatches({ known, clubId, checkedClubId, latest, hidden,
   if (!latest) return 'none';
   const key = latestKey(latest);
   if (known.key != null && /** @type {string} */ (key) <= known.key) return 'none';
-  // El colector guarda el partido antes que las estadísticas de los jugadores (todas en una sola
-  // petición): se espera a que estén, para no mostrar un partido a medias.
-  if (!latest.has_stats) return 'none';
   return busy ? 'notify' : 'refresh';
 }

@@ -315,21 +315,21 @@ export function getRecentMatches(clubId, limit = 30) {
 }
 
 /**
- * Último partido GUARDADO del club (por first_collected_at, no por fecha de juego), sin caché:
- * lo usa el refresco automático cada minuto (una fila). has_stats dice si ya tiene estadísticas
- * de jugadores: el colector guarda el partido antes y todas sus estadísticas en una sola petición.
- * @returns {Promise<{match_id: string, first_collected_at: string, has_stats: boolean} | null>}
+ * Último partido GUARDADO del club (por first_collected_at, no por fecha de juego) que ya tiene
+ * estadísticas de jugadores, sin caché: lo usa el refresco automático cada minuto (una fila).
+ * Un partido a medias se omite, así no tapa a otro anterior que ya está listo.
+ * @returns {Promise<{match_id: string, first_collected_at: string} | null>}
  */
 export async function getLatestMatch(clubId) {
   const p = new URLSearchParams({
-    select: 'match_id,first_collected_at,player_match_stats(match_id)',
+    select: 'match_id,first_collected_at,player_match_stats!inner(match_id)',
     order: 'first_collected_at.desc,match_id.desc',
     limit: '1',
     'player_match_stats.limit': '1',
   });
   if (clubId) p.set('club_id', `eq.${Number(clubId)}`);
   const row = (await request(`matches?${p}`, { fresh: true }))[0];
-  return row ? { match_id: row.match_id, first_collected_at: row.first_collected_at, has_stats: (row.player_match_stats?.length ?? 0) > 0 } : null;
+  return row ? { match_id: row.match_id, first_collected_at: row.first_collected_at } : null;
 }
 
 /**
