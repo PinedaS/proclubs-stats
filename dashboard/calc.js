@@ -491,7 +491,7 @@ export function ballUseData(timeline, rivals = [], ref = 'all', by = 'position')
   // Rivales: solo suman a la referencia de su grupo (nunca aparecen como puntos).
   const rivalN = {};
   if (ref === 'all')
-    for (const t of rivals ?? []) {
+    for (const t of completeRivals(timeline, rivals)) {
       if (!valid(t)) continue;
       if (!pos.has(gk(t))) pos.set(gk(t), acc());
       add(pos.get(gk(t)), { ...t, outcome: null });
@@ -593,6 +593,16 @@ export const RECOVERY_ZONES = [
   { key: 'zoneAtt', field: 'possession_won_att_exp', label: 'Zona de ataque', short: 'Ataque' },
 ];
 
+/**
+ * Rivales de los partidos completos del club. La vista de rivales no dice qué partido quedó
+ * incompleto ni lo identifica: se reconoce por la fecha y el tipo.
+ */
+export function completeRivals(timeline, rivals) {
+  const key = (t) => `${t.played_at}|${t.match_type}`;
+  const complete = new Set(timeline.filter((t) => !t.incomplete).map(key));
+  return (rivals ?? []).filter((t) => complete.has(key(t)));
+}
+
 /** Actuación de 45 min o más fuera del arco, en un partido completo. */
 const defenseValid = (t) => !t.incomplete && Number(t.seconds_played) >= 2700 && ['forward', 'midfielder', 'defender'].includes(t.position);
 
@@ -602,6 +612,7 @@ const defenseValid = (t) => !t.incomplete && Number(t.seconds_played) >= 2700 &&
  * (null sin muestra), y `share`, el reparto de sus recuperaciones. `max` es la zona más alta del jugador en todas sus posiciones.
  */
 export function recoveryZonesData(timeline, rivals, personId) {
+  const faced = completeRivals(timeline, rivals);
   const rates = (rows) => {
     const seen = rows.filter((t) => defenseValid(t) && RECOVERY_ZONES.every(({ field }) => t[field] != null));
     if (seen.length < PROFILE_MIN) return null;
@@ -619,7 +630,7 @@ export function recoveryZonesData(timeline, rivals, personId) {
           n: own.n,
           values: own.values,
           share: own.values.map((v) => (total ? (100 * v) / total : null)),
-          others: rates([...timeline.filter((t) => t.person_id !== personId), ...rivals].filter((t) => t.position === position))?.values ?? null,
+          others: rates([...timeline.filter((t) => t.person_id !== personId), ...faced].filter((t) => t.position === position))?.values ?? null,
         },
       ];
     })
@@ -657,7 +668,7 @@ export function defenseProfileData(timeline, rivals = [], ref = 'all') {
     add(group(t.position), t);
   }
   if (ref === 'all') {
-    for (const t of rivals) {
+    for (const t of completeRivals(timeline, rivals)) {
       if (defenseValid(t)) add(group(t.position), t);
     }
   }

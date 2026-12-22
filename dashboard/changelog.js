@@ -15,13 +15,23 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.118.2',
+    version: '0.118.3',
     date: '2026-12-21',
     title: 'Avisos y buscador más confiables',
     changes: [
       'Si no cargan los partidos, el dashboard lo avisa y vuelve a intentarlo. Antes podía decir «Datos actualizados» con vistas vacías.',
       'Al cambiar de club, el buscador espera los jugadores del nuevo.',
       'En «Nosotros contra los rivales», los porcentajes solo cuentan partidos en los que los dos equipos lo intentaron.',
+    ],
+  },
+  {
+    version: '0.118.1',
+    date: '2026-12-21',
+    title: 'Comparaciones con los rivales más justas',
+    changes: [
+      'Con balón*, Sin balón* y «Dónde recupera el balón*» ya no cuentan a los rivales de partidos incompletos. Algunos índices cambian un poco.',
+      'El plan de equipo* solo dice que refuerza un dato flojo si alguna instalación elegida lo mejora.',
+      'Al apagar las gráficas, «Dónde recupera el balón*» se muestra en texto.',
     ],
   },
   {

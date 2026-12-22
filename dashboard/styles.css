@@ -95,7 +95,7 @@
   --pitch-ai-bg: rgb(0 0 0 / .15);
   --zone-low: #12301d;
   --zone-high: #4fd07a;
-  --zone-ink: #06170c;
+  --zone-ink: #000;
   --zone-bar: #0a9a3c;
   --integrity-ok-fallback: #3fb950;
   --integrity-bad-fallback: #f85149;

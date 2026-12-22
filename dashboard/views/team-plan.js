@@ -4,7 +4,7 @@ import { el, fmtNum, fmtPct } from '../ui.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { REPUTATION_BUDGETS } from '../facilities.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
-import { LINE_BASE, coverage, defensivePlan, facilityPlan, formationTradeoffs, humanGaps } from '../team-plan.js?v=__V__';
+import { LINE_BASE, coverage, defensivePlan, facilityPlan, formationTradeoffs, humanGaps, reinforces } from '../team-plan.js?v=__V__';
 
 const APPROACH = { Deep: 'Bajo (Deep)', Balanced: 'Equilibrado (Balanced)', High: 'Alto (High)' };
 const LINE_NAME = { GK: ['arquero', 'arqueros'], DEF: ['defensa', 'defensas'], MID: ['mediocampista', 'mediocampistas'], FWD: ['delantero', 'delanteros'] };
@@ -220,7 +220,7 @@ export function teamPlanSection({ formation, title, pitch, placed, timeline, riv
         ? el(
             'p',
             {},
-            `Los elegidos frente a los humanos rivales: ${gaps.map((g) => `${g.label}, ${g.perGame ? fmtNum(g.own, 1) : fmtPct(100 * g.own)} contra ${g.perGame ? fmtNum(g.ref, 1) : fmtPct(100 * g.ref)}${g.weak ? ' (claramente por debajo: se refuerza)' : ''}`).join('; ')}.`,
+            `Los elegidos frente a los humanos rivales: ${gaps.map((g) => `${g.label}, ${g.perGame ? fmtNum(g.own, 1) : fmtPct(100 * g.own)} contra ${g.perGame ? fmtNum(g.ref, 1) : fmtPct(100 * g.ref)}${!g.weak ? '' : reinforces(picks, g) ? ' (claramente por debajo: se refuerza)' : ' (claramente por debajo; las instalaciones elegidas no lo refuerzan)'}`).join('; ')}.`,
           )
         : null,
       el(

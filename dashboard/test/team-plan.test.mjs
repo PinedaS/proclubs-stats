@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_FORMATION, FORMATIONS } from '../calc.js';
 import { FACILITIES, REPUTATION_BUDGETS } from '../facilities.js';
-import { coverage, defensivePlan, facilityPlan, formationTradeoffs, humanGaps } from '../team-plan.js';
+import { coverage, defensivePlan, facilityPlan, formationTradeoffs, humanGaps, reinforces } from '../team-plan.js';
 
 const placed = [
   { personId: 1, position: 'midfielder', profile: 'cm' },
@@ -141,4 +141,20 @@ test('la altura cambia qué instalaciones conviene poner a la defensa de la IA',
     }, 0);
   assert.ok(boosts(40, 'headingAcc') > boosts(45, 'headingAcc'));
   assert.ok(facilityPlan(cover, [], 1000000, 45).picks.every((o) => !o.fitsLine));
+});
+
+test('solo se dice que un dato se refuerza si una instalación elegida para los humanos lo mejora', () => {
+  const gap = { attrs: ['shortPass', 'vision'] };
+  assert.equal(reinforces([{ f: { line: null }, boosts: { shortPass: 2, stamina: 2 } }], gap), true);
+  assert.equal(
+    reinforces(
+      [
+        { f: { line: 'MID' }, boosts: { shortPass: 3 } },
+        { f: { line: null }, boosts: { finishing: 2 } },
+      ],
+      gap,
+    ),
+    false,
+  );
+  assert.equal(reinforces([], gap), false);
 });

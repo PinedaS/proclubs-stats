@@ -5394,6 +5394,7 @@ function contributionSection(personId) {
 function recoveryPitch({ position, values }, fill) {
   const s = svg('svg', {
     viewBox: '-8 -2 331 208',
+    'data-chart': '',
     role: 'img',
     'aria-label': `${POS_LABEL[position]}: ${RECOVERY_ZONES.map((z, i) => `${z.label.toLowerCase()} ${fmtNum(values[i], 2)}`).join(', ')} recuperaciones por 90 min`,
   });
@@ -5426,7 +5427,7 @@ function recoveryZonesSection(personId) {
   const mix = (k) => `color-mix(in srgb, var(--zone-high) ${Math.round(100 * k)}%, var(--zone-low))`;
   const fill = (v) => {
     const k = max ? v / max : 0;
-    return { color: mix(k), ink: k > 0.55 ? 'var(--zone-ink)' : 'var(--contrast-light)' };
+    return { color: mix(k), ink: k > 0.53 ? 'var(--zone-ink)' : 'var(--contrast-light)' };
   };
   // Los demás pueden recuperar más que su mejor zona: la barra los incluye para que la marca no se salga.
   const top = Math.max(max, ...positions.flatMap((p) => p.others ?? [])) || 1;
@@ -5436,7 +5437,7 @@ function recoveryZonesSection(personId) {
     { class: 'recovery-zones' },
     el(
       'p',
-      { class: 'recovery-legend small muted' },
+      { class: 'recovery-legend small muted', 'data-chart': '' },
       el(
         'span',
         {},
@@ -5457,7 +5458,7 @@ function recoveryZonesSection(personId) {
         el(
           'div',
           { class: 'recovery-item' },
-          el('p', { class: 'recovery-head' }, el('strong', {}, POS_LABEL[p.position]), el('span', { class: 'muted small' }, `${fmtNum(p.n)} partidos · ataca →`)),
+          el('p', { class: 'recovery-head' }, el('strong', {}, POS_LABEL[p.position]), el('span', { class: 'muted small' }, `${fmtNum(p.n)} partidos`, el('span', { 'data-chart': '' }, ' · ataca →'))),
           recoveryPitch(p, fill),
           el(
             'ul',
@@ -5471,6 +5472,7 @@ function recoveryZonesSection(personId) {
                   'span',
                   {
                     class: 'recovery-bar',
+                    'data-chart': '',
                     role: 'img',
                     'aria-label': `${fmtNum(p.values[i], 2)} por 90 min${p.others ? `; los demás en su posición, ${fmtNum(p.others[i], 2)}` : ''}`,
                     title: p.others ? `Los demás en su posición: ${fmtNum(p.others[i], 2)} por 90 min` : null,
@@ -5478,6 +5480,8 @@ function recoveryZonesSection(personId) {
                   el('i', { style: `width:${at(p.values[i])}` }),
                   p.others ? el('i', { class: 'recovery-mark', style: `left:${at(p.others[i])}` }) : null,
                 ),
+                // Con las gráficas apagadas, los mismos datos se leen como texto.
+                el('span', { class: 'charts-off' }, `${fmtNum(p.values[i], 2)} por 90 min${p.others ? ` · los demás, ${fmtNum(p.others[i], 2)}` : ''}`),
                 el('span', {}, p.share[i] == null ? '—' : fmtPct(p.share[i], 0)),
               ),
             ),
