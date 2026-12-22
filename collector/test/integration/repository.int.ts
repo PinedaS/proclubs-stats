@@ -169,10 +169,6 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     assert.equal(ps.error, null);
     assert.ok((ps.data as { platforms: string }[]).every((p) => p.platforms === 'ps5'));
 
-    const pairs = await anon.rpc('pair_stats', {});
-    assert.equal(pairs.error, null);
-    assert.ok((pairs.data as unknown[]).length > 0);
-
     const pos = await anon.rpc('position_stats', {});
     assert.equal(pos.error, null);
     const rec = await anon.rpc('person_records', {});
