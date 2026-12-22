@@ -1014,6 +1014,31 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   expect(await slot.locator('option').allTextContents()).toEqual(before);
   await page.getByLabel('Arquetipo de Jugador 1').selectOption('12');
   await expect(lineup.locator('dd')).toHaveText(['3', '0-0-3', /±/, /–/]);
+  // El plan de equipo viene apagado, respeta el presupuesto y se recuerda al recargar.
+  const planSwitch = page.getByRole('checkbox', { name: 'Plan de equipo*' });
+  const plan = page.getByRole('region', { name: 'Plan de equipo' });
+  const planLine = page.locator('.pitch-line-tag');
+  await expect(planSwitch).not.toBeChecked();
+  await expect(plan).toHaveCount(0);
+  await expect(planLine).toHaveCount(0);
+  const cardCount = await page.locator('.lineup-why').count();
+  await page.locator('label.switch').filter({ has: planSwitch }).click();
+  await expect(planSwitch).toBeChecked();
+  await expect(planLine).toHaveText(/^Línea \d+$/);
+  await expect(page.locator('.lineup-why')).toHaveCount(cardCount);
+  const facilities = plan.locator('.team-plan-list li');
+  await expect(facilities.first()).toBeVisible();
+  const reputation = plan.getByLabel('Reputación del club');
+  const spent = plan.locator('.team-plan-sum');
+  await expect(spent).toHaveText(/ por (1,0 M|\d+ mil)$/);
+  await reputation.selectOption('10');
+  await expect(reputation).toBeFocused();
+  await expect(spent).toHaveText(/ por 2,[0-5] M$/);
+  await checkWidth('Alineación con el plan de equipo');
+  await page.reload();
+  await chooseView(page, 'lineup');
+  await expect(planSwitch).toBeChecked();
+  await expect(reputation).toHaveValue('10');
 
   await chooseView(page, 'pairs');
   await page.locator('#view-pairs .section-nav').getByText('Grupos').click();

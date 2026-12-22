@@ -194,6 +194,13 @@ La **revisión periódica** cubre todos los temas de la lista cada 15 partidos n
 - EA no da la formación, el puesto exacto ni el lado de la cancha: es una idea para probar, no una regla.
 - **Cómo nos fue con esta alineación** busca partidos con los mismos humanos en las posiciones que ves en la cancha. Muestra partidos, victorias, empates, derrotas, goles a favor y en contra por partido, y los puntos por partido frente a lo esperado según la diferencia de nivel con el rival. Con menos de cinco partidos, también muestra hasta tres parejas, las que más jugaron juntas en esas posiciones (cinco veces o más), aunque hubiera otros compañeros. El resto está en Compañeros.
 
+**Plan de equipo\* (experimental).** Actívalo con el interruptor de Alineación. Viene apagado y el navegador recuerda tu elección.
+
+- **Altura de línea:** un punto de partida según la formación, con lo mejor, el cuidado y cuándo subirla o bajarla durante el partido. La línea punteada de la cancha es orientativa. **Por qué** muestra los datos del equipo como contexto: no mueven la altura.
+- **Instalaciones:** elige el nivel de reputación del club y verás una combinación que cabe en su presupuesto. Prioriza los puestos que cubre la IA y los datos en los que ustedes están claramente por debajo de los rivales.
+- Las instalaciones, sus costos y el presupuesto vienen de Pro Clubs HQ, no de EA, y casi todo está heredado de FC 26. Compáralos con el juego. Los nombres están en inglés porque no se han confirmado los oficiales en español.
+- EA no informa la táctica ni las instalaciones de cada equipo, así que no se ha comprobado que el plan mejore los resultados.
+
 ### Por posición
 
 **Con balón (experimental).** Compara a delanteros y mediocampistas con los demás jugadores de su posición o arquetipo. El índice 100 equivale a la referencia. Puedes incluir compañeros y rivales, o solo compañeros. A lo ancho se muestran conducciones por pase completado. El tamaño de los puntos representa los toques aproximados por 90 min. En el eje vertical puedes elegir peligro por toque, creación por toque (pases filtrados completados y rivales superados), proporción de pases con aviso «debió pasar a otro» o pérdidas por toque.
