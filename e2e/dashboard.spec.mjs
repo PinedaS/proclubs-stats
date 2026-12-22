@@ -1905,3 +1905,57 @@ test('la dirección conserva los filtros al recargar, compartir y comparar', asy
   await expect(page.locator('#h2h-body details').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Partidos y Plan de equipo se cargan aparte y se pueden reintentar si fallan', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const games = [...new Map(timeline.map((t) => [t.match_id, t])).values()].sort((a, b) => b.played_at.localeCompare(a.played_at));
+  const errors = [];
+  const requested = [];
+  let blocked = true;
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) {
+      if (!/views\/(matches|team-plan)\.js$/.test(url.pathname)) return route.continue();
+      requested.push({ file: url.pathname.split('/').pop(), firstLoad: await page.evaluate(() => document.body.classList.contains('first-load')) });
+      return blocked ? route.abort() : route.continue();
+    }
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const data = {
+      clubs,
+      matches: games.slice(offset, offset + Number(url.searchParams.get('limit') ?? 1000)),
+      person_stats: rankingOf(timeline),
+      v_player_match_stats: timeline,
+    };
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  await page.goto('/?club=1');
+  await expect(page.locator('#ranking-cards')).not.toBeEmpty();
+  await page.locator('#dismiss-release-update').click();
+  // La primera pantalla no espera este código: se pide después, y si falla no molesta.
+  await expect.poll(() => requested.map(({ file }) => file).sort()).toEqual(['matches.js', 'team-plan.js']);
+  expect(requested.every(({ firstLoad }) => !firstLoad)).toBe(true);
+  await expect(page.locator('#error')).toBeHidden();
+
+  await chooseView(page, 'matches');
+  await expect(page.locator('#error')).toContainText('Una parte de esta sección no cargó');
+  await chooseView(page, 'lineup');
+  await page.locator('label.switch', { hasText: 'Plan de equipo' }).click();
+  const missing = page.locator('#lineup .few-data', { hasText: 'No pudimos cargar el Plan de equipo' });
+  await expect(missing).toBeVisible();
+  await expect(page.locator('.lineup-why').first()).toBeVisible();
+
+  blocked = false;
+  await missing.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByRole('region', { name: 'Plan de equipo' })).toBeVisible();
+  await expect(missing).toHaveCount(0);
+  blocked = true;
+  await chooseView(page, 'matches');
+  await expect(page.locator('#error')).toBeVisible();
+  blocked = false;
+  await page.locator('#error').getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.locator('#matches-table tr.clickable').first()).toBeVisible();
+  await expect(page.locator('#error')).toBeHidden();
+  expect(errors).toEqual([]);
+});

@@ -294,7 +294,8 @@ flowchart LR
   A --> RT["review-topics.js<br/>topics and review interval"]
   A --> MM["missing-matches.js<br/>possible missing matches"]
   A --> CH["changelog.js<br/>versions"]
-  A --> V["views/matches.js<br/>Matches view"]
+  A -.-> V["views/matches.js<br/>Matches view"]
+  A -.-> TP["views/team-plan.js<br/>Team plan"]
   A --> R["views/summary.js<br/>club summary and comparison with EA"]
   A --> UI["ui.js<br/>drawing helpers"]
   V --> UI
@@ -302,6 +303,7 @@ flowchart LR
   P --> CF["config.js<br/>URL and publishable key"]
 ```
 
+- **Initial load:** `index.html` preloads (`modulepreload`) every module that `app.js` imports statically; `test/initial-load.test.mjs` keeps the list in step. The first screen does not need `views/matches.js` or `views/team-plan.js` (dotted lines). They are requested when their section opens, or in the background once the first load ends, so a tab left open during a deployment does not mix versions. If one fails to load, the section says so and offers a retry.
 - **Navigation:** `navigation.js` defines the five areas (`AREAS`) and coordinates the side menu, the mobile bottom bar, the views in each area and their sections. `state.view` is still the view and is saved in `?view=`. `topbar.js` manages the club, filter and alert panels and the direct search of views and sections. The header shows the division and the last five results in windows wider than 1100 px. Up to that width, the panel shows the division and the streak. The club list updates the selection from `state.clubId`, which also identifies the alerts already read. The panel reuses the matches from the header and calculates the weekly rating change with the daily captures in `calc.js`. Avisos (Alerts) shows the summary of the comparison with EA next to its alerts.
 - **Formula review:** `review-topics.js` defines the list of topics and the review interval shown in the interface.
 - **Suspicious matches:** `missing-matches.js` records investigated discrepancies with the probable rival, interval and score deduced from EA's cumulative totals. During verification, a case is hidden if a saved match already matches its club, rival, type, score and interval. The query does not depend on the ranking filters.

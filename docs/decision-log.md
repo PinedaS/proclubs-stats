@@ -1081,3 +1081,7 @@ Auditoría de uso diario en 375 y 1280 px, acordada con Codex y aprobada por el 
 ## 2026-12-22 · Filtros en la dirección (0.120.0, #417)
 
 El dueño aprobó que la dirección lleve los filtros generales, con el acuerdo de Codex. Se escriben al cambiarlos y no se guardan como preferencias. `dato`, `orden`, `jugador` y `partido` se siguen quitando al abrirlos, porque son destinos y no filtros. La pareja de un enlace o elegida a mano en Cara a cara no se reemplaza si falta alguien: antes salía otra persona sin aviso. Los apartados de cada vista quedan para otra tarea.
+
+## 2026-12-22 · Carga inicial (0.120.1, #419)
+
+El dueño aprobó preparar dos cambios: adelantar los módulos comunes con `modulepreload` y cargar aparte Partidos y Plan de equipo. Medido con datos grabados, 375 px, CPU 4x más lenta, 1,6 Mbps y 150 ms de latencia (mediana de 7): la primera pantalla pasa de 2,96 a 2,61 s. Solo con la carga aparte, 2,85 s. Ese código se pide en segundo plano al terminar la primera carga: si se esperara a abrir la sección, una pestaña abierta durante una publicación podría mezclar versiones.
