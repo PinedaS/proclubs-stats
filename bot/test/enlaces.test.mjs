@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeFixture } from '../../dashboard/test/fixture.mjs';
-import { DASHBOARD_URL, dashboardLink, readLink, withoutLink } from '../../dashboard/links.js';
+import { DASHBOARD_URL, dashboardLink, readFilterLink, readLink, withoutLink } from '../../dashboard/links.js';
 import { crearBot } from '../bot.js';
 import { crearDatos } from '../datos.js';
 
@@ -80,11 +80,13 @@ describe('enlaces del bot', () => {
 
 describe('links.js', () => {
   test('lo que se arma es lo que se lee', () => {
-    const leido = readLink(new URL(dashboardLink({ club: 7, dato: 'goals', orden: 'asc', ultimos: 5, minimo: null })).search);
-    assert.deepEqual(leido, { dato: 'goals', dir: 1, jugador: null, partido: null, ultimos: 5, minimo: null });
+    const { search } = new URL(dashboardLink({ club: 7, dato: 'goals', orden: 'asc', ultimos: 5, minimo: null }));
+    assert.deepEqual(readLink(search), { dato: 'goals', dir: 1, jugador: null, partido: null });
+    assert.equal(readFilterLink(search).lastN, 5);
   });
   test('ignora valores inválidos y quita solo el destino', () => {
-    assert.deepEqual(readLink('?jugador=-1&ultimos=5000&orden=x'), { dato: null, dir: -1, jugador: null, partido: null, ultimos: null, minimo: null });
+    assert.deepEqual(readLink('?jugador=-1&orden=x'), { dato: null, dir: -1, jugador: null, partido: null });
+    assert.equal(readFilterLink('?ultimos=5000').lastN, null);
     assert.equal(withoutLink(`${DASHBOARD_URL}?club=7&dato=goals&orden=asc&view=best#x`), `${DASHBOARD_URL}?club=7&view=best#x`);
   });
 });

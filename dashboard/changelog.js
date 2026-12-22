@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.120.0',
+    date: '2026-12-22',
+    title: 'Los enlaces conservan los filtros',
+    changes: [
+      'Al recargar la página o compartir su dirección, se conservan los filtros de partidos. Abrir un enlace no cambia tus preferencias.',
+      'Los enlaces de Cara a cara respetan los filtros. Si alguien de la pareja no aparece con ellos, se avisa en vez de mostrar a otra persona.',
+    ],
+  },
+  {
     version: '0.119.5',
     date: '2026-12-22',
     title: 'Gráficas y textos más claros',

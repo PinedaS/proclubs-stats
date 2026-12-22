@@ -516,7 +516,7 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
       const [a, b] = nombres.map((nombre) => unica(nombre, todos ?? mejor.jugadores));
       const texto = textoComparar(nombres, { ...mejor, todos }, { ultimos, pedidos: cantidad, fecha: corte?.nombre, columnas: [...new Set(pedidos.map((p) => columnaDe(p.dato)))] });
       if (a == null || b == null || a === b) return texto;
-      const aviso = ultimos || pedidos.length ? '\n\n_El enlace abre la comparación completa._' : '';
+      const aviso = pedidos.length ? '\n\n_El enlace abre la comparación con todos los datos._' : '';
       return conEnlace(texto + aviso, { a, b, ultimos, dato: datoUnico(pedidos) }, corte);
     },
   };
