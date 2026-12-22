@@ -1080,3 +1080,91 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   await pick('Restablecer filtros');
   await expect(panel.getByRole('button', { name: 'Todas', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('Compartir crea la imagen de una sola parte, sin controles ni instrucciones', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const ids = [...new Set(timeline.map((t) => t.match_id))].slice(0, 2);
+  const matches = ids.map((match_id, i) => ({
+    match_id,
+    played_at: new Date(Date.UTC(2026, 10, 20 - i, 4)).toISOString(),
+    match_type: 'leagueMatch',
+    opponent_club_id: 70 + i,
+    opponent_name: 'Rival número ' + (i + 1),
+    outcome: 'win',
+    goals_for: 3,
+    goals_against: 1,
+  }));
+  const data = { clubs, matches, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // La imagen sale de este texto: así se comprueba qué lleva sin comparar píxeles.
+  await page.addInitScript(() => {
+    const original = XMLSerializer.prototype.serializeToString;
+    XMLSerializer.prototype.serializeToString = function (node) {
+      window['sharedText'] = node.textContent;
+      return original.call(this, node);
+    };
+  });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const rows = data[url.pathname.split('/').pop()] ?? [];
+    const keep = (key) => (row) => !url.searchParams.get(key)?.startsWith('eq.') || url.searchParams.get(key) === 'eq.' + row[key];
+    return route.fulfill({ json: rows === timeline ? rows.filter(keep('person_id')).filter(keep('match_id')) : rows });
+  });
+  const share = async (button) => {
+    const download = page.waitForEvent('download');
+    await button.click();
+    const file = (await download).suggestedFilename();
+    await expect(button).toBeEnabled();
+    await expect(page.locator('.share-piece')).toHaveCount(0);
+    const text = await page.evaluate(() => window['sharedText']);
+    expect(text).not.toMatch(/Compartir|Toca |¿Cómo se calcula\?/);
+    return { file, text };
+  };
+  const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  await chooseView(page, 'matches');
+  await page.locator('#matches-table > tbody > tr').first().click();
+  const match = await share(page.locator('.match-players').getByRole('button', { name: 'Compartir' }));
+  expect(match.file).toContain('Rival número 1');
+  expect(match.text).toContain('Rival número 1');
+  expect(match.text).not.toContain('Rival número 2');
+  expect(match.text).not.toContain('Todas las fechas');
+  await noOverflow();
+
+  await chooseView(page, 'best');
+  const items = page.locator('.best-item');
+  await expect(items.nth(1)).toBeVisible();
+  const [first, second] = await items.locator('.best-row').evaluateAll((rows) => rows.map((row) => row.querySelector('.best-name').firstChild.textContent));
+  await items.first().locator('.best-row').click();
+  const best = await share(items.first().getByRole('button', { name: 'Compartir' }));
+  expect(best.text).toContain('Mejor jugador*');
+  expect(best.text).toContain(first);
+  expect(best.text).not.toContain(second);
+  expect(best.text).toContain('Todas las fechas');
+
+  await chooseView(page, 'ranking');
+  await page.locator('#ranking-table tbody tr.clickable:visible,.rank-card:visible').first().click();
+  const person = page.locator('#person-detail');
+  const name = await person.locator('.detail-head h2').innerText();
+  const card = await share(person.locator('.detail-actions .share-btn'));
+  expect(card.text).toContain(name);
+  expect(card.text).toContain('V-E-D');
+  expect(card.text).not.toContain('Su aporte');
+  const contribution = person.locator('.contribution .share-btn');
+  await expect(contribution).toHaveCount(1);
+  const block = await share(contribution);
+  expect(block.file).toContain(name + ' - Su aporte');
+  expect(block.text).toContain(name);
+  expect(block.text).not.toContain('V-E-D');
+  await person.locator('#detail-tab-rendimiento').click();
+  await expect(person.locator('#panel-rendimiento .chart .share-btn').first()).toBeVisible();
+  // El ícono conserva su tamaño también dentro de las gráficas.
+  expect(await person.locator('.share-btn svg').evaluateAll((icons) => icons.every((icon) => icon.getBoundingClientRect().width <= 14))).toBe(true);
+  await noOverflow();
+  expect(errors).toEqual([]);
+});

@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.110.0',
+    date: '2026-12-21',
+    title: 'Compartir solo una parte',
+    changes: [
+      'Al abrir un partido, o un jugador en Mejor jugador, hay un botón Compartir que crea la imagen solo de esa parte.',
+      'En el detalle de un jugador puedes compartir su ficha y cada bloque por separado: radar, fortalezas, su aporte, gráficas y los demás.',
+      'Las imágenes salen sin botones, instrucciones ni explicaciones de los cálculos. Conservan los filtros y las opciones elegidas.',
+    ],
+  },
+  {
     version: '0.109.9',
     date: '2026-12-21',
     internal: true,
