@@ -595,8 +595,41 @@ export const RECOVERY_ZONES = [
   { key: 'zoneAtt', field: 'possession_won_att_exp', label: 'Zona de ataque', short: 'Ataque' },
 ];
 
+/** Actuación de 45 min o más fuera del arco, en un partido completo. */
+const defenseValid = (t) => !t.incomplete && Number(t.seconds_played) >= 2700 && ['forward', 'midfielder', 'defender'].includes(t.position);
+
+/**
+ * Recuperaciones por zona* de un jugador, por 90 min, en cada posición con PROFILE_MIN actuaciones.
+ * `others` es el promedio de los demás en esa posición, compañeros y rivales, como en «Sin balón»
+ * (null sin muestra), y `share`, el reparto de sus recuperaciones. `max` es la zona más alta del jugador en todas sus posiciones.
+ */
+export function recoveryZonesData(timeline, rivals, personId) {
+  const rates = (rows) => {
+    const seen = rows.filter((t) => defenseValid(t) && RECOVERY_ZONES.every(({ field }) => t[field] != null));
+    if (seen.length < PROFILE_MIN) return null;
+    const minutes90 = seen.reduce((a, t) => a + Number(t.seconds_played) / 5400, 0);
+    return { n: seen.length, values: RECOVERY_ZONES.map(({ field }) => seen.reduce((a, t) => a + Number(t[field]), 0) / minutes90) };
+  };
+  const positions = ['forward', 'midfielder', 'defender']
+    .flatMap((position) => {
+      const own = rates(timeline.filter((t) => t.person_id === personId && t.position === position));
+      if (!own) return [];
+      const total = own.values.reduce((a, v) => a + v, 0);
+      return [
+        {
+          position,
+          n: own.n,
+          values: own.values,
+          share: own.values.map((v) => (total ? (100 * v) / total : null)),
+          others: rates([...timeline.filter((t) => t.person_id !== personId), ...rivals].filter((t) => t.position === position))?.values ?? null,
+        },
+      ];
+    })
+    .sort((a, b) => b.n - a.n);
+  return { positions, max: Math.max(0, ...positions.flatMap((p) => p.values)) };
+}
+
 export function defenseProfileData(timeline, rivals = [], ref = 'all') {
-  const valid = (t) => Number(t.seconds_played) >= 2700 && ['forward', 'midfielder', 'defender'].includes(t.position);
   const acc = () => ({ attempts: rateExposure(), interceptions: rateExposure(), success: rateExposure(), zoneDef: rateExposure(), zoneMid: rateExposure(), zoneAtt: rateExposure() });
   const add = (a, t) => {
     const attempts = t.tackle_attempts == null ? null : Number(t.tackle_attempts);
@@ -619,7 +652,7 @@ export function defenseProfileData(timeline, rivals = [], ref = 'all') {
     return groups.get(position);
   };
   for (const t of timeline) {
-    if (t.incomplete || !valid(t)) continue;
+    if (!defenseValid(t)) continue;
     const key = `${t.person_id}|${t.position}`;
     if (!players.has(key)) players.set(key, { ...acc(), id: t.person_id, name: t.person_name, position: t.position });
     add(players.get(key), t);
@@ -627,7 +660,7 @@ export function defenseProfileData(timeline, rivals = [], ref = 'all') {
   }
   if (ref === 'all') {
     for (const t of rivals) {
-      if (!t.incomplete && valid(t)) add(group(t.position), t);
+      if (defenseValid(t)) add(group(t.position), t);
     }
   }
   const zone = (own, group) => {

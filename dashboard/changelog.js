@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.113.0',
+    date: '2026-12-21',
+    title: 'Dónde recupera el balón, en una cancha',
+    changes: [
+      'En el detalle del jugador, una cancha por posición muestra cuánto recupera* en cada zona, cómo se reparte y el promedio de los demás en esa posición. Reemplaza la tabla.',
+      'En Partidos, al abrir a un jugador ves en qué zona recuperó cada balón*.',
+    ],
+  },
+  {
     version: '0.112.0',
     date: '2026-12-21',
     title: 'Elige qué sale al compartir',

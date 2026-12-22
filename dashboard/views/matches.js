@@ -612,6 +612,9 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
         tile('% de entradas ganadas', ratio(v('tackles_made') ?? 0, v('tackle_attempts') ?? 0)),
         has('interceptions_exp') ? xt('Intercepciones', num('interceptions_exp')) : null,
         has('possession_won_exp') ? xt('Balones recuperados', num('possession_won_exp')) : null,
+        v('possession_won_exp') && has('possession_won_def_exp')
+          ? xt('Recuperados en zona defensiva · media · de ataque', ['possession_won_def_exp', 'possession_won_mid_exp', 'possession_won_att_exp'].map((k) => num(k)).join(' · '))
+          : null,
         has('aerial_won_def_exp') ? xt('Duelos aéreos ganados en defensa', num('aerial_won_def_exp')) : null,
         exp && has('in_position_exp') && sumK('in_position_exp', 'out_of_position_exp')
           ? tile('% de avisos fuera de posición*', ratio(v('out_of_position_exp') ?? 0, sumK('in_position_exp', 'out_of_position_exp')), 'exp')
