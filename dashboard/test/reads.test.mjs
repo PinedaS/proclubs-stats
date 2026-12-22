@@ -344,3 +344,74 @@ test('la carga normal entrega los datos del ajuste por el pase de sus compañero
   assert.deepEqual(result.timeline, [passing]);
   assert.equal(fetch.mock.calls.filter(({ arguments: [url] }) => new URL(url).pathname.endsWith('/v_player_match_stats')).length, 1);
 });
+
+/** Servidor de prueba con el tope de 1000 filas; aplica el orden, las fechas y la página pedidos. */
+function mockPagedTable(t, table) {
+  return mockFetch(t, (url) => {
+    const q = url.searchParams;
+    const order =
+      q
+        .get('order')
+        ?.split(',')
+        .map((key) => key.split('.')[0]) ?? [];
+    const from = q
+      .getAll('played_at')
+      .find((value) => value.startsWith('gte.'))
+      ?.slice(4);
+    const rows = table.filter((row) => !from || row.played_at >= from).sort((a, b) => order.map((key) => String(a[key]).localeCompare(String(b[key]))).find(Boolean) ?? 0);
+    const start = Number(q.get('offset') ?? 0);
+    return Response.json(rows.slice(start, start + Math.min(Number(q.get('limit') ?? 1000), 1000)));
+  });
+}
+
+const matchDate = (i) => new Date(Date.UTC(2026, 9, 1, 0, i)).toISOString();
+
+test('las consultas de jugadores leen más de 1000 filas sin repetir ni perder ninguna', async (t) => {
+  // Desordenadas y con la misma fecha en cada partido: solo el orden completo evita repetidas.
+  const table = Array.from({ length: 2300 }, (_, i) => {
+    const n = (i * 7) % 2300;
+    const match = Math.floor(n / 4);
+    const date = matchDate(match);
+    return { match_id: `m${match}`, player_id: `p${n % 4}`, played_at: date, club_id: 101, opponent_club_id: n, snapshot_date: date, member_name: `n${n % 4}` };
+  });
+  const key = (row) => `${row.match_id}/${row.player_id}`;
+  const reads = {
+    getRatingsTimeline: () => api.getRatingsTimeline(filters),
+    getPersonMatches: () => api.getPersonMatches(1, filters),
+    getMatchHighlights: () => api.getMatchHighlights(['m1']),
+    getPlayerTimes: () => api.getPlayerTimes(['m1']),
+    getOpponentSnapshots: () => api.getOpponentSnapshots(101),
+    getMemberLevels: () => api.getMemberLevels(101),
+    getMemberHistory: () => api.getMemberHistory(['n1'], 101),
+  };
+  for (const [name, read] of Object.entries(reads)) {
+    const fetch = mockPagedTable(t, table);
+    const rows = await read();
+    assert.equal(rows.length, 2300, name);
+    assert.equal(new Set(rows.map(key)).size, 2300, name);
+    assert.equal(fetch.mock.callCount(), 3, name);
+    fetch.mock.restore();
+  }
+  mockPagedTable(t, table);
+  assert.equal((await api.getMatchFlags(filters)).size, 575);
+});
+
+test('los rivales se leen completos aunque un partido quede cortado entre dos páginas', async (t) => {
+  // 7 rivales por partido: 1000 no es múltiplo de 7.
+  const table = Array.from({ length: 2100 }, (_, i) => ({ played_at: matchDate(Math.floor(i / 7)), rating: i }));
+  const fetch = mockPagedTable(t, table);
+  const rows = await api.getOpponentPlayers(filters);
+  assert.deepEqual(
+    rows.map((row) => row.rating).sort((a, b) => a - b),
+    table.map((row) => row.rating),
+  );
+  assert.equal(fetch.mock.callCount(), 3);
+});
+
+test('una página llena de una sola fecha de rivales falla en vez de repetirse sin fin', async (t) => {
+  mockPagedTable(
+    t,
+    Array.from({ length: 1000 }, () => ({ played_at: matchDate(0) })),
+  );
+  await assert.rejects(api.getOpponentPlayers(filters), /toda la página/);
+});

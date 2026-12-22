@@ -50,6 +50,26 @@ async function request(path, { method = 'GET', body, fresh = false } = {}) {
   return data;
 }
 
+/** Máximo de filas que la API entrega por petición. */
+const PAGE_SIZE = 1000;
+
+/**
+ * Todas las filas de una consulta, página por página.
+ * @param {string} table
+ * @param {URLSearchParams | string} params El orden debe distinguir cada fila: con empates, una fila puede repetirse o faltar entre páginas.
+ */
+async function requestAll(table, params) {
+  const p = new URLSearchParams(params);
+  p.set('limit', String(PAGE_SIZE));
+  const rows = [];
+  for (;;) {
+    p.set('offset', String(rows.length));
+    const page = await request(`${table}?${p}`);
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
 /**
  * Divisiones (v2.49, corregido en la v2.55 el 2026-11-30). Desde el 26-nov-2026 EA mezcla dos
  * escalas en la división ACTUAL: la de siempre (1 = Élite … 6 = 5ª) y una nueva con DOS números
@@ -118,9 +138,12 @@ export async function loadDivisionContext(clubId) {
   const generation = cacheGeneration;
   const [own, opp, exact] = await Promise.all([
     requestClubSnapshots('club_id,snapshot_date,captured_at,skill_rating,promotions,relegations', `&order=snapshot_date.asc${clubParam(clubId)}`).catch(() => []),
-    request(`v_opponent_snapshots?select=opponent_club_id,snapshot_date,season_promotions,season_relegations&for_club_id=eq.${Number(clubId)}&order=snapshot_date.asc`).catch(() => []),
+    requestAll(
+      'v_opponent_snapshots',
+      `select=opponent_club_id,snapshot_date,season_promotions,season_relegations&for_club_id=eq.${Number(clubId)}&order=snapshot_date.asc,opponent_club_id.asc`,
+    ).catch(() => []),
     // Sin la migración 040 la columna no existe (400): quedan las fotos diarias.
-    request(`matches?select=match_id,club_skill_rating&club_skill_rating=not.is.null&order=played_at.desc${clubParam(clubId)}`).catch(() => []),
+    requestAll('matches', `select=match_id,club_skill_rating&club_skill_rating=not.is.null&order=played_at.asc,match_id.asc${clubParam(clubId)}`).catch(() => []),
   ]);
   if (generation !== cacheGeneration) return;
   skillCtx.exact = new Map(exact.filter((m) => m.club_skill_rating != null).map((m) => [String(m.match_id), Number(m.club_skill_rating)]));
@@ -379,10 +402,10 @@ export function getOpponentSnapshots(clubId) {
   const p = new URLSearchParams({
     select:
       'opponent_club_id,snapshot_date,name,skill_rating,current_division,season_points,games_played,wins,ties,losses,goals,goals_against,promotions,relegations,season_promotions,season_relegations',
-    order: 'snapshot_date.asc',
+    order: 'snapshot_date.asc,opponent_club_id.asc',
   });
   if (clubId != null) p.set('for_club_id', `eq.${clubId}`);
-  return request(`v_opponent_snapshots?${p}`);
+  return requestAll('v_opponent_snapshots', p);
 }
 
 /** Datos por partido que usa la fórmula del mejor jugador (dificultad, criterios ampliados y juego limpio). */
@@ -480,15 +503,7 @@ export async function getRatingsTimeline(f) {
   );
   p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
   if (f.excludeIncomplete) p.set('incomplete', 'is.false');
-  p.set('limit', '1000');
-  const rows = [];
-  for (;;) {
-    p.set('offset', String(rows.length));
-    const page = await request(`v_player_match_stats?${p}`);
-    if (!page.length) return rows;
-    rows.push(...page);
-    if (page.length < 1000) return rows;
-  }
+  return requestAll('v_player_match_stats', p);
 }
 
 const inList = (ids) => `in.(${ids.map((id) => `"${String(id).replaceAll('"', '')}"`).join(',')})`;
@@ -496,8 +511,8 @@ const inList = (ids) => `in.(${ids.map((id) => `"${String(id).replaceAll('"', ''
 /** Jugadores de una lista de partidos: goleadores, MVP y goles humanos. */
 export function getMatchHighlights(matchIds) {
   if (!matchIds.length) return Promise.resolve([]);
-  const p = new URLSearchParams({ select: 'match_id,player_id,person_name,goals,is_mom', match_id: inList(matchIds) });
-  return request(`v_player_match_stats?${p}`);
+  const p = new URLSearchParams({ select: 'match_id,player_id,person_name,goals,is_mom', match_id: inList(matchIds), order: 'match_id.asc,player_id.asc' });
+  return requestAll('v_player_match_stats', p);
 }
 
 /**
@@ -506,8 +521,8 @@ export function getMatchHighlights(matchIds) {
  */
 export function getPlayerTimes(matchIds) {
   if (!matchIds.length) return Promise.resolve([]);
-  const p = new URLSearchParams({ select: 'match_id,player_id,seconds_played,game_time', match_id: inList(matchIds) });
-  return request(`player_match_stats?${p}`);
+  const p = new URLSearchParams({ select: 'match_id,player_id,seconds_played,game_time', match_id: inList(matchIds), order: 'match_id.asc,player_id.asc' });
+  return requestAll('player_match_stats', p);
 }
 
 /**
@@ -554,7 +569,8 @@ export function getMatches(f) {
 export async function getMatchFlags(f) {
   const p = filterParams(f);
   p.set('select', 'match_id,played_at,team_size,incomplete,club_division'); // played_at: para traducir la división (v2.49)
-  const rows = await request(`v_player_match_stats?${p}`);
+  p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
+  const rows = await requestAll('v_player_match_stats', p);
   return new Map(rows.map((r) => [r.match_id, r]));
 }
 
@@ -565,9 +581,9 @@ export function getPersonMatches(personId, f) {
     'match_id,player_id,played_at,match_type,opponent_name,opponent_skill_rating,goals_for,goals_against,outcome,playername,position,platform,rating,goals,assists,is_mom,shots,passes_made,pass_attempts,tackles_made,saves,team_size,incomplete,club_division,seconds_played,dribbles_exp,interceptions_exp,possession_won_exp,possession_lost_exp',
   );
   p.set('person_id', `eq.${Number(personId)}`);
-  p.set('order', 'played_at.asc');
+  p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
   if (f.excludeIncomplete) p.set('incomplete', 'is.false');
-  return request(`v_player_match_stats?${p}`);
+  return requestAll('v_player_match_stats', p);
 }
 
 /**
@@ -575,10 +591,27 @@ export function getPersonMatches(personId, f) {
  * cuenta ni club rival), con los mismos filtros de tipo, fechas y club. Referencia de
  * "jugador de nuestro nivel" para "Con el balón".
  */
-export function getOpponentPlayers(f) {
+export async function getOpponentPlayers(f) {
+  const rows = [];
+  // La vista no identifica a nadie, así que ninguna columna distingue cada fila. Se avanza por
+  // fecha: el último partido de una página llena puede venir cortado y se vuelve a pedir entero.
+  for (let from = f.from; ;) {
+    const page = await requestOpponentPlayers({ ...f, from });
+    if (page.length < PAGE_SIZE) return rows.concat(page);
+    const last = page[page.length - 1].played_at;
+    const complete = page.filter((row) => row.played_at !== last);
+    if (!complete.length) throw new Error('Una sola fecha ocupa toda la página de rivales');
+    rows.push(...complete);
+    from = last;
+  }
+}
+
+function requestOpponentPlayers(f) {
   const p = filterParams(f);
   // Todas las columnas: la vista solo tiene números, posición, fecha y tipo (027), nada que identifique.
   p.set('select', '*');
+  p.set('order', 'played_at.asc');
+  p.set('limit', String(PAGE_SIZE));
   return request(`v_opponent_player_stats?${p}`);
 }
 
@@ -615,9 +648,9 @@ export function getMembers(clubId) {
 
 /** Media del Pro de todos los miembros del club, día a día (factor de nivel del mejor jugador). */
 export function getMemberLevels(clubId) {
-  const p = new URLSearchParams({ select: 'member_name,snapshot_date,pro_overall', pro_overall: 'not.is.null', order: 'snapshot_date.asc' });
+  const p = new URLSearchParams({ select: 'member_name,snapshot_date,pro_overall', pro_overall: 'not.is.null', order: 'snapshot_date.asc,club_id.asc,member_name.asc' });
   if (clubId) p.set('club_id', `eq.${Number(clubId)}`);
-  return request(`member_snapshots?${p}`);
+  return requestAll('member_snapshots', p);
 }
 
 /** Evolución de la media del Pro de uno o varios gamertags. */
@@ -627,8 +660,8 @@ export function getMemberHistory(names, clubId) {
   const p = new URLSearchParams({
     select: 'member_name,snapshot_date,pro_overall,games_played',
     member_name: `in.(${list})`,
-    order: 'snapshot_date.asc',
+    order: 'snapshot_date.asc,club_id.asc,member_name.asc',
   });
   if (clubId) p.set('club_id', `eq.${Number(clubId)}`);
-  return request(`member_snapshots?${p}`);
+  return requestAll('member_snapshots', p);
 }
