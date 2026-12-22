@@ -249,6 +249,35 @@ test('el perfil es siempre el del último jugador elegido y avisa si no carga', 
   await expect(detail.locator('h2')).toHaveText(third.person_name);
 });
 
+test.describe('con el aparato en otra zona horaria', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' });
+  test('los filtros de fecha usan el día de Colombia y avisan si están invertidos', async ({ page, baseURL }) => {
+    const starts = [];
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === baseURL) return route.continue();
+      if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+      if (url.pathname.endsWith('/person_stats')) starts.push(route.request().postDataJSON() ?? Object.fromEntries(url.searchParams));
+      return route.fulfill({ json: url.pathname === '/rest/v1/clubs' ? clubs : [] });
+    });
+    await page.goto('/');
+    await page.locator('#dismiss-release-update').click();
+    await expect(page.locator('#club-name')).toContainText('Norte');
+    await page.locator('#open-filters').click();
+    const inverted = page.locator('#dates-inverted');
+    await page.locator('#from').fill('2026-11-10');
+    await expect.poll(() => starts.at(-1)?.p_from).toBe('2026-11-10T05:00:00.000Z');
+    await expect(inverted).toBeHidden();
+    await page.locator('#to').fill('2026-11-01');
+    await expect.poll(() => starts.at(-1)?.p_to).toBe('2026-11-02T05:00:00.000Z');
+    await expect(inverted).toBeVisible();
+    await expect(page.locator('#filters-summary')).toContainText('10');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await page.locator('#clear-dates').click();
+    await expect(inverted).toBeHidden();
+  });
+});
+
 test('el menú se adapta al ancho y conserva la vista y la sección', async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());

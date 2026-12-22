@@ -79,9 +79,10 @@
             <option value="30">30</option>
           </select>
         </label>
-        <label class="field">Desde <input type="date" id="from"></label>
-        <label class="field">Hasta <input type="date" id="to"></label>
+        <label class="field">Desde <input type="date" id="from" max="9999-12-31"></label>
+        <label class="field">Hasta <input type="date" id="to" max="9999-12-31"></label>
       </div>
+      <p id="dates-inverted" class="muted small" role="status" hidden>«Desde» es posterior a «Hasta»: así no hay partidos.</p>
       <button type="button" class="link-btn" id="clear-dates">Quitar filtros de fechas</button>
       <label class="filter-line" title="Mínimo de partidos para aparecer en las tablas">Mínimo de partidos por jugador
         <input type="number" id="min-matches" min="1" value="1" inputmode="numeric">

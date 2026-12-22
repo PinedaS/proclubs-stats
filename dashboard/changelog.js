@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.111.3',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Fechas en hora de Colombia',
+    changes: ['Las fechas, las semanas y los filtros «Desde» y «Hasta» usan la hora de Colombia aunque abras el dashboard desde otro país. Si las fechas están invertidas, verás un aviso.'],
+  },
+  {
     version: '0.111.2',
     date: '2026-12-21',
     title: 'El perfil correcto al cambiar rápido de jugador',

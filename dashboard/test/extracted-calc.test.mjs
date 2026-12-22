@@ -297,8 +297,8 @@ test('formatea cifras, fechas y etiquetas y calcula escalas de gráficos', () =>
   assert.equal(C.fmtSigned2(null), '—');
   assert.equal(C.evalSign(-5, 0), '−5');
   assert.equal(C.evalSign(5, 0), '+5');
-  assert.equal(C.fmtDate(at), new Date(at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }));
-  assert.equal(C.fmtDate(at, false), new Date(at).toLocaleString('es-CO', { dateStyle: 'medium' }));
+  assert.equal(C.fmtDate(at), new Date(at).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }));
+  assert.equal(C.fmtDate(at, false), new Date(at).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium' }));
   assert.deepEqual([0, 2, 60, 2880].map(C.fmtAgo), ['hace menos de 1 min', 'hace 2 min', 'hace 1 h', 'hace 2 días']);
   assert.deepEqual(['Jugador A', 'Árbol', null, ''].map(C.initials), ['JA', 'ÁR', '?', '?']);
   assert.equal(C.platformLabel('ps5'), 'PS5');
@@ -503,10 +503,10 @@ test('el radar usa máximos de club y conserva la diferencia entre cero y sin da
 test('las fechas compartidas conservan el texto local, incluso al cambiar de día o con fechas inválidas', () => {
   for (const iso of ['2026-12-10T04:59:00Z', '2026-12-10T05:00:00Z', '2026-12-10T12:00:00', 'inválida']) {
     const date = new Date(iso);
-    assert.equal(C.shortDay(iso), date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }));
-    assert.equal(C.shortTime(iso), date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }));
-    assert.equal(C.fmtDate(iso), date.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }));
-    assert.equal(C.fmtDate(iso, false), date.toLocaleString('es-CO', { dateStyle: 'medium' }));
+    assert.equal(C.shortDay(iso), date.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' }));
+    assert.equal(C.shortTime(iso), date.toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' }));
+    assert.equal(C.fmtDate(iso), date.toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }));
+    assert.equal(C.fmtDate(iso, false), date.toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium' }));
   }
 });
 
