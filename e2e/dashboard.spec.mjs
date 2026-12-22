@@ -656,8 +656,25 @@ test('buscar jugadores, datos añadidos, ficha abierta y controles sin efecto', 
   // Datos añadidos: en la tarjeta o en la tabla, y se quitan desde el menú.
   const picker = page.locator('#col-picker');
   await picker.locator('summary').first().click();
-  await picker.locator('.picker-item').first().click();
+  // Los temas vienen plegados; la búsqueda no distingue tildes y abre los que coinciden.
+  const options = picker.locator('.picker-option:visible');
+  await expect(options).toHaveCount(0);
+  const search = page.locator('#col-picker-search');
+  await search.fill('aereos');
+  await expect(options.first()).toContainText('Duelos aéreos');
+  await search.fill('zzz');
+  await expect(picker).toContainText('Ningún dato coincide');
+  await search.fill('');
+  await expect(options).toHaveCount(0);
+  await picker.locator('.picker-theme > summary').first().click();
+  await expect(options).not.toHaveCount(0);
+  await picker.locator('[data-kind="abs"]').click();
+  await expect(page.locator('#col-picker-count')).toHaveText('filtrados');
+  await picker.locator('[data-kind="abs"]').click();
+  await expect(page.locator('#col-picker-count')).toHaveText('');
+  await options.first().locator('.picker-item').click();
   await expect(picker.locator('.picker-added')).toHaveCount(1);
+  await expect(page.locator('#col-picker-count')).toHaveText('+1');
   const stats = page.locator('.rank-card').first().locator('.rank-card-stats > div');
   if (mobile) await expect(stats).toHaveCount(5);
   await picker.locator('.picker-added').click();

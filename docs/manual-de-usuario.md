@@ -88,18 +88,18 @@ En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Alineació
 ### Ranking
 
 - **Podio:** los 3 mejores en el dato por el que esté ordenada la tabla. Solo suben quienes tienen 3 o más partidos.
-- **Tabla:** toca un encabezado para ordenar (en el celular, usa **Ordenar por**) y un jugador para ver su detalle.
+- **Tabla:** toca un encabezado para ordenar (en el celular, usa el menú **⇅**) y un jugador para ver su detalle.
   - El puesto (#) siempre sigue al **mejor** de ese dato, aunque ordenes al revés. En datos donde menos es mejor (pérdidas, faltas, tarjetas), el primero es quien tiene menos.
 - **Radar de rendimiento:** abre el Resumen del jugador. Muestra su calificación, precisión de pase y porcentaje de victorias, además de sus tiros, entradas ganadas, asistencias y goles por 90 minutos. En estos últimos cuatro ejes, el borde indica el valor más alto del club con los filtros actuales. En los demás, indica una calificación de 10 o un 100 %. Abre **Ver valores** para consultar las cifras de los siete ejes. Pases muestra la precisión y Creatividad muestra las asistencias. Un guion indica que falta el dato.
 - **Posiciones:** todas las que jugó cada uno, con el % de sus minutos en cada una, aunque haya sido un solo partido o pocos minutos. En el celular la tarjeta muestra las dos principales y un "+N" con las demás; todas se ven en el detalle del jugador.
 - **Media (EA):** la media del Pro con cada arquetipo que usó (la última después de su último partido con él). Si un arquetipo no tiene media registrada, sale solo su nombre.
 - **Arquetipos:** con su nombre oficial en español, el mismo del juego (Mago, Rematador, Chispa, Maestro, Jefe…). Creador se confirmó en el juego el 14 de diciembre de 2026. Reciclador quedó confirmado por descarte. Al pasar el cursor se ve el nombre en inglés y cómo se confirmó. Un «?» indica que queda por identificar.
-- **Datos** (botones):
+- **Datos:** el menú reúne los tipos de dato y los que puedes añadir. Los botones de arriba muestran u ocultan cada tipo:
   - **Totales:** goles, asistencias, entradas…
   - **Tasas y promedios:** por 90 minutos, por partido y porcentajes. No favorecen a quien jugó más.
   - **Oficiales:** los que publica EA.
   - **Experimentales\***.
-- **+ Añadir dato:** suma a la tabla datos menos importantes (tiros, pases completados, pases intentados, vallas invictas, forma, presencia, penales cometidos, "Elige un pase peor*"…). En el celular, lo añadido también sale en cada tarjeta. Se quitan desde el mismo menú, en **Añadidos**, o con la **×** de su columna. En el menú cada dato aparece con su descripción.
+- **Añadir un dato:** en el mismo menú, búscalo por su nombre o abre un tema. Suma a la tabla datos menos importantes (tiros, pases completados, pases intentados, vallas invictas, forma, presencia, penales cometidos, "Elige un pase peor*"…). En el celular, lo añadido también sale en cada tarjeta. Se quitan en **Añadidos** o con la **×** de su columna. La **i** explica cada dato.
   - **Elige un pase peor\*:** avisos del juego de que, después de un pase, había un compañero en mejor posición. "Elige un pase peor %\*" son esos avisos por cada 100 pases intentados. Son los mismos datos de la gráfica "Con el balón".
 - **Gráficas:**
   - **Dispersión:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.

@@ -976,3 +976,7 @@ Pedido por el usuario tras la auditoría: la CI solo probaba la restauración co
 ## 2026-12-21 · Tres respaldos por semana (#362)
 
 Aprobado por el usuario. El simulacro (#359) restauró completo el respaldo real del 2026-12-20: 300 partidos y 847 registros, sin diferencias. Quedaba la frecuencia: con uno por semana se podían perder casi siete días, y EA solo devuelve los últimos 10 partidos por tipo. Ahora hay respaldo los domingos, miércoles y viernes. Se descartó el diario porque cada respaldo queda para siempre en el historial (0,67 MB el 2026-12-20, y crece). La rotación pasa de 12 a 36 para conservar unas doce semanas a mano; no ocupa más, porque el historial ya guarda todos. Sin contrastar con Codex.
+
+## 2026-12-21 · Menos texto y controles (0.116.1, #364)
+
+Lote de la auditoría, pedido por el usuario. En el Ranking, los botones «Datos» y el menú «+ Añadir dato» pasan a ser un solo menú, con buscador y temas plegados: había 80 opciones seguidas. En el celular los controles caben en una fila y la tabla empieza en el punto 428 en lugar del 583, con la pantalla de 375 × 812. A cambio, en PC filtrar por tipo cuesta un clic más. En «Cómo se calcula», cada criterio se resume en una frase y su explicación completa queda plegada. En Compañeros → Grupos, la lectura de «Frente a lo esperado» también. Historial no se tocó: ya era breve. La fórmula y los datos no cambian. Sin contrastar con Codex.

@@ -5,7 +5,7 @@ import { isView, revealSection, setupNavigation, showView } from './navigation.j
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { teamPlanSection } from './views/team-plan.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { closePanels, setupTopbar } from './topbar.js?v=__V__';
+import { closePanels, plain, setupTopbar } from './topbar.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
@@ -545,7 +545,7 @@ async function renderHeader(requestId) {
  * Columnas del ranking. Cada dato dice qué es, para los filtros de "Datos":
  *   kind: 'base' (siempre), 'abs' (total) o 'rate' (proporción: por partido, por 90 min, %);
  *   exp: experimental (EA no lo documenta; lleva * y fondo teñido);
- *   important: se muestra por defecto. Los demás se agregan a mano con "+ Añadir dato".
+ *   important: se muestra por defecto. Los demás se agregan a mano desde el menú "Datos".
  *   better: 'high' (por defecto), 'low' (menos es mejor) o null (no es mérito: sin podio).
  * Van agrupadas por tema; los experimentales, junto a los oficiales de su tema.
  * Los títulos están en lenguaje simple: sin códigos de EA.
@@ -710,7 +710,7 @@ const RANKING_COLUMNS = [
   },
   { theme: 'Disciplina', key: 'fouls_won_exp', label: 'Faltas recibidas*', kind: 'abs', title: 'Faltas que le hicieron', exp: true },
   { theme: 'Disciplina', key: 'offsides_exp', label: 'Fuera de juego*', kind: 'abs', title: 'Veces en fuera de juego (tiende a contar de menos)', exp: true, better: 'low' },
-  // --- Más contadores (020): solo con "+ Añadir dato". Se suman en el navegador (addExtraCounters).
+  // --- Más contadores (020): solo desde el menú "Datos". Se suman en el navegador (addExtraCounters).
   { theme: 'Ataque', key: 'box_shots_exp', label: 'Tiros en área*', kind: 'abs', title: 'Tiros desde dentro del área', exp: true },
   { theme: 'Ataque', key: 'outside_shots_exp', label: 'Tiros de afuera*', kind: 'abs', title: 'Tiros desde fuera del área', exp: true },
   { theme: 'Ataque', key: 'weak_foot_goals_exp', label: 'Goles pierna mala*', kind: 'abs', title: 'Goles con la pierna mala', exp: true },
@@ -903,20 +903,25 @@ function setAddedCols(keys) {
 }
 
 /**
- * "+ Añadir dato": todos los datos que no están en la tabla, por tema, con su tipo
- * (total o proporción; oficial o experimental). Lo agregado se recuerda en este navegador.
+ * Menú "Datos": los que no están en la tabla, plegados por tema o filtrados por la búsqueda.
+ * Lo agregado se recuerda en este navegador.
  */
+const openThemes = new Set();
 function renderColumnPicker() {
   const shown = new Set(visibleColumns().map((c) => c.key));
   // Lo agregado no se ofrece de nuevo aunque un filtro lo oculte.
   const rest = RANKING_COLUMNS.filter((c) => c.kind !== 'base' && !shown.has(c.key) && !isAdded(c) && passesKinds(c));
-  const themes = [...new Set(rest.map((c) => c.theme))];
+  const query = plain($('#col-picker-search').value.trim());
+  const found = query ? rest.filter((c) => plain(`${metricOptionLabel(c)} ${c.theme}`).includes(query)) : rest;
+  const themes = [...new Set(found.map((c) => c.theme))];
   const hiddenAdded = RANKING_COLUMNS.filter((c) => isAdded(c) && !passesKinds(c));
   const added = RANKING_COLUMNS.filter((c) => isAdded(c) && passesKinds(c));
-  $('#col-picker-count').textContent = state.addedCols.length ? `${state.addedCols.length} agregado${state.addedCols.length === 1 ? '' : 's'}` : '';
+  const filtered = !state.showExp || Object.values(state.colKinds).includes(false);
+  $('#col-picker-count').textContent = [state.addedCols.length ? `+${state.addedCols.length}` : '', filtered ? 'filtrados' : ''].filter(Boolean).join(' · ');
   const body = $('#col-picker-body');
   const active = document.activeElement;
-  const previousItems = [...body.querySelectorAll('.picker-item')];
+  const visibleItems = () => [...body.querySelectorAll('.picker-item')].filter((item) => item.checkVisibility());
+  const previousItems = visibleItems();
   const activeIndex = previousItems.findIndex((item) => item === active);
   body.replaceChildren(
     ...[
@@ -925,10 +930,10 @@ function renderColumnPicker() {
             'details',
             { class: 'picker-hidden small' },
             el('summary', {}, `${hiddenAdded.length} ${hiddenAdded.length === 1 ? 'dato oculto' : 'datos ocultos'} por los filtros`),
-            el('p', {}, `${hiddenAdded.map((c) => c.label).join(', ')}. Vuelven al activar los filtros de «Datos».`),
+            el('p', {}, `${hiddenAdded.map((c) => c.label).join(', ')}. Vuelven al activar los botones de arriba.`),
           )
         : null,
-      added.length
+      added.length && !query
         ? el(
             'div',
             { class: 'picker-group' },
@@ -943,13 +948,21 @@ function renderColumnPicker() {
             ),
           )
         : null,
-      rest.length ? null : el('p', { class: 'muted small' }, 'No hay más datos para agregar con los filtros actuales.'),
+      found.length ? null : el('p', { class: 'muted small' }, query && rest.length ? 'Ningún dato coincide con la búsqueda.' : 'No hay más datos para agregar con los filtros actuales.'),
       ...themes.map((theme) =>
         el(
-          'div',
-          { class: 'picker-group' },
-          el('p', { class: 'picker-title' }, theme),
-          rest
+          'details',
+          {
+            class: 'picker-group picker-theme',
+            open: query || openThemes.has(theme) ? true : null,
+            ontoggle: (event) => {
+              if (query) return;
+              if (event.target.open) openThemes.add(theme);
+              else openThemes.delete(theme);
+            },
+          },
+          el('summary', { class: 'picker-title' }, theme, el('span', { class: 'picker-count' }, fmtNum(found.filter((c) => c.theme === theme).length))),
+          found
             .filter((c) => c.theme === theme)
             .map((c) => {
               const name = metricOptionLabel(c);
@@ -960,18 +973,13 @@ function renderColumnPicker() {
                   'button',
                   { type: 'button', class: 'picker-item', onclick: () => setAddedCols([...state.addedCols, c.key]) },
                   el('span', { class: 'picker-add', 'aria-hidden': 'true' }, '+'),
-                  el(
-                    'span',
-                    {},
-                    el('span', { class: 'picker-name' }, name),
-                    el('span', { class: 'picker-tags' }, c.kind === 'abs' ? 'Total' : 'Tasa o promedio', c.exp ? ' · Experimental' : ' · Oficial'),
-                  ),
+                  el('span', { class: 'picker-name' }, name),
                 ),
                 el(
                   'details',
                   { class: 'picker-help' },
                   el('summary', { 'aria-label': `Explicación de ${name}` }, el('span', { 'aria-hidden': 'true' }, 'i')),
-                  el('p', {}, c.title, c.exp ? ` ${EXP_NOTE}.` : ''),
+                  el('p', {}, c.title, c.exp ? ` ${EXP_NOTE}.` : ' Dato oficial.'),
                 ),
               );
             }),
@@ -981,7 +989,7 @@ function renderColumnPicker() {
     ].filter(Boolean),
   );
   if (active && !active.isConnected && $('#col-picker').open) {
-    const items = body.querySelectorAll('.picker-item');
+    const items = visibleItems();
     const next = items[Math.min(Math.max(activeIndex, 0), items.length - 1)] ?? $('#col-picker > summary');
     /** @type {HTMLElement} */ (next).focus();
   }
@@ -1027,6 +1035,7 @@ function positionShares(personId, fallback, compact = false) {
 
 /** Botones "Datos": totales, proporciones, oficiales y experimentales. */
 function bindDataKinds() {
+  $('#col-picker-search').addEventListener('input', renderColumnPicker);
   const sync = () => {
     for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#data-kinds [data-kind]'))) {
       const k = b.dataset.kind;
@@ -7136,7 +7145,7 @@ async function renderBest(requestId) {
         {},
         el('td', { class: 'left' }, c.label),
         el('td', {}, c.key === 'attack' || c.key === 'defense' ? archetypeWeightRange(c.key) : c.key === 'impact' ? '0–' + pct(c.weight) : pct(c.weight)),
-        el('td', { class: 'left muted small wrap' }, c.help),
+        el('td', { class: 'left muted small wrap' }, el('details', { class: 'fold' }, el('summary', {}, c.short), el('p', {}, c.help))),
       ),
     ),
   );
@@ -9445,7 +9454,14 @@ function findCombos() {
     'Resultados por grupo de compañeros',
     `Cada grupo reúne a quienes jugaron al menos 60 min en los mismos partidos. Se muestran los grupos con ${FIND_COMBO_MIN} PJ o más, ordenados por puntos por partido.`,
     el('div', { class: 'segmented', role: 'group', 'aria-label': 'Cómo agrupar a los compañeros' }, buttons),
-    el('p', { class: 'small muted' }, OUTCOME_READING, ` Al mirar muchas filas, alguna puede destacar por azar. Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ y su margen es poco fiable.`),
+    el('p', { class: 'small muted' }, '«Frente a lo esperado» compara con lo que el club suele sacar ante rivales de ese nivel: 0 es lo normal.'),
+    el(
+      'details',
+      { class: 'small muted fold' },
+      el('summary', {}, '¿Cómo se lee?'),
+      OUTCOME_READING,
+      ` Al mirar muchas filas, alguna puede destacar por azar. Las cifras tenues tienen menos de ${OUTCOME_MIN} PJ y su margen es poco fiable.`,
+    ),
     el(
       'div',
       { class: 'table-wrap' },

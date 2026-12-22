@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.116.1',
+    date: '2026-12-21',
+    title: 'Menos controles antes de la tabla',
+    changes: [
+      'En Ranking, el botón «Datos» reúne los tipos de dato y los que puedes añadir. Ahora tiene buscador y los agrupa por tema.',
+      '«Cómo se calcula» resume cada criterio en una frase. Tócala para ver el detalle.',
+    ],
+  },
+  {
     version: '0.116.0',
     date: '2026-12-21',
     title: 'Todo en cinco áreas',

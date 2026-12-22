@@ -1798,24 +1798,28 @@ export const BEST_CRITERIA = [
     key: 'rating',
     label: 'Calificación frente a su posición',
     weight: 25,
+    short: 'Su calificación de EA frente a la de los demás en esa posición.',
     help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por la diferencia de nivel con el rival, por cuántos jugadores del club estuvieron en cancha y por la precisión de pase de sus compañeros en ese partido, en los dos sentidos. Este último ajuste se activa en cada posición cuando hay suficientes partidos. La calificación de EA sigue igual.',
   },
   {
     key: 'attack',
     label: 'Ataque frente a su posición',
     weight: 15,
+    short: 'Goles, asistencias, acierto y otras acciones de ataque.',
     help: 'Compara goles más asistencias, acierto y otras acciones de ataque con los demás en su posición, con ajuste por la diferencia de nivel con el rival. Ve los datos en el desglose.',
   },
   {
     key: 'defense',
     label: 'Defensa frente a su posición',
     weight: 15,
+    short: 'Entradas, intercepciones*, recuperaciones* y duelos aéreos*. En el arco, atajadas y goles recibidos.',
     help: 'Entradas, % de entradas ganadas, intercepciones*, recuperaciones*, balones quitados* y duelos aéreos* frente a su posición, ajustados por dificultad. Sus minutos de arquero se miden con % de atajadas, goles recibidos (menos es mejor), atajadas y vallas invictas.',
   },
   {
     key: 'passing',
     label: 'Pase frente a su posición',
     weight: 10,
+    short: 'Precisión, cantidad y elección de pases*.',
     help: 'Compara la precisión, la cantidad y la elección de pases* con los demás en su posición, con ajuste por la diferencia de nivel con el rival. Los pases a fuera de juego* restan. Ve los datos en el desglose.',
   },
   // Las pérdidas por toque salen de Pase (pesaban
@@ -1829,6 +1833,7 @@ export const BEST_CRITERIA = [
     key: 'ballcare',
     label: 'Cuida el balón*',
     weight: 15,
+    short: 'Cuántas veces pierde el balón por cada toque. Menos es mejor.',
     help: 'Compara pérdidas* y avisos «Amarra y la pierde*» por toque aproximado con los demás en su posición y ajusta por la diferencia de nivel con el rival. Menos pérdidas y avisos mejoran la nota. Los avisos parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan.',
   },
   // Ubicación: su propio % en posición, sin compararlo con los demás de su posición
@@ -1837,21 +1842,30 @@ export const BEST_CRITERIA = [
     key: 'positioning',
     label: 'Ubicación*',
     weight: 5,
+    short: 'Qué parte de sus avisos de ubicación son «fuera de posición». Menos es mejor.',
     help: 'En minutos de campo, compara el porcentaje de avisos «fuera de posición» sobre todos los avisos de ubicación con el de los demás en su posición. Recibir menos avisos en proporción mejora la nota.',
   },
   {
     key: 'impact',
     label: 'Impacto en el equipo',
     weight: 5,
+    short: 'Puntos del club con y sin el jugador, según el nivel del rival.',
     help: `Compara los puntos del club con y sin el jugador, menos los que suele sacar con esa diferencia de nivel, desde su primera aparición en el filtro. Agrupa partidos cercanos de igual número de humanos en ventanas móviles de ${BEST_IMPACT_WINDOW} partidos. El peso crece hasta ${BEST_IMPACT_FULL} partidos equivalentes. El resto se reparte entre los demás criterios.`,
   },
   {
     key: 'mvp',
     label: 'MVP ajustado',
     weight: 5,
+    short: 'Su porcentaje de MVP, según el rival y los humanos en cancha.',
     help: 'Compara su porcentaje de MVP con el promedio de la clasificación. Cada premio se ajusta por la diferencia de nivel con el rival y el número de humanos de ambos equipos.',
   },
-  { key: 'fairplay', label: 'Juego limpio', weight: 5, help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.' },
+  {
+    key: 'fairplay',
+    label: 'Juego limpio',
+    weight: 5,
+    short: 'Tarjetas, penales cometidos* y faltas* por 90 min. Menos es mejor.',
+    help: 'Sanciones por 90 min frente al promedio: roja 3, amarilla* 1, penal cometido* 1, falta* 0,25. Menos sanciones = más puntos.',
+  },
   // Se quitó "Regularidad" (5). Medida con 91
   // partidos: las diferencias entre jugadores eran ruido (mitades par/impar r −0,21), las
   // caídas crecen con la media (r 0,59, premiaba calificaciones bajas) y un mal partido no
@@ -1941,7 +1955,7 @@ export const SUB = {
   // quien participa más.
   ballcare: [
     { label: 'Pérdidas por toque*', w: 67, kind: 'ratio', low: true, num: n('possession_lost_exp'), den: sum('passes_made', 'carries_exp'), ok: has('possession_lost_exp', 'carries_exp') },
-    // Código 212, SIN CONFIRMAR (ver "+ Añadir dato"). Un tercio del criterio (5 de 15).
+    // Código 212, SIN CONFIRMAR (ver el menú "Datos"). Un tercio del criterio (5 de 15).
     {
       label: '«Amarra y la pierde» por toque*',
       w: 33,

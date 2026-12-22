@@ -305,7 +305,7 @@ flowchart LR
   - `important`: visible por defecto;
   - `better`: `high`, `low` o `null`.
 
-  Los botones "Datos" y "+ Añadir dato" filtran sobre eso. Lo agregado a mano se guarda en `localStorage`.
+  El menú "Datos" filtra sobre eso y permite añadir otros. Lo agregado a mano se guarda en `localStorage`.
 - **Calculado en el navegador** con la línea de tiempo (`getRatingsTimeline`):
   - posiciones por minutos;
   - por 90 min de los experimentales;

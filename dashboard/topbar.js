@@ -75,7 +75,7 @@ function setupNotices(prefs, club) {
   return update;
 }
 
-const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Buscador (Ctrl + K): lista las vistas y sus secciones tal como aparecen en la página y, al escribir, los jugadores. */
 function setupSearch(onSelect, players) {
