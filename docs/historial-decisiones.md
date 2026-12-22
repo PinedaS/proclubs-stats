@@ -952,3 +952,7 @@ Diseño aprobado por el dueño. En el detalle del jugador, una cancha por posici
 ## 2026-12-21 · Datos y textos claros (0.113.1, #347)
 
 Primer lote de la auditoría, aprobado por el usuario para integrarse con la CI en verde. La revisión de partidos nuevos guarda una referencia por club y solo mira partidos con estadísticas. «Nosotros contra los rivales» empareja los partidos dato por dato. «Foto» pasa a ser «registro» en los textos de nivel. La fórmula no cambia. Sin contrastar con Codex.
+
+## 2026-12-21 · Celular, controles y accesibilidad (0.114.0, #350)
+
+Segundo lote de la auditoría, aprobado por el usuario para integrarse con la CI en verde. Los campos tienen un borde con contraste de al menos 3:1 y el quinto color claro sube a ese mínimo. Desde el sexto jugador se mantiene el gris (regla del usuario) y en la evolución del puntaje se distinguen por el trazo. Con las gráficas ocultas se conserva la tabla semanal de Club. La fórmula no cambia. Sin contrastar con Codex.

@@ -196,6 +196,7 @@ import {
   perMatchRows,
   photoNames,
   personColor,
+  SHARED_COLOR,
   median,
   niceRange,
   bestHistory,
@@ -909,6 +910,7 @@ function renderColumnPicker() {
   const rest = RANKING_COLUMNS.filter((c) => c.kind !== 'base' && !shown.has(c.key) && !isAdded(c) && passesKinds(c));
   const themes = [...new Set(rest.map((c) => c.theme))];
   const hiddenAdded = RANKING_COLUMNS.filter((c) => isAdded(c) && !passesKinds(c));
+  const added = RANKING_COLUMNS.filter((c) => isAdded(c) && passesKinds(c));
   $('#col-picker-count').textContent = state.addedCols.length ? `${state.addedCols.length} agregado${state.addedCols.length === 1 ? '' : 's'}` : '';
   const body = $('#col-picker-body');
   const active = document.activeElement;
@@ -922,6 +924,21 @@ function renderColumnPicker() {
             { class: 'picker-hidden small' },
             el('summary', {}, `${hiddenAdded.length} ${hiddenAdded.length === 1 ? 'dato oculto' : 'datos ocultos'} por los filtros`),
             el('p', {}, `${hiddenAdded.map((c) => c.label).join(', ')}. Vuelven al activar los filtros de «Datos».`),
+          )
+        : null,
+      added.length
+        ? el(
+            'div',
+            { class: 'picker-group' },
+            el('p', { class: 'picker-title' }, 'Añadidos'),
+            added.map((c) =>
+              el(
+                'button',
+                { type: 'button', class: 'picker-item picker-added', 'aria-label': `Quitar ${metricOptionLabel(c)}`, onclick: () => setAddedCols(state.addedCols.filter((k) => k !== c.key)) },
+                el('span', { class: 'picker-add', 'aria-hidden': 'true' }, '×'),
+                el('span', { class: 'picker-name' }, metricOptionLabel(c)),
+              ),
+            ),
           )
         : null,
       rest.length ? null : el('p', { class: 'muted small' }, 'No hay más datos para agregar con los filtros actuales.'),
@@ -1166,6 +1183,17 @@ function setRankRole(patch) {
   renderRanking();
 }
 
+/** Por qué el ranking está vacío y, si hay filtros en uso, el botón para quitarlos. */
+function rankingEmpty() {
+  const noType = !document.querySelector('input[name="type"]:checked');
+  const reason = noType
+    ? 'Elige al menos un tipo de partido.'
+    : state.ranking.length && state.minMatches > 1
+      ? `Nadie llega a ${state.minMatches} partidos con estos filtros.`
+      : 'No hay partidos con estos filtros.';
+  return [reason, activeFilters().length || activeRankRole() ? [' ', el('button', { type: 'button', class: 'link-btn', onclick: resetFilters }, 'Restablecer filtros')] : null];
+}
+
 function renderRanking() {
   renderRankRole();
   updateFiltersSummary();
@@ -1242,7 +1270,7 @@ function renderRanking() {
           ),
         ),
       )
-    : [emptyRow(columns.length + 1)];
+    : [el('tr', {}, el('td', { class: 'empty', colspan: columns.length + 1 }, el('span', { class: 'empty-msg' }, rankingEmpty())))];
   // La columna "#" va primero y es la fija; el nombre queda justo después.
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
 
@@ -1274,7 +1302,8 @@ function renderRanking() {
     ['mom_pct', '% MVP en sus partidos', 0],
     ['matches', 'PJ', 0],
   ];
-  const extra = sortCol && !sortCol.text && !cardKeys.some(([k]) => k === sortCol.key) ? sortCol : null;
+  // Además de los fijos, el dato por el que se ordena y los añadidos a mano.
+  const extras = columns.filter((c) => !c.text && (c === sortCol || isAdded(c)) && !cardKeys.some(([k]) => k === c.key));
   $('#ranking-cards').replaceChildren(
     ...(rows.length
       ? rows.map((r) =>
@@ -1294,13 +1323,13 @@ function renderRanking() {
               'div',
               { class: 'rank-card-stats' },
               cardKeys.map(([k, label, d]) => el('div', { class: k === state.sort.key ? 'sorted' : null }, el('div', { class: 'v' }, fmtNum(r[k], Number(d))), el('div', { class: 'l' }, label))),
-              extra
-                ? el('div', { class: 'sorted' }, el('div', { class: 'v' }, extra.render ? extra.render(r) : fmtNum(r[extra.key], extra.digits ?? 0)), el('div', { class: 'l' }, extra.label))
-                : null,
+              extras.map((c) =>
+                el('div', { class: c === sortCol ? 'sorted' : null }, el('div', { class: 'v' }, c.render ? c.render(r) : fmtNum(r[c.key], c.digits ?? 0)), el('div', { class: 'l' }, c.label)),
+              ),
             ),
           ),
         )
-      : [el('p', { class: 'muted', style: 'padding: 12px' }, 'Sin datos para estos filtros.')]),
+      : [el('p', { class: 'muted', style: 'padding: 12px' }, rankingEmpty())]),
   );
 }
 
@@ -2584,7 +2613,7 @@ function renderLineup(box) {
             lineupExplanationByClub.set(clubId, String(id));
           }
           const card = box.querySelector(`.lineup-why[data-person="${id}"]`);
-          card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          card?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
           card?.classList.add('flash');
           setTimeout(() => card?.classList.remove('flash'), 1200);
         },
@@ -3117,6 +3146,9 @@ function fillH2hPickers() {
 
 function renderH2h() {
   fillH2hPickers();
+  const swap = /** @type {HTMLButtonElement} */ ($('#h2h-swap'));
+  swap.disabled = state.h2h.b === TEAM;
+  swap.title = swap.disabled ? 'El promedio del equipo siempre va en segundo lugar' : 'Intercambiar';
   const box = $('#h2h-body');
   const people = state.ranking.filter((r) => r.matches >= state.minMatches);
   const A = state.ranking.find((r) => r.person_id === state.h2h.a);
@@ -3261,7 +3293,7 @@ function compareWith(personId) {
   state.h2h.a = personId;
   if (state.h2h.b === personId) state.h2h.b = null;
   setView('h2h');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: scrollBehavior() });
 }
 
 // ---------------------------------------------------------------------------
@@ -4856,10 +4888,21 @@ function improveSection(personId, ref = 'team') {
 }
 
 let profileOrigin;
+// El perfil se redibuja con cada recarga; solo se desplaza hasta él cuando alguien lo abre.
+let scrollToPerson = false;
+function showPersonBox(box, block) {
+  if (scrollToPerson) box.scrollIntoView({ behavior: scrollBehavior(), block });
+  scrollToPerson = false;
+}
+
+/** Desplazamiento suave, salvo si el sistema pide menos movimiento. */
+const scrollBehavior = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+
 function openPerson(personId) {
   profileOrigin = document.activeElement?.closest('.clickable, .rank-card, .podium-card, button, [tabindex]') ?? document.activeElement;
   if (state.personId !== personId) state.personTab = 'resumen';
   state.personId = personId;
+  scrollToPerson = true;
   withLoading(renderPerson(readFilters()));
 }
 
@@ -5734,7 +5777,7 @@ async function renderPerson(filters) {
       ),
     );
     box.hidden = false;
-    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showPersonBox(box, 'nearest');
   }
 }
 
@@ -6089,7 +6132,7 @@ async function drawPerson(box, personId, filters, isCurrent) {
       ],
     },
   );
-  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showPersonBox(box, 'start');
 
   // Media del Pro: fotos diarias de members/stats enlazadas a esta persona por gamertag.
   try {
@@ -6870,6 +6913,18 @@ function bestTrend(rows, matches) {
     [15, 30, 0].map((n) => el('option', { value: n, selected: n === 30 }, n ? 'Últimos ' + n : 'Todos los partidos')),
   );
   const checks = rows.map((_, i) => el('input', { type: 'checkbox', checked: i < 3 }));
+  // Los colores se acaban en el quinto jugador: los demás comparten el gris y se distinguen por el trazo.
+  const DASHES = ['7 4', '2 3', '10 3 2 3', '14 5', '5 2 2 2 2 2'];
+  const greys = rows.filter((r) => personColor(r.p.person_id) === SHARED_COLOR);
+  const lineStyle = (r) => {
+    const grey = greys.indexOf(r);
+    return { stroke: personColor(r.p.person_id), 'stroke-width': 2, 'stroke-dasharray': grey > 0 ? DASHES[(grey - 1) % DASHES.length] : 'none' };
+  };
+  const lineKey = (r) => {
+    const key = svg('svg', { class: 'line-key', viewBox: '0 0 28 6', 'aria-hidden': 'true' });
+    key.append(svg('line', { x1: 0, x2: 28, y1: 3, y2: 3, ...lineStyle(r) }));
+    return key;
+  };
   const cache = new Map();
   let version = 0;
   async function draw() {
@@ -6891,33 +6946,35 @@ function bestTrend(rows, matches) {
       }
       points.push([i, ...selected.map((r) => cache.get(i).get(r.p.person_id))]);
     }
-    const graph = svg('svg', { viewBox: '0 0 600 240', role: 'img', 'aria-label': 'Puntaje acumulado por partido. Datos en la tabla siguiente.', style: 'width:100%' });
+    const width = Math.max(260, out.clientWidth || 600);
+    const right = width - 22;
+    const graph = svg('svg', { viewBox: `0 0 ${width} 240`, role: 'img', 'aria-label': 'Puntaje acumulado por partido. Datos en la tabla siguiente.', style: 'width:100%' });
     function label(x, y, value) {
-      const text = svg('text', { x, y, fill: 'currentColor', 'font-size': 15 });
+      const text = svg('text', { x, y, fill: 'currentColor', 'font-size': 12 });
       text.textContent = String(value);
       graph.append(text);
     }
     for (const v of [0, 25, 50, 75, 100]) {
       const y = 210 - v * 2;
-      graph.append(svg('line', { x1: 40, x2: 578, y1: y, y2: y, stroke: 'var(--border)' }));
+      graph.append(svg('line', { x1: 40, x2: right, y1: y, y2: y, stroke: 'var(--border)' }));
       label(2, y + 5, v);
     }
     label(40, 234, start);
-    if (points.length > 1) label(554, 234, matches.length);
+    if (points.length > 1) label(right - 24, 234, matches.length);
     selected.forEach((r, j) => {
       const color = personColor(r.p.person_id);
-      let last = null;
+      let run = null;
       points.forEach(([n, ...values], i) => {
         const v = values[j];
         if (v == null) {
-          last = null;
+          run = null;
           return;
         }
-        const x = 40 + (i * 538) / Math.max(1, points.length - 1),
+        const x = 40 + (i * (right - 40)) / Math.max(1, points.length - 1),
           y = 210 - 2 * v;
-        if (last) graph.append(svg('line', { x1: last.x, y1: last.y, x2: x, y2: y, stroke: color, 'stroke-width': 2 }));
+        if (!run) graph.append((run = svg('polyline', { ...lineStyle(r), fill: 'none', points: '' })));
+        run.setAttribute('points', `${run.getAttribute('points')} ${x},${y}`);
         graph.append(svgTitle(svg('circle', { cx: x, cy: y, r: 3, fill: color }), r.p.person_name + ' · PJ ' + n + ' · ' + fmtNum(v, 2)));
-        last = { x, y };
       });
     });
     out.replaceChildren(
@@ -6953,7 +7010,7 @@ function bestTrend(rows, matches) {
     el(
       'div',
       { class: 'best-tools small' },
-      checks.map((c, i) => el('label', { style: 'border-bottom:3px solid ' + personColor(rows[i].p.person_id) }, c, rows[i].p.person_name)),
+      checks.map((c, i) => el('label', {}, c, rows[i].p.person_name, lineKey(rows[i]))),
     ),
     out,
   );
@@ -8996,7 +9053,20 @@ async function init() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   setupNavigation(selectView);
-  updateNotices = setupTopbar({ prefs, onSelect: selectView, club: () => String(state.clubId ?? '') });
+  updateNotices = setupTopbar({
+    prefs,
+    onSelect: selectView,
+    club: () => String(state.clubId ?? ''),
+    players: () =>
+      state.ranking.map((r) => ({
+        name: r.person_name,
+        icon: avatar(r.person_name),
+        open: () => {
+          if (location.hash) selectView('ranking');
+          openPerson(r.person_id);
+        },
+      })),
+  });
   $('#see-all-matches').addEventListener('click', () => {
     closePanels();
     selectView('matches');
@@ -9087,9 +9157,8 @@ async function init() {
     state.h2h.b = pickerValue(e.target.value);
     renderH2h();
   });
-  // El promedio del equipo solo va en el lado B: al intercambiar, se queda ahí.
   $('#h2h-swap').addEventListener('click', () => {
-    if (state.h2h.b !== TEAM) state.h2h = { a: state.h2h.b, b: state.h2h.a };
+    state.h2h = { a: state.h2h.b, b: state.h2h.a };
     renderH2h();
   });
   // Enlace compartido de Cara a cara: …/?a=ID&b=ID (b=team: promedio del equipo)

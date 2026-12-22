@@ -77,8 +77,8 @@ function setupNotices(prefs, club) {
 
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Buscador (Ctrl + K): lista las vistas y sus secciones tal como aparecen en la página. */
-function setupSearch(onSelect) {
+/** Buscador (Ctrl + K): lista las vistas y sus secciones tal como aparecen en la página y, al escribir, los jugadores. */
+function setupSearch(onSelect, players) {
   const dialog = /** @type {HTMLDialogElement} */ ($('#view-search'));
   const input = /** @type {HTMLInputElement} */ ($('#view-search-input'));
   const list = $('#view-search-results');
@@ -107,6 +107,16 @@ function setupSearch(onSelect) {
         if (!words.every((word) => plain(label).includes(word))) continue;
         options.push(el('div', { id: `view-option-${options.length}`, role: 'option', class: 'search-option', onclick: () => go(view, section) }, tab.querySelector('svg').cloneNode(true), label));
       }
+    }
+    for (const player of words.length ? players() : []) {
+      if (!words.every((word) => plain(player.name).includes(word))) continue;
+      const open = () => {
+        dialog.close();
+        player.open();
+      };
+      options.push(
+        el('div', { id: `view-option-${options.length}`, role: 'option', class: 'search-option', onclick: open }, player.icon, player.name, el('span', { class: 'muted small' }, 'Jugador')),
+      );
     }
     list.replaceChildren(...options);
     $('#view-search-empty').hidden = options.length > 0;
@@ -147,8 +157,8 @@ function setupSearch(onSelect) {
   });
 }
 
-export function setupTopbar({ prefs, onSelect, club }) {
+export function setupTopbar({ prefs, onSelect, club, players }) {
   setupPanels();
-  setupSearch(onSelect);
+  setupSearch(onSelect, players);
   return setupNotices(prefs, club);
 }

@@ -42,7 +42,7 @@ La cabecera queda fija al desplazarte. Tiene el club, la vista actual y tres bot
 - **Club (escudo o nombre):** abre «Tus clubes». Si sigues varios, toca el que quieras ver. El actual lleva un ✓. La cabecera indica el juego, la temporada y cuántos partidos guardados coinciden con los filtros. En el celular, el panel también tiene la guía y Novedades, y un punto en el escudo indica que hay novedades sin leer.
 - **División y forma reciente:** en ventanas de más de 1100 px se ven junto al nombre del club, con el resultado más reciente a la derecha. Hasta 1100 px, la división y la racha están en el panel. Reflejan el estado actual del club.
 - **Filtros:** el número indica cuántos filtros están activos. Ver la sección 3.
-- **Buscar:** escribe parte del nombre de una vista o sección y elige con las flechas y Enter. En el computador también se abre con Ctrl + K (⌘ + K en Mac).
+- **Buscar:** escribe parte del nombre de una vista, una sección o un jugador y elige con las flechas y Enter. En el computador también se abre con Ctrl + K (⌘ + K en Mac).
 - **Avisos (campana):** la última actualización, los posibles datos sin guardar y los avisos de temporada. El número cuenta los que no has marcado como leídos en ese navegador. Un aviso vuelve a contar si cambia. La comparación con EA aparece como texto secundario y cuenta registros por jugador. Un posible faltante requiere revisar el detalle.
 
 En el panel del club:
@@ -55,7 +55,7 @@ En el panel del club:
 
 ## 3. Filtros
 
-Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en todas las vistas. Abajo del panel se resumen los activos. **Restablecer filtros** vuelve a todos los partidos.
+Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en todas las vistas. La posición y el arquetipo solo se aplican a Ranking. Abajo del panel se resumen los activos. **Restablecer filtros** vuelve a todos los partidos.
 
 - **Liga, Play-off, Amistoso:** qué tipos de partido cuentan. En los amistosos el rival puede ser más débil.
 - **Fechas:** una **temporada** (o todas las del juego), o un rango desde y hasta. Además, **"Últimos"**: solo los últimos 5, 10, 20 o 30 partidos del club (de los tipos elegidos), y se puede combinar con una temporada o un rango. Se aplica a todas las pestañas; en Club, también a la gráfica del nivel del club. El panel del club siempre muestra el estado actual y los últimos partidos sin filtros.
@@ -67,7 +67,7 @@ Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en
   - excluir partidos abandonados;
   - mostrar u ocultar los datos experimentales en las tablas. Los puntajes y los análisis los siguen usando.
 
-  Lo que elijas se recuerda en tu navegador.
+  El navegador recuerda qué mostrar. Los filtros de partidos vuelven a su valor inicial al recargar la página.
 
 ## 4. Pestañas
 
@@ -78,7 +78,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
 ### Ranking
 
 - **Podio:** los 3 mejores en el dato por el que esté ordenada la tabla. Solo suben quienes tienen 3 o más partidos.
-- **Tabla:** toca un encabezado para ordenar y un jugador para ver su detalle.
+- **Tabla:** toca un encabezado para ordenar (en el celular, usa **Ordenar por**) y un jugador para ver su detalle.
   - El puesto (#) siempre sigue al **mejor** de ese dato, aunque ordenes al revés. En datos donde menos es mejor (pérdidas, faltas, tarjetas), el primero es quien tiene menos.
 - **Radar de rendimiento:** abre el Resumen del jugador. Muestra su calificación, precisión de pase y porcentaje de victorias, además de sus tiros, entradas ganadas, asistencias y goles por 90 minutos. En estos últimos cuatro ejes, el borde indica el valor más alto del club con los filtros actuales. En los demás, indica una calificación de 10 o un 100 %. Abre **Ver valores** para consultar las cifras de los siete ejes. Pases muestra la precisión y Creatividad muestra las asistencias. Un guion indica que falta el dato.
 - **Posiciones:** todas las que jugó cada uno, con el % de sus minutos en cada una, aunque haya sido un solo partido o pocos minutos. En el celular la tarjeta muestra las dos principales y un "+N" con las demás; todas se ven en el detalle del jugador.
@@ -86,13 +86,13 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
 - **Arquetipos:** con su nombre oficial en español, el mismo del juego (Mago, Rematador, Chispa, Maestro, Jefe…). Creador se confirmó en el juego el 14 de diciembre de 2026. Reciclador quedó confirmado por descarte. Al pasar el cursor se ve el nombre en inglés y cómo se confirmó. Un «?» indica que queda por identificar.
 - **Datos** (botones):
   - **Totales:** goles, asistencias, entradas…
-  - **Proporciones:** por 90 minutos y porcentajes. No favorecen a quien jugó más.
+  - **Tasas y promedios:** por 90 minutos, por partido y porcentajes. No favorecen a quien jugó más.
   - **Oficiales:** los que publica EA.
   - **Experimentales\***.
-- **+ Añadir dato:** suma a la tabla datos menos importantes (tiros, pases completados, pases intentados, vallas invictas, forma, presencia, penales cometidos, "Elige un pase peor*"…). Se quitan con la **×** de su columna. En el menú cada dato aparece con su descripción.
+- **+ Añadir dato:** suma a la tabla datos menos importantes (tiros, pases completados, pases intentados, vallas invictas, forma, presencia, penales cometidos, "Elige un pase peor*"…). En el celular, lo añadido también sale en cada tarjeta. Se quitan desde el mismo menú, en **Añadidos**, o con la **×** de su columna. En el menú cada dato aparece con su descripción.
   - **Elige un pase peor\*:** avisos del juego de que, después de un pase, había un compañero en mejor posición. "Elige un pase peor %\*" son esos avisos por cada 100 pases intentados. Son los mismos datos de la gráfica "Con el balón".
 - **Gráficas:**
-  - **Dos datos a la vez:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.
+  - **Dispersión:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.
   - **Mapa de calor:** cada dato coloreado según el puesto en el equipo (más intenso = mejor).
 - Otras secciones también tienen gráficas:
   - **Por posición:** puntos alrededor del 100.
