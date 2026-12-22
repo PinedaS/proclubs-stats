@@ -147,6 +147,20 @@ describe('el bot con agente', () => {
     assert.match(avisos[0], /agente.*429/);
     assert.doesNotMatch(avisos.join(), /algo raro|token-inventado/);
   });
+  test('repite una vez si el modelo se cae, pero no con la cuota agotada', async () => {
+    for (const [estado, veces] of [
+      [503, 2],
+      [429, 1],
+    ]) {
+      let pedidos = 0;
+      const interpretar = crearInterprete({ ...ACCESO, pedir: async () => (pedidos++, responde(null, estado)) });
+      await assert.rejects(interpretar('algo raro'), new RegExp(String(estado)));
+      assert.equal(pedidos, veces);
+    }
+    let pedidos = 0;
+    const interpretar = crearInterprete({ ...ACCESO, pedir: async () => (pedidos++ ? responde({ consulta: 'mejor', nombres: [] }) : responde(null, 500)) });
+    assert.deepEqual(await interpretar('algo raro'), { tipo: 'mejor' });
+  });
   test('varios datos en una pregunta: una lista y un enlace por cada uno', async () => {
     const filas = [jugador(1, 'Uno', { passes_failed: 9, shots_missed: 1 }), jugador(2, 'Dos', { passes_failed: 4, shots_missed: 3 })];
     const vistos = [];
