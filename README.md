@@ -25,9 +25,9 @@ The README, the contributing guide and the architecture are available in English
 | Contributors, to learn how to work, test, and open a pull request | [Contributing](CONTRIBUTING.md) |
 | Independently checking the dashboard data against EA | [Data audit](docs/data-audit.md) |
 | Development, including architecture, the data model, security, and diagrams | [Architecture](docs/architecture.md) |
-| Which data EA provides and how we use it | [EA data](docs/ea-data.md) |
+| Which data EA provides and which of it we use | [EA data](docs/ea-data.md) |
 | How each dashboard metric is calculated and verified | [Metrics](docs/metrics.md) |
-| Switching clubs or games (FC 28) | [Club and season changes](docs/season-change.md) |
+| Switching clubs or games (FC 28) | [Club or game change](docs/season-change.md) |
 | Current rules, decisions, and pending work | [CLAUDE.md](CLAUDE.md) |
 | History of decisions and measurements | [Decision log](docs/decision-log.md) |
 
@@ -54,4 +54,4 @@ Anyone can check that the dashboard shows what EA sent, without keys or help fro
 
 Changes reach `main` through a pull request after continuous integration (CI) passes and the repository owner approves. GitHub Pages publishes the dashboard when a change to `dashboard/` or `pages.yml` reaches `main`. Development requires no keys. See [Contributing](CONTRIBUTING.md).
 
-This is an unofficial EA project. It uses the public endpoints used by the Pro Clubs website.
+This is not an official EA product. It uses the public endpoints used by the Pro Clubs website.

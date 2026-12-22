@@ -4,6 +4,8 @@
 
 Sistema 100 % automático y gratuito: captura las estadísticas de uno o más clubes de Clubes (Pro Clubs) de EA SPORTS FC, las guarda en Postgres y las muestra en una web estática.
 
+El dashboard y los documentos enlazados abajo están en español.
+
 - **Para el equipo:** [user-guide.md](user-guide.md).
 - **Datos que da EA:** [ea-data.md](ea-data.md).
 - **Cambio de club o de juego:** [season-change.md](season-change.md).

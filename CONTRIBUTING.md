@@ -137,7 +137,7 @@ We use **semantic versioning** ([SemVer 2.0.0](https://semver.org/lang/es/)), in
 ### Practical details
 
 - On Windows, use **Node** for scripted replacements that contain accents. PowerShell 5.1 reads `.ps1` files as Windows-1252 and corrupts accents.
-- **Commits, PR titles and descriptions, filenames, and branch names should be in English.** Use the imperative in commits, for example "Add the goals chart" or "Fix the rival division". Commits before 2026-12-22 are in Spanish.
+- **Commits, PR titles and descriptions, filenames, and branch names must be in English.** Use the imperative in commits, for example "Add the goals chart" or "Fix the rival division". Commits before 2026-12-22 are in Spanish.
 - **The README, this guide and the architecture exist in English and Spanish** (`file.md` and `file.es.md`). Update both in the same PR; CI compares their structure. The other documents are in Spanish.
 
 ## 5. Questions

@@ -13,15 +13,21 @@ const otherDocs = [
 ];
 const tableDivider = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 const inlineCode = /(`+)(.+?)\1(?!`)/g;
-const link = /!?\[(?:[^[\]]|\[[^\]]*\])*\]\(\s*(?:<([^>]+)>|((?:\\.|[^\s()]|\([^()]*\))+))(?:\s+["'][^"']*["'])?\s*\)/g;
+const link = /\]\(<?([^\s()<>]+)/g;
 const reference = /^ {0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))/;
 const slug = (title) =>
   title
-    .replace(link, (markup) => markup.slice(markup.indexOf('[') + 1, markup.lastIndexOf('](')))
-    .replace(/<[^>]+>/g, '')
+    .replace(/\[([^[\]]*)\]\([^()]*\)/g, '$1')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '')
     .replaceAll(' ', '-');
+
+/** Destinos de un documento sin el idioma ni el ancla, que cambian con la traducción. */
+const targets = (doc) =>
+  doc.links
+    .map(({ target }) => (target.startsWith('#') ? '#' : target.split('#')[0].replace('.es.md', '.md')))
+    .slice(1)
+    .sort();
 
 export function inspect(markdown) {
   const headings = [];
@@ -78,7 +84,7 @@ export function inspect(markdown) {
     const addLink = (target) => links.push({ target, line: index + 1 });
     // Se conservan los rótulos de código dentro de enlaces, pero se ignoran los ejemplos de Markdown.
     const linkText = line.replace(inlineCode, (match, _ticks, label, offset) => (line[offset - 1] === '[' && line[offset + match.length] === ']' ? label : ''));
-    for (const match of linkText.matchAll(link)) addLink(match[1] ?? match[2]);
+    for (const match of linkText.matchAll(link)) addLink(match[1]);
     const definition = linkText.match(reference);
     if (definition) addLink(definition[2] ?? definition[3]);
     for (const match of linkText.matchAll(/<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']/gi)) addLink(match[1]);
@@ -104,6 +110,7 @@ export function checkDocs(root, documentPairs = pairs, additionalDocs = otherDoc
     const spanish = get(es);
     if (english.firstLine !== `**English** | [Español](${path.posix.relative(path.posix.dirname(en), es)})`) issues.push(`${en}: selector incorrecto`);
     if (spanish.firstLine !== `[English](${path.posix.relative(path.posix.dirname(es), en)}) | **Español**`) issues.push(`${es}: selector incorrecto`);
+    if (JSON.stringify(targets(english)) !== JSON.stringify(targets(spanish))) issues.push(`${en} / ${es}: difieren los enlaces`);
     for (const [field, description] of [
       ['headings', 'niveles de títulos'],
       ['tables', 'filas de las tablas'],
