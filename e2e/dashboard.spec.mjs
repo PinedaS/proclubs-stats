@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { makeFixture, rankingOf } from '../dashboard/test/fixture.mjs';
 
+const AREAS = { players: ['ranking', 'h2h', 'compare'], best: ['best'], team: ['lineup', 'roles', 'pairs'], matches: ['matches'], club: ['club', 'progress', 'findings'] };
+const VIEWS = Object.values(AREAS).flat();
+
+/** Abre el área en la barra o en el menú y, si tiene varias vistas, la vista. */
 async function chooseView(page, view) {
-  const quick = page.locator('[data-quick=' + view + ']');
-  if (await quick.isVisible()) return quick.click();
-  const more = page.locator('#open-views');
-  if (await more.isVisible()) await more.click();
-  await page.locator('.tab[data-view=' + view + ']').click();
-  await expect(page.locator('#view-drawer')).toBeHidden();
+  const [area, views] = Object.entries(AREAS).find(([, list]) => list.includes(view));
+  await page.locator(`[data-area="${area}"]:visible`).click();
+  if (views.length > 1) await page.locator(`#area-nav [data-view="${view}"]`).click();
+  await expect(page.locator('#view-' + view)).toHaveCount(1);
 }
 
 async function chooseClub(page, id) {
@@ -80,12 +82,12 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
   await expect(page.locator('#filters-panel')).toBeHidden();
   await chooseClub(page, '2');
   await expect(page.locator('#club-name')).toContainText('Sur');
-  const tabs = page.locator('.tab');
-  await expect(tabs).toHaveCount(10);
-  for (const tab of await tabs.all()) {
-    const view = await tab.getAttribute('data-view');
+  await expect(page.locator('.tab')).toHaveCount(5);
+  await expect(page.locator('.quick-views button')).toHaveCount(5);
+  for (const view of VIEWS) {
     await chooseView(page, view);
-    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-area]:visible[aria-pressed=true]')).toHaveCount(1);
+    await expect(page).toHaveURL(view === 'ranking' ? /^(?!.*view=)/ : new RegExp('[?&]view=' + view + '(&|$)'));
     await expect(page.locator('.view:visible')).toHaveAttribute('id', 'view-' + view);
     await expect(page.locator('#error')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), view).toBeLessThanOrEqual(1);
@@ -311,33 +313,32 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   await page.setViewportSize({ width: 375, height: 700 });
   const nav = page.locator('.tabs');
   const toggle = page.locator('#toggle-nav');
-  const trigger = page.locator('#open-views');
-  const drawer = page.locator('#view-drawer');
+  const bar5 = page.locator('.quick-views button');
+  const views = page.locator('#area-nav');
   const width = () => nav.evaluate((node) => node.getBoundingClientRect().width);
   const section = page.locator('.view:visible .section-nav [aria-pressed=true]');
 
-  // Celular: barra inferior y hoja «Más».
+  // Celular: las cinco áreas caben en la barra y cada una recuerda su última vista.
   await expect(nav).toBeHidden();
-  await trigger.click();
-  await expect(drawer.locator('.tab:visible')).toHaveCount(7);
-  await page.keyboard.press('Escape');
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await page.locator('#close-views').click();
-  await expect(drawer).toBeHidden();
-  await trigger.click();
-  await page.mouse.click(180, 40);
-  await expect(drawer).toBeHidden();
+  await expect(bar5).toHaveText(['Jugadores', 'Mejor', 'Equipo', 'Partidos', 'Club']);
   await chooseView(page, 'findings');
+  await expect(views.locator('button')).toHaveText(['Temporada', 'Evolución', 'Hallazgos*']);
   await page.locator('#view-findings .section-nav').getByText('Contexto').click();
-  await expect(trigger).toHaveAttribute('aria-label', 'Más vistas. Vista actual: Hallazgos');
-  await trigger.click();
-  await expect(page.locator('.tab[data-view=findings]')).toBeFocused();
+  await bar5.nth(3).click();
+  await expect(views).toBeHidden();
+  await bar5.nth(4).click();
+  await expect(page.locator('#current-view')).toHaveText('Hallazgos');
+  await bar5.nth(4).click();
+  await expect(page.locator('#current-view')).toHaveText('Temporada');
+  await views.getByRole('button', { name: 'Hallazgos' }).click();
+  // Al recargar se conserva la vista.
+  await page.reload();
+  await expect(page.locator('#current-view')).toHaveText('Hallazgos');
+  await page.locator('#view-findings .section-nav').getByText('Contexto').click();
 
   // Portátil: iconos; se abre encima del contenido, sin moverlo.
   await page.setViewportSize({ width: 1366, height: 700 });
-  await expect(drawer).toBeHidden();
-  await expect(trigger).toBeHidden();
+  await expect(page.locator('.quick-views')).toBeHidden();
   await expect(page.locator('#current-view')).toHaveText('Hallazgos');
   await expect(section).toHaveText('Contexto');
   await expect.poll(width).toBe(52);
@@ -351,10 +352,12 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
   await expect.poll(width).toBe(52);
-  await page.locator('.tab[data-view=club]').hover();
+  await page.locator('.tab[data-area=team]').hover();
   await expect.poll(width).toBe(232);
-  await page.locator('.tab[data-view=findings]').click();
+  await page.locator('.tab[data-area=team]').click();
   await expect.poll(width).toBe(52);
+  await expect(page.locator('#current-view')).toHaveText('Alineación');
+  await page.locator('.tab[data-area=club]').click();
 
   // Monitor: abierto y con el ancho completo para el contenido.
   for (const size of [1488, 1920, 2560]) {
@@ -394,15 +397,15 @@ test('buscador de vistas y avisos por club', async ({ page, baseURL }) => {
   await page.keyboard.press('Control+k');
   await expect(input).toBeFocused();
   await input.fill('rotacion');
-  await expect(search.getByRole('option')).toHaveText(['Por posición › Rotación']);
+  await expect(search.getByRole('option')).toHaveText(['Equipo › Posiciones › Rotación']);
   await page.keyboard.press('Enter');
   await expect(search).toBeHidden();
-  await expect(page.locator('#current-view')).toHaveText('Por posición');
+  await expect(page.locator('#current-view')).toHaveText('Posiciones');
   await expect(page.locator('.view:visible .section-nav [aria-pressed=true]')).toHaveText('Rotación');
   await page.locator('#open-search').click();
   await input.fill('club');
   await page.keyboard.press('ArrowDown');
-  await expect(search.getByRole('option', { selected: true })).toHaveText('Club › Temporada');
+  await expect(search.getByRole('option', { selected: true })).toHaveText('Club › Evolución');
   await input.fill('zzz');
   await expect(page.locator('#view-search-empty')).toBeVisible();
   await page.keyboard.press('Enter');
@@ -665,7 +668,12 @@ test('buscar jugadores, datos añadidos, ficha abierta y controles sin efecto', 
   // El buscador encuentra jugadores y abre su ficha.
   await page.locator('#open-search').click();
   await page.locator('#view-search-input').fill('jugador b');
-  await expect(page.locator('#view-search').getByRole('option')).toHaveText([/Jugador B.*Jugador$/]);
+  await expect(
+    page
+      .locator('#view-search')
+      .getByRole('option')
+      .filter({ hasText: /Jugador B.*Jugador$/ }),
+  ).toHaveCount(1);
   await page.keyboard.press('Enter');
   const person = page.locator('#person-detail');
   await expect(person.getByRole('heading', { name: 'Jugador B' })).toBeVisible();
@@ -684,9 +692,8 @@ test('buscar jugadores, datos añadidos, ficha abierta y controles sin efecto', 
   await page.locator('#open-filters').click();
   await page.locator('#filters-panel').getByText('Gráficas', { exact: true }).click();
   await page.locator('#filters-panel .primary-btn').click();
-  await page.locator('#view-club .section-nav').getByRole('button', { name: 'Evolución' }).click();
+  await chooseView(page, 'progress');
   await expect(page.locator('#club-trends')).toBeVisible();
-  await expect(page.locator('#view-club .charts-off')).toBeHidden();
 
   // Intercambiar no aplica al promedio del equipo.
   await chooseView(page, 'h2h');
@@ -1124,7 +1131,7 @@ test('secciones, enlaces internos y navegación del historial individual', async
   await expect(toggles.and(page.locator('[aria-controls="roles-chart"]'))).toHaveAttribute('aria-expanded', 'false');
   const tab = (view) => chooseView(page, view);
   const nav = page.locator('.view:visible .section-nav');
-  for (const view of ['ranking', 'roles', 'pairs', 'matches', 'club', 'findings']) {
+  for (const view of ['ranking', 'best', 'roles', 'pairs', 'matches', 'findings']) {
     await tab(view);
     if (view === 'matches') await expect(nav.locator('[aria-pressed=true]')).toHaveText('Historial');
     for (const button of await nav.locator('button').all()) {
@@ -1154,12 +1161,12 @@ test('secciones, enlaces internos y navegación del historial individual', async
   expect(await rows.count()).toBeGreaterThan(40);
   await page.getByLabel('Cerrar detalle del jugador').click();
   await expect(first).toBeFocused();
-  if (await page.locator('#open-views').isVisible()) {
+  if (await page.locator('.quick-views').isVisible()) {
     await first.click();
     await expect(page.locator('#person-detail')).toBeVisible();
     await nav.getByText('Dispersión').click();
     await page.getByLabel('Cerrar detalle del jugador').click();
-    await expect(page.locator('#open-views')).toBeFocused();
+    await expect(page.locator('.quick-views [data-area=players]')).toBeFocused();
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
   }
   await tab('h2h');

@@ -3,7 +3,7 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { $, el } from './ui.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { tabLabel } from './navigation.js?v=__V__';
+import { searchTargets } from './navigation.js?v=__V__';
 
 const MARGIN = 12;
 
@@ -99,15 +99,7 @@ function setupSearch(onSelect, players) {
   const draw = () => {
     const words = plain(input.value).split(/\s+/).filter(Boolean);
     const options = [];
-    for (const tab of document.querySelectorAll('.tab[data-view]')) {
-      const view = tab.getAttribute('data-view');
-      const name = tabLabel(tab);
-      for (const section of [null, .../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#view-${view} > .section-nav button`))]) {
-        const label = section ? `${name} › ${section.textContent}` : name;
-        if (!words.every((word) => plain(label).includes(word))) continue;
-        options.push(el('div', { id: `view-option-${options.length}`, role: 'option', class: 'search-option', onclick: () => go(view, section) }, tab.querySelector('svg').cloneNode(true), label));
-      }
-    }
+    // Los jugadores van primero: el nombre del área «Jugadores» también coincide con lo escrito.
     for (const player of words.length ? players() : []) {
       if (!words.every((word) => plain(player.name).includes(word))) continue;
       const open = () => {
@@ -117,6 +109,10 @@ function setupSearch(onSelect, players) {
       options.push(
         el('div', { id: `view-option-${options.length}`, role: 'option', class: 'search-option', onclick: open }, player.icon, player.name, el('span', { class: 'muted small' }, 'Jugador')),
       );
+    }
+    for (const { view, section, icon, label } of searchTargets()) {
+      if (!words.every((word) => plain(label).includes(word))) continue;
+      options.push(el('div', { id: `view-option-${options.length}`, role: 'option', class: 'search-option', onclick: () => go(view, section) }, icon.cloneNode(true), label));
     }
     list.replaceChildren(...options);
     $('#view-search-empty').hidden = options.length > 0;

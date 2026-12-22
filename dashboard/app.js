@@ -1,7 +1,7 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { renderClubSummary, resetClubSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
+import { isView, revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { teamPlanSection } from './views/team-plan.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
@@ -3064,7 +3064,7 @@ function lineupOutcomeSection(placed, expected, nameOf) {
           el('h4', {}, 'Parejas en esas posiciones'),
           el('p', { class: 'small muted' }, pairs.length > 3 ? 'Las tres con más partidos juntos.' : 'Con sus partidos juntos.'),
           lineupPairList(pairs.slice(0, 3), nameOf),
-          el('button', { type: 'button', class: 'link-btn', onclick: () => /** @type {HTMLElement} */ ($('.tab[data-view="pairs"]')).click() }, 'Ver todas en Compañeros →'),
+          el('button', { type: 'button', class: 'link-btn', onclick: () => openView('pairs') }, 'Ver todas en Compañeros →'),
         )
       : few
         ? el('p', { class: 'small muted' }, `Ninguna pareja en esas posiciones llega a ${OUTCOME_MIN} PJ.`)
@@ -3760,7 +3760,7 @@ async function renderPositions(filters, requestId) {
 // Miembros (members/stats de EA)
 // ---------------------------------------------------------------------------
 
-/** Secciones que se abren con un enlace desde Mejor jugador, y su vista. Al volver atrás se regresa a Mejor jugador. */
+/** Secciones que se abren con un enlace desde Mejor jugador, y su vista. Al volver atrás se regresa a la vista de la dirección. */
 const SECTION_VIEWS = { '#con-y-sin': 'pairs', '#partidos-sin-guardar': 'members' };
 
 const RECON_STATUS = {
@@ -4089,7 +4089,6 @@ function renderClub() {
   renderResultsByWeek($('#club-results'), games);
   renderGoalsPerMatch($('#club-goals'), games);
   renderDivisionPath($('#club-division'), games, state.timeline);
-  renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
   // La tabla semanal (antes en Hallazgos) va junto a la gráfica semanal.
   $('#club-trends')?.replaceChildren(findTrends());
   renderSeasonCompare();
@@ -5796,9 +5795,7 @@ function closePerson() {
   const origin =
     profileOrigin?.isConnected && profileOrigin.offsetWidth && profileOrigin !== document.body
       ? profileOrigin
-      : $('#open-views').offsetWidth
-        ? $('#open-views')
-        : ($('.tab[aria-pressed="true"]') ?? $('#close-verification'));
+      : ([...document.querySelectorAll('[data-area][aria-pressed="true"]')].find((button) => /** @type {HTMLElement} */ (button).offsetWidth) ?? $('#close-verification'));
   origin.focus({ preventScroll: true });
   origin.scrollIntoView({ block: 'center' });
 }
@@ -7103,7 +7100,7 @@ async function renderBest(requestId) {
     $('#best-eval').replaceChildren();
     $('#best-eval-alert').replaceChildren();
 
-    $('#best-min').textContent = '—';
+    $('#best-min').textContent = '';
     box.replaceChildren(
       el(
         'div',
@@ -7148,9 +7145,12 @@ async function renderBest(requestId) {
   // Las mediciones van aparte, después de pintar el ranking.
   $('#best-eval').replaceChildren();
   setTimeout(() => {
-    if (requestId === state.requestId && state.view === 'best') renderBestEval();
+    if (requestId !== state.requestId || state.view !== 'best') return;
+    renderBestEval();
+    renderFormulaFinding();
   }, 50);
-  $('#best-min').textContent = clubMatches
+  $('#best-min').textContent = clubMatches ? `Mínimo para entrar: ${min} partidos.` : '';
+  $('#best-min-rule').textContent = clubMatches
     ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
       ? `${min} partidos, el mínimo fijo (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales da menos)`
       : `${min} partidos (el ${fmtNum(BEST_MIN_SHARE * 100)} % de los ${clubMatches} del club con los filtros actuales; nunca menos de ${BEST_MIN_MATCHES})`
@@ -7401,17 +7401,7 @@ async function renderBest(requestId) {
       } else {
         leaderNote.textContent = `Liderazgo por confirmar. ${leader.person_name} quedó primero en el ${fmtNum(100 * leaderShare)} % de las pruebas.`;
       }
-      if (hasTitle)
-        leaderNote.textContent +=
-          ' · ' +
-          fmtNum(rows[0].total, 1) +
-          ' puntos' +
-          (rows.length > 1 ? ' · Ventaja de ' + fmtNum(rows[0].total - rows[1].total, 2) : '') +
-          ' · Primero en ' +
-          u.place.get(leader.person_id)[0] +
-          ' de ' +
-          u.runs +
-          ' pruebas';
+      if (hasTitle && rows.length > 1) leaderNote.textContent += ' · ' + 'Ventaja de ' + fmtNum(rows[0].total - rows[1].total, 2) + ' puntos';
       // Cada empate se enmarca en la lista. El del liderato se anuncia arriba; los demás llevan su propio rótulo.
       const tieGroups = bestTieGroups(ties);
       for (const { start, end } of tieGroups) {
@@ -7467,7 +7457,7 @@ async function renderBest(requestId) {
       sure,
       bestCompare(rows, min),
       bestTrend(rows, matches),
-      el('div', { class: 'best-tools' }, jump('Qué cambia al rotar · Por posición', 'roles', '#rotation-effects')),
+      el('div', { class: 'best-tools' }, jump('Qué cambia al rotar', 'roles', '#rotation-effects')),
       others.length ? el('p', { class: 'muted small best-others' }, `Todavía sin el mínimo de ${min} partidos: ${others.map((o) => `${o.person_name} (${o.matches} PJ)`).join(', ')}.`) : null,
       clubMatches < FEW_MATCHES ? el('p', { class: 'few-data' }, `Con ${clubMatches} partidos del club, este ranking todavía puede cambiar mucho.`) : null,
     ].filter(Boolean),
@@ -7642,7 +7632,7 @@ async function refreshData() {
     updateFiltersSummary();
     renderHeader(requestId)
       .then(() => {
-        if (isCurrent() && state.view === 'club') renderClub();
+        if (isCurrent() && ['club', 'progress'].includes(state.view)) renderClub();
       })
       .catch(() => {});
     const tasks = [];
@@ -7856,16 +7846,33 @@ function setView(view) {
   state.view = view;
   showView(view);
   updateFiltersSummary();
+  const url = new URL(location.href);
   if (view !== 'h2h') {
     // Los parámetros a/b solo tienen sentido en Cara a cara.
-    const url = new URL(location.href);
-    if (url.searchParams.has('a') || url.searchParams.has('b')) {
-      url.searchParams.delete('a');
-      url.searchParams.delete('b');
-      history.replaceState(null, '', url);
-    }
+    url.searchParams.delete('a');
+    url.searchParams.delete('b');
   }
+  // La dirección recuerda la vista para compartirla o recargar. Un enlace con # conserva la de origen.
+  if (!location.hash) {
+    if (view === 'ranking' || !isView(view)) url.searchParams.delete('view');
+    else url.searchParams.set('view', view);
+  }
+  if (url.href !== location.href) history.replaceState(null, '', url);
   return refresh();
+}
+
+/** Vista pedida en la dirección (?view=…). */
+function viewFromUrl() {
+  const view = new URLSearchParams(location.search).get('view');
+  return isView(view) ? view : 'ranking';
+}
+
+/** Abre una vista desde el comienzo y sale del enlace a una sección, si lo había. */
+function openView(view) {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  setView(view);
+  // La cabecera queda fija: cada vista empieza desde arriba.
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 /** Mantiene el panel dentro del ancho de la pantalla y lo abre hacia el lado con espacio. */
@@ -8938,7 +8945,7 @@ async function shareImage(btn, title, draw, choice) {
 
 function cardHasShareContent(card) {
   return [...card.children].some((part) => {
-    if (part.matches('.card-head, .chart-toggle, details:not([open])') || !part.getClientRects().length) return false;
+    if (part.matches('.card-head, .chart-toggle, .best-how, details:not([open])') || !part.getClientRects().length) return false;
     if (part.matches('[data-chart]') && part.querySelector(':scope > .chart-empty')) return false;
     return (
       part.matches('canvas, img, svg') ||
@@ -9110,36 +9117,31 @@ async function init() {
     state.minMatches = Math.max(1, Number(e.target.value) || 1);
     refresh();
   });
-  const selectView = (view) => {
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    setView(view);
-    // La cabecera queda fija: cada vista empieza desde arriba.
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  };
-  setupNavigation(selectView);
+  setupNavigation(openView);
+  showView(state.view);
   updateNotices = setupTopbar({
     prefs,
-    onSelect: selectView,
+    onSelect: openView,
     club: () => String(state.clubId ?? ''),
     players: () =>
       state.ranking.map((r) => ({
         name: r.person_name,
         icon: avatar(r.person_name),
         open: () => {
-          if (location.hash) selectView('ranking');
+          if (location.hash) openView('ranking');
           openPerson(r.person_id);
         },
       })),
   });
   $('#see-all-matches').addEventListener('click', () => {
     closePanels();
-    selectView('matches');
+    openView('matches');
     $('#current-view').focus({ preventScroll: true });
   });
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     const oldHash = event ? new URL(event.oldURL).hash : '';
-    if (!location.hash && SECTION_VIEWS[oldHash]) await setView('best');
+    if (!location.hash && SECTION_VIEWS[oldHash]) await setView(viewFromUrl());
     if (location.hash === '#verificacion') await setView('members');
     const { hash } = location;
     const view = SECTION_VIEWS[hash];
@@ -9268,7 +9270,7 @@ async function init() {
   startNewMatchesWatch();
   if (location.hash === '#verificacion' || SECTION_VIEWS[location.hash]) await route();
   else if (startH2h) setView('h2h');
-  else await refresh();
+  else await setView(viewFromUrl());
 }
 
 // Si el arranque falla antes de pedir datos, que no quede el esqueleto de carga para siempre.
@@ -9289,15 +9291,18 @@ function renderFindings() {
   if (!box) return;
 
   // Duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
-  const formula = findFormula();
-  if (formula) formula.id = 'formula-finding';
   box.replaceChildren(...[findDecide()].filter(Boolean));
-  $('#formula-panel').replaceChildren(formula ?? el('p', { class: 'muted' }, 'Faltan partidos para evaluar la fórmula con estos filtros.'));
   const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
   renderUsVsThem($('#club-vs'));
   renderWhereHurt($('#club-hurt'));
   renderTeamImprove($('#club-improve'), games, state.timeline);
   $('#findings-when')?.replaceChildren(...[findWhenMore()].filter(Boolean));
+  renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
+}
+
+/** Qué se relaciona con ganar: va junto a la fórmula, en Mejor jugador. */
+function renderFormulaFinding() {
+  $('#formula-panel').replaceChildren(findFormula() ?? el('p', { class: 'muted' }, 'Faltan partidos para evaluar la fórmula con estos filtros.'));
 }
 
 /** 1. Qué decide nuestros partidos. */
@@ -9306,7 +9311,7 @@ function findDecide() {
   const groupText = (points, n) => (n ? `${fmtNum(points, 2)} puntos por partido (${n} ${n === 1 ? 'partido' : 'partidos'})` : 'sin partidos');
   return fcard(
     'Estadísticas asociadas a los resultados',
-    `Compara los puntos del club cuando supera al rival en cada dato y cuando queda por detrás. Usa ${games.length} partidos completos con datos del rival. Las cantidades se calculan por 90 min de juego de los jugadores de campo y las proporciones conservan su unidad. En datos como las pérdidas, un valor menor cuenta como ventaja.`,
+    `Puntos por partido cuando el club supera al rival en cada dato y cuando queda por detrás, en ${games.length} partidos.`,
     el(
       'div',
       { class: 'find-rows' },
@@ -9324,10 +9329,16 @@ function findDecide() {
         ),
       ),
     ),
+    el('p', { class: 'muted small' }, 'En gris, la diferencia aún es incierta. * Estimación.'),
     el(
-      'p',
-      { class: 'muted small' },
-      'En gris, la diferencia aún es incierta. «Diferencia clara» exige al menos 5 partidos por grupo y una diferencia de al menos dos veces su margen de error. * indica una estimación.',
+      'details',
+      { class: 'small muted' },
+      el('summary', {}, '¿Cómo se calcula?'),
+      el(
+        'p',
+        {},
+        'Solo cuentan partidos completos con datos del rival. Las cantidades se calculan por 90 min de juego de los jugadores de campo y las proporciones conservan su unidad. En datos como las pérdidas, un valor menor cuenta como ventaja. «Diferencia clara» exige al menos 5 partidos por grupo y una diferencia de al menos dos veces su margen de error.',
+      ),
     ),
   );
 }
@@ -9647,8 +9658,8 @@ function findFormula() {
   if (!data) return null;
   const { rows, max } = data;
   return fcard(
-    'Para la fórmula: qué se relaciona con ganar',
-    'Comparamos a cada jugador consigo mismo para medir cómo se relacionan sus actuaciones con los puntos del equipo. El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. Una asociación no demuestra que ese dato cause el resultado ni modifica el puntaje.',
+    'Qué se relaciona con ganar',
+    'Cada jugador comparado consigo mismo. Es una asociación: no demuestra la causa ni modifica el puntaje.',
     el(
       'div',
       { class: 'find-rows' },
@@ -9676,10 +9687,16 @@ function findFormula() {
         );
       }),
     ),
+    el('p', { class: 'muted small' }, 'Verde indica más puntos para el equipo y rojo, menos. Las barras tenues son señales sin confirmar. * Dato experimental.'),
     el(
-      'p',
-      { class: 'muted small' },
-      'El centro marca cero. Verde indica más puntos y rojo, menos. ± muestra el error estándar. ✓ indica la misma dirección en ambas mitades. Las barras tenues corresponden a señales sin confirmar. * Dato experimental.',
+      'details',
+      { class: 'small muted' },
+      el('summary', {}, '¿Cómo se calcula?'),
+      el(
+        'p',
+        {},
+        'El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. ± muestra el error estándar. ✓ indica la misma dirección en ambas mitades.',
+      ),
     ),
   );
 }
@@ -9797,7 +9814,7 @@ function jump(title, view, target) {
       class: 'link-btn',
       onclick: async () => {
         await setView(view);
-        const section = $(target) ?? (target === '#formula-finding' ? $('#formula-panel') : $('#view-' + view));
+        const section = $(target) ?? $('#view-' + view);
         revealSection(section);
         const fold = section.closest('details');
         if (fold) fold.open = true;
@@ -9917,8 +9934,7 @@ function renderBestEval() {
         ),
       ),
     ),
-    jump('Qué se relaciona con ganar · Hallazgos', 'findings', '#formula-finding'),
   );
   const flag = $('#best-eval-alert');
-  if (flag) flag.replaceChildren(alerts ? el('a', { class: 'eval-flag', href: '#best-eval' }, `⚠ ${alerts} valor${alerts === 1 ? '' : 'es'} de la fórmula para revisar`) : '');
+  if (flag) flag.replaceChildren(alerts ? jump(`⚠ ${alerts} valor${alerts === 1 ? '' : 'es'} de la fórmula para revisar`, 'best', '#best-eval') : '');
 }
