@@ -137,7 +137,8 @@
     <div class="tabs-inner" id="nav-views">
       <button type="button" class="tab" data-view="ranking" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-7h4v7M10 20V5h4v15M15 20V9h4v11M3 20h18"/></svg>Ranking</button>
       <button type="button" class="tab" data-view="best" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor jugador <span class="tab-tag">*</span></button>
-      <button type="button" class="tab" data-view="roles" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Por posición</button>
+      <button type="button" class="tab" data-view="lineup" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Alineación <span class="tab-tag">*</span></button>
+      <button type="button" class="tab" data-view="roles" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4"/></svg>Por posición</button>
       <button type="button" class="tab" data-view="h2h" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>Cara a cara</button>
       <button type="button" class="tab" data-view="compare" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M13 16V7M18 16V5"/></svg>Comparar</button>
       <button type="button" class="tab" data-view="pairs" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-2a5 5 0 0 1 10 0v2M5 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5q6 3 0 6M16 14q5 0 5 6"/></svg>Compañeros</button>
@@ -260,63 +261,26 @@
       <div id="best-eval" class="find-grid"></div>
     </section>
 
-    <section id="view-roles" class="view" hidden>
-      <div data-section="Alineación" class="card" id="lineup-card">
+    <section id="view-lineup" class="view" hidden>
+      <div class="card" id="lineup-card">
         <div class="card-head">
           <h2><span>Alineación sugerida<span id="lineup-formation-title"></span></span> <span class="tag tag-exp">Experimental*</span></h2>
-          <p class="muted small">Ustedes eligen la formación y quién juega. Los datos ayudan a ubicar a los humanos y la IA cubre los puestos libres.</p>
+          <p class="muted small"><span data-share-skip>Elijan la formación y quién juega. </span>La IA cubre los puestos libres.</p>
           <details class="small muted fold" data-share-skip>
             <summary>¿Cómo se calcula?</summary>
             <ul>
-              <li>Los partidos del filtro orientan el puesto de cada jugador.</li>
-              <li>El arquetipo automático ayuda a desempatar. Si eliges uno, el reparto solo busca sus puestos compatibles.</li>
-              <li>Si se llena el ataque, un delantero puede pasar al mediocampo con confianza baja.</li>
+              <li>EA solo registra la línea de cada jugador. El puesto se deduce de sus partidos y de cómo juega.</li>
+              <li>Cada línea se compara desde tres partidos: encaje, calificación y resultados. Si eliges un arquetipo, solo cuentan sus puestos.</li>
+              <li>Las formaciones vienen de Pro Clubs HQ y faltan por confirmar con el juego.</li>
             </ul>
-            <details class="fold">
-              <summary>Detalles técnicos</summary>
-              <p>EA registra la línea general. El dashboard infiere el puesto y dibuja los lados de forma indistinta. El catálogo de formaciones viene de Pro Clubs HQ y está pendiente de confirmar con el juego. El asterisco identifica perfiles experimentales.</p>
-              <p>Para volante cuentan los centros y el desborde. El carrilero se evalúa con partidos en defensa. Las pérdidas por oportunidad* usan pases intentados y conducciones* en el denominador.</p>
-              <div id="lineup-method"></div>
-            </details>
+            <details class="fold"><summary>Ajustes de este filtro</summary><div id="lineup-method"></div></details>
           </details>
         </div>
         <div id="lineup"></div>
       </div>
-      <div data-section="Con el balón" class="card chart-card">
-        <div class="card-head">
-          <h2>Con el balón <span class="tag tag-exp">experimental*</span></h2>
-          <p class="muted small">Compara el uso del balón por posición o arquetipo. <span data-share-skip>Elige el dato del eje vertical. </span>Más arriba indica mejor resultado en ese dato.</p>
-          <details class="col-help small">
-            <summary>¿Cómo se calcula?</summary>
-            <ul>
-              <li><strong>Eje horizontal · Conducciones por pase completado*.</strong> Divide las conducciones por los pases completados. La tasa puede subir al conducir más o al completar menos pases.</li>
-              <li><strong>Peligro por toque*.</strong> Combina tiros, goles, asistencias, pases filtrados*, rivales superados* y segundas asistencias*. Goles y asistencias cuentan doble. Los toques se aproximan sumando pases completados y conducciones*.</li>
-              <li><strong>Creación por toque*.</strong> Suma pases filtrados completados* y rivales superados* por toque aproximado. Se cuentan las actuaciones con ambos datos.</li>
-              <li><strong>% de pases con aviso «debió pasar a otro»*.</strong> Divide los avisos del juego entre los pases intentados. Más arriba significa menos avisos por pase.</li>
-              <li><strong>Pérdidas por toque*.</strong> Divide los balones perdidos entre los toques aproximados. Menos pérdidas por toque salen más arriba.</li>
-              <li><strong>100 es la referencia.</strong> Se calcula con los demás jugadores de la misma posición o arquetipo. Con «Todos los humanos» incluye a los rivales. Con «Compañeros» solo incluye a los del club. 200 es el doble y 50 la mitad.</li>
-              <li><strong>Tamaño del punto · Toques aproximados por 90 min*.</strong> Suma pases completados y conducciones*.</li>
-              <li><strong>Qué partidos entran.</strong> Para aparecer en la gráfica, cuentan las actuaciones de al menos 45 min como delantero o mediocampista, en partidos completos y con datos de conducciones*. Cada punto requiere al menos 5 actuaciones propias y 5 de referencia con datos para ambos ejes. Mejor jugador usa pérdidas por toque* y varios de estos contadores en su propio cálculo.</li>
-            </ul>
-          </details>
-        </div>
-        <div id="ball-use" data-chart class="chart"></div>
-      </div>
-      <div data-section="Sin balón" class="card chart-card">
-        <div class="card-head">
-          <h2>Defensa sin balón</h2>
-          <p class="muted small">Compara con su posición. A la derecha, más entradas intentadas por 90 min. Arriba, más intercepciones* o un mayor porcentaje de entradas ganadas.</p>
-          <details class="col-help small">
-            <summary>¿Cómo se calcula?</summary>
-            <ul>
-              <li>El 100 corresponde a los demás jugadores de la misma posición. «Todos los humanos» incluye a los rivales. Los puntos representan a los jugadores del club por cada posición que jugaron.</li>
-              <li>Se usan actuaciones de 45 min o más de jugadores de campo, con al menos 5 propias y 5 de referencia con datos para cada eje. Se excluyen los partidos incompletos del club. El porcentaje de entradas ganadas exige al menos 10 intentos del jugador y 10 de la referencia.</li>
-              <li>Las acciones por 90 min dependen de las oportunidades que tiene el jugador para defender. Los puntos describen su actividad en los partidos filtrados.</li>
-            </ul>
-          </details>
-        </div>
-        <div id="defense-profile" data-chart class="chart"></div>
-      </div>
+    </section>
+
+    <section id="view-roles" class="view" hidden>
       <section data-section="Rendimiento" class="card table-card" aria-labelledby="role-stats-title">
         <div class="card-head">
           <h2 id="role-stats-title">Rendimiento por posición</h2>
@@ -350,10 +314,42 @@
           <div class="table-wrap"><table id="positions-table" class="data"></table></div>
         </div>
       </section>
+      <div data-section="Con balón" class="card chart-card">
+        <div class="card-head">
+          <h2>Con balón <span class="tag tag-exp">experimental*</span></h2>
+          <details class="col-help small">
+            <summary>¿Cómo se calcula?</summary>
+            <ul>
+              <li><strong>100 es la referencia</strong>: los demás jugadores de la misma posición o arquetipo. 200 es el doble y 50 la mitad.</li>
+              <li><strong>Toques aproximados*</strong>: pases completados más conducciones*.</li>
+              <li><strong>Peligro*</strong>: tiros, goles, asistencias, pases filtrados*, rivales superados* y segundas asistencias*. Goles y asistencias cuentan doble.</li>
+              <li><strong>Creación*</strong>: pases filtrados completados* y rivales superados*.</li>
+              <li>En pérdidas* y en avisos de «debió pasar a otro»*, menos es mejor y sale más arriba.</li>
+              <li>Cuentan los partidos completos con al menos 45 min como delantero o mediocampista. Hacen falta 5 propios y 5 de referencia.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="ball-use" data-chart class="chart"></div>
+      </div>
+      <div data-section="Sin balón" class="card chart-card">
+        <div class="card-head">
+          <h2>Sin balón</h2>
+          <p class="muted small">A la derecha, más entradas intentadas. Arriba, mejor en el dato elegido.</p>
+          <details class="col-help small">
+            <summary>¿Cómo se calcula?</summary>
+            <ul>
+              <li><strong>100 es la referencia</strong>: los demás jugadores de la misma posición. «Todos los humanos» incluye a los rivales.</li>
+              <li>Cuentan los partidos completos con al menos 45 min fuera del arco. Hacen falta 5 propios y 5 de referencia; para el % de entradas ganadas, también 10 intentos de cada lado.</li>
+              <li>Las acciones por 90 min dependen de cuánto le toca defender a cada uno.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="defense-profile" data-chart class="chart"></div>
+      </div>
       <div data-section="Rotación" class="card table-card" id="rotation-card">
         <div class="card-head">
-          <h2>Quién rota de posición o de arquetipo</h2>
-          <p class="muted small">Ve quién cambió de posición o arquetipo. En la posición principal, cambiar de arquetipo puede ajustar la calificación.</p>
+          <h2>Rotación</h2>
+          <p class="muted small">Quién juega fuera de su posición habitual y cómo le va ahí.</p>
         </div>
         <div class="table-wrap"><table id="rotation-table" class="data wrap-head"></table></div>
         <details class="card-head rotation-effects-head fold">

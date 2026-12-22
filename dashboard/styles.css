@@ -1461,7 +1461,6 @@ body.first-load .foot { visibility: hidden; }
 #recon-incidents-error { margin-top: 8px; }
 
 /* v0.56.1: "Con el balón" más claro. */
-.ball-explain { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
 .chart .axis-strong { font-weight: 700; fill: var(--ink-2); }
 
 /* 0.67.0 · Hallazgos */
@@ -1768,3 +1767,20 @@ body.first-load .foot { visibility: hidden; }
   .section-nav button { flex: 1 0 auto; padding-inline: 8px; min-height: 42px; }
 }
 body:not(.no-charts) .charts-off, .charts-off[hidden] { display: none; }
+
+/* Las tres zonas caben juntas en el celular. */
+.recovery-zones :is(th, td) { padding-inline: 6px; }
+@media (max-width: 700px) {
+  .recovery-zones :is(th, td) { padding-inline: 3px; }
+  .recovery-zones td .muted { display: block; }
+}
+
+/* Selectores compactos de «Con balón» y «Sin balón». */
+.ball-compact { align-items: end; margin-bottom: 10px; }
+.ball-compact .field { min-width: 150px; }
+@media (max-width: 700px) {
+  .ball-compact { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ball-compact .field { min-width: 0; }
+  .ball-compact .field:first-child { grid-column: 1 / -1; }
+  .ball-compact select { width: 100%; }
+}

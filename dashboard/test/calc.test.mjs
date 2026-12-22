@@ -270,6 +270,23 @@ describe('Defensa sin balón', () => {
     assert.equal(point.attempts, 5);
     assert.equal(point.refAttempts, 15);
   });
+
+  test('las recuperaciones por zona exigen muestra y distinguen cero de un dato ausente', () => {
+    const row = { person_id: 1, position: 'midfielder', seconds_played: 5400, tackle_attempts: 2, tackles_made: 1, interceptions_exp: 1 };
+    const rows = (n, id, zones) => Array.from({ length: n }, () => ({ ...row, person_id: id, ...zones }));
+    const own = rows(5, 1, { possession_won_def_exp: 2, possession_won_mid_exp: 0, possession_won_att_exp: 1 });
+    const rivals = rows(5, null, { possession_won_def_exp: 1, possession_won_mid_exp: 1, possession_won_att_exp: 0.5 });
+    const [{ rates }] = C.defenseProfileData(own, rivals);
+    assert.equal(rates.zoneDef.index, 200);
+    assert.equal(rates.zoneMid.index, 0);
+    // La referencia haría 2,5 recuperaciones en esos minutos: no alcanza para un índice.
+    assert.equal(rates.zoneAtt.actual, 1);
+    assert.equal(rates.zoneAtt.index, null);
+    // Sin la migración 044 no hay dato.
+    const [old] = C.defenseProfileData(rows(5, 1, {}), rows(5, null, {}));
+    assert.equal(old.rates.zoneDef.n, 0);
+    assert.equal(old.rates.zoneDef.index, null);
+  });
 });
 
 describe('Rotaciones', () => {

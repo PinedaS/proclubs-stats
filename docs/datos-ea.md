@@ -22,7 +22,7 @@ Para consultar los nombres, cálculos y usos de estas métricas en el dashboard,
 | Pases completados | 215 | 65 de 96 |
 | Regates completados | 174 | Sin dato oficial para comparar |
 | Intercepciones | 6 | Sin dato oficial |
-| Posesión ganada / perdida | 108–110 / 105–107 | Sin dato oficial |
+| Posesión ganada / perdida | 108–110 / 105–107 | Sin dato oficial. Por zona (2026-12-21): 108 defensiva, 109 media y 110 de ataque. En los dos clubes y en sus rivales, los defensores suman casi todo en el 108 y nada en el 110, y los delanteros recuperan más en el 109 y el 110 |
 | Duelos aéreos ganados | 265–266 | Sin dato oficial |
 | Faltas / amarillas | 2+3 / 95+213 | Sin dato oficial |
 | Segundas asistencias | 115 | Sin dato oficial (9 en 10 partidos) |

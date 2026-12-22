@@ -586,16 +586,25 @@ export function ballOutcome(timeline, key) {
 }
 
 export const DEFENSE_MIN_TACKLES = 10;
+/** Recuperaciones que haría la referencia en los minutos del jugador: con menos, una sola cambia mucho el índice. */
+export const ZONE_MIN_EXPECTED = 5;
+/** Tercio del campo donde se recupera el balón*. */
+export const RECOVERY_ZONES = [
+  { key: 'zoneDef', field: 'possession_won_def_exp', label: 'Zona defensiva', short: 'Defensiva' },
+  { key: 'zoneMid', field: 'possession_won_mid_exp', label: 'Zona media', short: 'Media' },
+  { key: 'zoneAtt', field: 'possession_won_att_exp', label: 'Zona de ataque', short: 'Ataque' },
+];
 
 export function defenseProfileData(timeline, rivals = [], ref = 'all') {
   const valid = (t) => Number(t.seconds_played) >= 2700 && ['forward', 'midfielder', 'defender'].includes(t.position);
-  const acc = () => ({ attempts: rateExposure(), interceptions: rateExposure(), success: rateExposure() });
+  const acc = () => ({ attempts: rateExposure(), interceptions: rateExposure(), success: rateExposure(), zoneDef: rateExposure(), zoneMid: rateExposure(), zoneAtt: rateExposure() });
   const add = (a, t) => {
     const attempts = t.tackle_attempts == null ? null : Number(t.tackle_attempts);
     const won = t.tackles_made == null ? null : Number(t.tackles_made);
     const minutes90 = Number(t.seconds_played) / 5400;
     addRateExposure(a.attempts, attempts, minutes90);
     addRateExposure(a.interceptions, t.interceptions_exp, minutes90);
+    for (const { key, field } of RECOVERY_ZONES) addRateExposure(a[key], t[field], minutes90);
     // Los partidos con cero intentos también aportan al recuento de actuaciones observadas.
     if (won != null && won >= 0 && attempts != null && attempts >= won) {
       a.success.num += won;
@@ -621,6 +630,10 @@ export function defenseProfileData(timeline, rivals = [], ref = 'all') {
       if (!t.incomplete && valid(t)) add(group(t.position), t);
     }
   }
+  const zone = (own, group) => {
+    const rate = compareRates(own, group);
+    return rate.reference * own.den >= ZONE_MIN_EXPECTED ? rate : { ...rate, index: null };
+  };
   const points = [];
   for (const a of players.values()) {
     const g = groups.get(a.position);
@@ -628,9 +641,11 @@ export function defenseProfileData(timeline, rivals = [], ref = 'all') {
     if (horizontal.index == null) continue;
     points.push({
       id: a.id,
+      position: a.position,
       label: `${a.name} (${POS_SHORT[a.position]})`,
       horizontal,
       rates: {
+        ...Object.fromEntries(RECOVERY_ZONES.map(({ key }) => [key, zone(a[key], g[key])])),
         interceptions: compareRates(a.interceptions, g.interceptions),
         success: compareRates(a.success, g.success, DEFENSE_MIN_TACKLES),
       },

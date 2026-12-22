@@ -920,3 +920,9 @@ En 24 horas se cancelaron 7 consultas por el límite de 3 s, todas en tres minut
 ## 2026-12-21 · Compartir solo una parte (0.110.0, #327)
 
 Pedido por el dueño: las imágenes de Compartir traían demasiado contenido o cosas innecesarias. **Medido en producción a 375 px:** Partidos salía con 20 partidos (2820 px de alto) y el detalle del que se abría ocupaba 427. Mejor jugador con un jugador abierto llegaba a 4119, y el detalle del jugador no tenía botón. Se agregó un botón por parte (partido, jugador de Mejor jugador, ficha y bloques del detalle) y las imágenes omiten controles, instrucciones y desplegables cerrados. Los filtros y las opciones elegidas se conservan para que la imagen no engañe fuera de la página. Se descartó el recorte libre: es incómodo en el celular y corta filas. Queda para otra entrega elegir partes en la vista previa y acortar tablas. El dueño decidió avanzar sin la revisión de Codex, que no tenía cuota.
+
+## 2026-12-21 · Alineación en su pestaña y recuperaciones por zona (0.111.0, #332)
+
+Aprobado por el dueño. Alineación sale de «Por posición», que queda con Rendimiento, Con balón, Sin balón y Rotación. Los resultados de cada línea pasan a «Todos los datos», las parejas se limitan a tres y las columnas de otro arquetipo en Rotación solo aparecen si alguien lo usó en 5 partidos o más.
+
+La migración 044 separa las recuperaciones* por zona: 108 defensiva, 109 media y 110 de ataque. El significado viene de la comunidad. **Medido:** por 90 min, los defensores rivales hacen 0,61 y 1,22 en la zona defensiva (uno por club) y 0 en la de ataque; los delanteros, entre 0,18 y 0,34 en la defensiva y entre 0,56 y 0,76 en la media. El índice por zona exige que la referencia haga al menos 5 recuperaciones en los minutos del jugador, porque son pocas por partido. La fórmula de Mejor jugador no cambia.
