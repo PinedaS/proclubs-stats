@@ -231,6 +231,7 @@ const state = {
   seasons: [], // temporadas del club (club_seasons), de la más reciente a la más vieja
   seasonNo: null, // temporada elegida en el filtro (null = todas)
   lastN: null, // v2.53: últimos N partidos (null = todos)
+  lastFailed: null, // «Últimos N» que no se pudo aplicar a los datos cargados
   lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
   baseFilters: null, // filtros de los datos que ya se dibujaron
   shareFilters: null, // los mismos filtros, para el pie de las imágenes de Compartir
@@ -7384,6 +7385,7 @@ async function refreshData() {
       // Lo que de verdad se aplicó: si el corte de "Últimos N" falló, no se menciona.
       shareFilters: { types: base.types, dates: datesFilterLabel(lastFailed ? { ...dates, lastN: null } : dates), minMatches, excludeIncomplete: base.excludeIncomplete },
       lastFrom,
+      lastFailed: lastFailed ? dates.lastN : null,
       photos,
       oppPlayers,
       timeline,
@@ -7400,6 +7402,8 @@ async function refreshData() {
     renderReconAlert(requestId).catch(() => {});
     renderRanking();
     renderFewData();
+    renderLastFailed();
+    updateFiltersSummary();
     renderHeader(requestId)
       .then(() => {
         if (isCurrent() && state.view === 'club') renderClub();
@@ -7966,7 +7970,7 @@ function activeFilters() {
   const last = datesFilterLabel({ lastN: state.lastN, seasonNo: null, from: '', to: '' });
   return [
     checked.length < types.length && { text: checked.map((input) => TYPE_LABEL[input.value]).join(' + ') || 'Ningún tipo de partido', clear: clearTypes },
-    last && { text: last, clear: clearLastN },
+    last && { text: state.lastFailed === state.lastN ? `${last} (sin aplicar)` : last, clear: clearLastN },
     period && { text: period, clear: clearPeriod },
     state.minMatches > 1 && { text: `Mín. ${state.minMatches} PJ`, clear: clearMinMatches },
     // Por defecto se muestra todo tal cual EA; solo se avisa si se excluyen abandonos.
@@ -8029,6 +8033,17 @@ function renderActiveFilters(chips) {
   $('#clear-all-filters').hidden = chips.length < 2;
   // Al quitar una pastilla con el teclado, el foco pasa a la siguiente o al botón Filtros.
   if (focused >= 0) /** @type {HTMLElement} */ (list.children[Math.min(focused, chips.length - 1)] ?? $('#open-filters')).focus({ preventScroll: true });
+}
+
+/** Aviso de que los datos cargados no llevan el corte de «Últimos N» porque su consulta falló. */
+function renderLastFailed() {
+  const box = $('#last-n-failed');
+  box.hidden = state.lastFailed == null;
+  if (box.hidden) return;
+  box.replaceChildren(
+    `No pudimos aplicar «Últimos ${state.lastFailed}». Los datos incluyen todos los partidos de los demás filtros. `,
+    el('button', { type: 'button', class: 'link-btn', onclick: () => refresh() }, 'Reintentar'),
+  );
 }
 
 /** Aviso de pocos datos: con menos de 10 partidos, las diferencias suelen ser casualidad. */

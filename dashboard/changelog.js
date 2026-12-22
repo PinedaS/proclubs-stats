@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.5',
+    date: '2026-12-21',
+    title: 'Aviso si no se aplica «Últimos»',
+    changes: ['Si el filtro «Últimos» no se puede aplicar, verás un aviso con «Reintentar». Antes la etiqueta decía, por ejemplo, «Últimos 10» aunque se mostraran todos los partidos.'],
+  },
+  {
     version: '0.109.4',
     date: '2026-12-21',
     title: 'Textos más precisos y mejor lectura al actualizar',
