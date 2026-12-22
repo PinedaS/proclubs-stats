@@ -7342,6 +7342,7 @@ function refresh() {
 }
 
 async function refreshData() {
+  if (!state.clubId) return false;
   const requestId = ++state.requestId;
   const isCurrent = () => requestId === state.requestId;
   showError(null);
@@ -8057,8 +8058,35 @@ function rememberClub(clubId) {
   url.searchParams.set('club', String(clubId));
   history.replaceState(null, '', url);
 }
+
+/** Espera a que el usuario pulse «Reintentar» en el aviso de que no hay clubes. */
+function waitForClubsRetry() {
+  const box = $('#error');
+  document.body.classList.remove('is-loading', 'first-load');
+  document.body.classList.add('club-pending');
+  return new Promise((resolve) => {
+    const retry = el('button', { type: 'button', class: 'link-btn', onclick: resolve }, 'Reintentar');
+    box.replaceChildren('No pudimos cargar los clubes. ', retry);
+    box.hidden = false;
+  }).then(() => {
+    showError(null);
+    document.body.classList.remove('club-pending');
+    document.body.classList.add('is-loading', 'first-load');
+  });
+}
+
+/** Clubes seguidos. No termina hasta tener al menos uno: sin club, las consultas leerían los datos de todos. */
+async function loadClubs() {
+  for (;;) {
+    const clubs = await api.getClubs().catch(() => []);
+    if (clubs.length) return clubs;
+    api.invalidateReadCache();
+    await waitForClubsRetry();
+  }
+}
+
 async function initClubs() {
-  state.clubs = await api.getClubs().catch(() => []);
+  state.clubs = await loadClubs();
   const fromUrl = Number(new URLSearchParams(location.search).get('club')) || null;
   let remembered = null;
   try {
@@ -8067,8 +8095,8 @@ async function initClubs() {
     /* sin localStorage */
   }
   const known = (id) => state.clubs.some((c) => c.club_id === id);
-  state.clubId = known(fromUrl) ? fromUrl : known(remembered) ? remembered : (state.clubs[0]?.club_id ?? null);
-  if (state.clubId) rememberClub(state.clubId);
+  state.clubId = known(fromUrl) ? fromUrl : known(remembered) ? remembered : state.clubs[0].club_id;
+  rememberClub(state.clubId);
   const choices = $('#club-choices');
   choices.hidden = state.clubs.length < 2;
   if (!choices.hidden) {

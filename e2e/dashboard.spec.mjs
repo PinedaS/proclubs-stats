@@ -93,6 +93,41 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
   expect(errors).toEqual([]);
 });
 
+test('sin la lista de clubes no pide estadísticas y permite reintentar', async ({ page, baseURL }) => {
+  const failures = [
+    { status: 503, json: { message: 'sin servicio' } },
+    { status: 200, json: [] },
+  ];
+  const paths = [];
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname !== '/rest/v1/clubs') {
+      paths.push(url.pathname + url.search + (route.request().postData() ?? ''));
+      return route.fulfill({ json: [] });
+    }
+    return route.fulfill(failures.shift() ?? { json: clubs });
+  });
+  await page.goto('/?club=2');
+  const error = page.locator('#error');
+  const retry = error.getByRole('button', { name: 'Reintentar' });
+  await expect(error).toContainText('No pudimos cargar los clubes');
+  await expect(page.locator('#view-ranking')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await retry.click();
+  await expect.poll(() => failures.length).toBe(0);
+  await expect(retry).toBeVisible();
+  expect(paths).toEqual([]);
+  await retry.click();
+  await expect(page.locator('#club-name')).toContainText('Sur');
+  await expect(error).toBeHidden();
+  await expect(page.locator('#view-ranking')).toBeVisible();
+  await expect.poll(() => paths.some((path) => path.includes('club_id=eq.2'))).toBe(true);
+  expect(paths.filter((path) => path.includes('"p_club_id":null'))).toEqual([]);
+});
+
 test('el menú se adapta al ancho y conserva la vista y la sección', async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());

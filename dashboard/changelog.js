@@ -15,8 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.2',
+    date: '2026-12-21',
+    title: 'Aviso si no cargan los clubes',
+    changes: ['Si la lista de clubes no carga al abrir el tablero, verás un aviso con «Reintentar». Antes podían mezclarse los datos de varios clubes.'],
+  },
+  {
     version: '0.109.1',
     date: '2026-12-21',
+    internal: true,
     title: 'Cambio de temporada más seguro',
     changes: ['Un dato suelto de EA con la temporada en cero ya no abre una temporada nueva: el cambio se confirma durante al menos una hora.'],
   },
@@ -45,12 +52,14 @@ export const CHANGELOG = [
   {
     version: '0.108.2',
     date: '2026-12-21',
+    internal: true,
     title: 'Más ancho en monitores grandes',
     changes: ['En monitores grandes el contenido usa más ancho: las tablas de Compañeros y Partidos se ven completas y Ranking muestra más columnas.'],
   },
   {
     version: '0.108.1',
     date: '2026-12-21',
+    internal: true,
     title: 'Contenido centrado en PC',
     changes: ['En pantallas anchas, el contenido queda centrado en el espacio libre junto al menú lateral.'],
   },
@@ -74,6 +83,7 @@ export const CHANGELOG = [
   {
     version: '0.107.1',
     date: '2026-12-17',
+    internal: true,
     title: 'Nuevo tema en evaluación',
     changes: ['En Mejor jugador, «Valores en evaluación» suma un tema: cuánto deben pesar el ataque y la defensa según el arquetipo. Los puntajes no cambian.'],
   },
@@ -155,6 +165,7 @@ export const CHANGELOG = [
   {
     version: '0.103.3',
     date: '2026-12-15',
+    internal: true,
     title: 'Filtros al abrir el tablero',
     changes: ['Si abres «Filtros» mientras carga el tablero, el botón «Listo» se mantiene dentro de la pantalla.'],
   },
@@ -167,6 +178,7 @@ export const CHANGELOG = [
   {
     version: '0.103.1',
     date: '2026-12-15',
+    internal: true,
     title: 'Escala de parejas en el celular',
     changes: ['En Alineación sugerida, «Peor» y «Mejor» se leen completos sobre la gráfica de cada pareja.'],
   },
@@ -198,6 +210,7 @@ export const CHANGELOG = [
   {
     version: '0.102.3',
     date: '2026-12-15',
+    internal: true,
     title: 'Menos botones en las gráficas',
     changes: ['El botón «Ocultar gráfica» queda en las gráficas que comparten tarjeta con una tabla. En «Filtros» puedes ocultarlas todas.'],
   },
@@ -213,6 +226,7 @@ export const CHANGELOG = [
   {
     version: '0.102.1',
     date: '2026-12-14',
+    internal: true,
     title: 'Ajustes de la barra inferior en el celular',
     changes: [
       'El aviso de novedades aparece encima de la barra de abajo, sin taparla. La barra y el menú también respetan la franja del sistema y la cámara del teléfono, con la pantalla vertical u horizontal.',
@@ -233,6 +247,7 @@ export const CHANGELOG = [
   {
     version: '0.101.1',
     date: '2026-12-14',
+    internal: true,
     title: 'Menú de vistas en el celular',
     changes: [
       'Toca ☰ o el nombre de la vista para abrir el menú lateral. La vista actual está marcada y puedes pasar a cualquiera de las nueve sin deslizar la barra. En escritorio siguen las pestañas.',
@@ -260,6 +275,7 @@ export const CHANGELOG = [
   {
     version: '0.99.1',
     date: '2026-12-14',
+    internal: true,
     title: 'Más clara la columna de otro arquetipo',
     changes: [
       'En Por posición → "Quién rota de posición o de arquetipo", la columna se llama ahora "Otro arquetipo en su posición principal": cuenta solo los partidos en esa posición. Lo que se usó en otras posiciones va en "Fuera de su posición".',
@@ -280,6 +296,7 @@ export const CHANGELOG = [
   {
     version: '0.98.1',
     date: '2026-12-14',
+    internal: true,
     title: 'Tema en evaluación actualizado',
     changes: [
       'En Mejor jugador → Valores en evaluación, el tema sobre los datos de cantidad ahora pregunta si medir cada dato en su propia escala predice mejor. La fórmula y los puntajes no cambian.',
@@ -351,6 +368,7 @@ export const CHANGELOG = [
   {
     version: '0.92.1',
     date: '2026-12-12',
+    internal: true,
     title: 'Todas las vistas a un toque en el celular',
     changes: [
       'Los controles de Ranking ya no tapan el menú de fechas.',
@@ -457,18 +475,21 @@ export const CHANGELOG = [
   {
     version: '0.83.4',
     date: '2026-12-09',
+    internal: true,
     title: 'Una marca más simple para «Amarra y la pierde»',
     changes: ['«Amarra y la pierde» lleva el mismo asterisco que los demás datos experimentales. Su ayuda explica qué falta comprobar en el juego.'],
   },
   {
     version: '0.83.3',
     date: '2026-12-09',
+    internal: true,
     title: 'Filtros más visibles en Compartir',
     changes: ['Los filtros usados aparecen ahora arriba de la imagen, como pastillas, en lugar de una línea pequeña al pie.'],
   },
   {
     version: '0.83.2',
     date: '2026-12-09',
+    internal: true,
     title: 'Gráficas más claras en el celular',
     changes: [
       'En «Con el balón», los nombres se acomodan alrededor de los puntos para evitar cruces con otros nombres y textos.',
@@ -494,6 +515,7 @@ export const CHANGELOG = [
   {
     version: '0.82.1',
     date: '2026-12-08',
+    internal: true,
     title: 'Mejor encaje en los puestos libres',
     changes: ['Si dos puestos tienen un encaje parecido y hay lugar para quienes prefieren el de mejor encaje, Alineación sugerida les da ese puesto.'],
   },
@@ -506,6 +528,7 @@ export const CHANGELOG = [
   {
     version: '0.81.1',
     date: '2026-12-08',
+    internal: true,
     title: 'Desempates de puestos en Alineación sugerida',
     changes: ['Un desempate mínimo ya no manda a un jugador a un puesto con peor encaje inicial.'],
   },
@@ -521,6 +544,7 @@ export const CHANGELOG = [
   {
     version: '0.80.1',
     date: '2026-12-08',
+    internal: true,
     title: 'Tamaños de letra uniformes',
     changes: ['Las pestañas del tablero usan los mismos tamaños de letra para títulos, datos y etiquetas.'],
   },
@@ -536,6 +560,7 @@ export const CHANGELOG = [
   {
     version: '0.79.1',
     date: '2026-12-08',
+    internal: true,
     title: 'Tiros del rival en Valores en evaluación',
     changes: ['Mejor jugador → Valores en evaluación: la medición de entradas ganadas frente a los tiros del rival desde el área* ya tiene datos (antes no encontraba los partidos).'],
   },
@@ -557,6 +582,7 @@ export const CHANGELOG = [
   {
     version: '0.78.20',
     date: '2026-12-08',
+    internal: true,
     title: 'Pérdidas en Alineación con nombre propio',
     changes: [
       'Alineación sugerida llama «Pérdidas por oportunidad*» a sus pérdidas, porque las calcula con los pases intentados y no con los completados, como las pérdidas por toque* de Mejor jugador y Con el balón.',
@@ -565,6 +591,7 @@ export const CHANGELOG = [
   {
     version: '0.78.19',
     date: '2026-12-08',
+    internal: true,
     title: 'Textos más claros en todas las pestañas',
     changes: [
       'Comparar, Cara a cara, Compañeros, Partidos, Club, Hallazgos y el detalle de cada jugador usan textos más cortos y claros.',
@@ -574,6 +601,7 @@ export const CHANGELOG = [
   {
     version: '0.78.18',
     date: '2026-12-08',
+    internal: true,
     title: 'Ranking y Por posición más claros',
     changes: ['Ranking y Por posición explican con textos más cortos qué muestra cada tabla y gráfica.', 'Los datos por partido se escriben igual en todo el dashboard: «por 90 min».'],
   },
@@ -587,6 +615,7 @@ export const CHANGELOG = [
   {
     version: '0.78.16',
     date: '2026-12-08',
+    internal: true,
     title: 'Mejor jugador más fácil de leer',
     changes: [
       'Mejor jugador y Valores en evaluación explican con textos más cortos cómo se calcula el puntaje y qué significa cada criterio.',
@@ -596,12 +625,14 @@ export const CHANGELOG = [
   {
     version: '0.78.15',
     date: '2026-12-08',
+    internal: true,
     title: 'Cuándo cambia la fórmula',
     changes: ['Mejor jugador → Valores en evaluación: "¿Cómo se leen las mediciones?" aclara que una alerta pide revisar un tema, no cambiarlo, y qué hace falta para cambiar la fórmula.'],
   },
   {
     version: '0.78.14',
     date: '2026-12-08',
+    internal: true,
     title: 'Nombres y avisos más claros',
     changes: [
       'La posición se llama Arquero en todas las pestañas y los datos experimentales se distinguen con un asterisco.',
@@ -619,6 +650,7 @@ export const CHANGELOG = [
   {
     version: '0.78.12',
     date: '2026-12-08',
+    internal: true,
     title: '«Cuida el balón» explicado',
     changes: ['Mejor jugador: el desglose de cada jugador explica cómo se calcula «Cuida el balón», con un ejemplo, cómo leer su índice y por qué no se usan los pases intentados.'],
   },
@@ -646,18 +678,21 @@ export const CHANGELOG = [
   {
     version: '0.78.8',
     date: '2026-12-08',
+    internal: true,
     title: 'Ayuda actualizada de Mejor jugador',
     changes: ['La ayuda muestra la escala vigente, explica el empate técnico y aclara cómo leer las mediciones en vivo y el seguimiento periódico.'],
   },
   {
     version: '0.78.7',
     date: '2026-12-08',
+    internal: true,
     title: 'Tablas completas al compartir Duplas',
     changes: ['La imagen de Duplas incluye las dos tablas completas cuando aparecen una al lado de la otra.'],
   },
   {
     version: '0.78.6',
     date: '2026-12-08',
+    internal: true,
     title: 'Etiquetas más legibles y controles más fáciles de tocar',
     changes: [
       'Las etiquetas pequeñas y los encabezados de tabla tienen letra más grande. Mejoró el contraste del texto secundario y de la marca Experimental en la pestaña activa.',
@@ -669,6 +704,7 @@ export const CHANGELOG = [
   {
     version: '0.78.5',
     date: '2026-12-07',
+    internal: true,
     title: 'Cabecera más compacta y menús visibles',
     changes: [
       'La cabecera ocupa menos espacio en el celular y el contenido se mueve menos al cargar.',
@@ -678,6 +714,7 @@ export const CHANGELOG = [
   {
     version: '0.78.4',
     date: '2026-12-07',
+    internal: true,
     title: 'Imágenes sin franjas vacías',
     changes: ['Al compartir una tarjeta con una tabla ancha abierta, el contenido usa todo el ancho de la imagen. Los desgloses cerrados no cambian su tamaño.'],
   },
@@ -694,6 +731,7 @@ export const CHANGELOG = [
   {
     version: '0.78.2',
     date: '2026-12-07',
+    internal: true,
     title: 'Seguimiento de la fórmula de Mejor jugador',
     changes: [
       'Valores en evaluación explica qué se mide con tus filtros y qué se revisa cada 15 partidos nuevos.',
@@ -817,12 +855,14 @@ export const CHANGELOG = [
   {
     version: '0.72.2',
     date: '2026-12-02',
+    internal: true,
     title: 'Novedades solo con lo que se nota al usarlo',
     changes: ['Novedades muestra solo los cambios que se notan al usar el dashboard; los técnicos (pruebas, revisiones automáticas del código) ya no aparecen aquí.'],
   },
   {
     version: '0.72.1',
     date: '2026-12-02',
+    internal: true,
     title: 'Botón "Compartir" más claro',
     changes: ['El botón para compartir una sección como imagen ahora dice "Compartir" y tiene un ícono de imagen (antes era solo ⤴).'],
   },
@@ -849,6 +889,7 @@ export const CHANGELOG = [
   {
     version: '0.71.2',
     date: '2026-12-02',
+    internal: true,
     title: 'Valores en evaluación: pase',
     changes: ['Mejor jugador → Valores en evaluación: tema nuevo "Pase: avanzar o acumular", con el efecto en vivo de cada tipo de pase en los puntos y en los goles a favor. No cambia la fórmula.'],
   },
@@ -905,6 +946,7 @@ export const CHANGELOG = [
   {
     version: '0.68.1',
     date: '2026-12-02',
+    internal: true,
     title: 'Hallazgos: sin bloques vacíos',
     changes: ['"Cuando él hace más…, al equipo le va…" solo aparece cuando al menos una relación pasa el filtro estricto contra casualidades.'],
   },
@@ -950,6 +992,7 @@ export const CHANGELOG = [
   {
     version: '0.64.1',
     date: '2026-12-02',
+    internal: true,
     title: 'Arreglos visuales, sobre todo en el celular',
     changes: [
       'Tablas: los encabezados largos y los textos de explicación se parten en líneas, en vez de ensanchar la tabla (la de pesos de Mejor jugador llegaba a medir más de 2.000 px de ancho).',
@@ -972,6 +1015,7 @@ export const CHANGELOG = [
   {
     version: '0.63.1',
     date: '2026-12-02',
+    internal: true,
     title: '"Qué cambia al rotar": hacia dónde va, aunque falten partidos',
     changes: [
       'Cuando un dato todavía no es claro pero ya va en una dirección (pasa de una vez su margen de error), la tabla dice "Parece que empeora" o "Parece que mejora" y, debajo, "faltan partidos para confirmarlo". Antes decía solo "Sin efecto claro".',
@@ -1010,6 +1054,7 @@ export const CHANGELOG = [
   {
     version: '0.60.1',
     date: '2026-12-02',
+    internal: true,
     title: '"Amarra y la pierde": comprobado también con los rivales',
     changes: [
       'El dato "⚠ Amarra y la pierde" se comprobó con cientos de jugadores rivales y se comporta igual que con los nuestros: es perder el balón con él en los pies, no por un pase. Sigue marcado sin confirmar porque no se ha comparado con lo que muestra el juego.',
@@ -1057,6 +1102,7 @@ export const CHANGELOG = [
   {
     version: '0.56.1',
     date: '2026-12-01',
+    internal: true,
     title: '"Con el balón" más claro',
     changes: [
       'Los botones del eje vertical ahora son preguntas: "¿Cuánto peligro crea?", "¿Elige bien a quién pasar?" y "¿Cuida el balón?". En los tres, arriba siempre es mejor.',
@@ -1089,6 +1135,7 @@ export const CHANGELOG = [
     version: '0.55.2',
     formerly: '2.62',
     date: '2026-12-01',
+    internal: true,
     title: '"¿Los datos son confiables?" más compacto',
     changes: ['El resultado del chequeo cabe en una línea. La explicación de cómo funciona y qué garantiza sigue ahí, en el desplegable "¿Cómo funciona y qué garantiza?".'],
   },
@@ -1244,6 +1291,7 @@ export const CHANGELOG = [
     version: '0.45.1',
     formerly: '2.46.1',
     date: '2026-11-25',
+    internal: true,
     title: 'Ajustes de diseño',
     changes: ['"Nosotros contra los rivales" ya no queda pegado a los bordes de la tarjeta, y los selectores "Partidos" y "Comparar con" tienen aire antes de las barras.'],
   },
@@ -1338,6 +1386,7 @@ export const CHANGELOG = [
     version: '0.37.2',
     formerly: '2.37',
     date: '2026-11-22',
+    internal: true,
     title: 'Filtros de datos también para lo agregado',
     changes: [
       'Ranking: los botones "Datos" (totales, proporciones, oficiales y experimentales) ahora también ocultan los datos agregados con "+ Añadir dato". No se pierden: siguen agregados y vuelven al activar el filtro; el menú dice cuáles están ocultos.',
