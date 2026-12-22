@@ -51,8 +51,9 @@ import {
  * @param {(personId: any) => void} deps.openPerson
  * @param {(name: string, sub?: string) => HTMLElement} deps.playerCell
  * @param {(options: any) => HTMLElement} deps.pieceShareButton
+ * @param {(box: HTMLElement, draw: () => void) => boolean} deps.measureSection
  */
-export function initMatchesView({ state, openPerson, playerCell, pieceShareButton }) {
+export function initMatchesView({ state, openPerson, playerCell, pieceShareButton, measureSection }) {
   /** Etiqueta "Parcial": el dato falta en algunos partidos porque empezamos a guardarlo después. */
   const partialBadge = (cov) => (cov?.partial ? el('span', { class: 'badge partial', title: `Disponible en ${cov.have} de ${cov.total} partidos.` }, 'Parcial') : null);
 
@@ -643,6 +644,8 @@ export function initMatchesView({ state, openPerson, playerCell, pieceShareButto
   /** 8. Diferencia de nivel con el rival contra diferencia de goles: un punto por partido y la tendencia. */
   function renderRivalScatter(matches, flags) {
     const box = $('#matches-chart');
+    // Al abrir por enlace, la sección aún está oculta y no tiene ancho.
+    if (!measureSection(box, () => renderRivalScatter(matches, flags))) return;
     const pts = matches.filter((m) => skillGap(m) != null).map((m) => ({ m, x: skillGap(m), y: m.goals_for - m.goals_against, inc: flags.get(m.match_id)?.incomplete }));
     if (pts.length < 3) {
       box.replaceChildren(el('p', { class: 'muted small' }, 'Hacen falta al menos 3 partidos con el nivel de los dos equipos.'));

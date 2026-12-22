@@ -4808,3 +4808,18 @@ export function shareFilterChips({ types, dates, minMatches, excludeIncomplete, 
   if (excludeIncomplete) chips.push('Sin partidos abandonados');
   return chips;
 }
+
+/**
+ * Fila de cada rótulo para que ninguno pise a otro de la misma fila.
+ * @param {{from: number, to: number}[]} spans
+ * @returns {number[]}
+ */
+export function stackLabels(spans) {
+  const rows = [];
+  return spans.map((span) => {
+    const free = rows.findIndex((row) => row.every((other) => span.to <= other.from || span.from >= other.to));
+    const row = free < 0 ? rows.length : free;
+    (rows[row] ??= []).push(span);
+    return row;
+  });
+}
