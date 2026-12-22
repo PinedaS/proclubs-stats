@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.8',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Aviso si se escapan partidos entre capturas',
+    changes: ['El colector avisa cuando EA devuelve la lista llena y ningún partido enlaza con los guardados: alguno anterior pudo perderse.'],
+  },
+  {
     version: '0.109.7',
     date: '2026-12-21',
     internal: true,

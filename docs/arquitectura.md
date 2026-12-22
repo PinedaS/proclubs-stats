@@ -327,7 +327,7 @@ flowchart LR
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `collect.yml` | Disparo desde Supabase cada 15 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
+| `collect.yml` | Disparo desde Supabase cada 15 min; cron de respaldo | Ejecuta el colector (entorno `produccion`), falla una vez si EA devuelve la lista llena y ningún partido enlaza con los guardados (`WINDOW_GAP`), avisa a Discord si falla seguido y mantiene activo el cron. Cada ejecución aparece como un *deployment* del entorno. |
 | `pages.yml` | Push (envío de cambios) a `main` si cambia `dashboard/` o el propio workflow (flujo de trabajo); disparo manual | Publica `dashboard/` en GitHub Pages. |
 | `ci.yml` | Push a `main` y en cada *pull request* (PR, solicitud de cambios) | Revisiones de código, versión y catálogo de métricas; calidad, tipos, auditoría de dependencias y pruebas del colector, base, integración, restauración, scripts y dashboard, incluido Chromium. |
 | `codeql.yml` | Push a `main`, PR y cada lunes | Analiza el JavaScript y TypeScript del repositorio. |

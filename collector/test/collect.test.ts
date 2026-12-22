@@ -42,6 +42,9 @@ class FakeRepo implements StatsRepository {
   async findExistingMatchIds(ids: string[]): Promise<Set<string>> {
     return new Set(ids.filter((id) => this.matches.has(id)));
   }
+  async hasMatchesBefore(clubId: number, matchType: MatchType, before: string): Promise<boolean> {
+    return [...this.matches.values()].some(({ match: m }) => m.club_id === clubId && m.match_type === matchType && m.played_at < before);
+  }
   async saveRawMatch(row: RawMatchRow): Promise<void> {
     this.raw.set(row.match_id, row);
   }
@@ -683,5 +686,47 @@ describe('collect', () => {
     assert.equal(run.status, 'error');
     assert.equal(run.errorCode, 'RepositoryError');
     assert.equal(repo.raw.size, 1, 'el crudo del primer partido alcanzó a guardarse');
+  });
+});
+
+describe('ventana de partidos de EA', () => {
+  const base = Number(fixture[0]!.timestamp);
+  /** `count` partidos seguidos, uno cada 20 minutos, desde el número `from`. */
+  const windowOf = (from: number, count: number) => Array.from({ length: count }, (_, i) => ({
+    ...structuredClone(fixture[0]!), matchId: String(900000000000000 + from + i), timestamp: base + (from + i) * 1200,
+  })) as ClubMatch[];
+  const run = async (repo: FakeRepo, data: Partial<Record<MatchType, ClubMatch[]>>) => collect(deps(new FakeSource(data), repo));
+
+  test('avisa una sola vez si la ventana llena no enlaza con lo guardado, y guarda todo', async () => {
+    const repo = new FakeRepo();
+    assert.equal((await run(repo, { leagueMatch: windowOf(0, 10) })).status, 'success', 'la primera captura no tiene con qué enlazar');
+    const gap = await run(repo, { leagueMatch: windowOf(12, 10) });
+    assert.equal(gap.status, 'error');
+    assert.equal(gap.errorCode, 'WINDOW_GAP');
+    assert.match(gap.errorMessage!, /leagueMatch.*Pudo perderse/);
+    assert.equal(gap.matchesNew, 10);
+    assert.equal(repo.matches.size, 20);
+    assert.equal((await run(repo, { leagueMatch: windowOf(12, 10) })).status, 'success');
+  });
+
+  test('no avisa si enlaza, si la ventana no está llena, si es más vieja o si es de otro tipo', async () => {
+    for (const data of [
+      { leagueMatch: windowOf(9, 10) },
+      { leagueMatch: windowOf(12, 9) },
+      { leagueMatch: windowOf(-20, 10) },
+      { friendlyMatch: windowOf(12, 10) },
+    ]) {
+      const repo = new FakeRepo();
+      await run(repo, { leagueMatch: windowOf(0, 10) });
+      assert.equal((await run(repo, data)).status, 'success');
+    }
+  });
+
+  test('el aviso queda registrado aunque después falle la base', async () => {
+    const repo = new FakeRepo();
+    await run(repo, { leagueMatch: windowOf(0, 10) });
+    repo.failOnNormalized = true;
+    await assert.rejects(run(repo, { leagueMatch: windowOf(12, 10) }), RepositoryError);
+    assert.equal((repo.runs.get(2) as RunResult).errorCode, 'WINDOW_GAP');
   });
 });
