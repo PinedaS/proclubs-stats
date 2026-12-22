@@ -4,6 +4,7 @@
 //
 //   * exportTables(): cada tabla -> <tabla>.jsonl, ordenada por llave primaria.
 //     Un JSON por línea y orden estable: git guarda solo las líneas nuevas.
+//   * exportConsistentTables(): exporta, comprueba las llaves y repite si no cuadran.
 //   * buildRestoreSql(): genera un .sql para pegar en el SQL Editor (o psql) de un
 //     proyecto con las migraciones aplicadas. Conserva los IDs originales.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -14,21 +15,30 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * En orden de dependencias (FK): así también se restauran. `optional`: tabla de una
  * migración que puede no estar aplicada todavía en el proyecto (despliegue gradual):
  * si no existe, se anota y el respaldo sigue; cualquier otro error lo hace fallar.
+ * `orderBy` es la llave primaria. `references`: columna -> tabla a la que apunta su llave
+ * foránea (en la tabla de destino la columna se llama igual).
  */
-export const BACKUP_TABLES: { name: string; orderBy: string[]; optional?: boolean }[] = [
+export interface BackupTable {
+  name: string;
+  orderBy: string[];
+  references?: Record<string, string>;
+  optional?: boolean;
+}
+
+export const BACKUP_TABLES: BackupTable[] = [
   { name: 'clubs', orderBy: ['club_id'] },
   { name: 'persons', orderBy: ['person_id'] },
-  { name: 'accounts', orderBy: ['player_id'] },
-  { name: 'matches', orderBy: ['match_id'] },
-  { name: 'match_raw', orderBy: ['match_id'] },
-  { name: 'player_match_stats', orderBy: ['match_id', 'player_id'] },
-  { name: 'collector_runs', orderBy: ['run_id'] },
-  { name: 'member_snapshots', orderBy: ['club_id', 'member_name', 'snapshot_date'] },
-  { name: 'club_snapshots', orderBy: ['club_id', 'snapshot_date'] },
-  { name: 'ea_snapshots', orderBy: ['for_club_id', 'club_id', 'endpoint', 'snapshot_date'] },
-  { name: 'club_seasons', orderBy: ['club_id', 'season_no'] },
+  { name: 'accounts', orderBy: ['player_id'], references: { person_id: 'persons' } },
+  { name: 'matches', orderBy: ['match_id'], references: { club_id: 'clubs' } },
+  { name: 'match_raw', orderBy: ['match_id'], references: { club_id: 'clubs' } },
+  { name: 'player_match_stats', orderBy: ['match_id', 'player_id'], references: { match_id: 'matches', player_id: 'accounts' } },
+  { name: 'collector_runs', orderBy: ['run_id'], references: { club_id: 'clubs' } },
+  { name: 'member_snapshots', orderBy: ['club_id', 'member_name', 'snapshot_date'], references: { club_id: 'clubs' } },
+  { name: 'club_snapshots', orderBy: ['club_id', 'snapshot_date'], references: { club_id: 'clubs' } },
+  { name: 'ea_snapshots', orderBy: ['for_club_id', 'club_id', 'endpoint', 'snapshot_date'], references: { for_club_id: 'clubs' } },
+  { name: 'club_seasons', orderBy: ['club_id', 'season_no'], references: { club_id: 'clubs' } },
   // Migración 035 (detección de reinicios de temporada).
-  { name: 'club_season_watch', orderBy: ['club_id'], optional: true },
+  { name: 'club_season_watch', orderBy: ['club_id'], references: { club_id: 'clubs' }, optional: true },
 ];
 
 /** La tabla no existe en el proyecto (PostgREST 404 / PGRST205, o Postgres 42P01). */
@@ -69,6 +79,58 @@ export async function exportTables(db: SupabaseClient, dir: string, tables = BAC
     counts[name] = lines.length;
   }
   return counts;
+}
+
+/**
+ * Lo que impediría restaurar los archivos de `dir`: llaves primarias repetidas y llaves
+ * foráneas sin su fila. Los mensajes solo llevan tablas, columnas y cantidades, nunca valores:
+ * el registro de la ejecución es público.
+ */
+export async function findBackupProblems(dir: string, tables = BACKUP_TABLES): Promise<string[]> {
+  const problems: string[] = [];
+  // Llaves de una sola columna, las únicas a las que apunta una llave foránea.
+  const keys = new Map<string, Set<string>>();
+  for (const { name, orderBy, references = {} } of tables) {
+    let text: string;
+    try {
+      text = await readFile(join(dir, `${name}.jsonl`), 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue; // tabla opcional que no existe
+      throw error;
+    }
+    const seen = new Set<string>();
+    const orphans = new Map<string, number>();
+    let repeated = 0;
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      const row = JSON.parse(line) as Record<string, unknown>;
+      const key = orderBy.length === 1 ? String(row[orderBy[0]!]) : JSON.stringify(orderBy.map((column) => row[column]));
+      if (seen.has(key)) repeated++;
+      seen.add(key);
+      for (const [column, target] of Object.entries(references)) {
+        if (row[column] == null || keys.get(target)?.has(String(row[column]))) continue;
+        orphans.set(column, (orphans.get(column) ?? 0) + 1);
+      }
+    }
+    keys.set(name, seen);
+    if (repeated) problems.push(`${name}: ${repeated} filas con la llave repetida`);
+    for (const [column, count] of orphans) problems.push(`${name}.${column}: ${count} filas sin su fila en ${references[column]}`);
+  }
+  return problems;
+}
+
+/**
+ * Exporta y comprueba el resultado. Las tablas se leen una tras otra: si el colector guarda
+ * algo a mitad, pueden no coincidir, y basta con repetir la exportación.
+ */
+export async function exportConsistentTables(db: SupabaseClient, dir: string, { tables = BACKUP_TABLES, attempts = 3, onRetry = (_problems: string[]) => {} } = {}): Promise<Record<string, number | null>> {
+  for (let attempt = 1; ; attempt++) {
+    const counts = await exportTables(db, dir, tables);
+    const problems = await findBackupProblems(dir, tables);
+    if (!problems.length) return counts;
+    if (attempt >= attempts) throw new Error(`El respaldo no se puede restaurar tras ${attempts} intentos: ${problems.join('; ')}`);
+    onRetry(problems);
+  }
 }
 
 /** Etiqueta de dollar-quoting que no aparezca en los datos. */

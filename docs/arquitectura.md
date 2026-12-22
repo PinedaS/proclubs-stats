@@ -100,7 +100,7 @@ sequenceDiagram
 | `transform.ts` | Transformación **pura** de partido crudo a filas. Probada con un JSON real anonimizado. |
 | `club.ts`, `members.ts` | Fotos diarias del club y de los miembros. |
 | `repository.ts` | `StatsRepository` (patrón Repository) sobre Supabase. |
-| `backup.ts` | Exporta las tablas y genera el SQL de restauración. |
+| `backup.ts` | Exporta las tablas, comprueba que sus llaves coincidan y genera el SQL de restauración. |
 | `alerts.ts` | Cuándo avisar a Discord. |
 
 ## 3. Modelo de datos
@@ -333,7 +333,7 @@ flowchart LR
 | `codeql.yml` | Push a `main`, PR y cada lunes | Analiza el JavaScript y TypeScript del repositorio. |
 | `revision-formula.yml` | Diario y disparo manual | Abre una tarea cuando un club suma 15 partidos desde su última revisión. |
 | `tarea.yml` | Al abrir, editar, reabrir o actualizar un PR, o marcarlo listo | Comprueba que el PR cierre una tarea abierta del repositorio. Exime a Dependabot. |
-| `backup.yml` | Domingos | Exporta, comprime, cifra y publica en la rama `backups` (entorno `produccion`). Cada respaldo se abre solo con la contraseña con que se cifró: si `BACKUP_PASSPHRASE` cambia, los anteriores necesitan la vieja. |
+| `backup.yml` | Domingos | Exporta y comprueba las llaves (repite hasta tres veces y falla si no cuadran), comprime, cifra y publica en la rama `backups` (entorno `produccion`). Cada respaldo se abre solo con la contraseña con que se cifró: si `BACKUP_PASSPHRASE` cambia, los anteriores necesitan la vieja. |
 | `integrity.yml` | Todos los días | Compara cada dato guardado con el JSON crudo de EA (030); falla y avisa por correo si algo no cuadra. |
 | `release.yml` | Cada etiqueta `vX.Y.Z` | Publica la *Release* de GitHub con las notas de esa versión (de `changelog.js`); *pre-release* mientras la versión empiece con 0. |
 | `huellas.yml` | Todos los días | Publica huellas SHA-256 del original, el contenido y el perfil (032 y 037) en la rama `huellas`. Comprueba la continuidad de las huellas publicadas. [Métodos y discrepancias](huellas.md#cómo-se-comparan-workflow-huellasyml-y-npm-run-auditar) |

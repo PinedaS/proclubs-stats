@@ -1,10 +1,11 @@
 // Respaldo con una tabla opcional (migración que puede no estar aplicada todavía).
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { BACKUP_TABLES, buildRestoreSql, exportTables, isMissingTable } from '../src/backup.ts';
+import { BACKUP_TABLES, type BackupTable, buildRestoreSql, exportConsistentTables, exportTables, findBackupProblems, isMissingTable } from '../src/backup.ts';
 import { createServiceClient } from '../src/repository.ts';
 
 function mockDb(handler: (table: string) => { status?: number; data: unknown }) {
@@ -73,4 +74,67 @@ test('isMissingTable solo reconoce "no existe"', () => {
   assert.equal(isMissingTable({ code: 'PGRST205' }), true);
   assert.equal(isMissingTable({ code: 'XX000' }, 404), true);
   assert.equal(isMissingTable({ code: '42501' }, 403), false);
+});
+
+const linked: BackupTable[] = [
+  { name: 'matches', orderBy: ['match_id'] },
+  { name: 'player_match_stats', orderBy: ['match_id', 'player_id'], references: { match_id: 'matches' } },
+];
+
+test('las llaves del respaldo son las mismas de las migraciones', async () => {
+  const dir = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url));
+  const declared: string[] = [];
+  let total = 0;
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith('.sql'))) {
+    const sql = (await readFile(join(dir, file), 'utf8')).replace(/--.*$/gm, '');
+    total += sql.match(/\breferences\s+public\./gi)?.length ?? 0;
+    for (const [, table, body] of sql.matchAll(/create table (?:if not exists )?public\.(\w+) \(([\s\S]*?)\n\);/gi)) {
+      let column = '';
+      for (const line of body!.split('\n')) {
+        column = /^ {2}(\w+)\s/.exec(line)?.[1] ?? column;
+        const target = /references public\.(\w+) \((\w+)\)/i.exec(line);
+        if (target) declared.push(`${table}.${column} -> ${target[1]}.${target[2]}`);
+      }
+    }
+  }
+  assert.equal(declared.length, total, 'hay una llave foránea que esta prueba no sabe leer');
+  // La llave de destino es la primera columna de orderBy: así se confirma que apunta a la primaria.
+  const known = BACKUP_TABLES.flatMap(({ name, references = {} }) =>
+    Object.entries(references).map(([column, target]) => `${name}.${column} -> ${target}.${BACKUP_TABLES.find((x) => x.name === target)!.orderBy.join()}`),
+  );
+  assert.deepEqual(known.sort(), declared.sort());
+});
+
+test('encuentra llaves repetidas y filas huérfanas sin mostrar sus valores', async () => {
+  await withDir(async (dir) => {
+    await writeFile(join(dir, 'matches.jsonl'), '{"match_id":"secreto-1"}\n{"match_id":"secreto-1"}\n');
+    await writeFile(join(dir, 'player_match_stats.jsonl'), ['secreto-1', 'secreto-2', null].map((id, i) => JSON.stringify({ match_id: id, player_id: String(i) })).join('\n'));
+    assert.deepEqual(await findBackupProblems(dir, linked), ['matches: 1 filas con la llave repetida', 'player_match_stats.match_id: 1 filas sin su fila en matches']);
+  });
+});
+
+/** El colector guarda el partido 2 después de exportar `matches`, en las primeras `late` exportaciones. */
+function racingDb(late: number) {
+  let exports = 0;
+  return mockDb((table) => {
+    if (table === 'matches') exports++;
+    const ids = table === 'matches' && exports <= late ? [1] : [1, 2];
+    return { data: ids.map((id) => ({ match_id: String(id), player_id: 'a' })) };
+  });
+}
+
+test('si el colector guarda un partido a mitad, repite la exportación', async () => {
+  await withDir(async (dir) => {
+    const retries: string[][] = [];
+    const counts = await exportConsistentTables(racingDb(1), dir, { tables: linked, onRetry: (problems) => retries.push(problems) });
+    assert.deepEqual(counts, { matches: 2, player_match_stats: 2 });
+    assert.deepEqual(retries, [['player_match_stats.match_id: 1 filas sin su fila en matches']]);
+    assert.deepEqual(await findBackupProblems(dir, linked), []);
+  });
+});
+
+test('si las tablas siguen sin coincidir, el respaldo falla', async () => {
+  await withDir(async (dir) => {
+    await assert.rejects(exportConsistentTables(racingDb(9), dir, { tables: linked }), /tras 3 intentos: player_match_stats\.match_id: 1 filas/);
+  });
 });

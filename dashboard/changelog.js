@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.6',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Respaldo comprobado antes de publicarse',
+    changes: ['El respaldo semanal comprueba que las tablas coincidan entre sí. Si no, repite la exportación y falla antes de publicar uno que no se pueda restaurar.'],
+  },
+  {
     version: '0.109.5',
     date: '2026-12-21',
     title: 'Aviso si no se aplica «Últimos»',
