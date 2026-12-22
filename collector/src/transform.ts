@@ -99,6 +99,12 @@ export function toRawRow(raw: ClubMatch, ctx: TransformContext): RawMatchRow {
   };
 }
 
+export function matchPlayedAt(raw: ClubMatch): Date {
+  const playedAt = new Date(int(raw.timestamp, 'timestamp') * 1000);
+  if (!Number.isFinite(playedAt.getTime())) throw new TransformError('"timestamp" fuera de rango');
+  return playedAt;
+}
+
 export function normalizeMatch(raw: ClubMatch, ctx: TransformContext): NormalizedMatch {
   const matchId = matchIdOf(raw);
   try {
@@ -128,13 +134,11 @@ function normalizeUnsafe(raw: ClubMatch, matchId: string, ctx: TransformContext)
   const opponent = opponentId ? asDict(clubs[opponentId]) : undefined;
   const opponentName = asDict(opponent?.details)?.name;
 
-  const timestamp = int(raw.timestamp, 'timestamp');
-
   const match: MatchRow = {
     match_id: matchId,
     club_id: int(ctx.clubId, 'clubId'),
     match_type: ctx.matchType,
-    played_at: new Date(timestamp * 1000).toISOString(),
+    played_at: matchPlayedAt(raw).toISOString(),
     goals_for: int(ours.goals, 'clubs.goals'),
     goals_against: int(ours.goalsAgainst, 'clubs.goalsAgainst'),
     outcome: outcomeOf(ours),

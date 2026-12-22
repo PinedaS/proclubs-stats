@@ -1,8 +1,8 @@
-// Aviso opcional a Discord cuando el colector falla seguido o se recupera.
+// Aviso opcional a Discord por huecos en la captura, fallas seguidas y recuperaciones.
 // Lo corre collect.yml después del colector, haya fallado o no.
 // Sin el secreto DISCORD_WEBHOOK_URL no hace nada (el aviso es opcional).
 // Uso: node --env-file-if-exists=.env scripts/notify.ts
-import { alertMessage, decideAlert, type RunStatus } from '../src/alerts.ts';
+import { alertMessage, decideAlert, windowGapMessage, type RunStatus } from '../src/alerts.ts';
 import { createServiceClient } from '../src/repository.ts';
 
 const webhook = process.env.DISCORD_WEBHOOK_URL?.trim();
@@ -18,6 +18,23 @@ if (!/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//.test(webhook))
   console.error('Avisos: DISCORD_WEBHOOK_URL no parece un webhook de Discord; no se envía nada.');
   process.exit(0);
 }
+let sent = 0;
+async function postAlert(webhook: string, content: string): Promise<void> {
+  try {
+    const res = await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+    });
+    if (res.ok) sent++;
+    else console.error(`Avisos: Discord respondió ${res.status}.`);
+  } catch {
+    console.error('Avisos: no se pudo contactar a Discord.');
+  }
+}
+
+if (process.env.WINDOW_GAP === 'true') await postAlert(webhook, windowGapMessage(runUrl));
+
 if (!url || !key) {
   console.error('Avisos: faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.');
   process.exit(0);
@@ -43,18 +60,11 @@ for (const r of runs as { club_id: number | null; status: RunStatus; error_messa
   byClub.get(r.club_id)!.push(r);
 }
 
-let sent = 0;
 for (const [clubId, list] of byClub) {
   const alert = decideAlert(list.map((r) => r.status));
   if (!alert) continue;
   const name = clubId == null ? 'un club configurado (no se encontró en EA)' : names.get(clubId) ?? `club ${clubId}`;
   const lastError = list.find((r) => r.status === 'error')?.error_message ?? null;
-  const res = await fetch(webhook, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content: alertMessage(alert, name, runUrl, lastError), allowed_mentions: { parse: [] } }),
-  });
-  if (res.ok) sent++;
-  else console.error(`Avisos: Discord respondió ${res.status}.`); // nunca se imprime la URL del webhook
+  await postAlert(webhook, alertMessage(alert, name, runUrl, lastError));
 }
 console.log(`Avisos: ${sent} enviado(s).`);

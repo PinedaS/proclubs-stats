@@ -65,7 +65,8 @@ function isLower(previous: number | null, current: number | null): boolean {
 
 /** Si para decidir hacen falta los partidos propios: hay una transición en curso o empieza una. */
 export function needsOwnMatches(watch: SeasonWatch, capture: SeasonCapture): boolean {
-  return watch.last_valid_at != null && (watch.missing_since != null || classifyCapture(watch, capture) === 'posible_transicion');
+  return capture.hasOverall && capture.games_played != null && watch.last_valid_at != null
+    && (watch.missing_since != null || classifyCapture(watch, capture) === 'posible_transicion');
 }
 
 export interface SeasonWitness {
@@ -100,6 +101,7 @@ interface WatchDecision {
   watch: SeasonWatch;
   advance?: SeasonAdvance;
   ambiguous?: boolean;
+  needsWitnesses?: boolean;
 }
 
 function rememberValid(watch: SeasonWatch, capture: SeasonCapture): SeasonWatch {
@@ -131,7 +133,7 @@ function locateStart(games: number | null, own: number[], until: number): number
 
 /**
  * Un reinicio exige siempre persistencia (SEASON_MIN_CAPTURES capturas en SEASON_PERSISTENCE_MS)
- * y además un respaldo: partidos propios que cuadren con el contador, o clubes testigo.
+ * y un respaldo. Si el contador alcanzó el anterior, hacen falta clubes testigo.
  * Las fechas de partidos se atribuyen al período [started_at, ended_at).
  */
 export function nextWatch(previous: SeasonWatch, capture: SeasonCapture, context: SeasonContext): WatchDecision {
@@ -140,11 +142,12 @@ export function nextWatch(previous: SeasonWatch, capture: SeasonCapture, context
   const status = classifyCapture(previous, capture);
   const watch: SeasonWatch = { ...previous, status, updated_at: at, unavailable_since: null };
   if (status === 'ea_no_disponible') {
-    return { watch: { ...watch, missing_since: null, missing_count: 0, unavailable_since: previous.unavailable_since ?? at } };
+    return { watch: { ...watch, unavailable_since: previous.unavailable_since ?? at } };
   }
   const total = capture.games_played;
   const previousTotal = previous.last_valid_total_games;
-  if (previous.missing_since != null && (total == null || isLower(previousTotal, total))) {
+  if (previous.missing_since != null && (total == null || isLower(previousTotal, total)
+      || (capture.hasSeasonRow && capture.season_games == null))) {
     // Datos viejos o incompletos de EA: no suman ni interrumpen la persistencia.
     return { watch: { ...watch, status: 'posible_transicion' } };
   }
@@ -156,12 +159,16 @@ export function nextWatch(previous: SeasonWatch, capture: SeasonCapture, context
   const games = capture.season_games;
   // Un contador en 0 cuadra con cualquier lista de partidos: no cuenta como respaldo.
   const matchesOwn = games != null && games > 0 && games <= own.length;
-  // La temporada nueva puede alcanzar el contador de una anterior muy corta mientras se confirma.
-  // En la anterior, el contador sumaría además los partidos que ya tenía.
-  const caughtUp = status === 'activa' && previous.missing_since != null && (previous.last_valid_games ?? 0) > 0 && matchesOwn;
-  if (status === 'activa' && !caughtUp) {
+  const previousGames = previous.last_valid_games;
+  const recovering = status === 'activa' && previous.missing_since != null && previousGames != null && previousGames > 0;
+  const caughtUp = recovering && matchesOwn;
+  // Sigue la temporada si el contador suma los partidos anteriores y los observados, o si tiene más de los que
+  // cabrían en una nueva. El margen de uno cubre un partido propio que todavía no llega.
+  const continued = recovering && games != null && (games >= previousGames + own.length || games > own.length + 1);
+  if (status === 'activa' && (!recovering || continued)) {
     return { watch: rememberValid({ ...watch, missing_since: null, missing_count: 0 }, capture) };
   }
+  if (recovering && !caughtUp) return { watch: { ...watch, status: 'posible_transicion' }, ambiguous: true };
 
   if (lastValidAt == null) {
     // Sin una captura válida de esta temporada, una fila ausente no prueba que terminó.
@@ -174,17 +181,18 @@ export function nextWatch(previous: SeasonWatch, capture: SeasonCapture, context
   watch.missing_since = since;
   watch.missing_count = previous.missing_count + Number(previous.missing_count === 0 || Date.parse(at) > Date.parse(previous.updated_at));
 
-  const restarted = caughtUp || isLower(previous.last_valid_games, games);
+  const lowered = isLower(previousGames, games);
   const until = Date.parse(since);
   if (until <= from) return { watch };
 
-  const coherent = restarted && matchesOwn;
+  const coherent = lowered && matchesOwn;
   const persistent = watch.missing_count >= SEASON_MIN_CAPTURES && time - until >= SEASON_PERSISTENCE_MS;
   const inWindow = context.expectedEndAt != null && Math.abs(until - Date.parse(context.expectedEndAt)) <= SEASON_CALENDAR_WINDOW_MS;
   const witnesses = new Set(context.witnesses.filter((w) => w.seasonGames >= 0 && w.leagueGames > 0 && w.seasonGames <= w.leagueGames).map((w) => w.clubId)).size;
   const boundary = locateStart(games, own, until);
-  if (boundary == null) return restarted || persistent ? { watch, ambiguous: true } : { watch };
-  if (!persistent || !(coherent || witnesses >= (inWindow ? 1 : 3))) return { watch };
+  if (boundary == null) return caughtUp || lowered || persistent ? { watch, ambiguous: true } : { watch };
+  if (!persistent) return { watch };
+  if (!(coherent || witnesses >= (inWindow ? 1 : 3))) return { watch, needsWitnesses: true };
 
   const estimated = boundary === until && !own.includes(until);
   const advance: SeasonAdvance = {

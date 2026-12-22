@@ -74,6 +74,17 @@ test('partidos: existentes, crudos, normalizados y datos que solo se llenan si f
   assert.deepEqual(requests[12]?.body, { club_skill_rating: 1650 });
 });
 
+test('la búsqueda de partidos anteriores excluye la fecha del borde y filtra por club y tipo', async () => {
+  const { repo, requests } = mockRest(ok(), ok([{ match_id: '1' }]));
+  const before = '2026-12-21T12:00:00.000Z';
+  assert.equal(await repo.hasMatchesBefore(1, 'leagueMatch', before), false);
+  assert.equal(await repo.hasMatchesBefore(1, 'leagueMatch', before), true);
+  const query = requests[0]?.url.searchParams;
+  assert.equal(query?.get('played_at'), `lt.${before}`);
+  assert.equal(query?.get('club_id'), 'eq.1');
+  assert.equal(query?.get('match_type'), 'eq.leagueMatch');
+});
+
 test('fotos del club, de los miembros y crudos de EA (y listas vacías sin petición)', async () => {
   const { repo, requests } = mockRest(ok(), ok(), ok());
   await repo.saveClubSnapshot({ club_id: 1, snapshot_date: '2026-12-03' } as never);

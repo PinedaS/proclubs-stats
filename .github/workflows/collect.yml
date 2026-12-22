@@ -55,6 +55,7 @@ jobs:
         run: npm run check-schema
 
       - name: Ejecutar colector
+        id: collector
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -70,16 +71,17 @@ jobs:
         # y GitHub marca la ejecución en rojo.
         run: npm run collect
 
-      # Aviso opcional a Discord: a la 3.ª falla seguida (y cada ~6 h si sigue)
+      # Aviso inmediato por huecos en la captura, a la 3.ª falla seguida (y cada ~6 h si sigue)
       # y cuando se recupera. Sin el secreto DISCORD_WEBHOOK_URL no hace nada.
       # Corre aunque el colector haya fallado (always), pero nunca lo hace fallar.
-      - name: Avisar si falla seguido
+      - name: Avisar a Discord
         if: always()
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          WINDOW_GAP: ${{ steps.collector.outputs.window-gap }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/notify.ts
 
