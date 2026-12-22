@@ -131,6 +131,13 @@ jobs:
       # El bot usa el código del dashboard: un cambio en él no debe romper sus respuestas.
       - name: Pruebas del bot
         run: npm run test:bot
+      # Las pruebas no cargan Baileys: aquí se instala, se revisa y se comprueba que arranca.
+      - name: Dependencias del bot
+        working-directory: bot
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run whatsapp -- ayuda
 
   navegador:
     name: Dashboard (Chromium)

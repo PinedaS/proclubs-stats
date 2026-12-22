@@ -1,0 +1,197 @@
+// Pruebas de la conexión a WhatsApp con mensajes inventados: sin red y sin Baileys.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { crearContestador, mantener, trasCorte } from '../conexion.js';
+import { LIMITES, crearFiltro } from '../filtro.js';
+import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesion } from '../sesion.js';
+
+const GRUPO = '100-200@g.us';
+const PROPIOS = ['111:7@lid', '222:7@s.whatsapp.net'];
+const AHORA = 1_800_000_000_000;
+
+function escenario() {
+  const reloj = { ahora: AHORA };
+  const preguntaDe = crearFiltro({ grupos: new Set([GRUPO]), ahora: () => reloj.ahora });
+  let n = 0;
+  const enviar = ({ texto = '@111 último partido', menciones = ['111@lid'], key = {}, hace = 0, contenido } = {}) =>
+    preguntaDe(
+      { key: { remoteJid: GRUPO, fromMe: false, id: `m${n++}`, ...key }, messageTimestamp: (reloj.ahora - hace) / 1000 },
+      contenido ?? { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: menciones } } },
+      PROPIOS,
+    );
+  return { reloj, enviar };
+}
+
+describe('qué mensajes se contestan', () => {
+  test('una mención por LID o por número, sin la mención en la pregunta', () => {
+    const { enviar } = escenario();
+    assert.equal(enviar(), 'último partido');
+    assert.equal(enviar({ texto: '@222, mejor jugador', menciones: ['222@s.whatsapp.net'] }), 'mejor jugador');
+    assert.equal(enviar({ texto: 'comparar A\ncon B @111' }), 'comparar A con B');
+    assert.equal(enviar({ texto: '@111' }), '', 'la mención sola muestra la ayuda');
+  });
+  test('no contesta sin mención, a otra cuenta ni a un número escrito a mano', () => {
+    const { enviar } = escenario();
+    assert.equal(enviar({ menciones: [] }), null);
+    assert.equal(enviar({ menciones: undefined, contenido: { conversation: '@111 último partido' } }), null);
+    assert.equal(enviar({ menciones: ['333@lid'] }), null);
+    assert.equal(enviar({ menciones: ['111@s.whatsapp.net'] }), null, 'mismos dígitos, otro tipo de cuenta');
+  });
+  test('no contesta en otros chats, a sí mismo ni a contenidos sin texto', () => {
+    const { enviar } = escenario();
+    for (const remoteJid of ['999@g.us', '333@s.whatsapp.net', undefined]) assert.equal(enviar({ key: { remoteJid } }), null);
+    assert.equal(enviar({ key: { fromMe: true } }), null);
+    for (const contenido of [{}, { imageMessage: { caption: '@111', contextInfo: { mentionedJid: ['111@lid'] } } }]) assert.equal(enviar({ contenido }), null);
+  });
+  test('no contesta mensajes viejos, repetidos o muy largos', () => {
+    const { enviar } = escenario();
+    assert.equal(enviar({ hace: LIMITES.antiguedadMs + 1000 }), null);
+    assert.equal(enviar({ hace: NaN }), null);
+    assert.equal(enviar({ texto: '@111 ' + 'a'.repeat(LIMITES.texto) }), null);
+    assert.equal(enviar({ key: { id: 'igual' } }), 'último partido');
+    assert.equal(enviar({ key: { id: 'igual' } }), null);
+  });
+  test('para al llegar al máximo por minuto y después sigue', () => {
+    const { enviar, reloj } = escenario();
+    for (let i = 0; i < LIMITES.porMinuto; i++) assert.notEqual(enviar(), null);
+    assert.equal(enviar(), null);
+    reloj.ahora += 60_000;
+    assert.notEqual(enviar(), null);
+  });
+});
+
+describe('cortes de conexión', () => {
+  test('se detiene cuando reintentar no sirve o empeora las cosas', () => {
+    for (const codigo of [401, 403, 411, 440, 500]) assert.ok('motivo' in trasCorte({ codigo, intentos: 0, vinculado: true }), String(codigo));
+    assert.ok('motivo' in trasCorte({ codigo: 408, intentos: 0, vinculado: false }), 'el QR venció');
+  });
+  test('reintenta cada vez más despacio, hasta un minuto', () => {
+    const espera = (intentos) => trasCorte({ codigo: 428, intentos, vinculado: true }).esperaMs;
+    assert.deepEqual([0, 1, 4, 5, 50].map(espera), [2000, 4000, 32000, 60000, 60000]);
+    assert.deepEqual(trasCorte({ codigo: 515, intentos: 0, vinculado: false }), { esperaMs: 0 });
+  });
+});
+
+describe('sesión', () => {
+  test('la carpeta queda fuera del repo y solo la lee su dueño', { skip: process.platform === 'win32' }, (t) => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-'));
+    t.after(() => fs.rmSync(base, { recursive: true }));
+    const carpeta = carpetaDelBot({ XDG_STATE_HOME: base });
+    prepararCarpeta(carpeta);
+    assert.equal(fs.statSync(carpeta).mode & 0o777, 0o700);
+    assert.deepEqual(leerGrupos(carpeta), new Set());
+    cambiarGrupo(carpeta, GRUPO, true);
+    assert.equal(fs.statSync(path.join(carpeta, 'grupos.json')).mode & 0o777, 0o600);
+    assert.deepEqual(leerGrupos(carpeta), new Set([GRUPO]));
+    assert.deepEqual(cambiarGrupo(carpeta, GRUPO, false), new Set());
+    for (const id of ['', undefined, '333@s.whatsapp.net']) assert.throws(() => cambiarGrupo(carpeta, id, true), /identificador de un grupo/);
+  });
+  test('no deja encender dos bots con la misma sesión', { skip: process.platform !== 'linux' }, async () => {
+    const carpeta = `/prueba/${process.pid}`;
+    const primero = await reservarSesion(carpeta);
+    await assert.rejects(reservarSesion(carpeta), /ya está encendido/);
+    await new Promise((listo) => primero.close(listo));
+    (await reservarSesion(carpeta)).close();
+  });
+});
+
+describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
+  const pausa = () => new Promise((listo) => setImmediate(listo));
+  const corte = (statusCode) => ({ connection: 'close', lastDisconnect: { error: { output: { statusCode } } } });
+  const mensaje = (id, texto = '@111 último partido') => ({
+    key: { remoteJid: GRUPO, id },
+    messageTimestamp: AHORA / 1000,
+    message: { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: ['111@lid'] } } },
+  });
+
+  function encendido({ alAbrir = async () => false, guardar = async () => {}, responder = async (p) => `Respuesta a ${p}`, falla = false } = {}) {
+    const visto = { sockets: [], enviados: [], notas: [], esperas: [] };
+    const control = new AbortController();
+    const fin = mantener({
+      crear() {
+        const socket = {
+          ev: new EventEmitter(),
+          user: { lid: PROPIOS[0], id: PROPIOS[1] },
+          cerrado: false,
+          end: () => (socket.cerrado = true),
+          sendMessage: async (...datos) => {
+            if (falla) throw new Error('detalle con el teléfono 222');
+            visto.enviados.push(datos);
+          },
+        };
+        visto.sockets.push(socket);
+        return socket;
+      },
+      guardar,
+      vinculado: () => true,
+      alAbrir,
+      alRecibir: crearContestador({ preguntaDe: crearFiltro({ grupos: new Set([GRUPO]), ahora: () => AHORA }), responder, contenidoDe: (m) => m, anotar: (t) => visto.notas.push(t) }),
+      esperar: async (ms) => void visto.esperas.push(ms),
+      apagado: control.signal,
+    });
+    return { visto, fin, apagar: () => control.abort() };
+  }
+
+  test('contesta citando, ignora lo que llegó apagado y se apaga al pedirlo', async () => {
+    const { visto, fin, apagar } = encendido();
+    const [socket] = visto.sockets;
+    const pregunta = mensaje('a');
+    const otra = mensaje('b', '@111 hola');
+    socket.ev.emit('messages.upsert', { type: 'append', messages: [mensaje('viejo')] });
+    socket.ev.emit('messages.upsert', { type: 'notify', messages: [pregunta, otra] });
+    await pausa();
+    assert.deepEqual(visto.enviados, [
+      [GRUPO, { text: 'Respuesta a último partido' }, { quoted: pregunta }],
+      [GRUPO, { text: 'Respuesta a hola' }, { quoted: otra }],
+    ]);
+    apagar();
+    await fin;
+    assert.ok(socket.cerrado);
+  });
+  test('tras un corte abre otra conexión y no repite una pregunta ya contestada', async () => {
+    const { visto, fin, apagar } = encendido();
+    visto.sockets[0].ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('a')] });
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    await pausa();
+    assert.equal(visto.sockets.length, 2);
+    assert.deepEqual(visto.esperas, [2000]);
+    visto.sockets[1].ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('a'), mensaje('b')] });
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    await pausa();
+    assert.equal(visto.enviados.length, 2);
+    assert.equal(visto.sockets.length, 2, 'el aviso de una conexión vieja no abre otra');
+    apagar();
+    await fin;
+  });
+  test('una sesión cerrada, un fallo al abrir o al guardar detienen el bot', async () => {
+    const cerrada = encendido();
+    cerrada.visto.sockets[0].ev.emit('connection.update', corte(401));
+    await assert.rejects(cerrada.fin, /cerró la sesión/);
+    const abrir = encendido({
+      alAbrir: async () => {
+        throw new Error('al abrir');
+      },
+    });
+    abrir.visto.sockets[0].ev.emit('connection.update', { connection: 'open' });
+    await assert.rejects(abrir.fin, /al abrir/);
+    const guardar = encendido({
+      guardar: async () => {
+        throw new Error('al guardar');
+      },
+    });
+    guardar.visto.sockets[0].ev.emit('creds.update');
+    await assert.rejects(guardar.fin, /al guardar/);
+  });
+  test('si no puede enviar, sigue encendido y no escribe el detalle', async () => {
+    const { visto, fin, apagar } = encendido({ falla: true });
+    visto.sockets[0].ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('a')] });
+    await pausa();
+    assert.deepEqual(visto.notas, ['No se pudo enviar una respuesta.']);
+    apagar();
+    await fin;
+  });
+});
