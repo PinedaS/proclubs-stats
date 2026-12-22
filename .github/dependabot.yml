@@ -26,6 +26,16 @@ updates:
       herramientas:
         patterns: ['*']
 
+  # Conexión del bot a WhatsApp. Antes de aceptarla, probarla en el grupo de prueba.
+  - package-ecosystem: npm
+    directory: /bot
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      bot:
+        patterns: ['*']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
