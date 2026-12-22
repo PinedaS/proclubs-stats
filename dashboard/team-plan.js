@@ -245,6 +245,9 @@ export function humanGaps(timeline, rivals, placed) {
   });
 }
 
+/** Si alguna instalación elegida para los humanos mejora ese dato flojo. */
+export const reinforces = (picks, gap) => picks.some((o) => !o.f.line && gap.attrs.some((a) => a in o.boosts));
+
 /**
  * Mejor combinación de instalaciones dentro del presupuesto (mochila con un nivel por instalación).
  * Valor = suma, por cada puesto que la recibe, de puntos de atributo × peso del atributo en ese
