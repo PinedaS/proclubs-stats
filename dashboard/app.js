@@ -2700,7 +2700,8 @@ function renderLineup(box) {
             'p',
             { class: 'few-data', role: 'status', 'data-share-skip': '' },
             'No pudimos cargar el Plan de equipo. ',
-            el('button', { type: 'button', class: 'link-btn', onclick: () => withLoading(loadViewCode().then(() => renderLineup(box))) }, 'Reintentar'),
+            // Safari no vuelve a pedir un módulo importado por otro que falló: hay que recargar. La sección, los filtros y el plan activado se conservan.
+            el('button', { type: 'button', class: 'link-btn', onclick: () => location.reload() }, 'Reintentar'),
           );
       side.replaceChildren(plan, reasons);
     }

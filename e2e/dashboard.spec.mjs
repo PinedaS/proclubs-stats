@@ -1940,22 +1940,21 @@ test('Partidos y Plan de equipo se cargan aparte y se pueden reintentar si falla
 
   await chooseView(page, 'matches');
   await expect(page.locator('#error')).toContainText('Una parte de esta sección no cargó');
+  blocked = false;
+  await page.locator('#error').getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.locator('#matches-table tr.clickable').first()).toBeVisible();
+  await expect(page.locator('#error')).toBeHidden();
+
+  // Sin el código del plan, la alineación se ve igual.
+  blocked = true;
   await chooseView(page, 'lineup');
   await page.locator('label.switch', { hasText: 'Plan de equipo' }).click();
   const missing = page.locator('#lineup .few-data', { hasText: 'No pudimos cargar el Plan de equipo' });
   await expect(missing).toBeVisible();
   await expect(page.locator('.lineup-why').first()).toBeVisible();
-
   blocked = false;
   await missing.getByRole('button', { name: 'Reintentar' }).click();
   await expect(page.getByRole('region', { name: 'Plan de equipo' })).toBeVisible();
   await expect(missing).toHaveCount(0);
-  blocked = true;
-  await chooseView(page, 'matches');
-  await expect(page.locator('#error')).toBeVisible();
-  blocked = false;
-  await page.locator('#error').getByRole('button', { name: 'Reintentar' }).click();
-  await expect(page.locator('#matches-table tr.clickable').first()).toBeVisible();
-  await expect(page.locator('#error')).toBeHidden();
   expect(errors).toEqual([]);
 });
