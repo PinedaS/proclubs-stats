@@ -968,3 +968,7 @@ Cuarto lote de la auditoría, aprobado por el usuario para integrarse con la CI 
 ## 2026-12-21 · Cinco áreas en lugar de diez vistas (0.116.0, #356)
 
 Tercer lote de la auditoría. El usuario aprobó la maqueta («Sí, prográmala»). Áreas: Jugadores (Ranking, Cara a cara, Comparar), Mejor jugador, Equipo (Alineación, Posiciones, Compañeros), Partidos y Club (Temporada, Evolución, Hallazgos). Las cinco caben en la barra del celular y desaparece la hoja «Más». «Qué se relaciona con ganar» pasa de Hallazgos a Mejor jugador, junto a la fórmula; «Resultados según los jugadores humanos del rival» pasa de Club a Hallazgos, y así deja de haber dos secciones llamadas Contexto. Los textos largos quedan plegados. La fórmula no cambia. **Consecuencia aceptada:** se reinician las dos semanas sin cambios de pestañas que exige la 1.0.0 (desde la fecha de publicación). **Sin comprobar:** que al equipo le resulte más claro. Sin contrastar con Codex.
+
+## 2026-12-21 · Simulacro de restauración (#359)
+
+Pedido por el usuario tras la auditoría: la CI solo probaba la restauración con datos inventados. Después de cada respaldo, y a mano, `restore-drill.yml` abre el último con la contraseña guardada en GitHub, lo restaura en un Postgres desechable y lo compara fila por fila. El registro es público, así que solo muestra tablas y cantidades. No se conecta a producción ni tiene costo. **Límites:** usa Postgres 17 con los roles de Supabase simulados, no un proyecto de Supabase, y no cubre las fotos ni el token de Vault. Sin contrastar con Codex.

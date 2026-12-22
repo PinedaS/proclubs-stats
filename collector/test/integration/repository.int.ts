@@ -272,7 +272,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
   });
 
   test('respaldo: exporta todas las tablas y genera el SQL de restauración', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'pc-backup-'));
+    const dir = process.env.INT_BACKUP_DIR ?? (await mkdtemp(join(tmpdir(), 'pc-backup-')));
     const counts = await exportConsistentTables(service, dir, { attempts: 1 });
     assert.equal(counts.matches, 11);
     assert.equal(counts.member_snapshots, 1);

@@ -1,0 +1,51 @@
+# Simulacro de restauración: abre el último respaldo cifrado, lo restaura en un Postgres
+# desechable del runner y comprueba que quede igual. Lo llama backup.yml después de cada
+# respaldo y se puede correr a mano. No se conecta a Supabase ni publica archivos.
+name: Simulacro de restauración
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: Restaurar el último respaldo
+    runs-on: ubuntu-24.04
+    # Secretos en el entorno "produccion", solo para la rama main (ver collect.yml).
+    environment: produccion
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: collector/package-lock.json
+
+      - name: Instalar dependencias
+        working-directory: collector
+        run: npm ci
+
+      - name: Traer el último respaldo
+        run: |
+          git fetch --depth=1 origin backups
+          name="$(git ls-tree --name-only FETCH_HEAD | grep -E '^respaldo-.*\.tar\.gz\.gpg$' | sort | tail -n 1)"
+          git show "FETCH_HEAD:$name" > "$RUNNER_TEMP/$name"
+          echo "ARCHIVE=$name" >> "$GITHUB_ENV"
+          echo "Respaldo: $name"
+
+      - name: Descifrar (solo en el runner, sin publicar)
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash collector/scripts/decrypt-backup.sh "$RUNNER_TEMP/$ARCHIVE" "$RUNNER_TEMP/drill"
+
+      - name: Restaurar y comparar
+        run: bash collector/scripts/restore-drill.sh "$RUNNER_TEMP/drill"
+
+      - name: Borrar el respaldo descifrado
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/drill"
