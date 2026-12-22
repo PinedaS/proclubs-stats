@@ -6863,14 +6863,14 @@ function addMissingGamesNote(item, games) {
   const one = games === 1;
   item
     .querySelector('.best-name .best-sure-line')
-    .after(el('span', { class: 'best-sure-line best-missing small' }, el('span', { 'aria-hidden': 'true' }, '⚠ '), `${one ? 'Falta' : 'Faltan'} ${games} PJ según EA`));
+    .after(el('span', { class: 'best-sure-line best-missing small' }, el('span', { 'aria-hidden': 'true' }, '⚠ '), `${games} ${one ? 'posible partido' : 'posibles partidos'} sin guardar`));
   item
     .querySelector('.best-detail')
     .prepend(
       el(
         'p',
         { class: 'best-missing small' },
-        `Según EA, ${one ? 'falta 1 partido' : `faltan ${games} partidos`} de este jugador en los datos guardados. No ${one ? 'cuenta' : 'cuentan'} en el puntaje. Es el total del club, sin los filtros. `,
+        `EA cuenta ${games} ${one ? 'partido' : 'partidos'} más de este jugador que los datos guardados. No ${one ? 'cuenta' : 'cuentan'} en el puntaje. Es el total del club, sin los filtros. `,
         el('a', { href: '#partidos-sin-guardar' }, 'Ver los posibles partidos sin guardar'),
       ),
     );
@@ -8724,6 +8724,7 @@ function renderFindings() {
 /** 1. Qué decide nuestros partidos. */
 function findDecide() {
   const { games, rows, max } = findDecideData();
+  const groupText = (points, n) => (n ? `${fmtNum(points, 2)} puntos por partido (${n} ${n === 1 ? 'partido' : 'partidos'})` : 'sin partidos');
   return fcard(
     'Estadísticas asociadas a los resultados',
     `Compara los puntos del club cuando supera al rival en cada dato y cuando queda por detrás. Usa ${games.length} partidos completos con datos del rival. Las cantidades se calculan por 90 min de juego de los jugadores de campo y las proporciones conservan su unidad. En datos como las pérdidas, un valor menor cuenta como ventaja.`,
@@ -8738,18 +8739,8 @@ function findDecide() {
           el(
             'div',
             { class: 'fr-bars' },
-            el(
-              'div',
-              { class: 'fr-bar' },
-              el('i', { style: `width:${(100 * r.win) / max}%;background:var(--good)` }),
-              el('span', {}, `Ventaja del club · ${fmtNum(r.win, 2)} puntos por partido (${r.nw} partidos)`),
-            ),
-            el(
-              'div',
-              { class: 'fr-bar' },
-              el('i', { style: `width:${(100 * r.lose) / max}%;background:var(--loss)` }),
-              el('span', {}, `Ventaja del rival · ${fmtNum(r.lose, 2)} puntos por partido (${r.nl} partidos)`),
-            ),
+            el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.win) / max}%;background:var(--good)` }), el('span', {}, `Ventaja del club · ${groupText(r.win, r.nw)}`)),
+            el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.lose) / max}%;background:var(--loss)` }), el('span', {}, `Ventaja del rival · ${groupText(r.lose, r.nl)}`)),
           ),
         ),
       ),

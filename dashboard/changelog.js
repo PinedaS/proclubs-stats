@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.4',
+    date: '2026-12-21',
+    title: 'Textos más precisos y mejor lectura al actualizar',
+    changes: [
+      'Hallazgos dice «sin partidos» cuando un grupo está vacío, en lugar de 0,00 puntos por partido.',
+      'Mejor jugador habla de posibles partidos sin guardar: la diferencia con EA es un indicio, no una falta confirmada.',
+      'Mientras se actualizan los datos, el contenido se lee mejor. Con el teclado, la fila seleccionada de cada tabla tiene un borde visible.',
+    ],
+  },
+  {
     version: '0.109.3',
     date: '2026-12-21',
     internal: true,

@@ -610,7 +610,7 @@ table.data { border-collapse: separate; border-spacing: 0; width: 100%; font-var
 .data tbody tr:last-child td { border-bottom: 0; }
 .data tbody tr.clickable { cursor: pointer; }
 .data tbody tr.clickable:hover td, .data tbody tr.clickable:focus-visible td { background: var(--surface-2); }
-.data tbody tr.clickable:focus-visible { outline: none; }
+.data tbody tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .data th.exp, .data td.exp { background-image: linear-gradient(var(--exp-tint), var(--exp-tint)); }
 /* 0.60.0: qué cambia al rotar */
 .rotation-effects-head { padding-top: 14px; }
@@ -1405,7 +1405,7 @@ body.is-loading #loading-bar { opacity: 1; transition-delay: .15s; }
 @keyframes load-slide { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
 /* El contenido que se está recargando se atenúa (sigue legible). */
 main .view, #person-detail { transition: opacity .2s; }
-body.is-loading:not(.first-load) main .view:not([hidden]), body.is-loading #person-detail { opacity: .55; transition-delay: .15s; }
+body.is-loading:not(.first-load) main .view:not([hidden]), body.is-loading #person-detail { opacity: .9; transition-delay: .15s; }
 .spin {
   display: inline-block; width: 14px; height: 14px; border-radius: 50%; flex: none;
   border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite;
