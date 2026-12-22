@@ -129,8 +129,7 @@ export const REVIEW_TOPICS = [
   {
     id: 'impact',
     title: 'Impacto en el equipo',
-    question:
-      '¿Cuánto debería pesar Impacto? Comparamos partidos con y sin cada jugador, teniendo en cuenta la diferencia de nivel con el rival y cuántos humanos jugaron.',
+    question: '¿Cuánto debería pesar Impacto? Comparamos partidos con y sin cada jugador, teniendo en cuenta la diferencia de nivel con el rival y cuántos humanos jugaron.',
     review:
       'Desde la 0.107.0 usa los puntos menos los esperados según la diferencia de nivel. Comparar la fórmula vigente con la de 0.106.0, que multiplicaba los puntos por la dificultad. Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
   },
