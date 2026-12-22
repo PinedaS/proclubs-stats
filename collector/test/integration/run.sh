@@ -13,11 +13,13 @@ POSTGREST_IMAGE=postgrest/postgrest:v12.2.3
 JWT_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
 AUTH_PASS="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
 
+WORK="$(mktemp -d)"
+
 cleanup() {
   docker rm -f "$API" "$PG" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+trap 'cleanup; rm -rf "$WORK"' EXIT
 cleanup
 
 docker network create "$NET" >/dev/null
@@ -57,7 +59,7 @@ done
 echo "== Pruebas de integración"
 cd "$ROOT/collector"
 RESTORE_SQL="$(mktemp)"
-INT_API_URL="http://127.0.0.1:$API_PORT" INT_JWT_SECRET="$JWT_SECRET" INT_RESTORE_SQL="$RESTORE_SQL" \
+INT_API_URL="http://127.0.0.1:$API_PORT" INT_JWT_SECRET="$JWT_SECRET" INT_RESTORE_SQL="$RESTORE_SQL" INT_BACKUP_DIR="$WORK/export" \
   node --test --test-reporter=spec --test-concurrency=1 test/integration/*.int.ts
 
 echo "== Restauración del respaldo en una base vacía"
@@ -81,6 +83,22 @@ echo "restaurada: $REST"
 # Tras restaurar, una persona nueva debe recibir un ID libre (secuencia movida).
 docker exec "$PG" psql -U postgres -d restore_test -v ON_ERROR_STOP=1 -qc "insert into public.persons (display_name) values ('nuevo')"
 echo "Restauración OK"
+
+echo "== Simulacro completo: cifrar, descifrar, restaurar y comparar"
+export BACKUP_PASSPHRASE="$AUTH_PASS"
+bash scripts/encrypt-backup.sh "$WORK/export" "$WORK/branch" 12 >/dev/null
+bash scripts/decrypt-backup.sh "$WORK"/branch/respaldo-*.tar.gz.gpg "$WORK/drill"
+diff -r "$WORK/export" "$WORK/drill"
+if BACKUP_PASSPHRASE=otra-clave-que-no-es bash scripts/decrypt-backup.sh "$WORK"/branch/respaldo-*.tar.gz.gpg "$WORK/wrong" 2>/dev/null; then
+  echo "FALLA: se abrió con otra contraseña"; exit 1
+fi
+# Un dato del respaldo que la base ya no guarda debe hacer fallar el simulacro.
+cp -r "$WORK/drill" "$WORK/lossy"
+sed -i 's/^{/{"columna_retirada":1,/' "$WORK/lossy/matches.jsonl"
+bash scripts/restore-drill.sh "$WORK/lossy" >"$WORK/lossy.log" 2>&1 & LOSSY=$!
+bash scripts/restore-drill.sh "$WORK/drill"
+if wait "$LOSSY"; then echo "FALLA: el simulacro no notó un dato perdido"; exit 1; fi
+grep -q 'no es igual al respaldo' "$WORK/lossy.log" || { cat "$WORK/lossy.log"; exit 1; }
 
 echo "== Coherencia del parser TypeScript vs SQL (match_event_aggregate)"
 MISMATCHES="$(docker exec "$PG" psql -U postgres -tAc "
