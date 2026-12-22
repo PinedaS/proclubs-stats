@@ -201,6 +201,54 @@ test('si falla una recarga, dice que los datos son anteriores y se puede seguir 
   await expect(rivals).toBeHidden();
 });
 
+test('el perfil es siempre el del último jugador elegido y avisa si no carga', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture();
+  const ranking = rankingOf(timeline);
+  const [first, second] = ranking;
+  let failing = false;
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  let sentFirst = false;
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').at(-1);
+    const person = url.searchParams.get('person_id');
+    if (name === 'v_player_match_stats' && person) {
+      if (failing) return route.fulfill({ status: 400, json: { message: 'falla' } });
+      if (person === 'eq.' + first.person_id) {
+        await held;
+        sentFirst = true;
+      }
+      return route.fulfill({ json: timeline.filter((row) => 'eq.' + row.person_id === person) });
+    }
+    return route.fulfill({ json: name === 'clubs' ? clubs : name === 'person_stats' ? ranking : [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const row = (person) => page.locator('#view-ranking').locator('tr.clickable:visible, .rank-card:visible').filter({ hasText: person.person_name }).first();
+  const detail = page.locator('#person-detail');
+  const played = (person) => timeline.filter((r) => r.person_id === person.person_id).length;
+  await row(first).click();
+  await row(second).click();
+  await expect(detail.locator('h2')).toHaveText(second.person_name);
+  release();
+  await expect.poll(() => sentFirst).toBe(true);
+  await expect(page.locator('body')).not.toHaveClass(/is-loading/);
+  await expect(detail.locator('h2')).toHaveText(second.person_name);
+  await expect(detail.getByRole('tab', { name: 'Partidos' })).toHaveText('Partidos (' + played(second) + ')');
+
+  await detail.getByRole('button', { name: 'Cerrar detalle del jugador' }).click();
+  failing = true;
+  const third = ranking[2];
+  await row(third).click();
+  await expect(detail.getByRole('alert')).toContainText('No pudimos cargar el perfil de ' + third.person_name);
+  failing = false;
+  await detail.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(detail.locator('h2')).toHaveText(third.person_name);
+});
+
 test('el menú se adapta al ancho y conserva la vista y la sección', async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());

@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.111.2',
+    date: '2026-12-21',
+    title: 'El perfil correcto al cambiar rápido de jugador',
+    changes: ['Al abrir dos jugadores seguidos, el perfil muestra siempre los datos del último. Antes podían mezclarse. Si un perfil no carga, puedes reintentar.'],
+  },
+  {
     version: '0.111.1',
     date: '2026-12-21',
     title: 'Aviso cuando los datos no se actualizan',
