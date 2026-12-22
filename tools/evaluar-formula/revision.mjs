@@ -117,13 +117,14 @@ export function clubSkills({ matches, clubSnapshots = [] }) {
 }
 
 export const RIVAL_FORECAST_START = 30;
+const RIVAL_SNAPSHOT_LEAD_MS = 30 * 60 * 1000;
 
 /**
  * ¿La diferencia de nivel explica los resultados mejor que el nivel del rival solo?
  * Correlación con los puntos y la diferencia de goles, y predicción hacia adelante: cada
  * partido se predice con una recta ajustada solo con los anteriores. `change` es el error
  * cuadrático con la diferencia menos el error con el nivel solo (negativo = mejor la diferencia).
- * Con `since`, la predicción se resume solo en los partidos nuevos.
+ * Recibe el nivel propio de las fotos previas. Con `since`, resume solo partidos nuevos.
  */
 export function reviewRivalStrength(matches, since = null) {
   const games = matches
@@ -302,6 +303,13 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
     (s) => String(s.club_id),
   );
   const ownSkill = clubSkills({ matches, clubSnapshots });
+  const priorSkills = Map.groupBy(
+    clubSnapshots
+      .map((snapshot) => ({ ...snapshot, capturedAt: Date.parse(snapshot.captured_at) }))
+      .filter((snapshot) => Number.isFinite(snapshot.capturedAt))
+      .sort((a, b) => a.capturedAt - b.capturedAt),
+    (snapshot) => String(snapshot.club_id),
+  );
   const groups = GROUPS.map(() => []);
   let completeMatches = 0;
   let missingSnapshot = 0;
@@ -346,6 +354,12 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       });
     }
     const cut = chronological.length - REVIEW_EVERY_MATCHES;
+    const clubSkillsBeforeMatch = priorSkills.get(String(club.club_id)) ?? [];
+    const rivalMatches = chronological.map((m) => {
+      const cutoff = Date.parse(m.played_at) - RIVAL_SNAPSHOT_LEAD_MS;
+      const snapshot = clubSkillsBeforeMatch.findLast((s) => s.capturedAt <= cutoff);
+      return { ...m, club_skill_rating: number(snapshot?.skill_rating) };
+    });
     const scales = compareBestScales(chronological);
     const matrix = Object.fromEntries(
       formulaEntries.map(([key, { options }]) => [key, { ...(key === 'current' ? scales.scaleA : reviewBestFormula(chronological, options)), predictive: predictiveValidity(chronological, options) }]),
@@ -355,7 +369,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       matrix,
       supply: reviewSupply(chronological),
       damage: damageReview(chronological, since),
-      rivalStrength: reviewRivalStrength(chronological, since),
+      rivalStrength: reviewRivalStrength(rivalMatches, since),
       recentForecast: cut > 0 ? Object.fromEntries(formulaEntries.map(([key, { options }]) => [key, predictiveValidity(chronological, options, cut)])) : null,
       previous: { ...reviewBestFormula(chronological, { legacy: true }), predictive: predictiveValidity(chronological, { legacy: true }) },
       ...scales,

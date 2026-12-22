@@ -6,13 +6,13 @@ import { EXTRA_ENDPOINTS, type EaSnapshotRow, type MemberSnapshotRow, type RunRe
 import { divisionOf, skillRatingOf, type FoundClub, type MatchSource } from './ea-source.ts';
 import {
   initialWatch, isSeasonOverdue, needsOwnMatches, nextWatch,
-  SEASON_MAX_WITNESS_QUERIES, SEASON_MIN_CAPTURES, SEASON_PERSISTENCE_MS, SEASON_UNAVAILABLE_WARNING_MS,
+  SEASON_MAX_WITNESS_QUERIES, SEASON_UNAVAILABLE_WARNING_MS,
   type SeasonCapture, type SeasonContext,
 } from './seasons.ts';
 import type { SchemaFeatures, StatsRepository } from './repository.ts';
 import { crestOf, toClubSnapshotRow } from './club.ts';
 import { toMemberSnapshotRows } from './members.ts';
-import { TransformError, matchIdOf, normalizeMatch, toRawRow } from './transform.ts';
+import { TransformError, matchIdOf, matchPlayedAt, normalizeMatch, toRawRow } from './transform.ts';
 
 export interface Logger {
   info(msg: string): void;
@@ -27,6 +27,7 @@ export interface CollectDeps {
   repo: StatsRepository;
   log: Logger;
   now?: () => Date;
+  onWindowGap?: () => void;
 }
 
 /** Fallas que no detienen la ejecución pero la marcan como 'error'. */
@@ -64,11 +65,15 @@ export async function collectClubs(deps: Omit<CollectDeps, 'config' | 'schemaFea
   const { config, repo, log } = deps;
   const schemaFeatures = await repo.getSchemaFeatures();
   let success = true;
+  let windowGap = false;
   for (const clubName of config.clubNames) {
     const prefix = `[${clubName}]`;
     const clubLog: Logger = { info: (m) => log.info(`${prefix} ${m}`), error: (m) => log.error(`${prefix} ${m}`) };
     try {
-      const result = await collect({ ...deps, config: { ...config, clubName }, log: clubLog, schemaFeatures });
+      const result = await collect({
+        ...deps, config: { ...config, clubName }, log: clubLog, schemaFeatures,
+        onWindowGap: () => { windowGap = true; },
+      });
       clubLog.info(`Fin: ${result.status}, ${result.matchesSeen} vistos, ${result.matchesNew} nuevos`);
       if (result.status !== 'success') {
         clubLog.error(result.errorMessage ?? 'falla sin detalle');
@@ -80,6 +85,7 @@ export async function collectClubs(deps: Omit<CollectDeps, 'config' | 'schemaFea
       success = false;
     }
   }
+  if (windowGap) deps.onWindowGap?.();
   return success;
 }
 
@@ -88,7 +94,8 @@ export async function collectClubs(deps: Omit<CollectDeps, 'config' | 'schemaFea
  *  - Falla de EA en un tipo de partido: se registra y se siguen los demás.
  *  - Partido que no se puede normalizar: su JSON crudo ya quedó guardado; se registra y se sigue.
  *  - Ventana llena que no enlaza con lo guardado: se guarda todo y se registra, porque pudo perderse algún partido.
- *  - Falla de la base de datos: se aborta (lanza), porque no hay dónde guardar.
+ *  - Falla al comprobar la ventana: se registra y se siguen los demás tipos.
+ *  - Falla al guardar en la base de datos: se aborta la ejecución.
  * Devuelve status 'error' si hubo cualquier falla, para que el proceso salga con código != 0.
  */
 export async function collect(deps: CollectDeps): Promise<RunResult> {
@@ -149,28 +156,21 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
 
       const existing = await repo.findExistingMatchIds(raws.map((r) => r.row.match_id));
       let newHere = 0;
-
-      // Se comprueba antes de guardar: después, la ventana ya enlazaría consigo misma.
-      if (raws.length >= EA_MATCH_WINDOW && existing.size === 0) {
-        const oldest = Math.min(...raws.map((r) => Number(r.source.timestamp) * 1000));
-        if (await repo.hasMatchesBefore(clubId, matchType, new Date(oldest).toISOString())) {
-          const message = `${matchType}: los ${raws.length} partidos que dio EA son nuevos y ninguno enlaza con los guardados. Pudo perderse alguno anterior.`;
-          failures.push({ code: 'WINDOW_GAP', message });
-          log.error(message);
-        }
-      }
+      let oldest = Infinity;
 
       for (const { source: m, row } of raws) {
         await repo.saveRawMatch(row);
         matchesSeen++;
         let normalized;
         try {
+          oldest = Math.min(oldest, matchPlayedAt(m).getTime());
           normalized = normalizeMatch(m, ctx);
           await repo.saveNormalizedMatch(normalized);
         } catch (err) {
           if (!(err instanceof TransformError)) throw err;
-          failures.push({ code: 'TRANSFORM', message: err.message });
-          log.error(err.message);
+          const message = err.matchId == null ? new TransformError(err.message, row.match_id).message : err.message;
+          failures.push({ code: 'TRANSFORM', message });
+          log.error(message);
           continue;
         }
         if (firstPlayedAt == null || normalized.match.played_at < firstPlayedAt) firstPlayedAt = normalized.match.played_at;
@@ -195,6 +195,24 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
 
       matchesNew += newHere;
       log.info(`${matchType}: ${matches.length} recibidos, ${newHere} nuevos`);
+
+      // El solapamiento se lee antes de escribir y la búsqueda excluye el empate en fecha.
+      if (raws.length >= EA_MATCH_WINDOW && existing.size === 0 && Number.isFinite(oldest)) {
+        let hasEarlier = false;
+        try {
+          hasEarlier = await repo.hasMatchesBefore(clubId, matchType, new Date(oldest).toISOString());
+        } catch (err) {
+          const message = `${matchType}: no se pudo comprobar la ventana de EA: ${messageOf(err)}`;
+          failures.push({ code: errorCodeOf(err), message });
+          log.error(message);
+        }
+        if (hasEarlier) {
+          const message = `${matchType}: los ${raws.length} partidos que dio EA son nuevos y ninguno enlaza con los guardados. Pudo perderse alguno anterior.`;
+          failures.push({ code: 'WINDOW_GAP', message });
+          log.error(message);
+          deps.onWindowGap?.();
+        }
+      }
     }
 
     await fillOpponentInfo(deps, clubId, opponents, now());
@@ -358,10 +376,7 @@ async function trackSeason(deps: CollectDeps, clubId: number, capture: SeasonCap
       }
 
       let decision = nextWatch(watch, capture, context);
-      const since = decision.watch.missing_since;
-      if (!decision.ambiguous && since && watch.last_valid_at && decision.watch.missing_count >= SEASON_MIN_CAPTURES
-          && Date.parse(at) - Date.parse(since) >= SEASON_PERSISTENCE_MS
-          && watch.last_valid_total_games != null && capture.games_played != null && capture.games_played >= watch.last_valid_total_games) {
+      if (decision.needsWitnesses && watch.last_valid_at) {
         context.witnesses = await readSeasonWitnesses(deps, clubId, watch.last_valid_at, at);
         decision = nextWatch(watch, capture, context);
       }

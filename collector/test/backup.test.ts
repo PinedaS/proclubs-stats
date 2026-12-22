@@ -138,3 +138,31 @@ test('si las tablas siguen sin coincidir, el respaldo falla', async () => {
     await assert.rejects(exportConsistentTables(racingDb(9), dir, { tables: linked }), /tras 3 intentos: player_match_stats\.match_id: 1 filas/);
   });
 });
+
+test('un partido sin crudo hace reintentar el respaldo; un crudo aún sin normalizar es válido', async () => {
+  await withDir(async (dir) => {
+    let reads = 0;
+    const retries: string[][] = [];
+    const db = mockDb((table) => {
+      if (table === 'clubs') return { data: [{ club_id: 1 }] };
+      if (table === 'matches') return { data: [{ club_id: 1, match_id: '1' }] };
+      if (table !== 'match_raw') return { data: [] };
+      const ids = ++reads === 1 ? ['2', '3'] : ['1', '2'];
+      return { data: ids.map((match_id) => ({ club_id: 1, match_id })) };
+    });
+    const counts = await exportConsistentTables(db, dir, { onRetry: (problems) => retries.push(problems) });
+    assert.equal(counts.match_raw, 2);
+    assert.deepEqual(retries, [['matches.match_id: 1 filas sin su fila en match_raw']]);
+    assert.deepEqual(await findBackupProblems(dir), []);
+  });
+});
+
+test('si el crudo sigue faltando, el control previo falla tras tres intentos', async () => {
+  await withDir(async (dir) => {
+    const db = mockDb((table) => {
+      if (table === 'clubs') return { data: [{ club_id: 1 }] };
+      return { data: table === 'matches' ? [{ club_id: 1, match_id: '1' }] : [] };
+    });
+    await assert.rejects(exportConsistentTables(db, dir), /tras 3 intentos: matches\.match_id: 1 filas sin su fila en match_raw/);
+  });
+});

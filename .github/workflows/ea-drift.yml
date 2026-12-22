@@ -28,5 +28,5 @@ jobs:
       - run: npm ci
       - name: Comparar respuestas reales con los contratos del SDK
         env:
-          EA_CLUB_NAMES: ${{ vars.EA_CLUB_NAMES }}
+          EA_CLUB_NAMES: ${{ vars.EA_CLUB_NAMES || vars.EA_CLUB_NAME }}
         run: node scripts/check-ea-drift.ts

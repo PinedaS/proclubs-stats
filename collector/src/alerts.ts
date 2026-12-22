@@ -36,6 +36,11 @@ export function decideAlert(statuses: readonly RunStatus[]): Alert | null {
   return before >= FIRST_ALERT_AT ? { kind: 'recovered', failures: before } : null;
 }
 
+export function windowGapMessage(runUrl: string | null): string {
+  const link = runUrl ? `\n${runUrl}` : '';
+  return `⚠️ La última lista de EA no enlaza con el historial guardado. Pudo perderse algún partido anterior.${link}`;
+}
+
 /** Texto del aviso. Sin datos sensibles: solo el club, el conteo y el enlace a la ejecución. */
 export function alertMessage(alert: Alert, clubName: string, runUrl: string | null, lastError: string | null): string {
   const link = runUrl ? `\n${runUrl}` : '';
