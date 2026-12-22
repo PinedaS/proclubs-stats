@@ -14,7 +14,7 @@ export const NOVEDADES = [
     date: '2026-12-22',
     title: 'Enlace de las comparaciones',
     internal: true,
-    changes: ['El enlace de una comparación abre los mismos partidos de la respuesta.'],
+    changes: ['El enlace de una comparación de los últimos partidos abre esos mismos partidos.'],
   },
   {
     version: '0.10.1',

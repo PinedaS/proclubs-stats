@@ -1859,11 +1859,24 @@ test('la dirección conserva los filtros al recargar, compartir y comparar', asy
   await expect(page.locator('#link-season-missing')).toBeHidden();
   await expect(page).toHaveURL(/temporada=2/);
 
+  // Una fecha a mano la reemplaza, y borrar la fecha no la trae de vuelta.
+  seasonsFail = true;
+  await page.goto('/?club=1&temporada=2');
+  await ready(page);
+  await page.locator('#open-filters').click();
+  await page.locator('#from').fill('2026-10-05');
+  await expect(page.locator('#link-season-missing')).toBeHidden();
+  await page.locator('#from').fill('');
+  await expect(page).not.toHaveURL(/temporada|desde/);
+  seasonsFail = false;
+
   await page.goto('/?club=1&minimo=10000');
   await ready(page);
   await page.locator('#open-filters').click();
   await page.locator('#min-matches').fill('10001');
   await expect(page).toHaveURL(/minimo=10000$/);
+  await page.locator('#min-matches').blur();
+  await expect(page.locator('#min-matches')).toHaveValue('10000');
 
   // Cara a cara lleva los filtros y no cambia a quien falta.
   const pair = '/?club=1&a=' + first + '&b=' + second + '&ultimos=8&dato=goals';
@@ -1885,7 +1898,10 @@ test('la dirección conserva los filtros al recargar, compartir y comparar', asy
   await ready(page);
   await expect(page.locator('#h2h-body')).toContainText('alguien que no aparece');
   await expect(page).toHaveURL(new RegExp('a=' + first + '&b=' + second));
-  await page.locator('#h2h-b').selectOption(String(third));
+  // Con el aviso en pantalla, la dirección sigue a lo elegido.
+  await page.locator('#h2h-a').selectOption(String(third));
+  await expect(page).toHaveURL(new RegExp('a=' + third + '&b=' + second));
+  await page.locator('#h2h-b').selectOption(String(first));
   await expect(page.locator('#h2h-body details').first()).toBeVisible();
   expect(errors).toEqual([]);
 });

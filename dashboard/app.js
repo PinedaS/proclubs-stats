@@ -2920,6 +2920,7 @@ function renderH2h() {
   const B = state.h2h.b === TEAM ? (people.length ? teamAverageRow(people) : null) : state.ranking.find((r) => r.person_id === state.h2h.b);
   const listed = (row) => row?._team || people.includes(row);
   if (state.h2hChosen && !(listed(A) && listed(B))) {
+    if (state.h2h.a != null && state.h2h.b != null) saveH2hLink(state.h2h.a, state.h2h.b);
     box.replaceChildren(
       el('p', { class: 'muted', style: 'padding: 0 18px 18px' }, 'Esta comparación incluye a alguien que no aparece con los filtros actuales. Cambia los filtros o elige a otra persona.'),
     );
@@ -3053,10 +3054,14 @@ function renderH2h() {
       ...groups,
     ].filter(Boolean),
   );
-  // Enlace para compartir la comparación (?a=…&b=…).
+  saveH2hLink(A.person_id, B.person_id);
+}
+
+/** Enlace para compartir la comparación (?a=…&b=…). */
+function saveH2hLink(a, b) {
   const url = new URL(location.href);
-  url.searchParams.set('a', String(A.person_id));
-  url.searchParams.set('b', String(B.person_id));
+  url.searchParams.set('a', String(a));
+  url.searchParams.set('b', String(b));
   history.replaceState(null, '', url);
 }
 
@@ -8991,6 +8996,15 @@ async function init() {
   for (const input of document.querySelectorAll('input[name="type"], #from, #to, #exclude-incomplete')) {
     input.addEventListener('change', refresh);
   }
+  // Unas fechas a mano reemplazan la temporada del enlace que no se pudo comprobar.
+  for (const id of ['#from', '#to']) {
+    $(id).addEventListener('input', () => {
+      if (dateValue(id)) dropLinkedSeason();
+    });
+  }
+  $('#min-matches').addEventListener('change', (e) => {
+    e.target.value = String(state.minMatches);
+  });
   $('#min-matches').addEventListener('input', (e) => {
     state.minMatches = Math.min(MAX_MIN_MATCHES, Math.max(1, Math.floor(Number(e.target.value)) || 1));
     updateFiltersSummary();
