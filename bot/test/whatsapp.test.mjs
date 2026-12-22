@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import { CLUB } from '../datos.js';
 import { crearContestador, mantener, trasCorte } from '../conexion.js';
 import { LIMITES, crearFiltro } from '../filtro.js';
 import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesion } from '../sesion.js';
@@ -45,13 +46,20 @@ describe('qué mensajes se contestan', () => {
     const { enviar } = escenario();
     for (const remoteJid of ['999@g.us', '333@s.whatsapp.net', undefined]) assert.equal(enviar({ key: { remoteJid } }), null);
     assert.equal(enviar({ key: { fromMe: true } }), null);
-    for (const contenido of [{}, { imageMessage: { caption: '@111', contextInfo: { mentionedJid: ['111@lid'] } } }]) assert.equal(enviar({ contenido }), null);
+    for (const contenido of [{}, { audioMessage: {} }, { imageMessage: { contextInfo: { mentionedJid: ['111@lid'] } } }]) assert.equal(enviar({ contenido }), null);
   });
-  test('no contesta mensajes viejos, repetidos o muy largos', () => {
+  test('lee la pregunta al pie de una foto y avisa si es muy larga', () => {
+    const { enviar } = escenario();
+    const contextInfo = { mentionedJid: ['111@lid'] };
+    assert.equal(enviar({ contenido: { imageMessage: { caption: '@111 goleadores', contextInfo } } }), 'goleadores');
+    const largo = '@111 ' + 'a'.repeat(LIMITES.texto);
+    assert.match(enviar({ texto: largo }).aviso, /muy larga/);
+    assert.equal(enviar({ texto: largo, menciones: [] }), null, 'sin mención no se contesta');
+  });
+  test('no contesta mensajes viejos ni repetidos', () => {
     const { enviar } = escenario();
     assert.equal(enviar({ hace: LIMITES.antiguedadMs + 1000 }), null);
     assert.equal(enviar({ hace: NaN }), null);
-    assert.equal(enviar({ texto: '@111 ' + 'a'.repeat(LIMITES.texto) }), null);
     assert.equal(enviar({ key: { id: 'igual' } }), 'último partido');
     assert.equal(enviar({ key: { id: 'igual' } }), null);
   });
@@ -83,12 +91,14 @@ describe('sesión', () => {
     const carpeta = carpetaDelBot({ XDG_STATE_HOME: base });
     prepararCarpeta(carpeta);
     assert.equal(fs.statSync(carpeta).mode & 0o777, 0o700);
-    assert.deepEqual(leerGrupos(carpeta), new Set());
-    cambiarGrupo(carpeta, GRUPO, true);
+    assert.deepEqual(leerGrupos(carpeta), new Map());
+    cambiarGrupo(carpeta, GRUPO, 'Club B');
     assert.equal(fs.statSync(path.join(carpeta, 'grupos.json')).mode & 0o777, 0o600);
-    assert.deepEqual(leerGrupos(carpeta), new Set([GRUPO]));
-    assert.deepEqual(cambiarGrupo(carpeta, GRUPO, false), new Set());
-    for (const id of ['', undefined, '333@s.whatsapp.net']) assert.throws(() => cambiarGrupo(carpeta, id, true), /identificador de un grupo/);
+    assert.deepEqual(leerGrupos(carpeta), new Map([[GRUPO, 'Club B']]));
+    assert.deepEqual(cambiarGrupo(carpeta, GRUPO, null), new Map());
+    fs.writeFileSync(path.join(carpeta, 'grupos.json'), JSON.stringify([GRUPO]));
+    assert.deepEqual(leerGrupos(carpeta), new Map([[GRUPO, CLUB]]), 'el archivo anterior no traía clubes');
+    for (const id of ['', undefined, '333@s.whatsapp.net']) assert.throws(() => cambiarGrupo(carpeta, id, 'Club B'), /identificador de un grupo/);
   });
   test('no deja encender dos bots con la misma sesión', { skip: process.platform !== 'linux' }, async () => {
     const carpeta = `/prueba/${process.pid}`;

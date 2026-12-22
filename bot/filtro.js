@@ -1,13 +1,15 @@
 // Decide qué mensajes de WhatsApp se contestan. Sin red y sin guardar textos: solo recuerda identificadores.
 
+import { LARGA } from './respuestas.js';
+
 export const LIMITES = { texto: 300, antiguedadMs: 2 * 60_000, porMinuto: 10, recordados: 500 };
 
 /** Quita el dispositivo: "123:4@lid" y "123@lid" son la misma cuenta. */
 const cuenta = (jid) => String(jid ?? '').replace(/:\d+@/, '@');
 
 /**
- * @param {{ grupos: Set<string>, ahora?: () => number }} opciones
- * @returns Función que da la pregunta, sin la mención, o null si no hay que contestar.
+ * @param {{ grupos: { has(id: string): boolean }, ahora?: () => number }} opciones
+ * @returns Función que da la pregunta, sin la mención, null si no hay que contestar o el aviso que corresponde.
  */
 export function crearFiltro({ grupos, ahora = Date.now }) {
   const vistos = new Set();
@@ -22,9 +24,11 @@ export function crearFiltro({ grupos, ahora = Date.now }) {
     const { remoteJid, fromMe, id } = mensaje.key ?? {};
     if (fromMe || !id || !grupos.has(remoteJid)) return null;
 
-    // Las menciones solo viajan en este tipo de texto; una foto o un audio no se contestan.
-    const { text, contextInfo } = contenido?.extendedTextMessage ?? {};
-    if (!text || text.length > LIMITES.texto) return null;
+    // Las menciones viajan en este tipo de texto o en lo escrito al pie de una foto, un video o un archivo.
+    const parte = contenido?.extendedTextMessage ?? contenido?.imageMessage ?? contenido?.videoMessage ?? contenido?.documentMessage;
+    const text = parte?.text ?? parte?.caption;
+    const contextInfo = parte?.contextInfo;
+    if (!text) return null;
     const bot = new Set(propios.filter(Boolean).map(cuenta));
     if (!contextInfo?.mentionedJid?.some((jid) => bot.has(cuenta(jid)))) return null;
 
@@ -39,6 +43,7 @@ export function crearFiltro({ grupos, ahora = Date.now }) {
     vistos.add(id);
     if (vistos.size > LIMITES.recordados) vistos.delete(vistos.values().next().value);
 
+    if (text.length > LIMITES.texto) return { aviso: LARGA };
     const menciones = new Set([...bot].map((jid) => `@${jid.split('@')[0]}`));
     return text
       .split(/\s+/)

@@ -11,6 +11,10 @@ import { closePanels, plain, setupTopbar } from './topbar.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import * as api from './api.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { RANKING_COLUMNS } from './metrics.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
+import { readLink, withoutLink } from './links.js?v=__V__';
+// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { loadRefreshData, withMatchCutoff } from './refresh-data.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { NEW_MATCHES_CHECK_MS, decideNewMatches, nextKnown } from './new-matches.js?v=__V__';
@@ -239,6 +243,8 @@ const state = {
   scatter: { x: 'avg_rating', y: 'ga_per90' }, // ejes de "Dos datos a la vez"
   seasons: [], // temporadas del club (club_seasons), de la más reciente a la más vieja
   seasonNo: null, // temporada elegida en el filtro (null = todas)
+  linkedCol: null, // Dato pedido por un enlace: se muestra aunque no esté entre los elegidos
+  linkedMatch: null, // Partido pedido por un enlace, hasta que Partidos lo abre
   lastN: null, // Últimos N partidos (null = todos)
   lastFailed: null, // «Últimos N» que no se pudo aplicar a los datos cargados
   lastFrom: null, // fecha del N-ésimo partido más reciente con los filtros actuales
@@ -541,339 +547,17 @@ async function renderHeader(requestId) {
 // Ranking
 // ---------------------------------------------------------------------------
 
-/**
- * Columnas del ranking. Cada dato dice qué es, para los filtros de "Datos":
- *   kind: 'base' (siempre), 'abs' (total) o 'rate' (proporción: por partido, por 90 min, %);
- *   exp: experimental (EA no lo documenta; lleva * y fondo teñido);
- *   important: se muestra por defecto. Los demás se agregan a mano desde el menú "Datos".
- *   better: 'high' (por defecto), 'low' (menos es mejor) o null (no es mérito: sin podio).
- * Van agrupadas por tema; los experimentales, junto a los oficiales de su tema.
- * Los títulos están en lenguaje simple: sin códigos de EA.
- */
 const EXP_NOTE = 'Experimental: dato que EA no documenta; es una aproximación';
-/** @type {Array<Record<string, any>>} */
-const RANKING_COLUMNS = [
-  { key: 'person_name', label: 'Jugador', text: true, kind: 'base', render: (r) => playerCell(r.person_name, r.platforms ? r.platforms.split(', ').map(platformLabel).join(' · ') : null) },
-  {
-    key: 'main_position',
-    label: 'Posiciones',
-    text: true,
-    kind: 'base',
-    title: 'Posiciones que jugó, con el % de sus minutos en cada una',
-    render: (r) => positionShares(r.person_id, r.main_position),
-  },
-  {
-    key: 'pro_overall',
-    label: 'Media del Pro',
-    pick: 'Media del Pro',
-    kind: 'base',
-    title: 'Última media del Pro registrada junto a un partido de cada arquetipo, del más usado al menos usado. Si no hay ninguna media por partido, se muestra la del club según EA.',
-    render: (r) => archLevelsCell(r),
-  },
-  { key: 'matches', label: 'PJ', kind: 'base', title: 'Partidos jugados (capturados)' },
-  { key: 'wins', label: 'V-E-D', kind: 'base', title: 'Victorias, empates y derrotas (ordena por victorias)', render: (r) => `${r.wins}-${r.draws}-${r.losses}` },
-  // --- Rendimiento
-  { theme: 'Rendimiento', key: 'avg_rating', label: 'Calif.', kind: 'rate', important: true, title: 'Calificación media de EA', digits: 2 },
-  {
-    theme: 'Rendimiento',
-    key: 'mom_pct',
-    label: '% MVP en sus partidos',
-    pick: '% MVP en sus partidos',
-    kind: 'rate',
-    important: true,
-    title: 'Veces que fue MVP divididas por los partidos que jugó',
-    digits: 1,
-  },
-  { theme: 'Rendimiento', key: 'mom_count', label: 'Partidos como MVP', kind: 'abs', title: 'Partidos como mejor jugador' },
-  // El mismo MVP sobre todos los partidos del club, con nombre distinto para no confundirlos.
-  {
-    theme: 'Rendimiento',
-    key: 'mom_club_pct',
-    label: '% MVP en partidos del club',
-    pick: '% MVP en partidos del club',
-    kind: 'rate',
-    title: 'Veces que fue MVP divididas por todos los partidos del club con estos filtros.',
-    digits: 1,
-  },
-  { theme: 'Rendimiento', key: 'win_pct', label: '% Vic.', kind: 'rate', important: true, title: 'Porcentaje de partidos ganados', digits: 1 },
-  // --- Ataque
-  { theme: 'Ataque', key: 'goals', label: 'G', kind: 'abs', important: true, title: 'Goles' },
-  { theme: 'Ataque', key: 'goals_per90', label: 'G por 90 min', kind: 'rate', important: true, title: 'Goles por 90 min', digits: 2 },
-  { theme: 'Ataque', key: 'assists', label: 'A', kind: 'abs', important: true, title: 'Asistencias' },
-  { theme: 'Ataque', key: 'assists_per90', label: 'A por 90 min', kind: 'rate', important: true, title: 'Asistencias por 90 min', digits: 2 },
-  { theme: 'Ataque', key: 'goal_contributions', label: 'G+A', kind: 'abs', important: true, title: 'Goles + asistencias' },
-  { theme: 'Ataque', key: 'ga_per90', label: 'G+A por 90 min', kind: 'rate', important: true, title: 'Goles + asistencias por 90 min', digits: 2 },
-  { theme: 'Ataque', key: 'ga_per_match', label: 'G+A/PJ', kind: 'rate', title: 'Goles + asistencias por partido', digits: 2 },
-  { theme: 'Ataque', key: 'shots', label: 'Tiros', kind: 'abs', title: 'Tiros' },
-  { theme: 'Ataque', key: 'shots_p90', label: 'Tiros por 90 min', kind: 'rate', title: 'Tiros por 90 min', digits: 2 },
-  { theme: 'Ataque', key: 'shot_conversion_pct', label: 'Conversión de tiros', pick: 'Conversión de tiros', kind: 'rate', important: true, title: 'Goles / tiros', digits: 1 },
-  {
-    theme: 'Ataque',
-    key: 'shot_accuracy_exp_pct',
-    label: '% de tiros a puerta*',
-    kind: 'rate',
-    important: true,
-    title: 'Tiros a puerta divididos por la suma de tiros a puerta y tiros fuera registrados en el dato experimental.',
-    digits: 1,
-    exp: true,
-  },
-  { theme: 'Ataque', key: 'second_assists_exp', label: '2ª asist.*', kind: 'abs', important: true, title: 'Segundas asistencias (el pase previo a la asistencia)', exp: true },
-  { theme: 'Ataque', key: 'second_assists_exp_p90', label: '2ª asist. por 90 min*', kind: 'rate', title: 'Segundas asistencias por 90 min', digits: 2, exp: true },
-  { theme: 'Ataque', key: 'dribbles_exp', label: 'Regates*', kind: 'abs', important: true, title: 'Regates completados', exp: true },
-  { theme: 'Ataque', key: 'dribbles_exp_p90', label: 'Regates por 90 min*', kind: 'rate', important: true, title: 'Regates completados por 90 min', digits: 2, exp: true },
-  { theme: 'Ataque', key: 'goal_participation_pct', label: 'Part. goles %', kind: 'rate', title: '(Goles + asistencias) / goles del equipo en sus partidos', digits: 1 },
-  // --- Pase
-  { theme: 'Pase', key: 'pass_accuracy_pct', label: 'Precisión de pase', pick: 'Precisión de pase', kind: 'rate', important: true, title: 'Pases completados / intentados', digits: 1 },
-  { theme: 'Pase', key: 'passes_made', label: 'Pases completados', kind: 'abs', title: 'Pases completados' },
-  { theme: 'Pase', key: 'passes_made_p90', label: 'Pases completados por 90 min', kind: 'rate', title: 'Pases completados por 90 min', digits: 1 },
-  {
-    theme: 'Pase',
-    key: 'forward_pass_pct_exp',
-    label: '% de acierto en pases hacia adelante*',
-    pick: '% de acierto en pases hacia adelante*',
-    kind: 'rate',
-    title: 'Porcentaje de pases hacia adelante intentados que completó.',
-    digits: 1,
-    exp: true,
-  },
-  { theme: 'Pase', key: 'through_passes_exp', label: 'Filtrados*', kind: 'abs', important: true, title: 'Pases filtrados completados', exp: true },
-  { theme: 'Pase', key: 'through_passes_exp_p90', label: 'Pases filtrados por 90 min*', kind: 'rate', title: 'Pases filtrados por 90 min', digits: 2, exp: true },
-  {
-    theme: 'Pase',
-    key: 'cross_pct_exp',
-    label: '% de centros completados*',
-    kind: 'rate',
-    title: 'Centros completados divididos por la suma de completados y fallidos registrados. EA incluye los centros a balón parado solo entre los completados.',
-    digits: 1,
-    exp: true,
-  },
-  {
-    theme: 'Pase',
-    key: 'best_option_pct_exp',
-    label: '% de mejores decisiones de pase*',
-    kind: 'rate',
-    title: 'Porcentaje de avisos «mejor opción» entre los avisos «mejor opción» y «debió pasar a otro».',
-    digits: 1,
-    exp: true,
-  },
-  { theme: 'Pase', key: 'possession_lost_exp', label: 'Balones perdidos*', kind: 'abs', title: 'Balones perdidos', exp: true, better: 'low' },
-  { theme: 'Pase', key: 'possession_lost_exp_p90', label: 'Balones perdidos por 90 min*', kind: 'rate', important: true, title: 'Balones perdidos por 90 min', digits: 2, exp: true, better: 'low' },
-  // --- Defensa
-  { theme: 'Defensa', key: 'tackle_success_pct', label: '% de entradas ganadas', pick: '% de entradas ganadas', kind: 'rate', important: true, title: 'Entradas ganadas / intentadas', digits: 1 },
-  { theme: 'Defensa', key: 'tackles_made', label: 'Entradas ganadas', kind: 'abs', important: true, title: 'Entradas ganadas' },
-  { theme: 'Defensa', key: 'tackles_made_p90', label: 'Entradas ganadas por 90 min', kind: 'rate', important: true, title: 'Entradas ganadas por 90 min', digits: 2 },
-  { theme: 'Defensa', key: 'interceptions_exp', label: 'Intercep.*', kind: 'abs', important: true, title: 'Intercepciones', exp: true },
-  { theme: 'Defensa', key: 'interceptions_exp_p90', label: 'Intercep. por 90 min*', kind: 'rate', important: true, title: 'Intercepciones por 90 min', digits: 2, exp: true },
-  { theme: 'Defensa', key: 'possession_won_exp', label: 'Recup.*', kind: 'abs', title: 'Posesiones recuperadas', exp: true },
-  { theme: 'Defensa', key: 'possession_won_exp_p90', label: 'Recup. por 90 min*', kind: 'rate', important: true, title: 'Posesiones recuperadas por 90 min', digits: 2, exp: true },
-  { theme: 'Defensa', key: 'aerial_duels_won_exp', label: 'Duelos aéreos ganados*', kind: 'abs', title: 'Duelos aéreos ganados', exp: true },
-  { theme: 'Defensa', key: 'aerial_duels_won_exp_p90', label: 'Duelos aéreos ganados por 90 min*', kind: 'rate', title: 'Duelos aéreos ganados por 90 min', digits: 2, exp: true },
-  // Cuánto sale de su posición y cuánto lo hace en el nivel más alejado.
-  {
-    theme: 'Defensa',
-    key: 'out_of_position_pct_exp',
-    label: 'Fuera de posición %*',
-    kind: 'rate',
-    important: true,
-    title: 'Porcentaje de avisos «fuera de posición» sobre todos los avisos de ubicación.',
-    digits: 1,
-    exp: true,
-    better: 'low',
-  },
-  {
-    theme: 'Defensa',
-    key: 'oop_sev3_p90_exp',
-    label: 'Avisos del nivel más grave por 90 min*',
-    kind: 'rate',
-    important: true,
-    title: 'Avisos del nivel más grave por estar fuera de su posición, por 90 min',
-    digits: 2,
-    exp: true,
-    better: 'low',
-  },
-  { theme: 'Defensa', key: 'clean_sheets', label: 'Vallas invictas', pick: 'Vallas invictas', kind: 'abs', title: 'Vallas invictas (defensa + arquero)' },
-  { theme: 'Defensa', key: 'saves', label: 'Atajadas', kind: 'abs', important: true, title: 'Atajadas' },
-  { theme: 'Defensa', key: 'save_pct', label: '% Atajadas', kind: 'rate', important: true, title: 'Arqueros: atajadas / (atajadas + goles recibidos)', digits: 1 },
-  // --- Disciplina
-  { theme: 'Disciplina', key: 'red_cards', label: 'Rojas', kind: 'abs', important: true, title: 'Tarjetas rojas', better: 'low' },
-  { theme: 'Disciplina', key: 'yellow_cards_exp', label: 'Amarillas*', kind: 'abs', important: true, title: 'Tarjetas amarillas', exp: true, better: 'low' },
-  { theme: 'Disciplina', key: 'fouls_exp', label: 'Faltas*', kind: 'abs', title: 'Faltas cometidas', exp: true, better: 'low' },
-  { theme: 'Disciplina', key: 'fouls_exp_p90', label: 'Faltas por 90 min*', kind: 'rate', important: true, title: 'Faltas cometidas por 90 min', digits: 2, exp: true, better: 'low' },
-  {
-    theme: 'Disciplina',
-    key: 'penalties_conceded_exp',
-    label: 'Penales cometidos*',
-    kind: 'abs',
-    title: 'Estimación de penales cometidos según avisos del juego. Dato sin confirmar.',
-    exp: true,
-    better: 'low',
-  },
-  { theme: 'Disciplina', key: 'fouls_won_exp', label: 'Faltas recibidas*', kind: 'abs', title: 'Faltas que le hicieron', exp: true },
-  { theme: 'Disciplina', key: 'offsides_exp', label: 'Fuera de juego*', kind: 'abs', title: 'Veces en fuera de juego (tiende a contar de menos)', exp: true, better: 'low' },
-  // --- Más contadores (020): solo desde el menú "Datos". Se suman en el navegador (addExtraCounters).
-  { theme: 'Ataque', key: 'box_shots_exp', label: 'Tiros en área*', kind: 'abs', title: 'Tiros desde dentro del área', exp: true },
-  { theme: 'Ataque', key: 'outside_shots_exp', label: 'Tiros de afuera*', kind: 'abs', title: 'Tiros desde fuera del área', exp: true },
-  { theme: 'Ataque', key: 'weak_foot_goals_exp', label: 'Goles pierna mala*', kind: 'abs', title: 'Goles con la pierna mala', exp: true },
-  { theme: 'Ataque', key: 'post_goals_exp', label: 'Goles tras palo*', kind: 'abs', title: 'Goles que entraron después de pegar en el palo', exp: true },
-  { theme: 'Ataque', key: 'carries_exp', label: 'Conducciones*', kind: 'abs', title: 'Conducciones con el balón', exp: true },
-  { theme: 'Ataque', key: 'beats_exp', label: 'Rivales superados*', pick: 'Rivales superados*', kind: 'abs', title: 'Veces que superó a un rival, con o sin filigrana', exp: true },
-  { theme: 'Ataque', key: 'beats_exp_p90', label: 'Rivales superados por 90 min*', kind: 'rate', title: 'Rivales superados por 90 min', digits: 2, exp: true },
-  { theme: 'Ataque', key: 'skill_beats_exp', label: 'Filigranas*', kind: 'abs', title: 'Veces que superó a un rival con una filigrana.', exp: true },
-  { theme: 'Ataque', key: 'corners_taken_exp', label: 'Córners*', kind: 'abs', title: 'Córners lanzados', exp: true },
-  // 024: verificados contra los datos oficiales el 2026-11-22 (docs/datos-ea.md).
-  { theme: 'Ataque', key: 'outside_goals_exp', label: 'Goles de afuera*', kind: 'abs', title: 'Goles desde fuera del área', exp: true },
-  { theme: 'Ataque', key: 'inside_goals_exp', label: 'Goles en el área*', kind: 'abs', title: 'Goles desde dentro del área (goles − goles de afuera)', exp: true },
-  { theme: 'Ataque', key: 'first_time_goals_exp', label: 'Goles al primer toque*', kind: 'abs', title: 'Goles con remate al primer toque', exp: true },
-  { theme: 'Pase', key: 'corner_assists_exp', label: 'Asist. de córner*', kind: 'abs', title: 'Asistencias desde un córner', exp: true },
-  {
-    theme: 'Pase',
-    key: 'forward_share_pct_exp',
-    label: '% de pases completados hacia adelante*',
-    pick: '% de pases completados hacia adelante*',
-    kind: 'rate',
-    title: 'De los pases completados, qué parte fue hacia adelante (el resto, hacia atrás o a los lados)',
-    digits: 1,
-    exp: true,
-  },
-  // 025: pases por dirección (verificado: adelante + atrás + lados = pases completados)
-  { theme: 'Pase', key: 'backward_passes_ok_exp', label: 'Pases hacia atrás*', kind: 'abs', title: 'Pases hacia atrás completados', exp: true },
-  { theme: 'Pase', key: 'backward_pass_pct_exp', label: 'Pase hacia atrás %*', kind: 'rate', title: 'Pases hacia atrás completados ÷ intentados', digits: 1, exp: true },
-  { theme: 'Pase', key: 'sideways_passes_ok_exp', label: 'Pases a los lados*', kind: 'abs', title: 'Pases hacia los lados completados', exp: true },
-  { theme: 'Pase', key: 'sideways_pass_pct_exp', label: 'Pase a los lados %*', kind: 'rate', title: 'Pases hacia los lados completados ÷ intentados', digits: 1, exp: true },
-  { theme: 'Ataque', key: 'carries_exp_p90', label: 'Conducciones por 90 min*', kind: 'rate', title: 'Conducciones con el balón por 90 min', digits: 2, exp: true },
-  // 025: SIN CONFIRMAR con nuestros datos; el usuario los quiere ver igual. El título lo dice.
-  {
-    theme: 'Pase',
-    key: 'bad_passes_exp',
-    label: 'Malos pases* (sin confirmar)',
-    kind: 'abs',
-    title: 'Pases malos o arriesgados según la comunidad. SIN CONFIRMAR: no hay un dato oficial con qué comprobarlo.',
-    exp: true,
-    better: 'low',
-  },
-  {
-    theme: 'Ataque',
-    key: 'penalties_taken_exp',
-    label: 'Penales tirados* (sin confirmar)',
-    kind: 'abs',
-    title: 'Estimación de penales tirados. Dato sin confirmar.',
-    exp: true,
-  },
-  {
-    theme: 'Ataque',
-    key: 'penalty_goals_exp',
-    label: 'Goles de penal* (sin confirmar)',
-    kind: 'abs',
-    title: 'Estimación de goles de penal. Dato sin confirmar.',
-    exp: true,
-  },
-  {
-    theme: 'Ataque',
-    key: 'headed_goals_exp',
-    label: 'Goles de cabeza* (sin confirmar)',
-    kind: 'abs',
-    title: 'Estimación de goles de cabeza. Dato sin confirmar.',
-    exp: true,
-  },
-  { theme: 'Pase', key: 'short_pass_pct_exp', label: 'Pase corto %*', kind: 'rate', title: 'Porcentaje de pases cortos intentados que completó.', digits: 1, exp: true },
-  { theme: 'Pase', key: 'medium_pass_pct_exp', label: 'Pase medio %*', kind: 'rate', title: 'Porcentaje de pases de media distancia intentados que completó.', digits: 1, exp: true },
-  { theme: 'Pase', key: 'long_pass_pct_exp', label: 'Pase largo %*', kind: 'rate', title: 'Porcentaje de pases largos intentados que completó.', digits: 1, exp: true },
-  { theme: 'Pase', key: 'first_time_passes_exp', label: 'Primer toque*', kind: 'abs', title: 'Pases al primer toque', exp: true },
-  { theme: 'Pase', key: 'switches_exp', label: 'Cambios de frente*', kind: 'abs', title: 'Cambios de frente', exp: true },
-  { theme: 'Pase', key: 'flair_passes_exp', label: 'Pases de lujo*', kind: 'abs', title: 'Pases de lujo (taco, rabona…)', exp: true },
-  { theme: 'Pase', key: 'through_ball_assists_exp', label: 'Asist. filtradas*', kind: 'abs', title: 'Asistencias con pase filtrado', exp: true },
-  { theme: 'Pase', key: 'offside_passes_exp', label: 'Pases a fuera de juego*', kind: 'abs', title: 'Pases a un compañero en fuera de juego', exp: true, better: 'low' },
-  // Los datos de "Con el balón" que faltaban en el ranking.
-  { theme: 'Pase', key: 'pass_attempts', label: 'Pases intentados', kind: 'abs', title: 'Pases intentados (completados + fallados)' },
-  {
-    theme: 'Pase',
-    key: 'should_have_passed_exp',
-    label: 'Avisos «debió pasar a otro»*',
-    pick: 'Avisos «debió pasar a otro»*',
-    kind: 'abs',
-    title: 'Avisos del juego de "debió pasar a otro": después de un pase, había un compañero en mejor posición. No mide quedarse con el balón.',
-    exp: true,
-    better: 'low',
-  },
-  {
-    theme: 'Pase',
-    key: 'should_have_passed_pct_exp',
-    label: '% de pases con aviso «debió pasar a otro»*',
-    pick: '% de pases con aviso «debió pasar a otro»*',
-    kind: 'rate',
-    title: 'Avisos de "debió pasar a otro" por cada 100 pases intentados (solo partidos con este dato)',
-    digits: 1,
-    exp: true,
-    better: 'low',
-  },
-  ...[
-    ['fb_use_the_ball_exp', 'abs', '', 'en total'],
-    ['use_the_ball_p90_exp', 'rate', ' por 90 min', 'por 90 min'],
-    ['use_the_ball_touch_exp', 'rate', ' /100 toques', 'por cada 100 veces que tiene el balón (pases completados + conducciones)'],
-  ].map(([key, kind, suf, how]) => ({
-    theme: 'Pase',
-    key,
-    kind,
-    exp: true,
-    better: 'low',
-    digits: kind === 'rate' ? 2 : undefined,
-    label: `Amarra y la pierde${suf}*`,
-    title: `Avisos de EA, ${how}, que parecen indicar pérdidas al retener el balón. Falta comprobar en el juego qué jugadas los activan. Este dato cuenta en «Cuida el balón*».`,
-  })),
-  { theme: 'Defensa', key: 'standing_tackles_exp', label: 'Entradas de pie*', kind: 'abs', title: 'Entradas de pie ganadas', exp: true },
-  { theme: 'Defensa', key: 'sliding_tackles_exp', label: 'Barridas*', kind: 'abs', title: 'Entradas con barrida ganadas', exp: true },
-  // Sin "Entradas limpias*" (164 = entradas ganadas) ni "Entradas peligrosas*" (163 =
-  // parte de las entradas perdidas, sin significado confirmado). Siguen en la base.
-  { theme: 'Defensa', key: 'aerial_won_att_exp', label: 'Aéreos en ataque*', kind: 'abs', title: 'Duelos aéreos ganados atacando', exp: true },
-  { theme: 'Defensa', key: 'aerial_won_def_exp', label: 'Aéreos en defensa*', kind: 'abs', title: 'Duelos aéreos ganados defendiendo', exp: true },
-  { theme: 'Defensa', key: 'dispossessed_exp', label: 'Balones quitados*', kind: 'abs', title: 'Veces que le quitó el balón al rival', exp: true },
-  { theme: 'Defensa', key: 'dispossessed_exp_p90', label: 'Balones quitados por 90 min*', kind: 'rate', title: 'Balones quitados al rival por 90 min', digits: 2, exp: true },
-  { theme: 'Defensa', key: 'crosses_blocked_exp', label: 'Centros bloqueados*', kind: 'abs', title: 'Centros bloqueados', exp: true },
-  { theme: 'Defensa', key: 'corners_conceded_exp', label: 'Córners concedidos*', kind: 'abs', title: 'Córners concedidos', exp: true, better: 'low' },
-  {
-    theme: 'Defensa',
-    key: 'out_of_position_severe_exp',
-    label: 'Muy fuera de posición*',
-    kind: 'abs',
-    title: 'Avisos del juego de "fuera de posición" en los dos niveles más graves',
-    exp: true,
-    better: 'low',
-  },
-  // --- Arquero: tipos de atajada (oficiales de EA)
-  { theme: 'Arquero', key: 'reflex_saves', label: 'At. reflejo', kind: 'abs', title: 'Atajadas de reflejo' },
-  { theme: 'Arquero', key: 'ball_dive_saves', label: 'At. estirada', kind: 'abs', title: 'Atajadas en estirada' },
-  { theme: 'Arquero', key: 'parry_saves', label: 'At. desviadas', kind: 'abs', title: 'Atajadas desviando el balón' },
-  { theme: 'Arquero', key: 'punch_saves', label: 'At. puños', kind: 'abs', title: 'Atajadas con los puños' },
-  { theme: 'Arquero', key: 'cross_saves', label: 'At. centros', kind: 'abs', title: 'Centros atajados' },
-  { theme: 'Arquero', key: 'good_direction_saves', label: 'At. buena dirección', kind: 'abs', title: 'Atajadas que dejan el balón en buena dirección' },
-  // --- Equipo y contexto
-  { theme: 'Equipo y contexto', key: 'minutes_played', label: 'Min.', kind: 'abs', title: 'Minutos jugados (tiempo de juego)' },
-  { theme: 'Equipo y contexto', key: 'goal_diff', label: 'Dif. goles', kind: 'abs', title: 'Goles a favor menos en contra en los partidos que jugó', render: (r) => fmtSigned(r.goal_diff) },
-  { theme: 'Equipo y contexto', key: 'attendance_pct', label: 'Presencia %', kind: 'rate', title: 'Partidos jugados / partidos del club en el rango filtrado', digits: 1 },
-  { theme: 'Equipo y contexto', key: 'form_rating', label: 'Calificación media de los últimos 5 partidos', kind: 'rate', title: 'Calificación media de sus últimos 5 partidos', digits: 2 },
-  { theme: 'Equipo y contexto', key: 'rating_stddev', label: 'Variación de la calificación', kind: 'rate', title: 'Un valor bajo indica calificaciones más parecidas.', digits: 2, better: 'low' },
-  {
-    theme: 'Equipo y contexto',
-    key: 'avg_opponent_skill',
-    label: 'Nivel medio del rival',
-    pick: 'Nivel medio del rival',
-    kind: 'rate',
-    title: 'Promedio de los puntos de nivel de los rivales que enfrentó',
-    better: null,
-  },
-  {
-    theme: 'Equipo y contexto',
-    key: 'avg_skill_gap',
-    label: 'Diferencia media de nivel con el rival',
-    pick: 'Diferencia media de nivel con el rival',
-    kind: 'rate',
-    title: 'Nivel del rival menos el de nuestro club en cada partido que jugó, en promedio. Positivo: rivales superiores.',
-    better: null,
-    render: (r) => fmtSigned(r.avg_skill_gap),
-  },
-  { theme: 'Equipo y contexto', key: 'avg_team_size', label: 'Jugadores del club por partido', kind: 'rate', title: 'Jugadores del club en cancha, en promedio', digits: 1, better: null },
-  { theme: 'Equipo y contexto', key: 'incomplete_matches', label: 'Abandonos', kind: 'abs', title: 'Partidos abandonados o cortados antes de tiempo', better: null },
-];
+/** Celdas del ranking que no son un número. La lista está en metrics.js. */
+const CELLS = {
+  person_name: (r) => playerCell(r.person_name, r.platforms ? r.platforms.split(', ').map(platformLabel).join(' · ') : null),
+  main_position: (r) => positionShares(r.person_id, r.main_position),
+  pro_overall: (r) => archLevelsCell(r),
+  wins: (r) => `${r.wins}-${r.draws}-${r.losses}`,
+  goal_diff: (r) => fmtSigned(r.goal_diff),
+  avg_skill_gap: (r) => fmtSigned(r.avg_skill_gap),
+};
+for (const c of RANKING_COLUMNS) if (Object.hasOwn(CELLS, c.key)) c.render = CELLS[c.key];
 
 /** Celda "Media (EA)": por arquetipo si hay datos por partido; si no, la única media de EA. */
 function archLevelsCell(r) {
@@ -892,7 +576,7 @@ function archLevelsCell(r) {
  * agregado; lo que ocultan sigue agregado y vuelve al activar el filtro.
  */
 function visibleColumns() {
-  return RANKING_COLUMNS.filter((c) => c.kind === 'base' || ((c.important || isAdded(c)) && passesKinds(c)));
+  return RANKING_COLUMNS.filter((c) => c.kind === 'base' || c.key === state.linkedCol || ((c.important || isAdded(c)) && passesKinds(c)));
 }
 
 function setAddedCols(keys) {
@@ -7876,6 +7560,42 @@ function viewFromUrl() {
   return isView(view) ? view : 'ranking';
 }
 
+/** Prepara el ranking, el partido y los filtros que pide un enlace (links.js), antes de cargar. */
+function prepareLink(link) {
+  if (link.ultimos) {
+    const select = $('#last-n');
+    const value = String(link.ultimos);
+    if (![...select.options].some((o) => o.value === value)) select.append(el('option', { value }, value));
+    select.value = value;
+    state.lastN = link.ultimos;
+  }
+  if (link.minimo) {
+    $('#min-matches').value = String(link.minimo);
+    state.minMatches = link.minimo;
+  }
+  const column = RANKING_COLUMNS.find((c) => c.key === link.dato && !c.text);
+  if (column) {
+    state.linkedCol = column.key;
+    state.sort = { key: column.key, dir: link.dir };
+  }
+  state.linkedMatch = link.partido;
+  if (link.partido) return 'matches';
+  return column || link.jugador ? 'ranking' : viewFromUrl();
+}
+
+/** Con los datos ya cargados, lleva al dato o a la ficha del enlace. */
+function showLinked(link) {
+  history.replaceState(null, '', withoutLink(location.href));
+  if (link.partido) document.querySelector('#view-matches tr.clickable[aria-expanded="true"]')?.scrollIntoView({ block: 'center' });
+  else if (state.ranking.some((r) => r.person_id === link.jugador)) openPerson(link.jugador);
+  else if (state.linkedCol) {
+    // En el celular el ranking son tarjetas y la tabla está oculta.
+    const head = document.querySelector('#ranking-table th[aria-sort]');
+    if (head?.checkVisibility()) head.scrollIntoView({ block: 'center', inline: 'center' });
+    else $('#ranking-cards').scrollIntoView({ block: 'center' });
+  }
+}
+
 /** Abre una vista desde el comienzo y sale del enlace a una sección, si lo había. */
 function openView(view) {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -9279,7 +8999,11 @@ async function init() {
   startNewMatchesWatch();
   if (location.hash === '#verificacion' || SECTION_VIEWS[location.hash]) await route();
   else if (startH2h) setView('h2h');
-  else await setView(viewFromUrl());
+  else {
+    const link = readLink(location.search);
+    await setView(prepareLink(link));
+    showLinked(link);
+  }
 }
 
 // Si el arranque falla antes de pedir datos, que no quede el esqueleto de carga para siempre.

@@ -4,6 +4,7 @@ import * as espree from 'espree';
 
 export const FILES = [
   'dashboard/app.js',
+  'dashboard/metrics.js',
   'dashboard/calc.js',
   'dashboard/ui.js',
   ...readdirSync(new URL('../../dashboard/views/', import.meta.url))

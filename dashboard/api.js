@@ -10,6 +10,12 @@ import { clubSkillAt } from './club-skill.js?v=__V__';
 const REST = `${SUPABASE_URL}/rest/v1`;
 const reads = createReadCache();
 let cacheGeneration = 0;
+let requestLimitMs = 0;
+
+/** Corta las lecturas que pasen de ese tiempo. Lo usa el bot, que atiende de a una; el dashboard no pone límite. */
+export function limitRequests(ms) {
+  requestLimitMs = ms;
+}
 
 export function invalidateReadCache() {
   reads.clear();
@@ -33,6 +39,7 @@ async function request(path, { method = 'GET', body, fresh = false } = {}) {
       },
       body: payload,
       cache: fresh ? 'no-store' : undefined,
+      signal: requestLimitMs ? AbortSignal.timeout(requestLimitMs) : undefined,
     });
     if (!res.ok) {
       const detail = await res.text();
@@ -573,8 +580,10 @@ export async function getNthLatestMatchDate(f, n) {
   return rows.length === n ? rows[n - 1].played_at : null;
 }
 
-export function getMatches(f) {
+/** @param {string | null} [matchId] Solo ese partido, aunque sea más viejo que los de la lista. */
+export function getMatches(f, matchId = null) {
   const p = filterParams(f);
+  if (matchId) p.set('match_id', `eq.${matchId}`);
   p.set('select', 'match_id,match_type,played_at,goals_for,goals_against,outcome,winner_by_dnf,opponent_name,opponent_skill_rating,opponent_division,opponent_club_id,opponent_humans');
   p.set('order', 'played_at.desc');
   p.set('limit', String(MATCH_LIST_LIMIT));

@@ -18,6 +18,7 @@ function apiFalsa(cambios = {}) {
   const anotar = (valor) => async (f) => (llamadas.clubes.push(f.clubId), valor);
   return {
     llamadas,
+    EXTRA_COUNTERS: [],
     invalidateReadCache: () => llamadas.cache++,
     getClubs: async () => [
       { club_id: 2, name: 'Otro club' },
@@ -44,10 +45,12 @@ describe('entender la pregunta', () => {
     assert.equal(entender('¿Último partido?').tipo, 'ultimo');
     assert.equal(entender('ULTIMO  PARTIDO').tipo, 'ultimo');
     assert.equal(entender('¿Cómo va mejor jugador?').tipo, 'mejor');
+    for (const texto of ['MVP', '¿Quién es el MVP?', 'el mvp del equipo']) assert.equal(entender(texto).tipo, 'mejor', texto);
+    assert.equal(entender('¿Quién fue el MVP del último partido?').tipo, 'ultimo');
     for (const texto of ['comparar A con B', 'Compara a A y a B', 'comparar A vs B', '¿Comparar A contra B?']) assert.deepEqual(entender(texto), { tipo: 'comparar', nombres: ['A', 'B'] }, texto);
   });
   test('lo demás es la ayuda', () => {
-    for (const texto of ['', 'hola', 'comparar A']) assert.equal(entender(texto).tipo, 'ayuda', texto);
+    for (const texto of ['', 'algo raro', 'comparar A']) assert.equal(entender(texto).tipo, 'ayuda', texto);
   });
 });
 
@@ -114,7 +117,7 @@ describe('el bot completo', () => {
   test('responde las tres consultas, solo con el club configurado y sin caché vieja', async () => {
     const api = apiFalsa();
     const responder = crearBot(crearDatos(api, CLUB), assert.fail);
-    const [ultimo, mejor, comparar, ayuda] = await Promise.all(['último partido', 'mejor jugador', 'comparar jugador a con jugador b', 'hola'].map(responder));
+    const [ultimo, mejor, comparar, ayuda] = await Promise.all(['último partido', 'mejor jugador', 'comparar jugador a con jugador b', 'algo raro'].map(responder));
     assert.match(ultimo, /contra Rival/);
     assert.match(mejor, /1\. Jugador A: 73,1/);
     assert.match(comparar, /^Jugador A \/ Jugador B\nMejor jugador: 73,1 \/ 51,9/);
@@ -147,7 +150,7 @@ describe('el bot completo', () => {
     const responder = crearBot(crearDatos(api, CLUB), (e) => errores.push(e));
     assert.equal(await responder('último partido'), ERROR);
     assert.equal(await responder('mejor jugador'), ERROR);
-    assert.equal(await responder('hola'), AYUDA);
+    assert.equal(await responder('ayuda'), AYUDA);
     assert.equal(errores.length, 2);
     assert.equal(await crearBot(crearDatos(apiFalsa(), 'No existe'))('último partido'), ERROR);
   });

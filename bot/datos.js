@@ -1,5 +1,6 @@
 // Lee los datos del bot con la clave pública del dashboard (solo lectura) y su mismo código de carga.
 import * as calc from '../dashboard/calc.js';
+import { dashboardLink } from '../dashboard/links.js';
 import { loadRefreshData } from '../dashboard/refresh-data.js';
 
 /** El club que contesta el bot: su nombre exacto, como lo guarda EA. */
@@ -14,40 +15,66 @@ const filters = (clubId, from = null) => ({ types: TYPES, from, to: null, exclud
  * @param {string} clubName Nombre exacto del club, como lo guarda EA.
  */
 export function crearDatos(api, clubName) {
+  let clubLeido = null;
+
   async function buscarClub() {
     // Un proceso que queda encendido no puede contestar con lecturas viejas.
     api.invalidateReadCache();
     const club = (await api.getClubs()).find((c) => c.name === clubName);
     if (!club) throw new Error(`No hay datos del club configurado: ${clubName}`);
-    return club.club_id;
+    return (clubLeido = club.club_id);
+  }
+
+  /** Lo mismo que carga el dashboard, con todos los datos del ranking calculados por persona. */
+  async function cargar(clubId, ultimos) {
+    const datos = await loadRefreshData(api, { base: filters(clubId), lastN: ultimos, photos: new Map(), members: null }, () => true);
+    if (datos.timelineFailed) throw new Error('No se pudieron leer los partidos de los jugadores');
+    if (datos.lastFailed) throw new Error('No se pudo leer el corte de los últimos partidos');
+    return { ...datos, jugadores: calc.addExtraCounters(datos.ranking, datos.timeline, api.EXTRA_COUNTERS).map(calc.deriveRow) };
+  }
+
+  async function leerUltimos(clubId, cantidad) {
+    const partidos = await api.getRecentMatches(clubId, cantidad);
+    if (!partidos.length) return { partidos, filas: [] };
+    const ids = new Set(partidos.map((p) => p.match_id));
+    const filas = await api.getRatingsTimeline(filters(clubId, partidos.at(-1).played_at));
+    return { partidos, filas: filas.filter((f) => ids.has(f.match_id)) };
   }
 
   return {
     /** Último partido por fecha de juego y las filas de nuestros jugadores; null si no hay partidos. */
     async ultimoPartido() {
-      const clubId = await buscarClub();
-      const [partido] = await api.getRecentMatches(clubId, 1);
-      if (!partido) return null;
-      const filas = await api.getRatingsTimeline(filters(clubId, partido.played_at));
-      return { partido, jugadores: filas.filter((f) => f.match_id === partido.match_id) };
+      const { partidos, filas } = await leerUltimos(await buscarClub(), 1);
+      return partidos.length ? { partido: partidos[0], jugadores: filas } : null;
     },
 
-    /** Totales de los jugadores del club, sin calcular Mejor jugador. */
-    async jugadores() {
+    /** Los últimos partidos, del más reciente al más antiguo, y las filas de nuestros jugadores en ellos. */
+    async ultimosPartidos(cantidad) {
+      return leerUltimos(await buscarClub(), cantidad);
+    },
+
+    /** Enlace al dashboard en el club de la última lectura. */
+    enlace: (destino) => dashboardLink({ club: clubLeido, ...destino }),
+
+    /** Las personas del club, para reconocer un nombre. */
+    async nombres() {
       return api.getPersonStats(filters(await buscarClub()));
+    },
+
+    /** Todos los datos del ranking por persona. @param {number | null} [ultimos] Solo los últimos partidos del club. */
+    async jugadores(ultimos = null) {
+      return (await cargar(await buscarClub(), ultimos)).jugadores;
     },
 
     /** Jugadores del club y el resultado de Mejor jugador, calculado con el código del dashboard. */
     async mejorJugador() {
       const clubId = await buscarClub();
-      const datos = await loadRefreshData(api, { base: filters(clubId), lastN: null, photos: new Map(), members: null }, () => true);
-      if (datos.timelineFailed) throw new Error('No se pudieron leer los partidos de los jugadores');
-      const { ranking, timeline, members, oppPlayers } = datos;
+      const { ranking, timeline, members, oppPlayers, jugadores } = await cargar(clubId, null);
       // calc.js guarda un estado global: crearBot atiende las preguntas de a una para no mezclarlo.
       calc.setState({ clubId, ranking, timeline, members, oppPlayers, minMatches: 1, levels: new Map() });
       const { rows, min } = calc.computeBest();
       const puestos = rows.filter((r) => Number.isFinite(r.total)).map((r) => ({ id: r.p.person_id, nombre: r.p.person_name, puntaje: r.total }));
-      return { jugadores: ranking, puestos, minimo: min, timeline };
+      return { jugadores, puestos, minimo: min, timeline };
     },
 
     /** Qué tan firme es el orden, con las mismas pruebas del dashboard. */

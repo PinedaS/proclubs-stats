@@ -12,7 +12,7 @@ import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesio
 const USO = `Uso: npm run whatsapp [-- orden]
   (sin orden)      enciende el bot; se apaga con Ctrl+C
   grupos           vincula la cuenta si falta y lista sus grupos
-  autorizar ID     permite contestar en ese grupo
+  autorizar ID [CLUB]  permite contestar en ese grupo con los datos de CLUB (nombre exacto)
   quitar ID        deja de contestar en ese grupo`;
 
 // Los registros de Baileys traen teléfonos y mensajes: no se escriben.
@@ -55,7 +55,7 @@ async function listarGrupos(sesion, autorizados) {
     async alAbrir(socket, recienVinculado) {
       const grupos = Object.values(await socket.groupFetchAllParticipating());
       console.log(grupos.length ? '\nGrupos de esta cuenta:' : '\nEsta cuenta no está en ningún grupo.');
-      for (const { id, subject } of grupos) console.log(`${autorizados.has(id) ? '✓' : ' '} ${subject}\n    ${id}`);
+      for (const { id, subject } of grupos) console.log(`${autorizados.has(id) ? '✓' : ' '} ${subject}${autorizados.has(id) ? ` → ${autorizados.get(id)}` : ''}\n    ${id}`);
       if (recienVinculado) {
         console.log('\nTerminando de vincular. Espera unos segundos…');
         await esperar(25_000);
@@ -67,7 +67,12 @@ async function listarGrupos(sesion, autorizados) {
 
 async function encender(sesion, grupos, acceso) {
   if (!grupos.size) throw new Error('Todavía no hay grupos autorizados. Mira la lista con "grupos" y usa "autorizar ID".');
-  const responder = crearBot(crearDatos(api, CLUB), (error) => anotar(`Falla: ${error?.message ?? error}`), acceso && crearInterprete(acceso));
+  // Sin límite, una lectura colgada dejaría esperando a todos los grupos.
+  api.limitRequests(20_000);
+  const interpretar = acceso && crearInterprete(acceso);
+  const avisar = (error) => anotar(`Falla: ${error?.message ?? error}`);
+  const bots = new Map([...new Set(grupos.values())].map((club) => [club, crearBot(crearDatos(api, club), avisar, interpretar)]));
+  const responder = (texto, grupo) => bots.get(grupos.get(grupo))(texto);
   await conectar({
     sesion,
     grupos,
@@ -79,13 +84,17 @@ async function encender(sesion, grupos, acceso) {
   });
 }
 
-async function principal([orden = 'encender', id]) {
+async function principal([orden = 'encender', id, club = CLUB]) {
   // Todo lo que se cree desde aquí lo lee solo su dueño, también lo que escribe Baileys.
   process.umask(0o077);
   const carpeta = carpetaDelBot();
   if (orden === 'autorizar' || orden === 'quitar') {
     prepararCarpeta(carpeta);
-    const grupos = cambiarGrupo(carpeta, id, orden === 'autorizar');
+    if (orden === 'autorizar') {
+      const clubes = (await api.getClubs()).map((c) => c.name);
+      if (!clubes.includes(club)) throw new Error(`No hay un club llamado "${club}". Los que hay: ${clubes.join(', ')}.`);
+    }
+    const grupos = cambiarGrupo(carpeta, id, orden === 'autorizar' ? club : null);
     console.log(`Grupos autorizados: ${grupos.size}. Si el bot está encendido, reinícialo.`);
   } else if (orden === 'grupos' || orden === 'encender') {
     const sesion = prepararCarpeta(carpeta);
