@@ -59,19 +59,7 @@ test('cantidades y signos en las frases fijas', () => {
 
 test('los filtros que no existen reciben un aviso sin consultar al agente', async () => {
   for (const [motivo, frases] of [
-    [
-      'periodo',
-      [
-        'mejor jugador de noviembre',
-        'más goles del mes',
-        'mejor en 2026',
-        'goles del 12/11',
-        'mejor jugador de esta temporada',
-        'MVP de los últimos 3 meses',
-        `datos de ${A} en mayo`,
-        'mejor de los últimos cero partidos',
-      ],
-    ],
+    ['periodo', ['goles hasta noviembre', 'goles entre el 12/11 y el 20/11', 'goles en los últimos 5 partidos de noviembre', 'mejor de los últimos cero partidos']],
     [
       'filtro',
       [

@@ -1,6 +1,7 @@
 // Entiende la pregunta y devuelve la respuesta. No sabe por dónde llegó: la consola o un chat.
 import { DECENAS, JUEGOS, N, NUMEROS } from './numeros.js';
 import { entenderComando, esComando } from './comandos.js';
+import { separarFecha, sinMuletillas } from './fechas.js';
 import { POR_90, entenderPorPartes, limpiar, repetirNombre, sacarDatos } from './partes.js';
 import {
   AVISOS,
@@ -23,6 +24,8 @@ import {
   textoJugadorReciente,
   textoMejorJugador,
   textoNombres,
+  textoSinPartidos,
+  textoSinTemporada,
   textoUltimoPartido,
   textoUltimosPartidos,
   textoUso,
@@ -291,13 +294,45 @@ function separarDato(texto) {
 
 /**
  * La consulta de una frase: primero las formas fijas, luego por partes y, si no alcanzan, el agente.
- * @param {string} texto
+ * @param {string} pedido
  * @param {((texto: string) => Promise<Pregunta | null>) | null} interpretar
  * @param {(error: Error) => void} avisar
  * @param {() => Promise<string[]>} leerNombres Los jugadores del club, para reconocerlos en la frase.
- * @returns {Promise<Pregunta>}
+ * @param {() => number} ahora
+ * @returns {Promise<Pregunta & { rango?: import('./fechas.js').Rango }>}
  */
-export async function resolver(texto, interpretar, avisar = () => {}, leerNombres = async () => []) {
+export async function resolver(pedido, interpretar, avisar = () => {}, leerNombres = async () => [], ahora = Date.now) {
+  const texto = sinMuletillas(pedido);
+  if (!separarFecha(texto, ahora())) return sinFecha(texto, interpretar, avisar, leerNombres);
+  let nombres = [];
+  try {
+    nombres = await leerNombres();
+  } catch (error) {
+    avisar(error);
+  }
+  const fecha = separarFecha(texto, ahora(), nombres);
+  if (!fecha) return sinFecha(texto, interpretar, avisar, async () => nombres);
+  /** @type {Pregunta} */
+  const noSePuede = { tipo: 'aviso', motivo: 'periodo' };
+  const { texto: resto, rango } = fecha;
+  if (!rango) return noSePuede;
+  if (/^(?:(?:datos|resultado|resumen) del |como (?:quedo|termino|estuvo) )?(?:el )?ultimo (?:partido|juego|encuentro)$/.test(simplificar(resto))) return { tipo: 'ultimo', rango };
+  if (SOLO_FECHA.test(simplificar(resto))) return { tipo: 'ultimos', cantidad: 0, rango };
+  // "Los últimos 5 partidos de ayer" pide dos periodos a la vez.
+  if (!esComando(resto) && cantidadDe(resto) != null) return noSePuede;
+  // El resto se entiende como si pidiera una cantidad de partidos, y después se cambia por las fechas.
+  const pregunta = await sinFecha(esComando(resto) ? `${resto} ${MARCA}` : `${resto} en los últimos ${MARCA} partidos`, interpretar, avisar, async () => nombres);
+  if (['aviso', 'ayuda', 'uso'].includes(pregunta.tipo)) return pregunta;
+  return 'cantidad' in pregunta && pregunta.cantidad === MARCA ? { ...pregunta, cantidad: 0, rango } : noSePuede;
+}
+/** Una cantidad que nadie escribe: marca dónde va el periodo. */
+const MARCA = 9973;
+const SOLO_FECHA = new RegExp(
+  String.raw`^(?:(?:datos|resumen|resultados?|marcador(?:es)?|estadisticas|stats|todo) ?(?:del?|los|el)? ?)?(?:(?:el|los) )?(?:(?:ultimos? )?(?:${JUEGOS}))?(?: que jugamos)?$|^(?:que tal|como (?:nos )?(?:fue|fueron|quedo|quedamos|quedaron|estuvo|estuvimos|jugamos|termino|vamos|va|nos ha ido))(?: (?:el|los))?(?: (?:equipo|${JUEGOS}))?$|^cuantos goles (?:llevamos|hicimos|metimos|marcamos|nos (?:hicieron|metieron|marcaron)|recibimos)$|^(?:ganamos|perdimos|empatamos|jugamos|quien jugo|contra quien jugamos|cuantos (?:partidos )?(?:ganamos|perdimos|empatamos|jugamos))$`,
+);
+
+/** @returns {Promise<Pregunta>} */
+async function sinFecha(texto, interpretar, avisar, leerNombres) {
   const nombresDelClub = async () => {
     try {
       return await leerNombres();
@@ -310,7 +345,7 @@ export async function resolver(texto, interpretar, avisar = () => {}, leerNombre
   const pregunta = entender(texto);
   // "Estadísticas de pases" nombra un dato, salvo que alguien del club se llame así.
   if ((pregunta.tipo === 'jugador' || pregunta.tipo === 'reciente') && !pregunta.datos && /^\W*(?:datos|estadisticas|stats) de /.test(limpiar(texto))) {
-    const nombre = limpiar(pregunta.nombres[0]);
+    const nombre = limpiar(pregunta.nombres[0]).replace(/ (?:de|por) (?:cada (?:jugador|uno)|tod[oa]s(?: los jugadores)?|(?:los )?jugadores|el equipo)$| del equipo$/, '');
     const tema = sacarDatos(repetirNombre(nombre));
     if (
       tema?.datos.length &&
@@ -338,6 +373,22 @@ export async function resolver(texto, interpretar, avisar = () => {}, leerNombre
   }
 }
 
+/** Con intentos y aciertos, el total premia a quien más jugó: se ordena por el porcentaje. */
+const EFICACIA = { passes_made: 'pass_accuracy_pct', tackles_made: 'tackle_success_pct' };
+/** @returns {(Pedido & { fallados?: boolean })[]} */
+function deEficacia(pedidos) {
+  const tiene = (dato) => pedidos.some((p) => p.dato === dato);
+  // Acertados y fallados son la misma tabla vista de los dos lados.
+  const ambos = tiene('passes_failed') && (tiene('passes_made') || tiene('pass_accuracy_pct'));
+  const cambiados = pedidos
+    .filter((p) => !(ambos && p.dato === 'passes_failed'))
+    .map((p) => {
+      const dato = EFICACIA[p.dato] ?? p.dato;
+      return { ...p, dato, ...(ambos && dato === 'pass_accuracy_pct' && { fallados: true }) };
+    });
+  return cambiados.filter((p, i) => cambiados.findIndex((o) => o.dato === p.dato) === i);
+}
+
 // De a una, también entre clubes: el cálculo comparte estado, y dos preguntas a la vez podrían mezclar sus datos.
 let turno = Promise.resolve('');
 
@@ -349,7 +400,11 @@ let turno = Promise.resolve('');
  */
 export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs = 45_000) {
   /** Agrega el enlace al lugar del dashboard donde está ese dato. */
-  const conEnlace = (texto, destino) => `${texto}\n\n${datos.enlace(destino)}`;
+  const conEnlace = (texto, destino, corte = null) => {
+    if (!corte || !destino.ultimos || (corte.recientes && destino.ultimos <= MAX_FILTRO)) return `${texto}\n\n${datos.enlace(destino)}`;
+    // El enlace solo sabe de últimos partidos: si las fechas no llegan hasta hoy, abre todos.
+    return `${texto}\n\n_El enlace abre todos los partidos; allí puedes elegir las fechas._\n${datos.enlace({ ...destino, ultimos: null, minimo: null })}`;
+  };
   /** La persona, si el nombre corresponde a una sola; si no, la respuesta explica el problema y no lleva enlace. */
   const unica = (nombre, jugadores) => {
     const encontrados = buscarJugador(nombre, jugadores);
@@ -361,7 +416,7 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
   };
   const datoUnico = (pedidos) => (pedidos.length === 1 ? pedidos[0].dato : null);
 
-  const recorte = (cantidad) => (cantidad ? Math.min(cantidad, MAX_FILTRO) : null);
+  const recorte = (cantidad, corte) => (corte ? corte.cuantos : cantidad ? Math.min(cantidad, MAX_FILTRO) : null);
 
   const RESPUESTAS = {
     ayuda: async ({ falla }) => (falla === 'cuota' ? SIN_CUOTA : falla ? SIN_AGENTE : AYUDA),
@@ -379,33 +434,46 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
       }
     },
 
-    async ultimo() {
-      const ultimo = await datos.ultimoPartido();
+    async ultimo({ corte }) {
+      // Con fecha, el último de ese periodo: solo se lee ese partido.
+      const jugado = corte && Date.parse(corte.ultimo);
+      const ultimo = await datos.ultimoPartido(corte ? { desde: new Date(jugado).toISOString(), hasta: new Date(jugado + 60_000).toISOString() } : null);
       const texto = textoUltimoPartido(ultimo);
       return ultimo ? conEnlace(texto, { partido: ultimo.partido.match_id }) : texto;
     },
 
-    async ultimos({ cantidad }) {
-      const recientes = await datos.ultimosPartidos(Math.min(cantidad, MAX_FILTRO));
-      const texto = textoUltimosPartidos(recientes, cantidad);
-      return recientes.partidos.length ? conEnlace(texto, { view: 'matches', ultimos: recientes.partidos.length }) : texto;
+    async ultimos({ cantidad, corte }) {
+      const recientes = await datos.ultimosPartidos(recorte(cantidad, corte), corte?.fechas);
+      const texto = textoUltimosPartidos(recientes, cantidad, corte?.nombre);
+      return recientes.partidos.length ? conEnlace(texto, { view: 'matches', ultimos: recientes.partidos.length }, corte) : texto;
     },
 
-    async mejor({ orden, cantidad }) {
-      const ultimos = recorte(cantidad);
-      const mejor = await datos.mejorJugador(ultimos);
-      const texto = textoMejorJugador(mejor, mejor.puestos.length ? await datos.liderato(mejor) : null, { alReves: orden === 'peor', ultimos, pedidos: cantidad });
-      return conEnlace(texto, { view: 'best', ultimos });
+    async mejor({ orden, cantidad, corte }) {
+      const ultimos = recorte(cantidad, corte);
+      const mejor = await datos.mejorJugador(ultimos, corte?.fechas);
+      if (corte && !mejor.puestos.length) {
+        // En pocos partidos nadie llega al mínimo: lo más parecido es la calificación.
+        const columna = columnaDe('avg_rating');
+        const nota = `_La clasificación de Mejor jugador pide al menos ${mejor.minimo} partidos: esta es la calificación de EA._`;
+        const pedido = orden === 'peor' ? 'peor' : 'mejor';
+        return conEnlace(
+          `${textoDato(columna, pedido, mejor.jugadores, ultimos, cantidad, corte.nombre)}\n\n${nota}`,
+          { dato: 'avg_rating', orden: orden === 'peor' ? 'asc' : 'desc', ultimos },
+          corte,
+        );
+      }
+      const texto = textoMejorJugador(mejor, mejor.puestos.length ? await datos.liderato(mejor) : null, { alReves: orden === 'peor', ultimos, pedidos: cantidad, fecha: corte?.nombre });
+      return conEnlace(texto, { view: 'best', ultimos }, corte);
     },
 
-    async dato({ datos: pedidos, cantidad }) {
-      const ultimos = recorte(cantidad);
-      const jugadores = await datos.jugadores(ultimos);
-      const partes = pedidos.map(({ dato, orden }) => {
+    async dato({ datos: pedidos, cantidad, corte, porEficacia }) {
+      const ultimos = recorte(cantidad, corte);
+      const jugadores = await datos.jugadores(ultimos, corte?.fechas);
+      const partes = (porEficacia ? deEficacia(pedidos) : pedidos).map(({ dato, orden, fallados }) => {
         const columna = columnaDe(dato);
         const minimo = minimoDe(columna, orden, jugadores);
         const destino = { dato, orden: sentido(columna, orden) > 0 ? 'asc' : 'desc', ultimos, minimo: minimo > 1 ? minimo : null };
-        return conEnlace(textoDato(columna, orden, jugadores, ultimos, cantidad), destino);
+        return conEnlace(textoDato(columna, orden, jugadores, ultimos, cantidad, corte?.nombre, fallados), destino, corte);
       });
       return partes.join('\n\n\n');
     },
@@ -417,45 +485,54 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
       return id == null ? texto : conEnlace(texto, { jugador: id, dato: datoUnico(pedidos) });
     },
 
-    async reciente({ nombres: [nombre], cantidad, datos: pedidos = [] }) {
-      const ultimos = recorte(cantidad);
-      const recientes = await datos.ultimosPartidos(ultimos);
+    async reciente({ nombres: [nombre], cantidad, datos: pedidos = [], corte }) {
+      const ultimos = recorte(cantidad, corte);
+      const recientes = await datos.ultimosPartidos(ultimos, corte?.fechas);
       const jugadores = await datos.nombres();
       const id = unica(nombre, jugadores);
-      const valores = pedidos.length && id != null ? valoresDe(await datos.jugadores(ultimos), id, pedidos) : [];
-      const texto = textoJugadorReciente(nombre, recientes, jugadores, cantidad, valores);
+      const valores = pedidos.length && id != null ? valoresDe(await datos.jugadores(ultimos, corte?.fechas), id, pedidos) : [];
+      const texto = textoJugadorReciente(nombre, recientes, jugadores, cantidad, valores, corte?.nombre);
       if (id == null || !recientes.partidos.length) return texto;
       const dato = datoUnico(pedidos);
-      return conEnlace(texto, ultimos === 1 ? { partido: recientes.partidos[0].match_id, dato } : { jugador: id, ultimos, dato });
+      return conEnlace(texto, ultimos === 1 ? { partido: recientes.partidos[0].match_id, dato } : { jugador: id, ultimos, dato }, corte);
     },
 
-    async balance({ nombres, cantidad, lado }) {
-      const ultimos = recorte(cantidad);
-      const balance = await datos.balance(ultimos);
+    async balance({ nombres, cantidad, lado, corte }) {
+      const ultimos = recorte(cantidad, corte);
+      const balance = await datos.balance(ultimos, corte?.fechas);
       const jugadores = await datos.nombres();
-      const texto = textoBalance(nombres, balance, jugadores, { lado, pedidos: cantidad });
+      const texto = textoBalance(nombres, balance, jugadores, { lado, pedidos: cantidad, fecha: corte?.nombre });
       const ids = nombres.map((nombre) => unica(nombre, jugadores));
       if (!balance.partidos.length || ids.includes(null)) return texto;
       if (ultimos === 1) return conEnlace(texto, { partido: balance.partidos[0].match_id });
-      return conEnlace(texto, ids.length === 1 ? { jugador: ids[0], ultimos } : { view: 'matches', ultimos });
+      return conEnlace(texto, ids.length === 1 ? { jugador: ids[0], ultimos } : { view: 'matches', ultimos }, corte);
     },
 
-    async comparar({ nombres, cantidad, datos: pedidos = [] }) {
-      const ultimos = recorte(cantidad);
+    async comparar({ nombres, cantidad, datos: pedidos = [], corte }) {
+      const ultimos = recorte(cantidad, corte);
       // Quien no jugó en esos partidos no sale en el recorte, pero sí existe.
       const todos = ultimos ? await datos.nombres() : null;
-      const mejor = await datos.mejorJugador(ultimos);
+      const mejor = await datos.mejorJugador(ultimos, corte?.fechas);
       const [a, b] = nombres.map((nombre) => unica(nombre, todos ?? mejor.jugadores));
-      const texto = textoComparar(nombres, { ...mejor, todos }, { ultimos, pedidos: cantidad, columnas: [...new Set(pedidos.map((p) => columnaDe(p.dato)))] });
+      const texto = textoComparar(nombres, { ...mejor, todos }, { ultimos, pedidos: cantidad, fecha: corte?.nombre, columnas: [...new Set(pedidos.map((p) => columnaDe(p.dato)))] });
       if (a == null || b == null || a === b) return texto;
       const aviso = ultimos || pedidos.length ? '\n\n_El enlace abre la comparación completa._' : '';
-      return conEnlace(texto + aviso, { a, b, ultimos, dato: datoUnico(pedidos) });
+      return conEnlace(texto + aviso, { a, b, ultimos, dato: datoUnico(pedidos) }, corte);
     },
   };
 
   async function atender(texto) {
-    const pregunta = await resolver(texto, interpretar, avisar, async () => (await datos.nombres()).map((j) => j.person_name));
+    const entendida = await resolver(texto, interpretar, avisar, async () => (await datos.nombres()).map((j) => j.person_name));
+    // "Estadísticas de pases" pregunta por lo bien que pasan; "quién dio más pases", por la cantidad.
+    const pregunta = { ...entendida, porEficacia: !/\b(?:mas|menos|mayor|menor|cuant[oa]s?|total(?:es)?|cantidad|numero)\b/.test(limpiar(texto)) };
     try {
+      if (pregunta.rango) {
+        const { nombre } = pregunta.rango;
+        const hay = await datos.partidosEntre(pregunta.rango);
+        if (!hay) return textoSinTemporada(nombre);
+        if (!hay.cuantos) return textoSinPartidos(nombre);
+        return await RESPUESTAS[pregunta.tipo](/** @type {any} */ ({ ...pregunta, corte: { ...hay, nombre } }));
+      }
       return await RESPUESTAS[pregunta.tipo](/** @type {any} */ (pregunta));
     } catch (error) {
       avisar(error);

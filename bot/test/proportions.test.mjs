@@ -78,7 +78,7 @@ test('sin total, con cero o en un solo partido no inventa una proporción', () =
 
 test('las respuestas las muestran', () => {
   const otro = { ...FILA, person_id: 2, person_name: 'Lince', goals: 3 };
-  assert.match(textoDato(columnaDe('goals'), 'mayor', [FILA, otro], null), /Nube: 6 de 12 tiros \(50\s%\) · 4 PJ\n.*Lince: 3 de 12 tiros \(25\s%\)/);
+  assert.match(textoDato(columnaDe('goals'), 'mayor', [FILA, otro], null), /Nube: 6 de 12 tiros \(50\s%\)\n.*Lince: 3 de 12 tiros \(25\s%\)/);
   assert.match(textoDato(columnaDe('assists'), 'mayor', [FILA, otro], null), /Nube: 2 \(13\s%\) · 4 PJ[^]*_Asistencias: el % es su parte de los goles del equipo en sus partidos\._/);
   const sinAsistencias = [FILA, otro].map((j) => ({ ...j, assists: 0 }));
   assert.doesNotMatch(textoComparar(['Nube', 'Lince'], { jugadores: sinAsistencias, puestos: [], minimo: 5 }, { columnas: [columnaDe('assists'), columnaDe('pass_accuracy_pct')] }), /el % es/);

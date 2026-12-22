@@ -55,7 +55,7 @@ test('mal escrito explica el uso, sin adivinar ni llamar al modelo', async () =>
     ['/top goles y faltas', 'top'],
     ['/top 10 goles', 'top'],
     ['/top goles 0', 'top'],
-    ['/ultimo ayer', 'ultimo'],
+    ['/ultimo rapido', 'ultimo'],
     ['/ultimo -3', 'ultimo'],
     ['/ultimo 2.5', 'ultimo'],
     ['/mejor delantero', 'mejor'],
