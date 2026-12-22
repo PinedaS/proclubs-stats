@@ -52,7 +52,7 @@ No se cambian sin que el usuario lo pida. El origen y la fecha de cada una está
 11. **Dashboard:** probar los dos clubes, la pestaña tocada y el celular (375 px, sin desbordes). Al tocar una sección, revisar su diseño, duplicados, largo de los textos y desplegables.
 12. **Secretos y privacidad:** las claves están solo en el entorno `produccion` de GitHub (solo rama `main`); **nunca pedirlas ni escribirlas en el chat** (`SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE`, token de Vault). Nunca publicar datos sin cifrar en el repo, que es público. En issues públicas no van ajustes de seguridad pendientes ni nombres de jugadores.
 13. **Supabase desde el agente** (plugin): lectura, *advisors*, *logs* y docs sí; escritura solo para aplicar migraciones que ya están en `main`, con aprobación; nunca crear proyectos o *branches*, nada con costo, pausa o restauración, *edge functions* ni borrados.
-14. **SQL:** las funciones usadas por fila en vistas grandes deben poder expandirse (*inlining*): SQL simple, sin `SET` ni subconsultas. El aviso `function_search_path_mutable` sobre `event_sum` es esperado.
+14. **SQL:** las funciones usadas por fila en vistas grandes deben poder expandirse (*inlining*): SQL simple, sin `SET` ni subconsultas. El aviso `function_search_path_mutable` sobre `event_sum` y `filtered_player_matches` es esperado.
 15. **Herramientas:** PowerShell 5.1 lee los `.ps1` como Windows-1252 (para reemplazos con tildes, usar Node). En Node, `String.replace` convierte `$$` en `$` (usar una función como reemplazo).
 
 ## 5. Fórmula de Mejor jugador (estado)

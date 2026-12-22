@@ -1181,3 +1181,17 @@ end;
 $$;
 
 rollback;
+
+-- =============================================================================
+-- 043. filtered_player_matches se expande dentro de la consulta que la llama.
+-- =============================================================================
+do $$
+declare plan jsonb;
+begin
+  execute 'explain (format json, verbose) select person_id from public.filtered_player_matches(null, null, null, null, 1, false)' into plan;
+  if plan::text like '%Function Scan%' or plan::text like '%event_counts ->>%' then
+    raise exception 'FAIL 043: filtered_player_matches no se expande o calcula contadores que no se piden: %', plan;
+  end if;
+  raise notice 'PASS 043: filtered_player_matches se expande y solo calcula las columnas pedidas';
+end;
+$$;

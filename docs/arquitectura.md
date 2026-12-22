@@ -356,7 +356,7 @@ En `collector/`, instala con `npm ci`. `npm run typecheck` comprueba los tipos. 
 
 **Dashboard en local:** `python3 -m http.server 8778 -d dashboard` y abrir http://127.0.0.1:8778/. Usa la clave pública incorporada en `config.js` para leer la base real.
 
-**Migraciones:** el repositorio contiene las migraciones 001–039. El procedimiento de despliegue y verificación del esquema está en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos).
+**Migraciones:** el repositorio contiene las migraciones 001–043. El procedimiento de despliegue y verificación del esquema está en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos).
 
 Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).
 
