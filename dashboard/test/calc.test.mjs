@@ -271,6 +271,40 @@ describe('Defensa sin balón', () => {
     assert.equal(point.refAttempts, 15);
   });
 
+  test('los rivales de un partido incompleto no entran en ninguna referencia', () => {
+    const day = (i) => `2026-12-${String(i + 1).padStart(2, '0')}T20:00:00Z`;
+    const row = (i, person_id, zone, over = {}) => ({
+      person_id,
+      played_at: day(i),
+      match_type: 'leagueMatch',
+      position: 'midfielder',
+      seconds_played: 5400,
+      tackle_attempts: 4,
+      tackles_made: 2,
+      interceptions_exp: 1,
+      possession_won_def_exp: zone,
+      possession_won_mid_exp: 1,
+      possession_won_att_exp: 1,
+      carries_exp: 10,
+      passes_made: 10,
+      pass_attempts: 12,
+      possession_lost_exp: zone,
+      ...over,
+    });
+    const days = [...Array(10).keys()];
+    // Los cinco últimos partidos quedaron incompletos; el quinto comparte fecha con uno completo de otro tipo.
+    const own = days.map((i) => row(i, 1, 2, { incomplete: i >= 5 }));
+    const good = days.slice(0, 5).map((i) => row(i, null, 1));
+    const bad = [...days.slice(5).map((i) => row(i, null, 50)), row(4, null, 50, { match_type: 'friendlyMatch' })];
+    assert.deepEqual(C.completeRivals(own, [...good, ...bad]), good);
+    // Con el filtro «Sin partidos abandonados», los incompletos no llegan en los datos propios.
+    assert.deepEqual(C.completeRivals(own.slice(0, 5), [...good, ...bad]), good);
+    for (const data of [(r) => C.recoveryZonesData(own, r, 1), (r) => C.defenseProfileData(own, r), (r) => C.ballUseData(own, r)]) {
+      assert.ok(data(good).length !== 0);
+      assert.deepEqual(data([...good, ...bad]), data(good));
+    }
+  });
+
   test('la cancha usa tasas por 90 min, compara con los demás en su posición y no divide por cero', () => {
     const rows = (n, person_id, position, [d, m, a], over = {}) =>
       Array.from({ length: n }, () => ({ person_id, position, seconds_played: 5400, possession_won_def_exp: d, possession_won_mid_exp: m, possession_won_att_exp: a, ...over }));

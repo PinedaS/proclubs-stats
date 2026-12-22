@@ -15,11 +15,21 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.118.1',
+    version: '0.118.2',
     date: '2026-12-21',
     title: 'Ajustes de captura y respaldo',
     internal: true,
     changes: ['Mejora la captura de partidos, la comprobación de respaldos y la revisión del nivel rival.'],
+  },
+  {
+    version: '0.118.1',
+    date: '2026-12-21',
+    title: 'Comparaciones con los rivales más justas',
+    changes: [
+      'Con balón*, Sin balón* y «Dónde recupera el balón*» ya no cuentan a los rivales de partidos incompletos. Algunos índices cambian un poco.',
+      'El plan de equipo* solo dice que refuerza un dato flojo si alguna instalación elegida lo mejora.',
+      'Al apagar las gráficas, «Dónde recupera el balón*» se muestra en texto.',
+    ],
   },
   {
     version: '0.118.0',
