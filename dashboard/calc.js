@@ -1839,7 +1839,8 @@ export const BEST_CRITERIA = [
   // pierde nada. Simulado antes con datos reales: ningún puesto cambió.
   // Suma "Amarra y la pierde*" (código 212,
   // SIN CONFIRMAR) y el criterio pasa de 10 a 15. Motivo: castigar a quien se queda con el
-  // balón y lo pierde. Con nuestros partidos, más 212 va con más goles en contra (+0,18 ± 0,06 por 90).
+  // balón y lo pierde. La relación con más goles en contra que lo respaldó no se repitió en la
+  // revisión del 2026-12-21: se mantiene por ahora y tiene una prueba fijada para la siguiente.
   {
     key: 'ballcare',
     label: 'Cuida el balón*',

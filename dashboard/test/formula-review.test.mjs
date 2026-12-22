@@ -15,7 +15,7 @@ import {
   scaleEvidence,
   scaleReviewMatches,
 } from '../calc.js';
-import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength } from '../../tools/evaluar-formula/revision.mjs';
+import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluar-formula/revision.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -729,4 +729,15 @@ test('la revisión compara la diferencia de nivel con el nivel del rival solo, t
   const snapshots = [{ club_id: 11, captured_at: '2026-09-30T23:47:00Z', skill_rating: 1450 }];
   const known = clubSkills({ matches: [matches[0], { ...matches[1], club_skill_rating: null }], clubSnapshots: snapshots });
   assert.deepEqual([...known.values()], [1400, 1450]);
+});
+
+test('la regla de daños exige en los dos bloques una caída de al menos 1 punto y mayor que dos errores típicos', () => {
+  const none = { n: 0, mean: null, se: null };
+  const block = (forward) => ({ forward, midfielder: none, defender: none, goalkeeper: none });
+  const falls = (a, b) => repeatedFalls([block(a), block(b)]);
+  assert.deepEqual(falls({ n: 3, mean: -1, se: 0.2 }, { n: 3, mean: -1.5, se: 0.3 }), ['forward']);
+  assert.deepEqual(falls({ n: 3, mean: -0.02, se: 0.001 }, { n: 3, mean: -0.02, se: 0.001 }), [], 'centésimas');
+  assert.deepEqual(falls({ n: 3, mean: -1.5, se: 0.3 }, { n: 3, mean: -1.5, se: 0.75 }), [], 'no supera dos errores típicos');
+  assert.deepEqual(falls({ n: 3, mean: -1.5, se: 0.3 }, { n: 3, mean: 1.5, se: 0.3 }), [], 'solo en un bloque');
+  assert.deepEqual(falls({ n: 1, mean: -3, se: null }, { n: 3, mean: -3, se: 0.3 }), [], 'una persona no permite estimar el error');
 });
