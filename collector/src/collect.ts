@@ -44,6 +44,9 @@ const MAX_ERROR_LENGTH = 2000;
  */
 export const DIVISION_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
+/** Partidos que EA entrega como máximo por tipo. Los más viejos dejan de estar disponibles. */
+export const EA_MATCH_WINDOW = 10;
+
 export function errorCodeOf(err: unknown): string {
   if (err instanceof ProClubsError) return `EA_${err.code}`;
   if (err instanceof TransformError) return 'TRANSFORM';
@@ -84,6 +87,7 @@ export async function collectClubs(deps: Omit<CollectDeps, 'config' | 'schemaFea
  * Una ejecución completa. Reglas:
  *  - Falla de EA en un tipo de partido: se registra y se siguen los demás.
  *  - Partido que no se puede normalizar: su JSON crudo ya quedó guardado; se registra y se sigue.
+ *  - Ventana llena que no enlaza con lo guardado: se guarda todo y se registra, porque pudo perderse algún partido.
  *  - Falla de la base de datos: se aborta (lanza), porque no hay dónde guardar.
  * Devuelve status 'error' si hubo cualquier falla, para que el proceso salga con código != 0.
  */
@@ -145,6 +149,16 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
 
       const existing = await repo.findExistingMatchIds(raws.map((r) => r.row.match_id));
       let newHere = 0;
+
+      // Se comprueba antes de guardar: después, la ventana ya enlazaría consigo misma.
+      if (raws.length >= EA_MATCH_WINDOW && existing.size === 0) {
+        const oldest = Math.min(...raws.map((r) => Number(r.source.timestamp) * 1000));
+        if (await repo.hasMatchesBefore(clubId, matchType, new Date(oldest).toISOString())) {
+          const message = `${matchType}: los ${raws.length} partidos que dio EA son nuevos y ninguno enlaza con los guardados. Pudo perderse alguno anterior.`;
+          failures.push({ code: 'WINDOW_GAP', message });
+          log.error(message);
+        }
+      }
 
       for (const { source: m, row } of raws) {
         await repo.saveRawMatch(row);

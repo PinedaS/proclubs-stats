@@ -1,7 +1,7 @@
 // Patrón Repository: el colector solo conoce esta interfaz. Cambiar de
 // proveedor (o usar un doble en los tests) no toca la lógica.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from './domain.ts';
+import type { ClubRow, ClubSeasonRow, ClubSnapshotRow, EaSnapshotRow, MatchType, MemberSnapshotRow, NormalizedMatch, RawMatchRow, RunResult } from './domain.ts';
 import { SEASON_MAX_WITNESS_QUERIES, type SeasonAdvance, type SeasonCounters, type SeasonWatch } from './seasons.ts';
 
 type ValidSeasonSnapshot = SeasonCounters & { games_played: number | null };
@@ -50,6 +50,8 @@ export interface StatsRepository {
   finishRun(runId: number, result: RunResult): Promise<void>;
   upsertClub(club: ClubRow): Promise<void>;
   findExistingMatchIds(matchIds: string[]): Promise<Set<string>>;
+  /** Si el club ya tiene guardado algún partido de ese tipo anterior a la fecha. */
+  hasMatchesBefore(clubId: number, matchType: MatchType, before: string): Promise<boolean>;
   /** Se llama ANTES de normalizar: el partido queda a salvo aunque falle lo demás. */
   saveRawMatch(row: RawMatchRow): Promise<void>;
   /** Orden obligatorio por las FK: matches -> accounts -> player_match_stats. */
@@ -152,6 +154,13 @@ export class SupabaseStatsRepository implements StatsRepository {
     const { data, error } = await this.#db.from('matches').select('match_id').in('match_id', matchIds);
     check('findExistingMatchIds', error);
     return new Set((data as { match_id: string }[]).map((r) => r.match_id));
+  }
+
+  async hasMatchesBefore(clubId: number, matchType: MatchType, before: string): Promise<boolean> {
+    const { data, error } = await this.#db.from('matches').select('match_id')
+      .eq('club_id', clubId).eq('match_type', matchType).lt('played_at', before).limit(1);
+    check('hasMatchesBefore', error);
+    return Boolean(data?.length);
   }
 
   async saveRawMatch(row: RawMatchRow): Promise<void> {
