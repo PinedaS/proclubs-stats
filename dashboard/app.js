@@ -338,13 +338,19 @@ function renderCrest(box, club) {
 
 // v2.49: desde el 26-nov-2026 EA envía la división actual ×2; api.js ya la trae en la escala de siempre.
 
-function showError(err) {
+/** @param {unknown} err @param {'stale' | 'partial' | null} [left] lo que sigue en pantalla: datos anteriores, datos nuevos incompletos o nada */
+function showError(err, left = null) {
   const box = $('#error');
   if (!err) {
     box.hidden = true;
     return;
   }
-  box.textContent = 'No pudimos cargar los datos del club. Recarga la página para volver a intentar.';
+  // Qué queda en pantalla depende de hasta dónde llegó la recarga.
+  const text = {
+    stale: 'No pudimos actualizar los datos. Ves los de la carga anterior, que pueden no coincidir con los filtros elegidos. ',
+    partial: 'Una parte de esta sección no cargó. ',
+  }[left];
+  box.replaceChildren(text ?? 'No pudimos cargar los datos del club. ', el('button', { type: 'button', class: 'link-btn', onclick: () => refresh() }, 'Reintentar'));
   box.hidden = false;
 }
 
@@ -7457,6 +7463,7 @@ async function refreshData() {
     renderRanking();
     renderFewData();
     renderLastFailed();
+    renderRivalsFailed();
     updateFiltersSummary();
     renderHeader(requestId)
       .then(() => {
@@ -7489,9 +7496,13 @@ async function refreshData() {
     return true;
   } catch (err) {
     if (!isCurrent()) return false;
-    showError(err);
-    if (state.dataClubId === state.clubId) document.body.classList.remove('club-pending');
-    else {
+    const sameClub = state.dataClubId === state.clubId;
+    showError(err, !sameClub ? null : state.dataRequestId === requestId ? 'partial' : 'stale');
+    if (sameClub) {
+      document.body.classList.remove('club-pending');
+      // Los datos visibles siguen valiendo: sin esto, lo que se abra desde ellos se descartaría por antiguo.
+      state.dataRequestId = requestId;
+    } else {
       // El resumen del club no depende de las consultas que fallaron.
       renderReconAlert(requestId).catch(() => {});
       loadSeasons()
@@ -8096,6 +8107,17 @@ function renderLastFailed() {
   if (box.hidden) return;
   box.replaceChildren(
     `No pudimos aplicar «Últimos ${state.lastFailed}». Los datos incluyen todos los partidos de los demás filtros. `,
+    el('button', { type: 'button', class: 'link-btn', onclick: () => refresh() }, 'Reintentar'),
+  );
+}
+
+/** Sin los datos de los rivales, varias secciones comparan solo con el equipo. */
+function renderRivalsFailed() {
+  const box = $('#rivals-failed');
+  box.hidden = state.oppPlayers != null;
+  if (box.hidden) return;
+  box.replaceChildren(
+    'No pudimos cargar los datos de los rivales. Las comparaciones usan solo a los jugadores del equipo. ',
     el('button', { type: 'button', class: 'link-btn', onclick: () => refresh() }, 'Reintentar'),
   );
 }

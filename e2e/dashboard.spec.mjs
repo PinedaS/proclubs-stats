@@ -158,6 +158,49 @@ test('si falla el corte de «Últimos N», lo dice y permite reintentar', async 
   await expect(page.locator('#filters-summary')).toHaveText('Últimos 5');
 });
 
+test('si falla una recarga, dice que los datos son anteriores y se puede seguir usando', async ({ page, baseURL }) => {
+  const ranking = rankingOf(makeFixture().timeline);
+  const failing = new Set();
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').at(-1);
+    if (failing.has(name)) return route.fulfill({ status: 400, json: { message: 'falla' } });
+    return route.fulfill({ json: name === 'clubs' ? clubs : name === 'person_stats' ? ranking : [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const rows = page.locator('#view-ranking').locator('tr.clickable:visible, .rank-card:visible');
+  await expect(rows.first()).toBeVisible();
+  const error = page.locator('#error');
+  const rivals = page.locator('#rivals-failed');
+  await expect(rivals).toBeHidden();
+
+  failing.add('person_stats');
+  await page.locator('#open-filters').click();
+  await page.locator('.chip').getByText('Amistoso').click();
+  await page.keyboard.press('Escape');
+  await expect(error).toContainText('Ves los de la carga anterior');
+  await expect(rows.first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await rows.first().click();
+  await expect(page.locator('#person-detail h2')).toBeVisible();
+  await page.locator('#person-detail').getByRole('button', { name: 'Cerrar detalle del jugador' }).click();
+
+  failing.clear();
+  await error.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(error).toBeHidden();
+  failing.add('v_opponent_player_stats');
+  await page.locator('#open-filters').click();
+  await page.locator('.chip').getByText('Play-off').click();
+  await page.keyboard.press('Escape');
+  await expect(rivals).toContainText('No pudimos cargar los datos de los rivales');
+  failing.clear();
+  await rivals.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(rivals).toBeHidden();
+});
+
 test('el menú se adapta al ancho y conserva la vista y la sección', async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());

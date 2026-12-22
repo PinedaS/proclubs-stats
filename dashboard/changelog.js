@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.111.1',
+    date: '2026-12-21',
+    title: 'Aviso cuando los datos no se actualizan',
+    changes: [
+      'Si los datos no se pueden actualizar, el aviso dice que ves los de la carga anterior y permite reintentar. Antes no lo decía y, además, al tocar un jugador no pasaba nada.',
+      'Si faltan los datos de los rivales, también lo verás.',
+    ],
+  },
+  {
     version: '0.111.0',
     date: '2026-12-21',
     title: 'Alineación en su pestaña y recuperaciones por zona',
