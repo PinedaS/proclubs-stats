@@ -3,6 +3,8 @@ import { renderClubSummary, resetClubSummary, showCoverage, recentForm } from '.
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
+import { teamPlanSection } from './views/team-plan.js?v=__V__';
+// @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { closePanels, setupTopbar } from './topbar.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
@@ -2355,6 +2357,9 @@ function lineupAnalysis(timeline) {
   return lineupCache.get(timeline);
 }
 
+// Mostrar el plan de equipo. Vale para los dos clubes y se recuerda en este navegador.
+let teamPlanOn = null;
+
 function renderLineup(box) {
   if (!box) return;
   const clubId = state.clubId;
@@ -2907,8 +2912,56 @@ function renderLineup(box) {
   }
   const { bTs, bSk, slope } = ctx;
   const corr = [bTs ? `${fmtSigned2(bTs)} por humano propio` : null, bSk ? `${fmtSigned2(bSk)} por cada 100 de diferencia de nivel con el rival` : null].filter(Boolean);
-  const placed = picks.filter(({ slot }) => slot).map(({ id, slot }) => ({ personId: id, position: slot.line }));
+  const placed = picks.filter(({ slot }) => slot).map(({ id, slot }) => ({ personId: id, position: slot.line, profile: slot.id }));
   const results = placed.length ? lineupOutcomeSection(placed, ctx.expected, shortName) : null;
+  if (placed.length) {
+    const planKey = `teamPlan:${clubId}`;
+    teamPlanOn ??= prefs.load().teamPlanOn ?? false;
+    const toggle = /** @type {HTMLInputElement} */ (
+      el('input', {
+        type: 'checkbox',
+        id: 'show-team-plan',
+        onchange: () => {
+          teamPlanOn = toggle.checked;
+          prefs.save({ teamPlanOn });
+          renderLineup(box);
+          document.getElementById('show-team-plan')?.focus();
+        },
+      })
+    );
+    toggle.checked = teamPlanOn;
+    chips.after(
+      el(
+        'label',
+        { class: 'switch', 'data-share-skip': '', title: 'Muestra la línea defensiva en la cancha y las instalaciones sugeridas.' },
+        toggle,
+        el('span', { class: 'track', 'aria-hidden': 'true' }),
+        'Plan de equipo*',
+      ),
+    );
+    if (teamPlanOn) {
+      // Al compartir, el plan y los motivos se eligen por separado: una parte no puede ir dentro de otra.
+      side.removeAttribute('data-share-part');
+      const reasons = el('div', { class: 'lineup-side', 'data-share-part': 'Motivos' }, [...side.childNodes]);
+      side.replaceChildren(
+        teamPlanSection({
+          formation,
+          title: formationLabel(formation),
+          pitch,
+          placed,
+          timeline: state.timeline,
+          rivals: state.oppPlayers ?? [],
+          settings: { reputation: 1, ...prefs.load()[planKey] },
+          onChange: (patch, focusId) => {
+            prefs.save({ [planKey]: { ...prefs.load()[planKey], ...patch } });
+            renderLineup(box);
+            document.getElementById(focusId)?.focus();
+          },
+        }),
+        reasons,
+      );
+    }
+  }
   box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, pitch, side, results));
   method.append(
     el(
