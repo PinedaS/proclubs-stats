@@ -81,7 +81,7 @@ test('navegación, fechas y cambio de club sin partidos', async ({ page, baseURL
   await chooseClub(page, '2');
   await expect(page.locator('#club-name')).toContainText('Sur');
   const tabs = page.locator('.tab');
-  await expect(tabs).toHaveCount(9);
+  await expect(tabs).toHaveCount(10);
   for (const tab of await tabs.all()) {
     const view = await tab.getAttribute('data-view');
     await chooseView(page, view);
@@ -199,7 +199,7 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   // Celular: barra inferior y hoja «Más».
   await expect(nav).toBeHidden();
   await trigger.click();
-  await expect(drawer.locator('.tab:visible')).toHaveCount(6);
+  await expect(drawer.locator('.tab:visible')).toHaveCount(7);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await trigger.click();
