@@ -731,6 +731,31 @@ select pg_temp.assert_eq('044: zonas propias', (select possession_won_def_exp ||
 reset role;
 update public.player_match_stats set event_counts = event_counts - '108' - '110' where match_id = 'mint';
 
+-- 045: los contadores del rival se leen igual limpios, con comas de más, repetidos o con pares no válidos.
+create temp table forms045 (label text, a0 text, a1 text, expected text);
+insert into forms045 values
+  ('limpios', '97:7,6:2', '105:1,107:2', '7/2/3'),
+  ('comas de más', ',97:7,,6:2,', ',105:1,107:2', '7/2/3'),
+  ('código repetido', '97:3,6:2', '97:4,105:1,107:2', '7/2/3'),
+  ('pares no válidos', '97:7,x:1,6:2,8', '105:1,107:2', '7/2/3'),
+  ('ceros a la izquierda', '97:07,6:2', '105:1,107:2', '7/2/3'),
+  ('sin pares válidos', 'x', '', null),
+  ('vacíos', '', '', null);
+do $$
+declare f record; got text;
+begin
+  for f in select * from forms045 loop
+    update public.match_raw set payload = jsonb_set(payload, '{players,888,9002}', (payload #> '{players,888,9002}')
+      || jsonb_build_object('match_event_aggregate_0', f.a0, 'match_event_aggregate_1', f.a1)) where match_id = 'm26';
+    select carries_exp || '/' || interceptions_exp || '/' || possession_lost_exp into got
+      from public.v_opponent_player_stats where position = 'forward' and played_at = '2026-11-06T20:00:00Z';
+    if got is distinct from f.expected then raise exception 'FAIL 045 %: % en vez de %', f.label, got, f.expected; end if;
+    raise notice 'PASS 045 %', f.label;
+  end loop;
+end $$;
+drop table forms045;
+update public.match_raw set payload = payload #- '{players,888,9002,match_event_aggregate_0}' #- '{players,888,9002,match_event_aggregate_1}' where match_id = 'm26';
+
 -- 032: huellas públicas del JSON original (sin su contenido).
 set role anon;
 select pg_temp.assert_eq('032: anon ve la huella de cada partido', (select length(sha256) from public.raw_match_hashes(1330384) where match_id = 'mint'), 64);

@@ -936,3 +936,7 @@ Decisión del dueño. Se midió separar `possession_won_exp` en zona defensiva (
 - **Simulación.** Zona defensiva (peso 10) en vez del total (peso 10): de −0,5 a +1,2 puntos, sin cambios de puesto. Al dueño lo favorece un poco (+0,4 y +0,1). Hacia adelante no mejora con claridad la predicción de puntos ni de goles recibidos.
 - **Próxima revisión.** Medir solo esa variante, fijada desde hoy, con partidos nuevos de los dos clubes.
 - **Límite.** Codex no lo contrastó por falta de cuota.
+
+## 2026-12-21 · Lectura más rápida de los rivales (0.111.4, #338)
+
+Aprobado por el dueño. `v_opponent_player_stats` se canceló varias veces por el límite de 3 s con la base ocupada. **Medido en producción** (193 partidos, mediana de 5): 160 ms antes y 59 ms con los contadores convertidos una sola vez a `jsonb`. Las 1032 actuaciones de los dos clubes dan la misma huella con la vista anterior y la nueva. La migración 045 no cambia columnas ni valores. Se descartó guardar una tabla aparte: habría que mantenerla al día en cada captura para ganar poco más.

@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.111.4',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Lectura más rápida de los rivales',
+    changes: ['Los datos de los rivales se leen con menos trabajo de la base. Los resultados no cambian.'],
+  },
+  {
     version: '0.111.3',
     date: '2026-12-21',
     internal: true,
