@@ -1031,3 +1031,7 @@ Aprobado por el dueño. El disparo desde Supabase pasa de cada 15 a cada 5 minut
 - **Riesgo:** las consultas a EA se triplican (de unas 1.900 a 5.800 al día) y EA no publica un límite. En los 14 días anteriores no hubo fallas de EA en 2.770 capturas. Se vigila una semana; si aumentan, se vuelve a 15 minutos con otra migración y los umbrales de aviso de antes.
 - **Avisos a Discord:** cuentan fallas seguidas, así que pasan de 3 y 24 a 9 y 72 para conservar los tiempos (~45 min y cada ~6 h).
 - **Descartado:** cada 1 o 2 minutos. Ganaría uno o dos minutos más, con muchas más consultas y ejecuciones que podrían encimarse.
+
+### 2026-12-22 · Bot 0.5.0 (#389)
+
+El dueño aprobó versionar el bot por separado para anunciar sus cambios una sola vez en el grupo elegido. Solo el administrador gestiona los vínculos desde la terminal. Las consultas son de lectura y admiten hasta 100 partidos recientes, el mismo límite del enlace del dashboard. El resumen detalla los 10 marcadores más recientes.

@@ -1,0 +1,89 @@
+// Versiones del bot, aparte de las del dashboard (la primera es la actual). Al encenderse con una versión nueva,
+// el bot publica sus cambios una sola vez, en el grupo elegido con "novedades ID".
+//   - MENOR: algo nuevo que se le puede pedir o que cambia en las respuestas. PARCHE: arreglos y textos.
+//   - internal: true = el equipo no lo nota; no se publica.
+//   - Los textos no nombran clubes ni jugadores.
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
+export const NOVEDADES = [
+  {
+    version: '0.5.0',
+    date: '2026-12-22',
+    title: 'Etiquetas y últimos partidos',
+    changes: [
+      'Te etiqueto cuando sales en una respuesta y entiendo «mis datos» o «comparar A conmigo».',
+      '«Mejor jugador» y las comparaciones también valen para los últimos partidos, hasta 100.',
+      'Si pides un filtro que no tengo, te lo digo en vez de contestar otra cosa.',
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-21',
+    title: 'Varios datos por pregunta',
+    changes: ['Contesto hasta tres datos en una pregunta, también pases fallados y tiros sin gol.', 'Las respuestas son más cortas.'],
+  },
+  {
+    version: '0.3.0',
+    date: '2026-12-21',
+    title: 'Clasificaciones y enlaces',
+    changes: ['Digo quién tiene más, menos, mejor o peor en cualquier dato, y cada respuesta enlaza al dashboard.'],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-12-21',
+    title: 'Preguntas con tus palabras',
+    changes: ['Entiendo preguntas escritas de otras formas.'],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-21',
+    title: 'El bot llega al grupo',
+    changes: ['Contesto cuando me mencionan: último partido, mejor jugador y comparar.'],
+  },
+];
+
+const archivo = (carpeta) => path.join(carpeta, 'novedades.json');
+
+/** @returns {{ grupo: string, ultima: string | null } | null} Dónde se publican y la última versión publicada. */
+export function leerAnuncio(carpeta) {
+  try {
+    return JSON.parse(fs.readFileSync(archivo(carpeta), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/** @param {{ grupo: string, ultima: string | null } | null} anuncio null para dejar de publicar. */
+export function guardarAnuncio(carpeta, anuncio) {
+  if (anuncio) fs.writeFileSync(archivo(carpeta), JSON.stringify(anuncio), { mode: 0o600 });
+  else fs.rmSync(archivo(carpeta), { force: true });
+}
+
+/** El mensaje con lo que falta por publicar; null si no hay nada. La primera vez es solo la versión actual. */
+export function textoNovedades(ultima, novedades = NOVEDADES) {
+  const hasta = ultima ? novedades.findIndex((n) => n.version === ultima) : 1;
+  // Una versión que no está en la lista (se volvió a una anterior) no publica nada.
+  const nuevas = novedades.slice(0, Math.max(0, hasta)).filter((n) => !n.internal);
+  if (!nuevas.length) return null;
+  return [`Novedades del bot · ${nuevas[0].version}`, ...nuevas.flatMap((n) => n.changes.map((cambio) => `• ${cambio}`))].join('\n');
+}
+
+/**
+ * Publica una sola vez lo nuevo, y solo en el grupo elegido.
+ * @param {{ carpeta: string, grupos: { has(id: string): boolean }, enviar: (grupo: string, texto: string) => Promise<unknown>, novedades?: typeof NOVEDADES }} opciones
+ * @returns {Promise<boolean>} Si publicó.
+ */
+export async function publicarNovedades({ carpeta, grupos, enviar, novedades = NOVEDADES }) {
+  const anuncio = leerAnuncio(carpeta);
+  const actual = novedades[0].version;
+  if (!anuncio || anuncio.ultima === actual || !grupos.has(anuncio.grupo)) return false;
+  const texto = textoNovedades(anuncio.ultima, novedades);
+  // Se anota antes de enviar: si algo sale mal, es mejor no avisar que repetir el mensaje en cada reinicio.
+  guardarAnuncio(carpeta, { ...anuncio, ultima: actual });
+  if (!texto) return false;
+  await enviar(anuncio.grupo, texto);
+  return true;
+}

@@ -95,9 +95,13 @@ export function crearContestador({ preguntaDe, responder, contenidoDe, anotar })
     try {
       const pregunta = preguntaDe(mensaje, contenidoDe(mensaje.message), [socket.user?.lid, socket.user?.id]);
       if (pregunta === null) return;
-      const text = typeof pregunta === 'string' ? await responder(pregunta, mensaje.key.remoteJid) : pregunta.aviso;
-      await socket.sendMessage(mensaje.key.remoteJid, { text }, { quoted: mensaje });
-      anotar('Contestó una pregunta.');
+      const { remoteJid: grupo, participant, participantAlt } = mensaje.key;
+      const respuesta =
+        typeof pregunta === 'string'
+          ? await responder({ texto: pregunta, grupo, autor: [participant, participantAlt], participantes: async () => (await socket.groupMetadata(grupo)).participants })
+          : pregunta.aviso;
+      await socket.sendMessage(grupo, typeof respuesta === 'string' ? { text: respuesta } : respuesta, { quoted: mensaje });
+      anotar(respuesta?.mentions?.length ? 'Contestó con etiquetas.' : 'Contestó una pregunta.');
     } catch {
       anotar('No se pudo enviar una respuesta.');
     }

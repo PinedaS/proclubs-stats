@@ -2,7 +2,7 @@
 // entender() no reconoce. Nunca redacta la respuesta ni ve los datos: solo clasifica la pregunta.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ULTIMOS } from './bot.js';
+import { ULTIMOS, cantidadDe, mejorDe } from './bot.js';
 import { AVISOS, COLUMNAS, clave as normalizar, columnaDe } from './respuestas.js';
 
 export const MODELO = '@cf/google/gemma-4-26b-a4b-it';
@@ -19,15 +19,16 @@ const INSTRUCCIONES = `Clasificas preguntas en español sobre un equipo de fútb
 Consultas:
 - ultimo: cómo quedó el último partido, quién marcó o quién fue el MVP de ese partido. Si pregunta quién tuvo más, menos, el mejor o el peor de algo, es dato con cantidad 1.
 - ultimos: resultados del equipo en los últimos partidos, en plural; o cómo viene el equipo. Si pregunta quién tiene más o menos de algo, es dato.
-- mejor: quién es el mejor jugador o el MVP del equipo, o cómo va la clasificación de mejor jugador. Si pide el MVP sin decir de qué partido, es esta.
+- mejor: quién es el mejor jugador o el MVP del equipo, o cómo va la clasificación de mejor jugador, también en los últimos partidos. Si pide el MVP sin decir de qué partido, es esta.
 - peor: quién es el peor jugador del equipo, sin decir en qué.
 - dato: quién tiene más, menos, el mejor o el peor valor de uno o varios datos de la lista, o la tabla de ese dato. Sin nombres.
 - jugador: cómo va o qué datos totales tiene una sola persona, también cuántos MVP lleva. Un nombre.
 - reciente: cómo le fue a una sola persona en el último partido o en los últimos partidos. Un nombre.
-- comparar: cuál de dos personas es mejor o en qué se diferencian. Dos nombres.
+- comparar: cuál de dos personas es mejor o en qué se diferencian, también en un dato o en los últimos partidos. Dos nombres.
 - periodo: pide datos de una fecha, hoy, esta semana, un mes o una temporada. "Los últimos partidos" o "los últimos N partidos" nunca es periodo: el número va en "cantidad".
 - sin_dato: pregunta por un dato del equipo o de alguien que no está en la lista, como kilómetros, tiros al palo o el total del equipo.
-- varios: mezcla más de dos personas, o compara a dos en los últimos partidos.
+- filtro: limita los partidos o las personas de otra forma: por tipo de partido, por rival, por posición (el mejor defensa), solo victorias o derrotas, de local, un mínimo de partidos.
+- varios: mezcla más de dos personas.
 - saludo: solo saluda. gracias: solo agradece o felicita.
 - ajena: todo lo demás, como predicciones, horarios, otros equipos u otros temas.
 "nombres" lleva los nombres copiados tal como están escritos en la pregunta, sin corregirlos ni completarlos; vacío si la consulta no los necesita.
@@ -70,29 +71,51 @@ const ESQUEMA = {
 /** Quita teléfonos e identificadores: mencionar a alguien en WhatsApp deja su número en el texto. */
 export const sinNumeros = (texto) =>
   String(texto)
-    .replace(/@?\+?\d(?:[\s().-]*\d){6,}/g, ' ')
+    .replace(/@\d{5,}|(?<![\p{L}\p{N}_])\+?\d(?:[\s().-]*\d){6,}(?![\p{L}\p{N}_])/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
 /** Acepta solo una consulta conocida, con los nombres justos y escritos en la pregunta. */
 export function validar(salida, texto) {
   const { consulta, nombres = [], cantidad, datos = [] } = salida ?? {};
+  const deLaFrase = cantidadDe(texto);
+  if (deLaFrase === 0) return { tipo: 'aviso', motivo: 'periodo' };
   if (SIN_CONSULTA.includes(consulta)) return { tipo: 'aviso', motivo: consulta };
   if (!Object.hasOwn(NOMBRES, consulta)) return null;
   const cuantos = NOMBRES[consulta];
-  const pedidos = Number.isInteger(cantidad) && cantidad > 0 && cantidad < 1_000 ? cantidad : null;
+  // Lo que dice la frase manda sobre lo que entendió el modelo.
+  const pedidos = deLaFrase ?? (Number.isSafeInteger(cantidad) && cantidad > 0 ? cantidad : null);
   const partidos = pedidos ?? ULTIMOS;
   const validos = Array.isArray(datos) && datos.length <= MAX_DATOS && datos.every((d) => columnaDe(d?.dato) && ORDENES.includes(d.orden));
-  const pedidosDe = validos ? datos.map(({ dato, orden }) => ({ dato, orden })).filter((d, i, todos) => todos.findIndex((o) => o.dato === d.dato && o.orden === d.orden) === i) : [];
-  if (consulta === 'dato') return pedidosDe.length ? { tipo: consulta, datos: pedidosDe, cantidad: pedidos } : null;
-  if (consulta === 'peor') return { tipo: 'mejor', orden: 'peor' };
-  if (consulta === 'ultimos') return { tipo: consulta, cantidad: partidos };
-  if (!cuantos) return { tipo: consulta };
-  if (!Array.isArray(nombres) || nombres.length !== cuantos) return null;
-  const pregunta = normalizar(texto);
-  if (!nombres.every((n) => typeof n === 'string' && normalizar(n) && pregunta.includes(normalizar(n)))) return null;
-  const extra = consulta !== 'comparar' && pedidosDe.length ? { datos: pedidosDe } : {};
-  return consulta === 'reciente' ? { tipo: consulta, nombres, cantidad: partidos, ...extra } : { tipo: consulta, nombres, ...extra };
+  if (!validos || !Array.isArray(nombres)) return null;
+  const pedidosDe = datos.map(({ dato, orden }) => ({ dato, orden })).filter((d, i, todos) => todos.findIndex((o) => o.dato === d.dato && o.orden === d.orden) === i);
+  const palabras = (s) =>
+    s
+      .split(/[\s,;:¿?¡!]+/)
+      .map(normalizar)
+      .filter(Boolean)
+      .join(' ');
+  const pregunta = ` ${palabras(texto)} `;
+  const escrito = (n) => typeof n === 'string' && normalizar(n) && pregunta.includes(` ${palabras(n)} `);
+  if (!nombres.every(escrito) || (cuantos && nombres.length !== cuantos)) return null;
+  const extra = pedidosDe.length ? { datos: pedidosDe } : {};
+  // Nada de lo que trae se descarta en silencio: si no cabe en la consulta elegida, se pasa a la que sí lo usa.
+  const dePersonas = (/** @type {string[]} */ quienes) => {
+    if (quienes.length > 2) return { tipo: 'aviso', motivo: 'varios' };
+    if (quienes.length === 2) return { tipo: 'comparar', nombres: quienes, ...(pedidos && { cantidad: pedidos }), ...extra };
+    return pedidos || consulta === 'reciente' ? { tipo: 'reciente', nombres: quienes, cantidad: partidos, ...extra } : { tipo: 'jugador', nombres: quienes, ...extra };
+  };
+  if (nombres.length) return dePersonas(nombres);
+  if (pedidosDe.length) {
+    const cantidad = pedidos ?? (consulta === 'ultimo' ? 1 : consulta === 'ultimos' ? ULTIMOS : null);
+    return { tipo: 'dato', datos: pedidosDe, cantidad };
+  }
+  if (consulta === 'dato') return null;
+  if (consulta === 'mejor' || consulta === 'peor') {
+    return mejorDe(consulta === 'peor' ? 'peor' : null, pedidos);
+  }
+  if (consulta === 'ultimo') return pedidos && pedidos > 1 ? { tipo: 'ultimos', cantidad: pedidos } : { tipo: consulta };
+  return pedidos === 1 ? { tipo: 'ultimo' } : { tipo: consulta, cantidad: partidos };
 }
 
 /** El JSON llega como objeto o como texto, según el modelo. */

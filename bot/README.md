@@ -16,7 +16,9 @@ npm run bot -- datos de A en los últimos 5 partidos
 npm run bot -- comparar A con B
 ```
 
-«¿Quién es el MVP?» da la clasificación de Mejor jugador; el MVP del último partido es el de EA. «Los últimos» sin número son 5, y se muestran hasta 10. Las clasificaciones usan los datos del ranking; con porcentajes y promedios, o de menos a más, exigen un mínimo de partidos. Cada respuesta termina con un enlace al dashboard abierto en ese dato (`dashboard/links.js`). Los saludos, las fechas, los datos que no existen y los demás casos sin consulta tienen su propia respuesta (`AVISOS`); cualquier otro texto muestra la ayuda. Si la respuesta tarda más de 45 segundos, lo avisa. No hace falta instalar nada más que Node.js 22 ni usar claves privadas. El club es el de `BOT_CLUB_NAME` (nombre exacto) o, si no se define, el que trae `datos.js`.
+«¿Quién es el MVP?» da la clasificación de Mejor jugador; el MVP del último partido es el de EA. «Los últimos» sin número son 5. Se revisan hasta 100. El resumen incluye todos los partidos del recorte y detalla los 10 más recientes. Las clasificaciones usan los datos del ranking; con porcentajes y promedios, o de menos a más, exigen un mínimo de partidos. Las respuestas con datos llevan un enlace al dashboard (`dashboard/links.js`). Los saludos, los periodos y filtros no admitidos, los datos que no existen y los demás casos sin consulta tienen su propia respuesta (`AVISOS`); cualquier otro texto muestra la ayuda. Si la respuesta tarda más de 45 segundos, lo avisa. No hace falta instalar nada más que Node.js 22 ni usar claves privadas. El club es el de `BOT_CLUB_NAME` (nombre exacto) o, si no se define, el que trae `datos.js`.
+
+Puedes pedir el mejor jugador de los últimos 8 partidos o escribir `comparar A con B en goles en los últimos 8 partidos`. El enlace de una comparación abre la vista completa. Si el bot no puede aplicar un filtro, avisa. Puedes filtrar por fechas, temporadas o tipo de partido desde el dashboard.
 
 ## En WhatsApp
 
@@ -45,6 +47,25 @@ En el grupo, menciona la cuenta y escribe la pregunta: `@bot último partido`. C
 - el mensaje llegó con el bot encendido y tiene menos de 2 minutos;
 - no pasó de 10 respuestas en el último minuto.
 
+**Etiquetas.** El administrador vincula a cada jugador desde `bot/`, incluso con el bot encendido.
+
+```bash
+npm run whatsapp -- vincular CUENTA "Nombre del jugador"  # CUENTA es el identificador de WhatsApp terminado en @lid
+npm run whatsapp -- desvincular "Nombre del jugador"
+```
+
+El nombre debe identificar a un único jugador de los clubes autorizados. Para cambiar la cuenta de un jugador ya vinculado, primero usa `desvincular`. El bot entiende `quién soy`, `mis datos`, `comparar A conmigo` y `datos de @persona`. Etiqueta a los vinculados presentes en el grupo cuando salen en una respuesta con datos. WhatsApp les avisa. Los vínculos se guardan en `jugadores.json`, en la carpeta privada.
+
+## Versión y novedades
+
+El bot tiene su propia versión semántica, actualmente `0.5.0`. La primera entrada de `novedades.js` coincide con `bot/package.json` y `bot/package-lock.json`. Al encenderse, anuncia las novedades pendientes en el grupo autorizado que elijas. La primera vez solo considera la versión actual. Las entradas con `internal: true` se omiten.
+
+```bash
+npm run whatsapp -- novedades       # muestra el aviso pendiente
+npm run whatsapp -- novedades ID    # elige el grupo del aviso
+npm run whatsapp -- novedades no    # desactiva el aviso
+```
+
 **Privacidad.** WhatsApp le entrega al bot los mensajes del grupo, aunque solo conteste las menciones: avisa al grupo antes de agregarlo. No guarda conversaciones ni escribe mensajes o teléfonos en los registros.
 
 **Sesión.** Queda en `~/.local/state/proclubs-stats/bot-whatsapp`, fuera del repositorio. Quien copie esa carpeta puede usar la cuenta: no la compartas ni la subas. Para desvincular el bot, cierra su sesión en _Dispositivos vinculados_ del teléfono y borra la carpeta. El teléfono debe usarse al menos cada 14 días o WhatsApp desvincula los demás dispositivos.
@@ -70,20 +91,23 @@ El token no se ve al pegarlo y queda en `cloudflare.json`, en la carpeta privada
 
 ## Archivos
 
-| Archivo         | Qué hace                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `datos.js`      | Lee los datos y calcula Mejor jugador con `dashboard/api.js`, `refresh-data.js` y `calc.js`. No tiene una fórmula propia. |
-| `respuestas.js` | Arma los textos. Sin red.                                                                                                 |
-| `bot.js`        | Entiende la pregunta, atiende de a una y oculta los errores técnicos.                                                     |
-| `interprete.js` | Agente: consulta a Cloudflare, comprueba lo que devuelve y guarda el acceso.                                              |
-| `clave.mjs`     | Pide el acceso a Cloudflare sin mostrar el token.                                                                         |
-| `evaluar.mjs`   | Mide cuántas preguntas entiende cada modelo.                                                                              |
-| `consola.mjs`   | Entrada y salida por la terminal.                                                                                         |
-| `whatsapp.mjs`  | Órdenes de WhatsApp. Es el único archivo que carga Baileys.                                                               |
-| `filtro.js`     | Decide qué mensajes se contestan.                                                                                         |
-| `conexion.js`   | Mantiene la conexión, reintenta o se detiene, y envía la respuesta.                                                       |
-| `sesion.js`     | Carpeta privada con la sesión y los grupos autorizados.                                                                   |
+| Archivo           | Qué hace                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `datos.js`        | Lee los datos y calcula Mejor jugador con `dashboard/api.js`, `refresh-data.js` y `calc.js`. No tiene una fórmula propia. |
+| `solo-lectura.js` | Limita las peticiones a Supabase a lecturas REST y funciones de lectura permitidas.                                       |
+| `respuestas.js`   | Arma los textos. Sin red.                                                                                                 |
+| `bot.js`          | Entiende la pregunta, atiende de a una y oculta los errores técnicos.                                                     |
+| `interprete.js`   | Agente: consulta a Cloudflare, comprueba lo que devuelve y guarda el acceso.                                              |
+| `clave.mjs`       | Pide el acceso a Cloudflare sin mostrar el token.                                                                         |
+| `evaluar.mjs`     | Mide cuántas preguntas entiende cada modelo.                                                                              |
+| `consola.mjs`     | Entrada y salida por la terminal.                                                                                         |
+| `whatsapp.mjs`    | Órdenes de WhatsApp. Es el único archivo que carga Baileys.                                                               |
+| `filtro.js`       | Decide qué mensajes se contestan.                                                                                         |
+| `novedades.js`    | Guarda las versiones y marca el aviso antes de enviarlo para evitar duplicados.                                           |
+| `vinculos.js`     | Guarda los vínculos en la carpeta privada y etiqueta a quienes siguen en el grupo.                                        |
+| `conexion.js`     | Mantiene la conexión, reintenta o se detiene, y envía la respuesta.                                                       |
+| `sesion.js`       | Carpeta privada con la sesión y los grupos autorizados.                                                                   |
 
-Usa los filtros con los que abre el dashboard: los tres tipos de partido y todas las fechas. Las respuestas llevan nombres de jugadores, así que no las copies en tareas ni en PR.
+Sin recorte, consulta los tres tipos de partido y todas las fechas. Las respuestas llevan nombres de jugadores, así que no las copies en tareas ni en PR.
 
 Pruebas, con datos inventados y sin red: `npm run test:bot`.

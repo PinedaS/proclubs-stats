@@ -1,10 +1,11 @@
+import { dashboardLink } from '../../dashboard/links.js';
 // Pruebas de los últimos partidos con datos inventados y sin red.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearBot, entender } from '../bot.js';
 import { crearDatos } from '../datos.js';
 import { validar } from '../interprete.js';
-import { textoJugadorReciente, textoUltimoPartido, textoUltimosPartidos } from '../respuestas.js';
+import { AVISOS, textoJugadorReciente, textoUltimoPartido, textoUltimosPartidos } from '../respuestas.js';
 
 const partido = (id, outcome, gf, gc, extra = {}) => ({
   match_id: id,
@@ -40,7 +41,7 @@ describe('entender los últimos partidos', () => {
     assert.deepEqual(entender('datos de Uno'), { tipo: 'jugador', nombres: ['Uno'] });
   });
   test('del agente, un número ausente o absurdo vale 5', () => {
-    for (const cantidad of [0, -2, 2.5, '3', undefined, 5_000]) assert.deepEqual(validar({ consulta: 'ultimos', nombres: [], cantidad }, 'x'), { tipo: 'ultimos', cantidad: 5 });
+    for (const cantidad of [0, -2, 2.5, '3', undefined]) assert.deepEqual(validar({ consulta: 'ultimos', nombres: [], cantidad }, 'x'), { tipo: 'ultimos', cantidad: 5 });
     assert.deepEqual(validar({ consulta: 'reciente', nombres: ['Uno'], cantidad: 3 }, 'cómo viene uno'), { tipo: 'reciente', nombres: ['Uno'], cantidad: 3 });
     assert.equal(validar({ consulta: 'reciente', nombres: ['Otro'], cantidad: 3 }, 'cómo viene uno'), null);
   });
@@ -62,9 +63,17 @@ describe('textos', () => {
     );
   });
   test('avisa si faltan estadísticas, si no hay partidos y si piden de más', () => {
-    const texto = textoUltimosPartidos({ partidos, filas: [] }, 30);
-    assert.match(texto, /Faltan las estadísticas de 3 partidos\.\nMuestro hasta 10 partidos\.$/);
+    const texto = textoUltimosPartidos({ partidos, filas: [] }, 101);
+    assert.match(texto, /Faltan las estadísticas de 3 partidos\.\nReviso hasta 100 partidos\.$/);
     assert.match(textoUltimosPartidos({ partidos: [], filas: [] }, 5), /no hay partidos/);
+  });
+  test('el balance y los goles usan 100 partidos, pero se detallan solo 10', () => {
+    const cien = Array.from({ length: 100 }, (_, i) => ({ ...partidos[0], match_id: String(i + 1), opponent_name: `Rival ${i + 1}` }));
+    const tantos = cien.map((p) => ({ ...filas[2], match_id: p.match_id, goals: 1 }));
+    const texto = textoUltimosPartidos({ partidos: cien, filas: tantos }, 100000);
+    assert.match(texto, /^Últimos 100 partidos\n100 victorias, 0 empates y 0 derrotas · Goles: 300 a favor y 100 en contra/);
+    assert.equal(texto.match(/^• /gm).length, 10);
+    assert.match(texto, /contra Rival 10 \(Liga\)\n…y 90 más\nGoles: Uno \(100\)\nReviso hasta 100 partidos\.$/);
   });
   test('un jugador en varios partidos, en uno y sin jugar', () => {
     assert.equal(
@@ -82,7 +91,7 @@ describe('textos', () => {
 });
 
 describe('el bot', () => {
-  test('lee solo los partidos pedidos, hasta 10, y descarta filas de otros', async () => {
+  test('lee solo los partidos pedidos, hasta 100, y descarta filas de otros', async () => {
     const pedidos = [];
     const api = {
       invalidateReadCache() {},
@@ -93,15 +102,15 @@ describe('el bot', () => {
     };
     const responder = crearBot(crearDatos(api, 'Club'), assert.fail);
     assert.match(await responder('últimos 2 partidos'), /^Últimos 2 partidos[\s\S]*Goles: Uno \(3\), Dos/);
-    assert.match(await responder('datos de Dos en los últimos 40 partidos'), /Jugó: 1 de 3[\s\S]*Reviso hasta 10/);
-    assert.deepEqual(pedidos, [2, '2026-12-02T03:30:00Z', 10, '2026-12-01T03:30:00Z']);
+    assert.match(await responder('datos de Dos en los últimos 101 partidos'), /Jugó: 1 de 3[\s\S]*Reviso hasta 100/);
+    assert.deepEqual(pedidos, [2, '2026-12-02T03:30:00Z', 100, '2026-12-01T03:30:00Z']);
   });
-  test('una frase que solo nombra el último partido pasa por el agente y, si falla, da el partido', async () => {
+  test('si no entiende de quién hablan, no da el resumen del equipo', async () => {
     const datos = { enlace: () => 'https://ejemplo', ultimoPartido: async () => null, ultimosPartidos: async () => ({ partidos: partidos.slice(0, 1), filas }), nombres: async () => jugadores };
-    const frase = 'cómo jugó Dos en el último partido';
+    const frase = 'qué tal estuvo Dos en el último partido';
     assert.match(await crearBot(datos, assert.fail, async () => ({ tipo: 'reciente', nombres: ['Dos'], cantidad: 1 }))(frase), /^Dos · último/);
-    assert.match(await crearBot(datos, assert.fail, async () => null)(frase), /no hay partidos/);
-    assert.match(await crearBot(datos, assert.fail)(frase), /no hay partidos/);
+    assert.equal(await crearBot(datos, assert.fail, async () => null)(frase), AVISOS.filtro);
+    assert.equal(await crearBot(datos, assert.fail)(frase), AVISOS.filtro);
   });
 });
 
@@ -117,7 +126,25 @@ test('la respuesta de un solo dato también avisa del abandono y del límite', (
   const partidos = [{ match_id: '1' }];
   const filas = [{ match_id: '1', person_id: 1, person_name: 'Uno', goals: 0, assists: 0, rating: 7, incomplete: true }];
   assert.equal(
-    textoJugadorReciente('uno', { partidos, filas }, [{ person_id: 1, person_name: 'Uno' }], 40, ['Tiros: 2']),
-    'Uno · último partido\nTiros: 2\nPartido abandonado.\nReviso hasta 10 partidos.',
+    textoJugadorReciente('uno', { partidos, filas }, [{ person_id: 1, person_name: 'Uno' }], 101, ['Tiros: 2']),
+    'Uno · último partido\nTiros: 2\nPartido abandonado.\nReviso hasta 100 partidos.',
   );
+});
+
+test('Mejor jugador y la comparación usan el recorte en los datos y el enlace', async () => {
+  const cortes = [];
+  const datos = {
+    enlace: dashboardLink,
+    nombres: async () => jugadores,
+    mejorJugador: async (cantidad) => {
+      cortes.push(cantidad);
+      return { jugadores: jugadores.slice(0, 2), puestos: [{ id: 1, nombre: 'Uno', puntaje: 80 }], minimo: 5 };
+    },
+    liderato: async () => ({ empates: [], firme: true }),
+  };
+  const responder = crearBot(datos, assert.fail);
+  assert.match(await responder('mejor jugador en los últimos 20 partidos'), /^Mejor jugador · últimos 20 partidos[\s\S]*\?view=best&ultimos=20$/);
+  assert.match(await responder('comparar Uno con Dos en los últimos 101 partidos'), /^Uno \/ Dos · últimos 100 partidos[\s\S]*Reviso hasta 100 partidos\.[\s\S]*\?a=1&b=2&ultimos=100$/);
+  assert.match(await responder('comparar Uno con Tres en los últimos 20 partidos'), /^Tres no jugó en ese periodo/);
+  assert.deepEqual(cortes, [20, 100, 20]);
 });
