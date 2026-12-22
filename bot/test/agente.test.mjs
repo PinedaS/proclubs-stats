@@ -42,7 +42,8 @@ describe('lo que se envía a Cloudflare', () => {
     assert.deepEqual(await interpretar('quién la mete más @573001234567 o +57 300 123-4567'), { tipo: 'goleadores' });
     const [{ url, opciones }] = pedidos;
     assert.ok(url.startsWith(`https://api.cloudflare.com/client/v4/accounts/${ACCESO.cuenta}/ai/run/@cf/`));
-    const { messages } = JSON.parse(opciones.body);
+    const { messages, chat_template_kwargs } = JSON.parse(opciones.body);
+    assert.equal(chat_template_kwargs.enable_thinking, false, 'con razonamiento no alcanza a contestar');
     assert.equal(messages.length, 2);
     assert.equal(messages[1].content, 'quién la mete más o');
     assert.doesNotMatch(opciones.body, /300|4567|token-inventado/);

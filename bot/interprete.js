@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { clave as normalizar } from './respuestas.js';
 
-export const MODELO = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+export const MODELO = '@cf/google/gemma-4-26b-a4b-it';
 const ESPERA_MS = 8_000;
 
 /** Cuántos nombres necesita cada consulta. */
@@ -73,7 +73,9 @@ export function crearInterprete({ cuenta, token, modelo = MODELO, pedir = fetch,
           { role: 'system', content: INSTRUCCIONES },
           { role: 'user', content: pregunta },
         ],
-        response_format: { type: 'json_schema', json_schema: ESQUEMA },
+        response_format: { type: 'json_schema', json_schema: { name: 'consulta', schema: ESQUEMA } },
+        // Sin esto, Gemma gasta max_tokens razonando y no llega a contestar.
+        chat_template_kwargs: { enable_thinking: false },
         temperature: 0,
         max_tokens: 100,
       }),

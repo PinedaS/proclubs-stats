@@ -26,11 +26,11 @@ try {
   oculto = false;
   console.log();
   const acceso = comprobarAcceso({ cuenta, token });
-  const pregunta = await crearInterprete({ ...acceso, esperaMs: 20_000 })('¿quién ha metido más goles?');
+  const pregunta = await crearInterprete({ ...acceso, esperaMs: 20_000 })('¿quién es mejor, Tomate o Lince?');
   const carpeta = carpetaDelBot();
   prepararCarpeta(carpeta);
   guardarAcceso(carpeta, acceso);
-  console.log(pregunta?.tipo === 'goleadores' ? 'Listo: el agente entendió la pregunta de prueba.' : 'Acceso guardado, pero el agente no entendió la pregunta de prueba.');
+  console.log(pregunta?.tipo === 'comparar' ? 'Listo: el agente entendió la pregunta de prueba.' : 'Acceso guardado, pero el agente no entendió la pregunta de prueba.');
   console.log('Si el bot está encendido, reinícialo.');
 } catch (error) {
   console.error(`No se guardó: ${error.message}`);
