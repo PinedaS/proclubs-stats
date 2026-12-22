@@ -1073,3 +1073,7 @@ Continuación de #403, aprobada por el dueño.
 - **Mejor jugador** calculaba la referencia de cada dato una vez por jugador. Ahora la calcula una vez y cada jugador descuenta sus partidos en el mismo orden de suma, para que el resultado sea idéntico. Las 100 pruebas del orden pasan a un Web Worker, y si el navegador no puede abrirlo se hacen en la página.
 
 Los puntajes no cambian: 320 cálculos con datos reales, en todos los modos y posiciones, dieron exactamente lo mismo que antes.
+
+## 2026-12-22 · Uso diario: gráficas y textos (0.119.5, #413)
+
+Auditoría de uso diario en 375 y 1280 px, acordada con Codex y aprobada por el dueño. Las gráficas de Partidos y Comparar se dibujaban con la sección oculta al abrir por enlace, y su letra bajaba de 11,4 a 6,5 px. Ahora esperan a tener ancho, como las demás. Hallazgos explica los colores una vez y pliega los datos sin diferencia clara. Queda por decidir si los enlaces conservan filtros y apartado: cambia lo que ve quien los recibe.

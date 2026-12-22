@@ -1748,3 +1748,24 @@ for (const blocked of [false, true])
     await expect(page.locator('#best-leader-note')).not.toContainText('Comprobando');
     await expect(page.locator('#best-leader-note')).toHaveText(/Empate técnico entre|Mejor jugador —|Liderazgo por confirmar/);
   });
+
+test('las gráficas de Partidos y Comparar se dibujan a su tamaño al abrir por enlace', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const ids = [...new Set(timeline.map((t) => t.match_id))];
+  const matches = ids.map((id, i) => ({ ...timeline.find((t) => t.match_id === id), match_type: 'leagueMatch', opponent_name: 'Rival', opponent_skill_rating: 1500 + 20 * i }));
+  const snapshots = [{ club_id: 101, snapshot_date: '2026-01-01', captured_at: '2026-01-01T00:00:00Z', skill_rating: 1600 }];
+  const data = { clubs, matches, person_stats: rankingOf(timeline), v_player_match_stats: timeline, club_snapshots: snapshots };
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  for (const view of ['matches', 'compare']) {
+    await page.goto('/?view=' + view);
+    const chart = page.locator('#' + view + '-chart');
+    await expect(chart.locator('svg')).toBeVisible();
+    const [drawn, box] = await chart.evaluate((node) => [node.querySelector('svg').viewBox.baseVal.width, node.clientWidth]);
+    expect(drawn, view).toBe(Math.max(280, box));
+  }
+});

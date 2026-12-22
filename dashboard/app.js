@@ -281,7 +281,7 @@ const state = {
 };
 setState(state);
 const { avatar, playerCell } = createPlayerCells(state);
-const renderMatches = initMatchesView({ state, openPerson, playerCell, pieceShareButton });
+const renderMatches = initMatchesView({ state, openPerson, playerCell, pieceShareButton, measureSection });
 
 /**
  * Preferencias de vista guardadas en este navegador (localStorage). Solo son
@@ -2399,7 +2399,7 @@ function renderLineup(box) {
     if (det && peersIn(slot.line) >= 2) {
       const show = (d, positive) => {
         const label = positive ? (d.mt.goodLabel ?? d.mt.label) : d.mt.label;
-        return d.mt.p90 ? `${label} ${fmtNum(d.v, 1)} por 90 min` : `${label} ${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit}`;
+        return d.mt.p90 ? `${label} ${fmtNum(d.v, 1)} por 90 min` : `${label} ${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${fmtNum(d.raw.den)} ${d.mt.unit}`;
       };
       const ranked = det.slice().sort((x, y) => y.mt.w * y.z - x.mt.w * x.z);
       const good = ranked.filter((d) => d.z > 0.2 && !(d.mt.p90 && !d.mt.low && d.v < 0.05)).slice(0, 3),
@@ -2449,7 +2449,7 @@ function renderLineup(box) {
   const lineName = (l) => POS_LABEL[l]?.toLowerCase() ?? l;
   const short = (d, positive = false) => {
     const label = (positive ? (d.mt.goodLabel ?? d.mt.label) : d.mt.label).toLowerCase();
-    return d.mt.p90 ? `${label} (${fmtNum(d.v, 1)} por 90 min)` : `${label} (${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${d.raw.den} ${d.mt.unit})`;
+    return d.mt.p90 ? `${label} (${fmtNum(d.v, 1)} por 90 min)` : `${label} (${fmtPct((100 * d.raw.num) / d.raw.den, 0)} de ${fmtNum(d.raw.den)} ${d.mt.unit})`;
   };
   const cardHeader = (id, slot, level, title) =>
     el(
@@ -2533,8 +2533,7 @@ function renderLineup(box) {
               )
             : null,
         ),
-        archetypeChoice(p.id, p.slot.line),
-        slotChoiceFor(p.id, p.slot, c),
+        el('div', { class: 'lineup-choices' }, archetypeChoice(p.id, p.slot.line), slotChoiceFor(p.id, p.slot, c)),
         el(
           'details',
           { class: 'why-more' },
@@ -4270,11 +4269,13 @@ function renderDivisionPath(box, games, timeline) {
   }
   const seasonsLabel = (nos) => (nos.length === 1 ? `Temporada ${nos[0].season_no}` : `Temporadas ${nos.map((x) => x.season_no).join(' y ')}`);
   const startsText = [...starts.values()].map((nos) => `; ${nos.length === 1 ? 'empieza la' : 'empiezan las'} ${seasonsLabel(nos).toLowerCase()} el ${fmtDate(nos.at(-1).started_at, false)}`).join('');
+  // Los nombres de temporada van en una franja propia, encima de los puntos.
+  const seasonBand = starts.size ? 18 : 0;
   const W = widthOf(box),
-    H = Math.max(140, 60 + 34 * levels.length),
+    H = Math.max(140, 60 + 34 * levels.length) + seasonBand,
     L = 92,
     R = 14,
-    T = 14,
+    T = 14 + seasonBand,
     B = 26;
   const sx = (i) => L + (list.length === 1 ? 0 : (i / (list.length - 1)) * (W - L - R));
   const sy = (d) => T + (levels.length === 1 ? (H - T - B) / 2 : ((d - top) / (bottom - top)) * (H - T - B));
@@ -4296,8 +4297,8 @@ function renderDivisionPath(box, games, timeline) {
     const x = (pts[i - 1][0] + pts[i][0]) / 2;
     const nearEnd = x > W - R - 90;
     s.append(
-      svg('line', { x1: x, x2: x, y1: T - 4, y2: H - B, class: 'season-line' }),
-      svgText(nearEnd ? x - 4 : x + 4, T + 4, seasonsLabel(nos), { class: 'axis', 'text-anchor': nearEnd ? 'end' : 'start' }),
+      svg('line', { x1: x, x2: x, y1: 4, y2: H - B, class: 'season-line' }),
+      svgText(nearEnd ? x - 4 : x + 4, 14, seasonsLabel(nos), { class: 'axis', 'text-anchor': nearEnd ? 'end' : 'start' }),
     );
   }
   // Escalón: horizontal hasta el partido siguiente y luego vertical.
@@ -4374,6 +4375,7 @@ function renderTeamByOppHumans(box, games, timeline) {
  * colores de resultado son los mismos de las fichas V/E/D y la leyenda lleva la letra,
  * para no depender solo del color.
  */
+const WEEK_LABEL_WIDTH = 58; // píxeles por fecha, con su separación
 function renderResultsByWeek(box, games) {
   if (!games.length) {
     box.replaceChildren(el('p', { class: 'muted chart-empty' }, 'Sin partidos en este rango.'));
@@ -4387,11 +4389,13 @@ function renderResultsByWeek(box, games) {
   }
   const list = [...weeks].sort((a, b) => a[0].localeCompare(b[0])).slice(-16);
   const max = Math.max(...list.map(([, w]) => w.win + w.draw + w.loss));
+  // Si las fechas no caben, se rotula una de cada tantas y siempre la última.
+  const labelEvery = Math.ceil((list.length * WEEK_LABEL_WIDTH) / widthOf(box));
   box.replaceChildren(
     el(
       'div',
       { class: 'vcols', role: 'img', 'aria-label': list.map(([k, w]) => `Semana del ${fmtDate(`${k}T12:00:00Z`, false)}: ${w.win} V, ${w.draw} E, ${w.loss} D`).join('; ') },
-      list.map(([k, w]) =>
+      list.map(([k, w], i) =>
         el(
           'div',
           { class: 'vcol', title: `Semana del ${fmtDate(`${k}T12:00:00Z`, false)}: ${w.win} victorias, ${w.draw} empates, ${w.loss} derrotas` },
@@ -4401,7 +4405,7 @@ function renderResultsByWeek(box, games) {
             { class: 'vcol-stack', style: `height:${(100 * (w.win + w.draw + w.loss)) / max}%` },
             ['loss', 'draw', 'win'].map((o) => (w[o] ? el('i', { class: `seg-${o}`, style: `flex:${w[o]}` }) : null)),
           ),
-          el('span', { class: 'vcol-label' }, shortDay(`${k}T12:00:00Z`)),
+          el('span', { class: 'vcol-label' }, (list.length - 1 - i) % labelEvery ? '\u00a0' : shortDay(`${k}T12:00:00Z`)),
         ),
       ),
     ),
@@ -6092,8 +6096,9 @@ function renderHeatmap(rows) {
 function renderRoleDots(rows, group) {
   const box = $('#roles-chart');
   if (!measureSection(box, () => renderRoleDots(rows, group))) return;
-  const cols = ROLE_COLUMNS.filter((c) => state.showExp || !c.exp);
   const people = rows.filter((r) => r.matches >= state.minMatches);
+  // Sin arqueros, por ejemplo, no hay atajadas que comparar.
+  const cols = ROLE_COLUMNS.filter((c) => (state.showExp || !c.exp) && people.some((r) => r[c.key] != null));
   const vals = people.flatMap((r) =>
     cols
       .map((c) => r[c.key])
@@ -6183,6 +6188,7 @@ function renderRoleDots(rows, group) {
 /** 5. Comparar: una línea por jugador entre los grupos (p. ej. rival superior → inferior). */
 function renderSlope(list, buckets, metric, bucketLabel) {
   const box = $('#compare-chart');
+  if (!measureSection(box, () => renderSlope(list, buckets, metric, bucketLabel))) return;
   // La gráfica compara grupos: con uno solo (p. ej. todos los partidos de liga) no hay nada que unir.
   if (buckets.length < 2) {
     box.replaceChildren(
@@ -9103,28 +9109,41 @@ function renderFormulaFinding() {
 /** 1. Qué decide nuestros partidos. */
 function findDecide() {
   const { games, rows, max } = findDecideData();
-  const groupText = (points, n) => (n ? `${fmtNum(points, 2)} puntos por partido (${n} ${n === 1 ? 'partido' : 'partidos'})` : 'sin partidos');
-  return fcard(
-    'Estadísticas asociadas a los resultados',
-    `Puntos por partido cuando el club supera al rival en cada dato y cuando queda por detrás, en ${games.length} partidos.`,
+  const bar = (points, n, side, color) =>
     el(
       'div',
-      { class: 'find-rows' },
-      rows.map((r) =>
-        el(
-          'div',
-          { class: `find-row${r.clear ? '' : ' muted'}` },
-          el('div', { class: 'fr-label' }, r.m.label, r.clear ? el('span', { class: 'badge find-clear' }, 'Diferencia clara') : null),
-          el(
-            'div',
-            { class: 'fr-bars' },
-            el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.win) / max}%;background:var(--good)` }), el('span', {}, `Ventaja del club · ${groupText(r.win, r.nw)}`)),
-            el('div', { class: 'fr-bar' }, el('i', { style: `width:${(100 * r.lose) / max}%;background:var(--loss)` }), el('span', {}, `Ventaja del rival · ${groupText(r.lose, r.nl)}`)),
-          ),
-        ),
-      ),
+      { class: 'fr-bar' },
+      el('i', { style: `width:${(100 * points) / max}%;background:var(${color})` }),
+      el('span', {}, el('span', { class: 'visually-hidden' }, `${side}: `), n ? `${fmtNum(points, 2)} · ${n} PJ` : 'Sin partidos'),
+    );
+  const row = (r) =>
+    el(
+      'div',
+      { class: `find-row${r.clear ? '' : ' muted'}` },
+      el('div', { class: 'fr-label' }, r.m.label),
+      el('div', { class: 'fr-bars' }, bar(r.win, r.nw, 'Ventaja del club', '--good'), bar(r.lose, r.nl, 'Ventaja del rival', '--loss')),
+    );
+  const clear = rows.filter((r) => r.clear);
+  const unclear = rows.filter((r) => !r.clear);
+  return fcard(
+    'Estadísticas asociadas a los resultados',
+    `Puntos por partido según quién supera al otro en cada dato, en ${games.length} partidos.`,
+    el(
+      'p',
+      { class: 'chart-legend muted small' },
+      el('span', {}, el('span', { class: 'sw', style: 'background:var(--good)' }), ' Ventaja del club  '),
+      el('span', {}, el('span', { class: 'sw', style: 'background:var(--loss)' }), ' Ventaja del rival'),
     ),
-    el('p', { class: 'muted small' }, 'En gris, la diferencia aún es incierta. * Estimación.'),
+    clear.length ? el('div', { class: 'find-rows' }, clear.map(row)) : el('p', { class: 'muted' }, 'Ningún dato muestra todavía una diferencia clara.'),
+    unclear.length
+      ? el(
+          'details',
+          { class: 'find-unclear' },
+          el('summary', {}, `${unclear.length} ${unclear.length === 1 ? 'dato' : 'datos'} sin diferencia clara`),
+          el('div', { class: 'find-rows' }, unclear.map(row)),
+        )
+      : null,
+    el('p', { class: 'muted small' }, '* Estimación.'),
     el(
       'details',
       { class: 'small muted' },

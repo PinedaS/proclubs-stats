@@ -15,6 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.119.5',
+    date: '2026-12-22',
+    title: 'Gráficas y textos más claros',
+    changes: [
+      'En el celular, las gráficas de Partidos y Comparar se leen bien al abrirlas desde un enlace.',
+      'Hallazgos muestra primero los datos con diferencia clara. Los demás se despliegan.',
+      'En Evolución ya no se enciman las fechas ni el nombre de la temporada.',
+      'En Alineación, Arquetipo y Puesto comparten renglón cuando caben.',
+    ],
+  },
+  {
     version: '0.119.4',
     date: '2026-12-22',
     title: 'Secciones más rápidas',
