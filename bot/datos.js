@@ -2,6 +2,9 @@
 import * as calc from '../dashboard/calc.js';
 import { loadRefreshData } from '../dashboard/refresh-data.js';
 
+/** El club que contesta el bot: su nombre exacto, como lo guarda EA. */
+export const CLUB = process.env.BOT_CLUB_NAME?.trim() || 'FC Aston Huila';
+
 /** Los filtros con los que abre el dashboard: todos los tipos de partido y todas las fechas. */
 const TYPES = ['leagueMatch', 'playoffMatch', 'friendlyMatch'];
 const filters = (clubId, from = null) => ({ types: TYPES, from, to: null, excludeIncomplete: false, clubId });

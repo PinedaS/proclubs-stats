@@ -976,3 +976,7 @@ Pedido por el usuario tras la auditoría: la CI solo probaba la restauración co
 ## 2026-12-21 · Tres respaldos por semana (#362)
 
 Aprobado por el usuario. El simulacro (#359) restauró completo el respaldo real del 2026-12-20: 300 partidos y 847 registros, sin diferencias. Quedaba la frecuencia: con uno por semana se podían perder casi siete días, y EA solo devuelve los últimos 10 partidos por tipo. Ahora hay respaldo los domingos, miércoles y viernes. Se descartó el diario porque cada respaldo queda para siempre en el historial (0,67 MB el 2026-12-20, y crece). La rotación pasa de 12 a 36 para conservar unas doce semanas a mano; no ocupa más, porque el historial ya guarda todos. Sin contrastar con Codex.
+
+## 2026-12-21 · El bot se conecta a WhatsApp (#358)
+
+Pedido por el usuario, que quiere consultar los datos desde el grupo del equipo. El número de prueba de Meta no sirvió: Meta restringió la cuenta y exige verificar un negocio para enviar o responder. Se usa Baileys con una cuenta aparte, y el usuario aceptó que WhatsApp la pueda bloquear. **Excepción al costo cero, decidida por el usuario:** un pago único por la línea del bot. Contesta solo menciones en grupos autorizados y corre en la PC mientras esté encendida. Se descartó desactivar toda la sincronización inicial porque Baileys advierte que daña el reconocimiento de las cuentas. Ese mismo día contestó preguntas reales en el grupo del equipo. **Sin verificar:** cuánto dura la cuenta sin bloqueo. Codex no lo contrastó por falta de cuota.
