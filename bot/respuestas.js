@@ -27,23 +27,22 @@ export const COMANDOS = [
   { nombre: 'jugador', uso: '/jugador A 5', que: 'los datos de un jugador', ejemplos: ['/jugador A', '/jugador A 5'] },
   { nombre: 'comparar', uso: '/comparar A B 10', que: 'dos jugadores frente a frente', ejemplos: ['/comparar A B', '/comparar A B 10'] },
   { nombre: 'bienmal', uso: '/bienmal A 3', que: 'qué hizo bien y mal; sin nombre, todos', ejemplos: ['/bienmal', '/bienmal A 3'] },
-  { nombre: 'datos', uso: '/datos', que: 'los nombres que acepta /top', ejemplos: ['/datos'] },
+  { nombre: 'datos', uso: '/datos', que: 'los datos que puedes pedir', ejemplos: ['/datos'] },
   { nombre: 'ayuda', uso: '/ayuda', que: 'esta lista', ejemplos: ['/ayuda'] },
 ];
 const NUMERO_FINAL = cursiva('El número del final son los últimos partidos.');
-const listaDeAyuda = (nota) =>
-  [
-    '*Comandos:*',
-    ...(nota ? [nota, ''] : []),
-    ...COMANDOS.map(({ uso, que }) => `• ${uso}: ${que}`),
-    '',
-    NUMERO_FINAL,
-    '',
-    '*También entiendo frases:*',
-    '• quién tiene más goles en los últimos 10 partidos',
-    '• qué hizo mal A en el último partido',
-  ].join('\n');
-export const AYUDA = listaDeAyuda(cursiva('Funcionan siempre. Son más útiles cuando el agente que entiende las frases libres se queda sin cuota, que vuelve a las 7 p. m.'));
+export const AYUDA = [
+  '*Comandos:*',
+  cursiva('Funcionan siempre. Son más útiles cuando el agente que entiende las frases libres se queda sin cuota, que vuelve a las 7 p. m.'),
+  '',
+  ...COMANDOS.map(({ uso, que }) => `• ${uso}: ${que}`),
+  '',
+  NUMERO_FINAL,
+  '',
+  '*También entiendo frases:*',
+  '• quién tiene más goles en los últimos 10 partidos',
+  '• qué hizo mal A en el último partido',
+].join('\n');
 /** Cómo se escribe un comando, o cuáles hay si no existe. */
 export function textoUso(nombre) {
   const comando = COMANDOS.find((c) => c.nombre === nombre);
@@ -59,7 +58,8 @@ export const ERROR = 'No pude leer los datos en este momento. Intenta de nuevo e
 export const TARDA = 'Estoy tardando más de lo normal. Intenta de nuevo en un minuto.';
 export const LARGA = 'La pregunta es muy larga. Escríbela en menos de 300 caracteres.';
 export const SIN_AGENTE = `Ahora mismo solo entiendo las preguntas de esta lista.\n\n${AYUDA}`;
-export const SIN_CUOTA = `Por hoy se me acabó la cuota para entender preguntas libres. Vuelve a las 7 p. m.; mientras tanto, usa los comandos o frases como estas.\n\n${listaDeAyuda(null)}`;
+export const SIN_CUOTA =
+  'No entendí esa pregunta y por hoy se acabó la cuota del agente que me ayuda con las frases libres. Vuelve a las 7 p. m.\n\nMientras tanto, prueba con un comando, como /top pases 5. Escribe /ayuda para verlos todos.';
 const VER_AYUDA = 'Escribe /ayuda para ver qué puedes preguntar.';
 /** Qué contestar cuando la pregunta se entiende, pero no hay una consulta para ella. */
 export const AVISOS = {

@@ -37,6 +37,7 @@ const REESCRIBIR = [
   [/\b(pases?|tiros|goles) (?:que )?(?:falla|fallo|erra|erro|bota|boto|desperdicio)\b/g, '$1 fallados'],
   // El verbo también vale para lo que sigue: "falló más goles y pases".
   [/\bfallados y (?:mas |menos )?(pases?|tiros|goles)\b(?! (?:fallados|errados|sin))/g, 'fallados y mas $1 fallados'],
+  [/\b(?:acierta|acerto|completa|completo) (mas |menos )?(?:los )?pases\b(?! (?:de(?! (?:los? )?ultim)|filtrados|clave|largos|al|a)\b)/g, '$1pases completados'],
   [/\b(?:corta|corto) (mas |menos )?pases(?: (?:del?|al) rival)?\b/g, '$1intercepciones'],
   [/\b(?:recupera|recupero) (mas |menos )?(?:el )?balon(?:es)?\b/g, '$1recuperaciones'],
   [/\bbalon(?:es)? (?:que )?(?:recupera|recupero)\b/g, 'recuperaciones'],
@@ -47,6 +48,14 @@ const REESCRIBIR = [
   [/\b(?:se )?(?:ha )?(?:hecho|hizo|hace) echar\b/g, 'rojas'],
   [/\b(?:ataja|atajo|tapa|tapo)\b/g, 'atajadas'],
 ];
+
+const CUALIDAD = 'acertados|completados|completos|buenos|fallados|errados|malos|perdidos|perdidas|falladas|recuperados|filtrados|sin gol|a puerta|de afuera|ganad[oa]s';
+const VARIAS = new RegExp(String.raw`\b(pases|tiros|goles|balones|entradas) ((?:${CUALIDAD})(?: (?:(?:y|e) )?(?:(?:los|las|mas|menos) )*(?:${CUALIDAD}))+)(?![\p{L}\p{N}])`, 'gu');
+/** "Pases acertados y fallados" son dos datos: repite el nombre en cada uno. */
+export const repetirNombre = (texto) =>
+  texto.replace(VARIAS, (_, nombre, cualidades) =>
+    [...cualidades.matchAll(new RegExp(String.raw`(?:(mas|menos) )?(${CUALIDAD})`, 'g'))].map(([, orden, cual]) => `${orden ? `${orden} ` : ''}${nombre} ${cual}`).join(' y '),
+  );
 
 /** Cómo se nombra cada dato, de lo más preciso a lo más general. */
 const DATOS = [
@@ -92,7 +101,7 @@ const DATOS = [
   ['avg_rating', '(?:calif(?:icacion)?(?:es)?|notas?|rating)(?: (?:promedio|media|promedia))?|promedio de (?:nota|calificacion)'],
 ].map(([dato, patron]) => ({ dato, patron: new RegExp(`(?<![\\p{L}\\p{N}])(?:${patron})(?![\\p{L}\\p{N}])`, 'u') }));
 
-const POR_90 = {
+export const POR_90 = {
   goals: 'goals_per90',
   assists: 'assists_per90',
   goal_contributions: 'ga_per90',
@@ -129,7 +138,7 @@ const NO_HAY = [
   ],
   [
     'sin_dato',
-    /\b(?:corners?|tiros? de esquina|pose[sc]i?on|velocidad|kilometros|travesano|palos?|postes?|goles? (?:de cabeza|con la (?:derecha|izquierda))|dupla|goles por partido|que division|goleada|invictos?)\b|\bbalon lo tuvo\b|\bse la (?:toca|pasa|paso|da|dio)\b|\b(?:le|les) (?:dio|da|paso|pasa) \w+ a\b/,
+    /\b(?:corners?|tiros? de esquina|pose[sc]i?on|velocidad|kilometros|travesano|palos?|postes?|goles? (?:de cabeza|con la (?:derecha|izquierda))|dupla|goles por partido|que division|goleada|invictos?|entradas (?:perdidas|falladas))\b|\bbalon lo tuvo\b|\bse la (?:toca|pasa|paso|da|dio)\b|\b(?:le|les) (?:dio|da|paso|pasa) \w+ a\b/,
   ],
 ];
 
@@ -255,7 +264,7 @@ export function entenderPorPartes(pregunta, nombres = []) {
   if (/\bpor ?que\b|\bporque\b|^si\b|\bcuando\b|\bno\b(?! ha \w+ ningun)(?! incluyas)|\bnunca\b/.test(texto)) return null;
   for (const [patron, cambio] of REESCRIBIR) texto = texto.replace(/** @type {RegExp} */ (patron), /** @type {string} */ (cambio)).replace(/ {2,}/g, ' ');
   // Después de los sinónimos: "remates" está a una letra de "regates".
-  texto = corregir(texto.trim());
+  texto = repetirNombre(corregir(texto.trim()));
   for (const [motivo, patron] of NO_HAY) if (/** @type {RegExp} */ (patron).test(texto)) return { tipo: 'aviso', motivo: /** @type {any} */ (motivo) };
 
   // "Va de último" es el puesto, no el último partido.
