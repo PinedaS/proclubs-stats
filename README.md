@@ -33,6 +33,7 @@ flowchart LR
 collector/   Colector en Node.js 22 + TypeScript (proclubs-sdk)
 supabase/    Migraciones SQL y pruebas del esquema
 dashboard/   Web estática (HTML, CSS y JS sin dependencias)
+bot/         Respuestas de un bot de chat, en prueba por consola
 docs/        Documentación
 .github/     Workflows: colector, dashboard, CI, respaldos y detección de cambios de EA
 ```

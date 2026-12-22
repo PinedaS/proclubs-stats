@@ -58,6 +58,7 @@ cd proclubs-stats/collector && npm ci
 |---|---|
 | Dashboard (`dashboard/`) | `python3 -m http.server 8778 -d dashboard` y abre http://127.0.0.1:8778/. Revisa los dos clubes, la pestaña que tocaste y el celular (375 px de ancho): nada debe desbordar. |
 | Colector (`collector/`) | `cd collector && npm run typecheck && npm test` |
+| Bot (`bot/`) | `npm run test:bot` y las consultas de [bot/README.md](bot/README.md) |
 | Base (`supabase/`) | `bash supabase/tests/run_tests.sh` (Postgres desechable en Docker) |
 | Todo junto | `cd collector && npm run test:integration` |
 
