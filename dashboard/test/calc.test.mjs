@@ -514,8 +514,8 @@ describe('Nivel del rival frente al nuestro', () => {
     ];
     const daily = clubSkillReadings(snaps, []);
     assert.equal(clubSkillAt(daily, '2026-10-30T20:00:00Z'), null, 'no hay lecturas anteriores');
-    assert.equal(clubSkillAt(daily, '2026-11-03T20:00:00Z'), 1500, 'la foto de la noche ya incluye el partido');
-    assert.equal(clubSkillAt(daily, '2026-11-04T20:00:00Z'), 1560);
+    assert.equal(clubSkillAt(daily, '2026-11-03T20:00:00Z').value, 1500, 'la foto de la noche ya incluye el partido');
+    assert.equal(clubSkillAt(daily, '2026-11-04T20:00:00Z').value, 1560);
     assert.equal(clubSkillAt(clubSkillReadings(undefined, undefined), '2026-11-04T20:00:00Z'), null);
     // El segundo y el tercero se capturaron juntos: su nivel solo sirve para el cuarto.
     const noted = [
@@ -527,7 +527,7 @@ describe('Nivel del rival frente al nuestro', () => {
     ];
     const readings = clubSkillReadings(snaps, noted);
     assert.deepEqual(
-      noted.map((m) => clubSkillAt(readings, m.played_at)),
+      noted.map((m) => clubSkillAt(readings, m.played_at).value),
       [1560, 1580, 1580, 1540, 1540],
       'una lectura hecha menos de 5 minutos antes no cuenta',
     );

@@ -15,8 +15,8 @@ export function clubSkillReadings(snapshots, matches) {
     .sort((a, b) => a.at - b.at);
 }
 
-/** Última lectura anterior al partido; null si no hay: una posterior ya incluiría su resultado. */
+/** Última lectura `{ at, value }` anterior al partido; null si no hay: una posterior ya incluiría su resultado. */
 export function clubSkillAt(readings, playedAt) {
   const limit = Date.parse(playedAt) - READ_MARGIN_MS;
-  return readings.findLast(({ at }) => at <= limit)?.value ?? null;
+  return readings.findLast(({ at }) => at <= limit) ?? null;
 }

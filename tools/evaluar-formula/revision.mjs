@@ -121,7 +121,7 @@ export function clubSkills({ matches, clubSnapshots = [] }) {
   const clubId = (row) => String(row.club_id);
   const snapshots = Map.groupBy(clubSnapshots, clubId);
   const readings = new Map([...Map.groupBy(matches, clubId)].map(([id, rows]) => [id, clubSkillReadings(snapshots.get(id), rows)]));
-  return new Map(matches.map((m) => [matchKey(m), clubSkillAt(readings.get(clubId(m)), m.played_at)]));
+  return new Map(matches.map((m) => [matchKey(m), clubSkillAt(readings.get(clubId(m)), m.played_at)?.value ?? null]));
 }
 
 export const RIVAL_FORECAST_START = 30;

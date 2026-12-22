@@ -88,7 +88,7 @@ test('cada partido recibe el último nivel conocido antes de jugarlo', async (t)
     const rows = await api.getMatches(filters);
     assert.deepEqual(
       rows.map((m) => [m.club_skill_rating, m.club_skill_approx]),
-      [[1600, true], [1600, !migrated], migrated ? [1655, false] : [1600, true], [null, false]],
+      [[1600, true], [1600, true], migrated ? [1655, false] : [1600, true], [null, false]],
     );
     fetch.mock.restore();
   }

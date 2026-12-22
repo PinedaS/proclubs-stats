@@ -117,17 +117,18 @@ async function requestClubSnapshots(select, params) {
 
 // Contadores de la temporada por club y día (loadDivisionContext).
 const divCtx = { clubId: null, ownBefore: new Map(), ownAfter: new Map(), opp: new Map() };
-// Lecturas del nivel del club y partidos que lo tienen anotado (migración 040).
-const skillCtx = { noted: new Set(), readings: [] };
+// Lecturas del nivel del club y fecha de la primera anotada en un partido (migración 040).
+const skillCtx = { readings: [], notedSince: Infinity };
 /**
  * Nuestro nivel en las filas de partidos que traen el del rival: el último conocido antes de
  * jugarlo. No es la columna de `matches`, que ya incluye el resultado. Es aproximado
- * (club_skill_approx) en los partidos de antes de esa columna, que solo tienen la foto diaria.
+ * (club_skill_approx) si la lectura es de cuando solo había una foto diaria.
  */
 function addClubSkill(row) {
   if (!row || typeof row !== 'object' || !('opponent_skill_rating' in row) || !row.played_at) return;
-  row.club_skill_rating = clubSkillAt(skillCtx.readings, row.played_at);
-  row.club_skill_approx = row.club_skill_rating != null && !skillCtx.noted.has(String(row.match_id));
+  const reading = clubSkillAt(skillCtx.readings, row.played_at);
+  row.club_skill_rating = reading?.value ?? null;
+  row.club_skill_approx = reading != null && reading.at < skillCtx.notedSince;
 }
 /** Último valor de `map` (club → [[día, división]] ordenado) en o antes de `day`. */
 function lookup(map, id, day, allowLater = true) {
@@ -153,8 +154,8 @@ export async function loadDivisionContext(clubId) {
     requestAll('matches', `select=match_id,first_collected_at,club_skill_rating&club_skill_rating=not.is.null&order=played_at.asc,match_id.asc${clubParam(clubId)}`).catch(() => []),
   ]);
   if (generation !== cacheGeneration) return;
-  skillCtx.noted = new Set(noted.map((m) => String(m.match_id)));
   skillCtx.readings = clubSkillReadings(own, noted);
+  skillCtx.notedSince = clubSkillReadings([], noted)[0]?.at ?? Infinity;
   const group = (rows, idKey, expected, keepMissing = false) => {
     const m = new Map();
     for (const x of rows) {

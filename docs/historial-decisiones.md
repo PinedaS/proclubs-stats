@@ -1026,7 +1026,7 @@ Una segunda medición de #273 y #294, hecha en otra sesión con un partido más 
 
 Pedido por el dueño después de ver la medición, contrastada con Codex. Son correcciones de cálculo, no cambios de criterio, y no se afirma que mejoren la predicción.
 
-- **El nivel anotado en un partido ya incluye su resultado**, porque se lee al capturarlo. Anotado menos previo en el Club A: +20,7 tras ganar (n=12), +1,0 tras empatar (n=4) y −16,0 tras perder (n=3). Ahora se usa la última lectura anterior al partido. El margen de 5 minutos cubre lo que tarda la captura en leer el nivel después de guardar los partidos. No se usan los 30 minutos de la revisión: la lectura del partido anterior suele hacerse menos de 20 minutos antes de que termine el siguiente.
+- **El nivel anotado en un partido ya incluye su resultado**, porque se lee al capturarlo. Anotado menos previo en el Club A: +20,7 tras ganar (n=12), +1,0 tras empatar (n=4) y −16,0 tras perder (n=3). Ahora se usa la última lectura anterior al partido. El margen de 5 minutos cubre lo que tarda la captura en leer el nivel después de guardar los partidos: la más larga de 7.491 duró 114 segundos. No se usan los 30 minutos de la revisión: la lectura del partido anterior suele hacerse menos de 20 minutos antes de que termine el siguiente.
 - **Los partidos anteriores a la primera foto** (4 y 2) usaban una lectura posterior. Quedan sin nivel propio.
 - **Alineación** no acotaba a 0–3 los puntos esperados, que se salían en 7 y 3 partidos.
 
