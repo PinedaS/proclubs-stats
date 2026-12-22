@@ -1,12 +1,14 @@
 # Bot de chat (en prueba)
 
-Responde preguntas sobre un club con los datos del dashboard, en la terminal o en un grupo de WhatsApp. No usa IA.
+Responde preguntas sobre un club con los datos del dashboard, en la terminal o en un grupo de WhatsApp. Las respuestas las calcula el código; un agente opcional ayuda a entender la pregunta.
 
 ## En la terminal
 
 ```bash
 npm run bot -- último partido
 npm run bot -- mejor jugador
+npm run bot -- goleadores
+npm run bot -- datos de A
 npm run bot -- comparar A con B
 ```
 
@@ -43,6 +45,23 @@ En el grupo, menciona la cuenta y escribe la pregunta: `@bot último partido`. C
 
 **Si se detiene,** el mensaje dice por qué. Con una cuenta bloqueada no insistas: revisa el aviso en el teléfono. Si deja de conectar sin motivo, puede que WhatsApp exija una versión nueva de Baileys.
 
+## El agente (opcional)
+
+Sirve para preguntas con otras palabras, como «¿quién la mete más?». Un modelo de [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) elige una de las consultas de arriba. **No redacta la respuesta ni recibe datos del club.** Las frases fijas no lo usan. Si no está configurado, falla, tarda más de 8 segundos o la pregunta no corresponde a ninguna consulta, el bot muestra la ayuda.
+
+**Qué se envía.** Solo el texto de la pregunta, que puede llevar nombres. No van el teléfono ni el nombre de quien pregunta, ni otros mensajes; los números largos se borran. Cloudflare dice que [no entrena modelos con ese contenido ni lo conserva](https://developers.cloudflare.com/workers-ai/platform/data-usage/) después de procesarlo. Avisa al grupo antes de activarlo.
+
+**Costo.** Usa el plan gratuito y no registres una tarjeta: al agotar la [cuota diaria](https://developers.cloudflare.com/workers-ai/platform/pricing/), Cloudflare devuelve un error en vez de cobrar.
+
+**Activarlo.** En el panel de Cloudflare, *Workers AI > Use REST API* muestra el Account ID y permite crear el token. Después, desde `bot/`:
+
+```bash
+npm run clave                       # pide los dos valores, prueba el acceso y lo guarda
+npm run evaluar -- MODELO           # cuántas preguntas inventadas entiende un modelo; gasta cuota
+```
+
+El token no se ve al pegarlo y queda en `cloudflare.json`, en la carpeta privada de la sesión. No lo compartas ni lo subas. Para desactivar el agente, borra ese archivo y reinicia el bot.
+
 ## Archivos
 
 | Archivo | Qué hace |
@@ -50,6 +69,9 @@ En el grupo, menciona la cuenta y escribe la pregunta: `@bot último partido`. C
 | `datos.js` | Lee los datos y calcula Mejor jugador con `dashboard/api.js`, `refresh-data.js` y `calc.js`. No tiene una fórmula propia. |
 | `respuestas.js` | Arma los textos. Sin red. |
 | `bot.js` | Entiende la pregunta, atiende de a una y oculta los errores técnicos. |
+| `interprete.js` | Agente: consulta a Cloudflare, comprueba lo que devuelve y guarda el acceso. |
+| `clave.mjs` | Pide el acceso a Cloudflare sin mostrar el token. |
+| `evaluar.mjs` | Mide cuántas preguntas entiende cada modelo. |
 | `consola.mjs` | Entrada y salida por la terminal. |
 | `whatsapp.mjs` | Órdenes de WhatsApp. Es el único archivo que carga Baileys. |
 | `filtro.js` | Decide qué mensajes se contestan. |

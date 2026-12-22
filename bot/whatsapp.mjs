@@ -6,6 +6,7 @@ import { crearBot } from './bot.js';
 import { crearContestador, mantener } from './conexion.js';
 import { CLUB, crearDatos } from './datos.js';
 import { crearFiltro } from './filtro.js';
+import { crearInterprete, leerAcceso } from './interprete.js';
 import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesion } from './sesion.js';
 
 const USO = `Uso: npm run whatsapp [-- orden]
@@ -64,14 +65,14 @@ async function listarGrupos(sesion, autorizados) {
   });
 }
 
-async function encender(sesion, grupos) {
+async function encender(sesion, grupos, acceso) {
   if (!grupos.size) throw new Error('Todavía no hay grupos autorizados. Mira la lista con "grupos" y usa "autorizar ID".');
-  const responder = crearBot(crearDatos(api, CLUB), (error) => anotar(`No pudo leer los datos: ${error?.message ?? error}`));
+  const responder = crearBot(crearDatos(api, CLUB), (error) => anotar(`Falla: ${error?.message ?? error}`), acceso && crearInterprete(acceso));
   await conectar({
     sesion,
     grupos,
     async alAbrir() {
-      anotar(`Conectado. Contesta en ${grupos.size} grupo(s) cuando lo mencionan. Ctrl+C para apagar.`);
+      anotar(`Conectado. Contesta en ${grupos.size} grupo(s) cuando lo mencionan. Agente: ${acceso ? 'sí' : 'no'}. Ctrl+C para apagar.`);
       return false;
     },
     alRecibir: crearContestador({ preguntaDe: crearFiltro({ grupos }), responder, contenidoDe: normalizeMessageContent, anotar }),
@@ -90,7 +91,7 @@ async function principal([orden = 'encender', id]) {
     const sesion = prepararCarpeta(carpeta);
     await reservarSesion(carpeta);
     const grupos = leerGrupos(carpeta);
-    await (orden === 'grupos' ? listarGrupos(sesion, grupos) : encender(sesion, grupos));
+    await (orden === 'grupos' ? listarGrupos(sesion, grupos) : encender(sesion, grupos, leerAcceso(carpeta)));
   } else console.log(USO);
 }
 
