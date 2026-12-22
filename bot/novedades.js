@@ -10,6 +10,15 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.10.0',
+    date: '2026-12-22',
+    title: 'Preguntas por fecha',
+    changes: [
+      'Pregunta por fecha: hoy, ayer, esta semana, el sábado, diciembre o el 20/12. También en los comandos: /top goles hoy.',
+      'Las tablas de pases y entradas se ordenan por precisión, no por cantidad.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-22',
     title: 'Proporciones en las respuestas',
