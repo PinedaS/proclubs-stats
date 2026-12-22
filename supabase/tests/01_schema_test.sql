@@ -114,21 +114,21 @@ select pg_temp.assert_eq('anon lee columnas permitidas de collector_runs',
 -- 4. Estadísticas por persona (como anon, igual que el dashboard)
 -- =============================================================================
 select pg_temp.assert_eq('Hecodes98: partidos (2 cuentas, 1 persona)',
-  (select matches from public.v_person_totals where person_name = 'Hecodes98'), 2::bigint);
+  (select matches from public.person_stats() where person_name = 'Hecodes98'), 2::bigint);
 select pg_temp.assert_eq('Hecodes98: goles',
-  (select goals from public.v_person_totals where person_name = 'Hecodes98'), 1::bigint);
+  (select goals from public.person_stats() where person_name = 'Hecodes98'), 1::bigint);
 select pg_temp.assert_eq('Hecodes98: G+A',
-  (select goal_contributions from public.v_person_totals where person_name = 'Hecodes98'), 2::bigint);
+  (select goal_contributions from public.person_stats() where person_name = 'Hecodes98'), 2::bigint);
 select pg_temp.assert_eq('Hecodes98: % MVP',
-  (select mom_pct from public.v_person_totals where person_name = 'Hecodes98'), 50.0::numeric);
+  (select mom_pct from public.person_stats() where person_name = 'Hecodes98'), 50.0::numeric);
 select pg_temp.assert_eq('Hecodes98: calificación media',
-  (select avg_rating from public.v_person_totals where person_name = 'Hecodes98'), 6.75::numeric);
+  (select avg_rating from public.person_stats() where person_name = 'Hecodes98'), 6.75::numeric);
 -- La persona de la cuenta 333 se creó con su nombre viejo; se busca por cuenta.
 select pg_temp.assert_eq('PinedaDS: victorias/derrotas',
-  (select wins || '-' || draws || '-' || losses from public.v_person_totals t
+  (select wins || '-' || draws || '-' || losses from public.person_stats() t
     join public.accounts a on a.person_id = t.person_id where a.player_id = '333'), '1-0-1'::text);
 select pg_temp.assert_eq('PinedaDS: precisión de pase',
-  (select pass_accuracy_pct from public.v_person_totals t
+  (select pass_accuracy_pct from public.person_stats() t
     join public.accounts a on a.person_id = t.person_id where a.player_id = '333'), 75.0::numeric);
 select pg_temp.assert_eq('filtro por tipo: solo liga',
   (select matches from public.person_stats(p_match_types => array['leagueMatch']) where person_name = 'Hecodes98'), 1::bigint);
@@ -138,19 +138,19 @@ select pg_temp.assert_eq('filtro por fecha excluye todo',
   (select count(*) from public.person_stats(p_to => '2026-11-01T00:00:00Z')), 0::bigint);
 -- Métricas calculadas (migración 006). Hecodes98: m1 1 gol en 5400 s (2-1), m2 0 goles en 5400 s (0-1).
 select pg_temp.assert_eq('G por 90 min',
-  (select goals_per90 from public.v_person_totals where person_name = 'Hecodes98'), 0.50::numeric);
+  (select goals_per90 from public.person_stats() where person_name = 'Hecodes98'), 0.50::numeric);
 select pg_temp.assert_eq('goles del equipo en sus partidos',
-  (select team_goals from public.v_person_totals where person_name = 'Hecodes98'), 2::bigint);
+  (select team_goals from public.person_stats() where person_name = 'Hecodes98'), 2::bigint);
 select pg_temp.assert_eq('participación en goles (G+A / goles del equipo)',
-  (select goal_participation_pct from public.v_person_totals where person_name = 'Hecodes98'), 100.0::numeric);
+  (select goal_participation_pct from public.person_stats() where person_name = 'Hecodes98'), 100.0::numeric);
 select pg_temp.assert_eq('diferencia de goles con él en cancha',
-  (select goal_diff from public.v_person_totals where person_name = 'Hecodes98'), 0::bigint);
+  (select goal_diff from public.person_stats() where person_name = 'Hecodes98'), 0::bigint);
 select pg_temp.assert_eq('presencia (partidos del club jugados)',
-  (select attendance_pct from public.v_person_totals where person_name = 'Hecodes98'), 100.0::numeric);
+  (select attendance_pct from public.person_stats() where person_name = 'Hecodes98'), 100.0::numeric);
 select pg_temp.assert_eq('forma (calificación de los últimos 5)',
-  (select form_rating from public.v_person_totals where person_name = 'Hecodes98'), 6.75::numeric);
+  (select form_rating from public.person_stats() where person_name = 'Hecodes98'), 6.75::numeric);
 select pg_temp.assert_eq('conversión de tiros (1 gol / 4 tiros)',
-  (select shot_conversion_pct from public.v_person_totals where person_name = 'Hecodes98'), 25.0::numeric);
+  (select shot_conversion_pct from public.person_stats() where person_name = 'Hecodes98'), 25.0::numeric);
 select pg_temp.assert_eq('filtro: presencia relativa a los partidos filtrados',
   (select club_matches from public.person_stats(p_match_types => array['leagueMatch']) where person_name = 'Hecodes98'), 1::bigint);
 
@@ -308,12 +308,6 @@ values (1330384, '2026-11-02', 1595, 3, 47, '{"x":1}');
 reset role;
 
 set role anon;
-select pg_temp.assert_eq('dupla: partidos juntos',
-  (select matches from public.pair_stats()), 2::bigint);
-select pg_temp.assert_eq('dupla: % victorias juntos',
-  (select win_pct from public.pair_stats()), 50.0::numeric);
-select pg_temp.assert_eq('dupla: diferencia de goles juntos',
-  (select goal_diff from public.pair_stats()), 0::bigint);
 select pg_temp.assert_eq('por posición: Hecodes98 como delantero',
   (select matches from public.position_stats() where person_name = 'Hecodes98' and player_position = 'forward'), 2::bigint);
 select pg_temp.assert_eq('récords: más goles en un partido',
@@ -420,20 +414,6 @@ select pg_temp.assert_eq('reparto: el defensa se parece más al medio que al del
 rollback;
 set role anon;
 reset role;
-
--- Con y sin: se quita a Pineda de m2 (dentro de una transacción que se deshace).
-begin;
-delete from public.player_match_stats where match_id = 'm2' and player_id = '333';
-set local role anon;
-select pg_temp.assert_eq('con y sin: Hecodes con Pineda 1 PJ, sin él 1 PJ',
-  (select matches_with || '/' || matches_without from public.with_without_stats() where person_name = 'Hecodes98'), '1/1'::text);
-select pg_temp.assert_eq('con y sin: diferencia de calificación (7,5 - 6,0)',
-  (select rating_delta from public.with_without_stats() where person_name = 'Hecodes98'), 1.50::numeric);
-select pg_temp.assert_eq('con y sin: diferencia de % victorias',
-  (select win_pct_delta from public.with_without_stats() where person_name = 'Hecodes98'), 100.0::numeric);
-select pg_temp.assert_eq('con y sin: Pineda nunca jugó sin Hecodes',
-  (select matches_without || '/' || coalesce(rating_without::text, '-') from public.with_without_stats() where mate_name = 'Hecodes98'), '0/-'::text);
-rollback;
 
 -- =============================================================================
 -- 4e2. Promedios tal cual EA (018 deshace la ponderación por minutos de 017).
@@ -599,9 +579,11 @@ insert into public.ea_snapshots (for_club_id, club_id, endpoint, snapshot_date, 
   (1330384, 777, 'currentSeasonLeaderboard', '2026-11-05', true, '{"currentDivision":"5","points":"30","promotions":"1","relegations":"0","clubInfo":{"name":"Rival 777"}}');
 update public.member_snapshots set raw = '{"nationality":{"label":"Colombia","isoCode":"CO"}}' where member_name = 'PinedaDS' and snapshot_date = '2026-11-02';
 set role anon;
-select pg_temp.assert_eq('025: carrera, solo la foto más reciente', (select count(*) from public.v_member_career where club_id = 1330384), 1::bigint);
-select pg_temp.assert_eq('025: carrera, partidos de PinedaDS', (select games_played from public.v_member_career where member_name = 'PinedaDS'), 56);
-select pg_temp.assert_eq('025: carrera, calificación', (select rating_avg from public.v_member_career where member_name = 'PinedaDS'), 7.7::numeric);
+select pg_temp.assert_eq('046: sin las funciones y vistas retiradas', (
+  select count(*) from (
+    select proname as name from pg_proc where pronamespace = 'public'::regnamespace
+    union all select relname from pg_class where relnamespace = 'public'::regnamespace
+  ) o where name in ('pair_stats', 'with_without_stats', 'v_person_totals', 'v_member_career')), 0::bigint);
 select pg_temp.assert_eq('025: play-off, un logro', (select entry ->> 'bestDivision' from public.v_playoff_achievements where club_id = 1330384), '3');
 select pg_temp.assert_eq('025: rival, nivel', (select skill_rating from public.v_opponent_snapshots where opponent_club_id = 777), 1442);
 select pg_temp.assert_eq('025: rival, división y nombre', (select current_division || ' ' || name from public.v_opponent_snapshots where opponent_club_id = 777), '5 Rival 777');
