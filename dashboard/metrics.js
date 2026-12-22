@@ -62,6 +62,7 @@ export const RANKING_COLUMNS = [
   { theme: 'Ataque', key: 'ga_per90', label: 'G+A por 90 min', kind: 'rate', important: true, title: 'Goles + asistencias por 90 min', digits: 2 },
   { theme: 'Ataque', key: 'ga_per_match', label: 'G+A/PJ', kind: 'rate', title: 'Goles + asistencias por partido', digits: 2 },
   { theme: 'Ataque', key: 'shots', label: 'Tiros', kind: 'abs', title: 'Tiros' },
+  { theme: 'Ataque', key: 'shots_missed', label: 'Tiros sin gol', kind: 'abs', pick: 'Tiros sin gol', title: 'Tiros que no terminaron en gol', better: 'low' },
   { theme: 'Ataque', key: 'shots_p90', label: 'Tiros por 90 min', kind: 'rate', title: 'Tiros por 90 min', digits: 2 },
   { theme: 'Ataque', key: 'shot_conversion_pct', label: 'Conversión de tiros', pick: 'Conversión de tiros', kind: 'rate', important: true, title: 'Goles / tiros', digits: 1 },
   {
@@ -241,6 +242,7 @@ export const RANKING_COLUMNS = [
   { theme: 'Pase', key: 'through_ball_assists_exp', label: 'Asist. filtradas*', kind: 'abs', title: 'Asistencias con pase filtrado', exp: true },
   { theme: 'Pase', key: 'offside_passes_exp', label: 'Pases a fuera de juego*', kind: 'abs', title: 'Pases a un compañero en fuera de juego', exp: true, better: 'low' },
   // Los datos de "Con el balón" que faltaban en el ranking.
+  { theme: 'Pase', key: 'passes_failed', label: 'Pases fallados', kind: 'abs', pick: 'Pases fallados', title: 'Pases intentados que no completó', better: 'low' },
   { theme: 'Pase', key: 'pass_attempts', label: 'Pases intentados', kind: 'abs', title: 'Pases intentados (completados + fallados)' },
   {
     theme: 'Pase',

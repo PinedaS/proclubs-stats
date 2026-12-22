@@ -15,7 +15,7 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.117.2',
+    version: '0.118.2',
     date: '2026-12-21',
     title: 'Avisos y buscador más confiables',
     changes: [
@@ -23,6 +23,12 @@ export const CHANGELOG = [
       'Al cambiar de club, el buscador espera los jugadores del nuevo.',
       'En «Nosotros contra los rivales», los porcentajes solo cuentan partidos en los que los dos equipos lo intentaron.',
     ],
+  },
+  {
+    version: '0.118.0',
+    date: '2026-12-21',
+    title: 'Pases fallados y tiros sin gol',
+    changes: ['Ranking: en «Datos» puedes agregar los pases fallados y los tiros sin gol de cada jugador.'],
   },
   {
     version: '0.117.0',

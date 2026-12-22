@@ -25,7 +25,7 @@ const api = {
 };
 const responder = crearBot(crearDatos(/** @type {any} */ (api), 'Club'), assert.fail);
 const enlaceDe = async (pregunta) => {
-  const url = /Ver en el dashboard: (\S+)$/.exec(await responder(pregunta))?.[1];
+  const url = /\n(https:\S+)$/.exec(await responder(pregunta))?.[1];
   return url ? Object.fromEntries(new URL(url).searchParams) : null;
 };
 const id = (nombre) => String(fx.ranking.find((r) => r.person_name === nombre).person_id);

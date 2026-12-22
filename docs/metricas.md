@@ -43,6 +43,7 @@ Cada fila agrupa una métrica y sus nombres visibles. Las claves separadas en un
 | G+A por 90 min<br>G+A por 90 min vs. su posición<br>G+A por 90 min · jugador / promedio | `ga90_idx` `ga90` `group_ga90` | Índice P/CC de `ga_per90` y valores de jugador y referencia. | O | P, CC, D | Ataque recalcula su propio índice |
 | Part. goles %<br>Participación en goles<br>(Goles + asistencias) / goles del equipo en sus partidos | `goal_participation_pct` `team_goals` | G+A ÷ goles del equipo en los partidos que jugó, en %. | O | R, CC, D | — |
 | Tiros | `shots` | EA `shots`, total. H y A muestran este rótulo para la tasa por 90 min. | O | R, D, H, A | Ataque usa la tasa y la conversión |
+| Tiros sin gol | `shots_missed` | `shots` − `goals`, total. | O | R | — |
 | Tiros por 90 min<br>Tiros | `shots_p90` `shots90` | `shots` por 90. | O | R, C, P, H, E, M, A, Club | Ataque, Tiros por 90 min |
 | Conversión de tiros<br>Conversión | `shot_conversion_pct` `conversion_pct` `conv` | `goals` ÷ `shots`, en %. | O | R, CC, C, E, M, A | Ataque, Conversión de tiros |
 | % de tiros a puerta*<br>Tiros a puerta* | `shot_accuracy_exp_pct` `ontarget` `shots_on_target_exp` `shots_off_target_exp` | En R/CC/M, 217 ÷ (217 + 218). En D/H/Club/A, (13 + 18) ÷ (13 + 14 + 18 + 19). En %, sobre tiros registrados por esos contadores. El 22 nov 2026 se contrastaron 217 + 218 con `shots` y 13 + 18 con 217. Hay discrepancias con los tiros oficiales. | EV | R, CC, D, H, M, A, Club | Ataque, % de tiros a puerta* |
@@ -75,6 +76,7 @@ EA incluye los centros en sus pases oficiales. Las categorías experimentales de
 | Nombre visible | Clave interna | Origen, cálculo, unidad y límites | Verif. | Vistas | Mejor jugador |
 | --- | --- | --- | --- | --- | --- |
 | Pases intentados<br>Pases<br>Precisión de pase<br>Pases intentados (completados + fallados) | `pass_attempts` | EA `passattempts`, total de intentos, incluidos centros. | O | R, D, B | Pase, denominador de Precisión de pase |
+| Pases fallados | `passes_failed` | `pass_attempts` − `passes_made`, total, incluidos centros. | O | R | — |
 | Pases completados<br>Pases | `passes_made` | EA `passesmade`, total, incluidos centros. En Partidos aparece junto a los intentos. | O | R, A, H, D | Pase, como tasa y numerador de precisión. Denominador de Cuida el balón* |
 | Pases completados por 90 min<br>Pases por 90 min<br>Pases completados<br>pasa el balón | `passes_made_p90` `passes_p90` `pass90` | `passes_made` por 90. | O | R, C, P, H, E, A, M, Club | Pase, Pases completados por 90 min |
 | Precisión de pase | `pass_accuracy_pct` `pass_pct` | `passes_made` ÷ `pass_attempts`, en %. | O | R, CC, C, P, B, H, D, M, A, Club | Pase, Precisión de pase |

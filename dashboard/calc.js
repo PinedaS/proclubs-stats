@@ -3426,6 +3426,8 @@ export function addExtraCounters(rows, timeline, extraCounters) {
 /** Agrega a cada fila de person_stats los datos derivados (por 90 min, % de victorias). */
 export function deriveRow(r) {
   const out = { ...r, win_pct: r.matches ? Math.round((1000 * r.wins) / r.matches) / 10 : null };
+  out.shots_missed = r.shots == null || r.goals == null ? null : Number(r.shots) - Number(r.goals);
+  out.passes_failed = r.pass_attempts == null || r.passes_made == null ? null : Number(r.pass_attempts) - Number(r.passes_made);
   // MVP sobre los partidos del club = MVP en sus partidos × presencia.
   out.mom_club_pct = r.mom_pct != null && r.attendance_pct != null ? (Number(r.mom_pct) * Number(r.attendance_pct)) / 100 : null;
   for (const k of PER90_KEYS) out[`${k}_p90`] = r[k] == null || !Number(r.minutes_played) ? null : (Number(r[k]) * 90) / Number(r.minutes_played);
