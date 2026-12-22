@@ -8,7 +8,7 @@ import { CLUB, crearDatos } from './datos.js';
 import { crearFiltro } from './filtro.js';
 import { crearInterprete, leerAcceso } from './interprete.js';
 import { NOVEDADES, guardarAnuncio, leerAnuncio, publicarNovedades, textoNovedades } from './novedades.js';
-import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesion } from './sesion.js';
+import { cambiarGrupo, carpetaDelBot, leerGrupos, prepararCarpeta, reservarSesion, memoriaDeContestados } from './sesion.js';
 import { crearReconocedor, desvincular, vincular } from './vinculos.js';
 import { soloLectura } from './solo-lectura.js';
 
@@ -99,7 +99,7 @@ async function encender(carpeta, sesion, grupos, acceso) {
       }
       return false;
     },
-    alRecibir: crearContestador({ preguntaDe: crearFiltro({ grupos }), responder, contenidoDe: normalizeMessageContent, anotar }),
+    ...crearContestador({ preguntaDe: crearFiltro({ grupos, contestados: memoriaDeContestados(carpeta) }), responder, contenidoDe: normalizeMessageContent, anotar }),
   });
 }
 

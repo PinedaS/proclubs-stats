@@ -9,6 +9,12 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.6.0',
+    date: '2026-12-22',
+    title: 'Respuestas más claras',
+    changes: ['Las respuestas se leen mejor: títulos en negrita, medallas y espacios.', 'Si me escriben mientras estoy apagado, al volver contesto las preguntas recientes.'],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-22',
     title: 'Etiquetas y últimos partidos',
@@ -68,7 +74,7 @@ export function textoNovedades(ultima, novedades = NOVEDADES) {
   // Una versión que no está en la lista (se volvió a una anterior) no publica nada.
   const nuevas = novedades.slice(0, Math.max(0, hasta)).filter((n) => !n.internal);
   if (!nuevas.length) return null;
-  return [`Novedades del bot · ${nuevas[0].version}`, ...nuevas.flatMap((n) => n.changes.map((cambio) => `• ${cambio}`))].join('\n');
+  return [`*Novedades del bot* · ${nuevas[0].version}`, '', ...nuevas.flatMap((n) => n.changes.map((cambio) => `• ${cambio}`))].join('\n');
 }
 
 /**
