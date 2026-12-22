@@ -10,6 +10,12 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.8.0',
+    date: '2026-12-22',
+    title: 'Comandos',
+    changes: ['Ahora también hay comandos cortos, como /ultimo 5 o /comparar A B. Escribe /ayuda para ver la lista.'],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-22',
     title: 'Qué hizo bien y mal cada uno',

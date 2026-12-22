@@ -1,5 +1,6 @@
 // Entiende la pregunta y devuelve la respuesta. No sabe por dónde llegó: la consola o un chat.
 import { DECENAS, JUEGOS, N, NUMEROS } from './numeros.js';
+import { entenderComando, esComando } from './comandos.js';
 import { entenderPorPartes } from './partes.js';
 import {
   AVISOS,
@@ -21,8 +22,10 @@ import {
   textoJugador,
   textoJugadorReciente,
   textoMejorJugador,
+  textoNombres,
   textoUltimoPartido,
   textoUltimosPartidos,
+  textoUso,
 } from './respuestas.js';
 
 /** Cuántos partidos son "los últimos" cuando no dicen el número. */
@@ -35,7 +38,8 @@ export const ULTIMOS = 5;
  * @typedef {{ tipo: 'ultimo', aproximada?: boolean } | { tipo: 'ayuda', pedida?: boolean, falla?: boolean | 'cuota' } | { tipo: 'aviso', motivo: keyof typeof AVISOS } | { tipo: 'mejor', orden?: Orden, cantidad?: number, aproximada?: boolean } | { tipo: 'ultimos', cantidad: number }
  *   | { tipo: 'dato', datos: Pedido[], cantidad?: number | null } | { tipo: 'comparar', nombres: string[], cantidad?: number, datos?: Pedido[] }
  *   | { tipo: 'jugador', nombres: string[], datos?: Pedido[] } | { tipo: 'reciente', nombres: string[], cantidad: number, datos?: Pedido[] }
- *   | { tipo: 'balance', nombres: string[], cantidad: number, lado?: 'bien' | 'mal' }} Pregunta
+ *   | { tipo: 'balance', nombres: string[], cantidad: number, lado?: 'bien' | 'mal' }
+ *   | { tipo: 'uso', comando?: string } | { tipo: 'nombres' }} Pregunta
  */
 
 const ORDENES = { mas: 'mayor', mayor: 'mayor', menos: 'menor', menor: 'menor', mejor: 'mejor', peor: 'peor' };
@@ -245,7 +249,7 @@ export function distancia(a, b) {
 }
 const numerosDe = (texto) => (texto.match(/\d+/g) ?? []).join();
 /** El dato que se llama así. Perdona una letra equivocada ("asistensias") o dos en los nombres largos, si no hay duda de cuál es. */
-function columnaPorNombre(texto) {
+export function columnaPorNombre(texto) {
   const buscada = claveDato(texto);
   const exacta = POR_NOMBRE.get(buscada);
   if (exacta || buscada.length < 6) return exacta;
@@ -290,18 +294,21 @@ function separarDato(texto) {
  * @returns {Promise<Pregunta>}
  */
 export async function resolver(texto, interpretar, avisar = () => {}, leerNombres = async () => []) {
+  const nombresDelClub = async () => {
+    try {
+      return await leerNombres();
+    } catch (error) {
+      avisar(error);
+      return [];
+    }
+  };
+  if (esComando(texto)) return entenderComando(texto, nombresDelClub);
   const pregunta = entender(texto);
   if (!(pregunta.tipo === 'ayuda' ? !pregunta.pedida : 'aproximada' in pregunta)) return pregunta;
   const cantidad = cantidadDe(texto);
   const sinConsulta = cantidad != null || 'aproximada' in pregunta ? { tipo: 'aviso', motivo: cantidad === 0 ? 'periodo' : 'filtro' } : pregunta;
   if (cantidad === 0) return sinConsulta;
-  let nombres = [];
-  try {
-    nombres = await leerNombres();
-  } catch (error) {
-    avisar(error);
-  }
-  const porPartes = entenderPorPartes(texto, nombres);
+  const porPartes = entenderPorPartes(texto, await nombresDelClub());
   if (porPartes) return porPartes;
   if (!interpretar) return sinConsulta;
   try {
@@ -340,6 +347,8 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
 
   const RESPUESTAS = {
     ayuda: async ({ falla }) => (falla === 'cuota' ? SIN_CUOTA : falla ? SIN_AGENTE : AYUDA),
+    uso: async ({ comando }) => textoUso(comando),
+    nombres: async () => textoNombres(),
     async aviso({ motivo }) {
       if (motivo !== 'periodo' && motivo !== 'filtro') return AVISOS[motivo];
       // El enlace necesita saber de qué club es el grupo, y eso se sabe al leer.

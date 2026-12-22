@@ -34,11 +34,12 @@ const TELEFONO = /@\d{5,}|(?<![\p{L}\p{N}_])\+?\d(?:[\s().-]*\d){6,}(?![\p{L}\p{
 
 const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Cambia "mis datos", "conmigo" y "compararme" por el nombre de quien pregunta; null si no habla de sí. */
+/** Cambia "mis datos", "conmigo", "compararme" y el "yo" de un comando por el nombre de quien pregunta; null si no habla de sí. */
 function enTercera(texto, nombre) {
   for (const [forma, cambio] of [
     [/^¿?\s*(?:mis|dame mis|muéstrame mis) (?:datos|estad[ií]sticas|stats|n[uú]meros)(?![\p{L}\p{N}])/iu, () => `datos de ${nombre}`],
     [/(?<![\p{L}\p{N}])conmigo(?![\p{L}\p{N}])/iu, () => `con ${nombre}`],
+    [/(?<=^\s*\/\s*(?:jugador|stats|comparar?|vs|bien-?_?y?-?_?mal|balance)\s(?:.*\s)?)yo(?=\s|$)/iu, () => nombre],
     [/^comp[aá]ra(?:r)?me con /iu, () => `comparar ${nombre} con `],
   ])
     if (forma.test(texto)) return texto.replace(forma, cambio);
