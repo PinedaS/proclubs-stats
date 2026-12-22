@@ -1036,6 +1036,16 @@ Aprobado por el dueño. El disparo desde Supabase pasa de cada 15 a cada 5 minut
 
 El dueño aprobó versionar el bot por separado para anunciar sus cambios una sola vez en el grupo elegido. Solo el administrador gestiona los vínculos desde la terminal. Las consultas son de lectura y admiten hasta 100 partidos recientes, el mismo límite del enlace del dashboard. El resumen detalla los 10 marcadores más recientes.
 
+## 2026-12-22 · Nivel del club antes de cada partido y puntos esperados acotados (0.119.0, #385)
+
+Pedido por el dueño después de ver la medición, contrastada con Codex. Son correcciones de cálculo, no cambios de criterio, y no se afirma que mejoren la predicción.
+
+- **El nivel anotado en un partido ya incluye su resultado**, porque se lee al capturarlo. Anotado menos previo en el Club A: +20,7 tras ganar (n=12), +1,0 tras empatar (n=4) y −16,0 tras perder (n=3). Ahora se usa la última lectura anterior al partido. El margen de 5 minutos cubre lo que tarda la captura en leer el nivel después de guardar los partidos: la más larga de 7.491 duró 114 segundos. No se usan los 30 minutos de la revisión: la lectura del partido anterior suele hacerse menos de 20 minutos antes de que termine el siguiente.
+- **Los partidos anteriores a la primera foto** (4 y 2) usaban una lectura posterior. Quedan sin nivel propio.
+- **Alineación** no acotaba a 0–3 los puntos esperados, que se salían en 7 y 3 partidos.
+
+**Efecto** (196 y 117 partidos): en Mejor jugador, entre −0,08 y +0,08 en el Club A y entre −0,07 y 0,00 en el B, sin cambios de puesto; al dueño, −0,04 y 0,00. Ningún reparto de Alineación cambia en 1.073 combinaciones. Con el sesgo en todos los partidos, los puntajes se habrían movido entre −0,13 y +0,32. **Sin corregir:** el nivel del rival también se lee después y no hay lectura previa; ese sesgo se suma al nuestro en la diferencia.
+
 ## 2026-12-22 · Inglés en commits y nombres de archivos (0.119.1, #391)
 
 Pedido por el dueño, para que cualquier visitante pueda seguir el repositorio. Los commits, PR, ramas y archivos nuevos van en inglés; el dashboard y sus Novedades siguen en español. Se renombraron scripts, workflows, SQL auxiliar y `tools/`. No se tocan las migraciones aplicadas, `collect.yml`, los nombres de jobs que exigen las reglas de `main` ni los archivos publicados en la rama `huellas`. Reescribir los commits anteriores es una decisión aparte.

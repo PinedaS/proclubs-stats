@@ -1201,7 +1201,7 @@ export function lineupData(timeline) {
     a.w = (a.w ?? 0) + (t.outcome === 'win' ? 1 : 0);
     a.d = (a.d ?? 0) + (t.outcome === 'draw' ? 1 : 0);
     a.l = (a.l ?? 0) + (t.outcome === 'loss' ? 1 : 0);
-    if (t.outcome) a.over += (POINTS_OF[t.outcome] ?? 0) - ctx.expected(t);
+    if (Object.hasOwn(POINTS_OF, t.outcome)) a.over += pointsOverExpected(t, ctx.expected);
     p.lines.set(t.position, a);
     per.set(t.person_id, p);
   }

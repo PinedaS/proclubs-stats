@@ -2,25 +2,27 @@
 
 import { LARGA } from './respuestas.js';
 
-export const LIMITES = { texto: 300, antiguedadMs: 2 * 60_000, porMinuto: 10, recordados: 500 };
+export const LIMITES = { texto: 300, antiguedadMs: 2 * 60_000, porMinuto: 10, recordados: 500, atrasadoMs: 2 * 60 * 60_000, atrasadosPorGrupo: 3 };
 
 /** Quita el dispositivo: "123:4@lid" y "123@lid" son la misma cuenta. */
 export const cuenta = (jid) => String(jid ?? '').replace(/:\d+@/, '@');
 
 /**
- * @param {{ grupos: { has(id: string): boolean }, ahora?: () => number }} opciones
+ * @param {{ grupos: { has(id: string): boolean }, ahora?: () => number, contestados?: { leer(): string[], guardar(ids: string[]): void } }} opciones
+ *   contestados recuerda los identificadores entre un encendido y otro.
  * @returns Función que da la pregunta, sin la mención, null si no hay que contestar o el aviso que corresponde.
  */
-export function crearFiltro({ grupos, ahora = Date.now }) {
-  const vistos = new Set();
+export function crearFiltro({ grupos, ahora = Date.now, contestados }) {
+  const vistos = new Set(contestados?.leer());
   let respuestas = [];
 
   /**
    * @param {any} mensaje Mensaje de Baileys.
    * @param {any} contenido Su contenido ya desenvuelto (normalizeMessageContent).
    * @param {(string | null | undefined)[]} propios Las dos formas de identificar al bot: LID y número.
+   * @param {boolean} [atrasado] Llegó con el bot apagado: admite más antigüedad y no gasta el máximo por minuto.
    */
-  return function preguntaDe(mensaje, contenido, propios) {
+  return function preguntaDe(mensaje, contenido, propios, atrasado = false) {
     const { remoteJid, fromMe, id } = mensaje.key ?? {};
     if (fromMe || !id || !grupos.has(remoteJid)) return null;
 
@@ -34,14 +36,17 @@ export function crearFiltro({ grupos, ahora = Date.now }) {
 
     const momento = ahora();
     // Un mensaje sin hora da NaN y tampoco se contesta.
-    if (!(momento - Number(mensaje.messageTimestamp) * 1000 <= LIMITES.antiguedadMs)) return null;
+    if (!(momento - Number(mensaje.messageTimestamp) * 1000 <= (atrasado ? LIMITES.atrasadoMs : LIMITES.antiguedadMs))) return null;
     if (vistos.has(id)) return null;
-    respuestas = respuestas.filter((t) => momento - t < 60_000);
-    if (respuestas.length >= LIMITES.porMinuto) return null;
-
-    respuestas.push(momento);
+    if (!atrasado) {
+      respuestas = respuestas.filter((t) => momento - t < 60_000);
+      if (respuestas.length >= LIMITES.porMinuto) return null;
+      respuestas.push(momento);
+    }
     vistos.add(id);
     if (vistos.size > LIMITES.recordados) vistos.delete(vistos.values().next().value);
+    // Se anota antes de enviar: ante un corte es mejor perder una respuesta que repetirla.
+    contestados?.guardar([...vistos]);
 
     if (text.length > LIMITES.texto) return { aviso: LARGA };
     const menciones = new Set([...bot].map((jid) => `@${jid.split('@')[0]}`));

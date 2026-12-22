@@ -218,7 +218,7 @@ let turno = Promise.resolve('');
  */
 export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs = 45_000) {
   /** Agrega el enlace al lugar del dashboard donde está ese dato. */
-  const conEnlace = (texto, destino) => `${texto}\n${datos.enlace(destino)}`;
+  const conEnlace = (texto, destino) => `${texto}\n\n${datos.enlace(destino)}`;
   /** La persona, si el nombre corresponde a una sola; si no, la respuesta explica el problema y no lleva enlace. */
   const unica = (nombre, jugadores) => {
     const encontrados = buscarJugador(nombre, jugadores);
@@ -234,7 +234,17 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
 
   const RESPUESTAS = {
     ayuda: async ({ falla }) => (falla ? SIN_AGENTE : AYUDA),
-    aviso: async ({ motivo }) => AVISOS[motivo],
+    async aviso({ motivo }) {
+      if (motivo !== 'periodo' && motivo !== 'filtro') return AVISOS[motivo];
+      // El enlace necesita saber de qué club es el grupo, y eso se sabe al leer.
+      try {
+        await datos.nombres();
+        return conEnlace(AVISOS[motivo], { view: 'best' });
+      } catch (error) {
+        avisar(error);
+        return AVISOS[motivo];
+      }
+    },
 
     async ultimo() {
       const ultimo = await datos.ultimoPartido();
@@ -264,7 +274,7 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
         const destino = { dato, orden: sentido(columna, orden) > 0 ? 'asc' : 'desc', ultimos, minimo: minimo > 1 ? minimo : null };
         return conEnlace(textoDato(columna, orden, jugadores, ultimos, cantidad), destino);
       });
-      return partes.join('\n\n');
+      return partes.join('\n\n\n');
     },
 
     async jugador({ nombres: [nombre], datos: pedidos = [] }) {
@@ -294,7 +304,7 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
       const [a, b] = nombres.map((nombre) => unica(nombre, todos ?? mejor.jugadores));
       const texto = textoComparar(nombres, { ...mejor, todos }, { ultimos, pedidos: cantidad, columnas: [...new Set(pedidos.map((p) => columnaDe(p.dato)))] });
       if (a == null || b == null || a === b) return texto;
-      const aviso = ultimos || pedidos.length ? '\nEl enlace abre la comparación completa.' : '';
+      const aviso = ultimos || pedidos.length ? '\n\n_El enlace abre la comparación completa._' : '';
       return conEnlace(texto + aviso, { a, b, ultimos, dato: datoUnico(pedidos) });
     },
   };

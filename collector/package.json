@@ -17,7 +17,7 @@
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=90 \"test/**/*.test.ts\"",
     "test:integration": "bash test/integration/run.sh",
     "typecheck": "tsc --noEmit",
-    "auditar": "node scripts/audit.ts"
+    "auditar": "node scripts/auditar.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

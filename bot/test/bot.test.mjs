@@ -57,15 +57,15 @@ describe('entender la pregunta', () => {
 describe('último partido', () => {
   test('resultado, fecha de Colombia, goles, asistencias y MVP', () => {
     const texto = textoUltimoPartido({ partido, jugadores: [jugador(1, 'Uno', { goals: 1 }), jugador(2, 'Dos', { goals: 2, assists: 1, is_mom: true })] });
-    assert.match(texto, /^Victoria 3-1 contra Rival\nLiga · 1\D/, 'el 2 de diciembre a las 3:30 UTC todavía es 1 en Colombia');
-    assert.match(texto, /Goles: Dos \(2\), Uno\nAsistencias: Dos\nMVP: Dos$/);
+    assert.match(texto, /^\*Victoria 3-1\* contra Rival\nLiga · 1\D/, 'el 2 de diciembre a las 3:30 UTC todavía es 1 en Colombia');
+    assert.match(texto, /\n\n\*Goles:\* Dos \(2\), Uno\n\*Asistencias:\* Dos\n\*MVP:\* Dos$/);
   });
   test('sin estadísticas, sin partidos, abandonado y sin MVP propio', () => {
     assert.match(textoUltimoPartido({ partido, jugadores: [] }), /todavía no están guardadas/);
     assert.match(textoUltimoPartido(null), /no hay partidos/);
     const texto = textoUltimoPartido({ partido, jugadores: [jugador(1, 'Uno', { incomplete: true })] });
     assert.match(texto, /Abandonado/);
-    assert.match(texto, /\nMVP: no fue nuestro$/);
+    assert.match(texto, /\n\*MVP:\* no fue nuestro$/);
   });
 });
 
@@ -79,8 +79,8 @@ describe('mejor jugador', () => {
   });
   test('avisa los empates y el liderato sin confirmar', () => {
     const datos = { minimo: 5, puestos: ['Uno', 'Dos', 'Tres'].map((nombre, i) => ({ id: i, nombre, puntaje: 60 - i })) };
-    assert.match(textoMejorJugador(datos, { empates: [{ start: 0, end: 1 }], firme: false }), /1\. Uno: 60,0[\s\S]*Empate técnico: Uno y Dos$/);
-    assert.match(textoMejorJugador(datos, { empates: [{ start: 1, end: 2 }], firme: false }), /: Dos y Tres\nPrimer puesto por confirmar$/);
+    assert.match(textoMejorJugador(datos, { empates: [{ start: 0, end: 1 }], firme: false }), /🥇 Uno: 60,0[\s\S]*\*Empate técnico:\* Uno y Dos$/);
+    assert.match(textoMejorJugador(datos, { empates: [{ start: 1, end: 2 }], firme: false }), /:\* Dos y Tres\n_Primer puesto por confirmar_$/);
     assert.doesNotMatch(textoMejorJugador(datos, { empates: [], firme: true }), /Empate|confirmar/);
     assert.match(textoMejorJugador({ minimo: 5, puestos: [] }, null), /Nadie llega/);
   });
@@ -103,8 +103,8 @@ describe('comparar', () => {
   });
   test('muestra los datos y explica por qué falta un puntaje', () => {
     const texto = textoComparar(['ana uno', 'ana dos'], datos);
-    assert.match(texto, /Mejor jugador: 61,3 \/ sin puntaje\nPartidos: 10 \/ 2\nCalificación: 7,25 \/ 7,25/);
-    assert.match(texto, /Puntaje: mínimo 5 PJ$/);
+    assert.match(texto, /\*Mejor jugador:\* 61,3 \/ sin puntaje\n\*Partidos:\* 10 \/ 2\n\*Calificación:\* 7,25 \/ 7,25/);
+    assert.match(texto, /_Puntaje: mínimo 5 PJ_$/);
   });
   test('nombres repetidos, desconocidos o iguales', () => {
     assert.match(textoComparar(['ana', 'jose'], datos), /varios jugadores.*Ana_Uno y Ana_Dos/);
@@ -119,8 +119,8 @@ describe('el bot completo', () => {
     const responder = crearBot(crearDatos(api, CLUB), assert.fail);
     const [ultimo, mejor, comparar, ayuda] = await Promise.all(['último partido', 'mejor jugador', 'comparar jugador a con jugador b', 'algo raro'].map(responder));
     assert.match(ultimo, /contra Rival/);
-    assert.match(mejor, /1\. Jugador A: 73,1/);
-    assert.match(comparar, /^Jugador A \/ Jugador B\nMejor jugador: 73,1 \/ 51,9/);
+    assert.match(mejor, /🥇 Jugador A: 73,1/);
+    assert.match(comparar, /^Jugador A \/ Jugador B\n\n\*Mejor jugador:\* 73,1 \/ 51,9/);
     assert.equal(ayuda, AYUDA);
     assert.equal(api.llamadas.cache, 3, 'cada consulta de datos descarta lo guardado');
     assert.ok(api.llamadas.clubes.every((id) => id === 1));

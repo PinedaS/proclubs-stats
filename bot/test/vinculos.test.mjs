@@ -125,6 +125,13 @@ describe('etiquetar la respuesta', () => {
       mentions: ['2@lid', '1@lid'],
     });
   });
+  test('tampoco toca al rival con el resultado en negrita', () => {
+    const etiquetas = new Map([['Ana', '1@lid']]);
+    assert.equal(
+      etiquetar('*Victoria 2-1* contra Ana\n• 2/12 *Empate 1-1* contra Ana (Liga)\n\n*Goles:* Ana', etiquetas).text,
+      '*Victoria 2-1* contra Ana\n• 2/12 *Empate 1-1* contra Ana (Liga)\n\n*Goles:* @1',
+    );
+  });
   test('un aviso con la lista de jugadores no etiqueta a nadie', async (t) => {
     const { carpeta, decir } = escenario(t, { respuesta: () => 'No encontré a "x". Jugadores: Ana y Beto.7.' });
     guardarVinculos(carpeta, new Map([['10001@lid', 1]]));

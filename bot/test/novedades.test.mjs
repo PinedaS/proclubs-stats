@@ -24,12 +24,12 @@ test('publica solo en el grupo elegido y una vez, aunque se reinicie', async (t)
   guardarAnuncio(carpeta, { grupo: ELEGIDO, ultima: null });
   assert.equal(await encender(), true);
   assert.equal(await encender(), false);
-  assert.deepEqual(enviados, [[ELEGIDO, 'Novedades del bot · 0.4.0\n• cuatro']]);
+  assert.deepEqual(enviados, [[ELEGIDO, '*Novedades del bot* · 0.4.0\n\n• cuatro']]);
   guardarAnuncio(carpeta, null);
   assert.equal(leerAnuncio(carpeta), null);
 });
 test('junta las versiones que faltaban y omite las internas', () => {
-  assert.equal(textoNovedades('0.1.0', LISTA), 'Novedades del bot · 0.4.0\n• cuatro\n• dos');
+  assert.equal(textoNovedades('0.1.0', LISTA), '*Novedades del bot* · 0.4.0\n\n• cuatro\n• dos');
   assert.equal(textoNovedades('0.2.0', LISTA.slice(1)), null, 'solo había una interna');
   assert.equal(textoNovedades('9.9.9', LISTA), null, 'se volvió a una versión anterior');
 });

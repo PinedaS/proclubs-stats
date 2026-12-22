@@ -5,7 +5,7 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../calc.js';
-import { clubSkillAt } from '../club-skill.js';
+import { clubSkillAt, clubSkillReadings } from '../club-skill.js';
 import { REVIEW_ARCH_SPLIT } from '../review-topics.js';
 import { makeFixture, rankingOf, rng, RATING_PER_HUMAN, RATING_PER_100_SKILL } from './fixture.mjs';
 
@@ -180,6 +180,24 @@ describe('Alineación', () => {
     assert.equal(ctx.bTs, 0);
     assert.equal(ctx.bSk, 0);
     assert.equal(ctx.slope, 0);
+  });
+  test('lineupData acota los puntos esperados a 0–3', () => {
+    const row = (i, gap, outcome, extra) => ({
+      ...fx.timeline[0],
+      match_id: `e${i}`,
+      person_id: 1,
+      position: 'forward',
+      opponent_skill_rating: 1500 + gap,
+      club_skill_rating: 1500,
+      outcome,
+      ...extra,
+    });
+    // La recta de 12 rivales cercanos da más de 3 puntos contra uno muy inferior.
+    const near = Array.from({ length: 12 }, (_, i) => row(i, i % 2 ? 100 : -100, i % 2 ? 'loss' : 'win'));
+    const easy = row('x', -800, 'win', { person_id: 2 });
+    const { per, ctx } = C.lineupData([...near, easy]);
+    assert.ok(ctx.expected(easy) > 3);
+    assert.equal(per.get(2).lines.get('forward').overPpm, 0);
   });
   test('lineupData: el mejor jugador queda arriba en su línea y cada línea tiene sus datos', () => {
     const { per, peersIn } = C.lineupData(fx.timeline);
@@ -488,17 +506,31 @@ describe('Nivel del rival frente al nuestro', () => {
     ]);
     assert.equal(C.rivalGroup(game(1600, null)), null);
   });
-  test('usa la última foto anterior al partido y, si no hay, la primera', () => {
+  test('usa el último nivel conocido antes del partido, nunca uno que ya incluya su resultado', () => {
     const snaps = [
       { captured_at: '2026-11-01T23:47:00Z', skill_rating: null },
       { captured_at: '2026-11-02T23:47:00Z', skill_rating: 1500 },
       { captured_at: '2026-11-03T23:47:00Z', skill_rating: 1560 },
     ];
-    assert.equal(clubSkillAt(snaps, '2026-10-30T20:00:00Z'), 1500);
-    assert.equal(clubSkillAt(snaps, '2026-11-03T20:00:00Z'), 1500, 'la foto de la noche ya incluye el partido');
-    assert.equal(clubSkillAt(snaps, '2026-11-04T20:00:00Z'), 1560);
-    assert.equal(clubSkillAt([], '2026-11-04T20:00:00Z'), null);
-    assert.equal(clubSkillAt(undefined, '2026-11-04T20:00:00Z'), null);
+    const daily = clubSkillReadings(snaps, []);
+    assert.equal(clubSkillAt(daily, '2026-10-30T20:00:00Z'), null, 'no hay lecturas anteriores');
+    assert.equal(clubSkillAt(daily, '2026-11-03T20:00:00Z').value, 1500, 'la foto de la noche ya incluye el partido');
+    assert.equal(clubSkillAt(daily, '2026-11-04T20:00:00Z').value, 1560);
+    assert.equal(clubSkillAt(clubSkillReadings(undefined, undefined), '2026-11-04T20:00:00Z'), null);
+    // El segundo y el tercero se capturaron juntos: su nivel solo sirve para el cuarto.
+    const noted = [
+      { played_at: '2026-11-04T20:00:00Z', first_collected_at: '2026-11-04T20:02:00Z', club_skill_rating: 1580 },
+      { played_at: '2026-11-04T20:20:00Z', first_collected_at: '2026-11-04T20:47:00Z', club_skill_rating: 1540 },
+      { played_at: '2026-11-04T20:40:00Z', first_collected_at: '2026-11-04T20:47:00Z', club_skill_rating: 1540 },
+      { played_at: '2026-11-04T21:00:00Z', first_collected_at: '2026-11-04T21:02:00Z', club_skill_rating: 1565 },
+      { played_at: '2026-11-04T21:04:00Z', first_collected_at: null, club_skill_rating: null },
+    ];
+    const readings = clubSkillReadings(snaps, noted);
+    assert.deepEqual(
+      noted.map((m) => clubSkillAt(readings, m.played_at).value),
+      [1560, 1580, 1580, 1540, 1540],
+      'una lectura hecha menos de 5 minutos antes no cuenta',
+    );
   });
   test('el mismo rival vale más cuando nuestro nivel era menor, con el mismo tope', () => {
     const base = { level: 1600, gap: 0 };

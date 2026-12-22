@@ -44,7 +44,7 @@ Un grupo solo recibe los datos de su club; sin nombre, usa el club por defecto.
 En el grupo, menciona la cuenta y escribe la pregunta: `@bot último partido`. Contesta solo si:
 
 - lo mencionan, en un grupo autorizado, con un texto (si pasa de 300 caracteres, pide acortarlo);
-- el mensaje llegó con el bot encendido y tiene menos de 2 minutos;
+- el mensaje tiene menos de 2 minutos; si llegó con el bot apagado, menos de 2 horas, y al volver contesta las 3 últimas preguntas de cada grupo;
 - no pasó de 10 respuestas en el último minuto.
 
 **Etiquetas.** El administrador vincula a cada jugador desde `bot/`, incluso con el bot encendido.
