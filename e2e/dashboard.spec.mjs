@@ -730,7 +730,7 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
 
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
-  await chooseView(page, 'roles');
+  await chooseView(page, 'lineup');
   const lineup = page.getByRole('region', { name: 'Cómo nos fue con esta alineación' });
   await expect(lineup.locator('dd')).toHaveText(['4', '4-0-0', /±/, /2.*–.*1/]);
   await expect(lineup).toContainText('menos de 5 PJ con esta alineación exacta');
@@ -739,7 +739,8 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   await expect(pair).toContainText(/Jugador 1\s*MED/);
   await expect(pair).toContainText(/Jugador 2\s*DEF/);
   await expect(pair).toContainText(/9 PJ.*±/);
-  await expect(page.locator('.lineup-why li.muted').filter({ hasText: /De delantero.*3 PJ.*±/ })).toBeVisible();
+  // Los resultados por posición están en «Todos los datos».
+  await expect(page.locator('.lineup-why .why-more li.muted').filter({ hasText: /De delantero.*3 PJ.*±/ })).toHaveCount(1);
   const scale = lineup.locator('.pair-scale');
   expect(await scale.evaluate((el) => el.lastElementChild.getBoundingClientRect().left - el.firstElementChild.getBoundingClientRect().right)).toBeGreaterThanOrEqual(4);
   await checkWidth('Alineación con parejas');
@@ -780,7 +781,7 @@ test('resultados por alineación, grupo y aporte con los partidos filtrados', as
   // La elección en el menú se recuerda al recargar.
   await reasons.selectOption(phone ? 'all' : '1');
   await page.reload();
-  await chooseView(page, 'roles');
+  await chooseView(page, 'lineup');
   await expect(reasons).toHaveValue(phone ? 'all' : '1');
   await expect(cards.filter({ visible: true })).toHaveCount(phone ? 3 : 1);
   // Si la persona elegida sale un momento, su ficha vuelve con ella.

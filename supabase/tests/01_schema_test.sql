@@ -718,6 +718,19 @@ select pg_temp.assert_eq('033: sigue sin nombres, cuentas ni club rival',
   (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'v_opponent_player_stats'
      and column_name in ('playername', 'player_id', 'person_id', 'person_name', 'opponent_club_id', 'opponent_name', 'match_id')), 0::bigint);
 
+-- 044: recuperaciones por zona de los rivales y propias.
+update public.match_raw set payload = jsonb_set(payload, '{players,888,9001}', (payload #> '{players,888,9001}') || '{"match_event_aggregate_3": "212:2,108:4,110:1"}'::jsonb)
+ where match_id = 'm26';
+set role anon;
+select pg_temp.assert_eq('044: las zonas del rival suman sus recuperaciones', (select possession_won_def_exp + possession_won_mid_exp + possession_won_att_exp = possession_won_exp and possession_won_def_exp >= 4 and possession_won_att_exp >= 1 from public.v_opponent_player_stats where position = 'midfielder' and played_at = '2026-11-06T20:00:00Z'), true);
+select pg_temp.assert_eq('044: rival sin contadores, zonas en null', (select possession_won_def_exp from public.v_opponent_player_stats where position = 'forward' and played_at = '2026-11-06T20:00:00Z'), null::integer);
+reset role;
+update public.player_match_stats set event_counts = event_counts || '{"108": 3, "110": 2}'::jsonb where match_id = 'mint';
+set role anon;
+select pg_temp.assert_eq('044: zonas propias', (select possession_won_def_exp || '/' || possession_won_mid_exp || '/' || possession_won_att_exp || '/' || possession_won_exp from public.v_player_match_stats where match_id = 'mint'), '3/0/2/5'::text);
+reset role;
+update public.player_match_stats set event_counts = event_counts - '108' - '110' where match_id = 'mint';
+
 -- 032: huellas públicas del JSON original (sin su contenido).
 set role anon;
 select pg_temp.assert_eq('032: anon ve la huella de cada partido', (select length(sha256) from public.raw_match_hashes(1330384) where match_id = 'mint'), 64);

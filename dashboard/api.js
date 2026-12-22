@@ -489,20 +489,36 @@ export async function getSeasonStatus(clubId) {
   }
 }
 
+// Recuperaciones por zona: llegan con la migración 044. Si faltan, el resto se lee igual y no se
+// vuelven a pedir hasta recargar la página.
+const ZONE_FIELDS = ['possession_won_def_exp', 'possession_won_mid_exp', 'possession_won_att_exp'];
+let zonesMissing = false;
+
 /**
  * Cada jugador en cada partido, con el resultado del equipo: tendencias, evolución
  * semanal, posiciones por minutos, "con y sin" y duplas se calculan con esto.
  */
 export async function getRatingsTimeline(f) {
   const p = filterParams(f);
-  p.set(
-    'select',
-    ['match_id,played_at,person_id,person_name,rating,incomplete,goals,assists,goals_for,goals_against,outcome,position,seconds_played,opponent_skill_rating', ...BEST_FIELDS, ...EXTRA_COUNTERS].join(
-      ',',
-    ),
-  );
+  const select = (extra) =>
+    [
+      'match_id,played_at,person_id,person_name,rating,incomplete,goals,assists,goals_for,goals_against,outcome,position,seconds_played,opponent_skill_rating',
+      ...BEST_FIELDS,
+      ...EXTRA_COUNTERS,
+      ...extra,
+    ].join(',');
   p.set('order', 'played_at.asc,match_id.asc,player_id.asc');
   if (f.excludeIncomplete) p.set('incomplete', 'is.false');
+  if (!zonesMissing) {
+    p.set('select', select(ZONE_FIELDS));
+    try {
+      return await requestAll('v_player_match_stats', p);
+    } catch (err) {
+      if (!['PGRST204', '42703'].includes(err?.code)) throw err;
+      zonesMissing = true;
+    }
+  }
+  p.set('select', select([]));
   return requestAll('v_player_match_stats', p);
 }
 

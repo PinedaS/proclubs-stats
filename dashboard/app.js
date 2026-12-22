@@ -59,6 +59,7 @@ import {
   rotationEffectsLive,
   PROFILE_MIN,
   DEFENSE_MIN_TACKLES,
+  RECOVERY_ZONES,
   defenseProfileData,
   ballTouches,
   ballDanger,
@@ -1673,6 +1674,7 @@ function renderRotation(table) {
       };
     })
     .sort((a, b) => (b.off.length + b.archOff.length) / b.n - (a.off.length + a.archOff.length) / a.n || b.n - a.n);
+  const showArch = rows.some((r) => r.archOff.length >= ROTATION_MIN_PJ);
   const head = el(
     'tr',
     {},
@@ -1686,16 +1688,17 @@ function renderRotation(table) {
       ],
       ['PJ'],
       ['Fuera de su posición', null, 'Partidos jugados fuera de su posición principal (la de más minutos)'],
-      ['Con un compañero en su posición principal', null, 'Partidos en los que jugó fuera de su posición principal y otro compañero la ocupó.'],
-      [
+      showArch && [
         'Otro arquetipo en su posición principal',
         null,
         'Partidos en su posición principal con un arquetipo distinto del habitual ahí (el de más minutos). Lo que usó en otras posiciones no cuenta aquí: está en «Fuera de su posición».',
       ],
       ['Calif. habitual', null, 'Calificación media de EA en su posición principal y con su arquetipo habitual'],
       ['Calif. fuera', null, 'Calificación media de EA cuando jugó fuera de su posición principal'],
-      ['Calif. otro arquetipo', null, 'Calificación media de EA en su posición principal con otro arquetipo'],
-    ].map(([h, cls, tip]) => el('th', { scope: 'col', class: cls ? `${cls}${tip ? ' has-tip' : ''}` : tip ? 'has-tip' : null, title: tip ?? null }, h)),
+      showArch && ['Calif. otro arquetipo', null, 'Calificación media de EA en su posición principal con otro arquetipo'],
+    ]
+      .filter(Boolean)
+      .map(([h, cls, tip]) => el('th', { scope: 'col', class: cls ? `${cls}${tip ? ' has-tip' : ''}` : tip ? 'has-tip' : null, title: tip ?? null }, h)),
   );
   const body = rows.length
     ? rows.map((r) =>
@@ -1733,15 +1736,18 @@ function renderRotation(table) {
               }),
           ),
           el('td', {}, fmtNum(r.n)),
-          el('td', {}, r.off.length ? `${fmtNum(r.off.length)} (${fmtNum((100 * r.off.length) / r.n, 0)} %)` : 'Nunca'),
-          el('td', {}, r.off.length ? `${fmtNum(r.forTeam)} de ${fmtNum(r.off.length)}` : '—'),
-          el('td', {}, r.archOff.length ? `${fmtNum(r.archOff.length)} (${fmtNum((100 * r.archOff.length) / r.n, 0)} %)` : 'Nunca'),
+          el(
+            'td',
+            { title: r.off.length ? `En ${r.forTeam} de esos partidos, otro compañero ocupó su posición.` : null },
+            r.off.length ? `${fmtNum(r.off.length)} (${fmtNum((100 * r.off.length) / r.n, 0)} %)` : 'Nunca',
+          ),
+          showArch && el('td', {}, r.archOff.length ? `${fmtNum(r.archOff.length)} (${fmtNum((100 * r.archOff.length) / r.n, 0)} %)` : 'Nunca'),
           el('td', {}, fmtNum(r.inMain, 2)),
           el('td', {}, r.off.length ? fmtNum(r.outMain, 2) : '—'),
-          el('td', {}, r.archOff.length ? fmtNum(r.archRating, 2) : '—'),
+          showArch && el('td', {}, r.archOff.length ? fmtNum(r.archRating, 2) : '—'),
         ),
       )
-    : [emptyRow(10)];
+    : [emptyRow(showArch ? 9 : 7)];
   table.replaceChildren(el('thead', {}, head), el('tbody', {}, body));
   renderRotationEffects($('#rotation-effects'), rows);
 }
@@ -1760,7 +1766,6 @@ const BALL_Y = {
     outcome: 'genera más peligro por toque',
     invert: false,
     quads: ['Más de ambos*', 'Más peligro*', 'Más conducciones*', 'Menos de ambos*'],
-    what: 'Tiros, goles y asistencias (estos dos cuentan doble), pases filtrados*, rivales superados* y segundas asistencias*, por cada vez que toca el balón (pase completado o conducción*).',
     up: 'Arriba = crea más peligro que un jugador típico de su posición.',
     example: (v, t = 'un jugador típico de su posición') =>
       ballRel(
@@ -1778,7 +1783,6 @@ const BALL_Y = {
     outcome: 'crea más jugadas por toque',
     invert: false,
     quads: ['Más de ambos*', 'Más creación*', 'Más conducciones*', 'Menos de ambos*'],
-    what: 'Suma pases filtrados completados* y rivales superados* por toque aproximado. Una jugada puede incluir ambas acciones.',
     up: 'Arriba = genera más acciones de creación por toque que un jugador típico de su posición.',
     example: (v, t = 'un jugador típico de su posición') =>
       ballRel(
@@ -1796,7 +1800,6 @@ const BALL_Y = {
     outcome: 'recibe más avisos «debió pasar a otro» por pase',
     invert: true,
     quads: ['↑ Cond. · ↓ Avisos*', '↓ Cond. · ↓ Avisos*', '↑ Cond. · ↑ Avisos*', '↓ Cond. · ↑ Avisos*'],
-    what: 'Cuántas veces el juego avisa "debió pasar a otro" (pasó, pero había un compañero mejor ubicado), por cada pase intentado. Mide la elección del pase, no si se quedó con el balón.',
     up: 'Arriba = recibe menos avisos por pase que un jugador típico de su posición.',
     example: (v, t = 'un jugador típico de su posición') =>
       ballRel(
@@ -1814,7 +1817,6 @@ const BALL_Y = {
     outcome: 'pierde más balones por toque',
     invert: true,
     quads: ['↑ Cond. · ↓ Pérdidas*', '↓ Cond. · ↓ Pérdidas*', '↑ Cond. · ↑ Pérdidas*', '↓ Cond. · ↑ Pérdidas*'],
-    what: 'Balones perdidos por cada vez que toca el balón (pase completado o conducción*).',
     up: 'Arriba = pierde menos balones que un jugador típico de su posición.',
     example: (v, t = 'un jugador típico de su posición') =>
       ballRel(
@@ -1982,6 +1984,25 @@ function measureSection(box, draw) {
   return box.clientWidth > 0;
 }
 
+/** Lista compacta de una gráfica: `select` la redibuja y el foco vuelve a la lista. */
+function chartChoice(id, label, value, options, select) {
+  const node = /** @type {HTMLSelectElement} */ (
+    el(
+      'select',
+      {
+        id,
+        onchange: () => {
+          select(node.value);
+          document.getElementById(id)?.focus();
+        },
+      },
+      options.map(([v, text, off]) => el('option', { value: v, disabled: off ? '' : null }, text)),
+    )
+  );
+  node.value = value;
+  return el('label', { class: 'field', for: id }, label, node);
+}
+
 function renderBallUse(box) {
   if (!box) return;
   if (!measureSection(box, () => renderBallUse(box))) return;
@@ -1994,100 +2015,52 @@ function renderBallUse(box) {
   const yOf = (d) => d.rates[Y.key].index;
   const data = all.filter((d) => yOf(d) != null);
   const missing = all.filter((d) => yOf(d) == null).map((d) => d.label);
-  // Selector del eje vertical (redibuja solo esta gráfica).
-  const picker = el(
+  const compact = el(
     'div',
-    { class: 'ball-controls' },
-    el(
-      'div',
-      { class: 'ball-ctl' },
-      el('span', { class: 'muted small' }, 'Eje vertical:'),
-      el(
-        'div',
-        { class: 'segmented', role: 'group', 'aria-label': 'Eje vertical' },
-        Object.entries(BALL_Y).map(([k, y]) =>
-          el(
-            'button',
-            {
-              type: 'button',
-              'aria-pressed': String(Y === y),
-              onclick: () => {
-                state.ballY = k;
-                renderBallUse(box);
-              },
-            },
-            y.label,
-          ),
-        ),
-      ),
+    { class: 'ball-controls ball-compact' },
+    chartChoice(
+      'ball-y',
+      'Dato',
+      yKey,
+      Object.entries(BALL_Y).map(([k, y]) => [k, y.label]),
+      (v) => {
+        state.ballY = v;
+        renderBallUse(box);
+      },
     ),
-    // 0.72.0: contra los de su misma posición o de su mismo arquetipo.
-    el(
-      'div',
-      { class: 'ball-ctl' },
-      el('span', { class: 'muted small' }, 'Frente a:'),
-      el(
-        'div',
-        { class: 'segmented', role: 'group', 'aria-label': 'Frente a' },
-        [
-          ['position', 'Su posición'],
-          ['archetype', 'Su arquetipo'],
-        ].map(([k, label]) =>
-          el(
-            'button',
-            {
-              type: 'button',
-              'aria-pressed': String(by === k),
-              title: k === 'archetype' ? 'Frente a los que juegan con el mismo arquetipo (un punto por arquetipo que use)' : 'Frente a los que juegan la misma posición',
-              onclick: () => {
-                state.ballBy = k;
-                renderBallUse(box);
-              },
-            },
-            label,
-          ),
-        ),
-      ),
+    chartChoice(
+      'ball-by',
+      'Frente a',
+      by,
+      [
+        ['position', 'Su posición'],
+        ['archetype', 'Su arquetipo'],
+      ],
+      (v) => {
+        state.ballBy = v;
+        renderBallUse(box);
+      },
     ),
-    // v2.45: contra quién se compara (100 = igual que ellos).
-    el(
-      'div',
-      { class: 'ball-ctl' },
-      el('span', { class: 'muted small' }, 'Comparar con:'),
-      el(
-        'div',
-        { class: 'segmented', role: 'group', 'aria-label': 'Comparar con' },
-        [
-          ['all', 'Todos los humanos'],
-          ['team', 'Compañeros'],
-        ].map(([k, label]) =>
-          el(
-            'button',
-            {
-              type: 'button',
-              'aria-pressed': String(ref === k),
-              disabled: k === 'all' && !state.oppPlayers?.length ? '' : null,
-              title:
-                k === 'all' ? 'Referencia de compañeros y rivales de esa posición o arquetipo. Se excluye al jugador del punto.' : 'Referencia de los demás compañeros de esa posición o arquetipo.',
-              onclick: () => {
-                state.ballRef = k;
-                renderBallUse(box);
-              },
-            },
-            label,
-          ),
-        ),
-      ),
+    chartChoice(
+      'ball-ref',
+      'Comparar con',
+      ref,
+      [
+        ['team', 'Compañeros'],
+        ['all', 'Todos los humanos', !state.oppPlayers?.length],
+      ],
+      (v) => {
+        state.ballRef = v;
+        renderBallUse(box);
+      },
     ),
   );
   // v0.56.1: qué significa el eje elegido, con un ejemplo real (el que está más arriba).
   const top = [...data].sort((a, b) => (Y.invert ? yOf(a) - yOf(b) : yOf(b) - yOf(a)))[0];
   const explain = el(
     'p',
-    { class: 'ball-explain small' },
-    el('strong', {}, `${Y.label} `),
-    `${Y.what} `,
-    el('strong', {}, Y.up.replace('su posición', grp)),
+    { class: 'muted small' },
+    Y.up.replace('su posición', grp),
     top ? ` Por ejemplo, ${top.label} está en ${fmtNum(yOf(top), 0)}: ${Y.example(yOf(top), `un jugador típico de ${grp}`)}.` : '',
   );
   const outY = ballOutcome(state.timeline, yKey);
@@ -2114,7 +2087,7 @@ function renderBallUse(box) {
   );
   if (!data.length) {
     box.replaceChildren(
-      picker,
+      compact,
       explain,
       el('p', { class: 'muted small chart-empty' }, `Se requieren al menos ${PROFILE_MIN} actuaciones propias y ${PROFILE_MIN} de referencia con datos, y una referencia mayor que cero.`),
     );
@@ -2188,7 +2161,7 @@ function renderBallUse(box) {
   );
   const reference = ref === 'all' ? 'compañeros y rivales' : 'los demás compañeros';
   box.replaceChildren(
-    picker,
+    compact,
     explain,
     graph,
     el(
@@ -2206,6 +2179,12 @@ const DEFENSE_X = { label: 'Entradas intentadas por 90 min', unit: 'por 90 min',
 const DEFENSE_Y = {
   interceptions: { key: 'interceptions', label: 'Intercepciones por 90 min*', axis: '↑ más intercepciones por 90 min*', unit: 'por 90 min', scale: 1 },
   success: { key: 'success', label: '% de entradas ganadas', axis: '↑ mayor % de entradas ganadas', unit: '%' },
+  ...Object.fromEntries(
+    RECOVERY_ZONES.map(({ key, label }) => {
+      const zone = label.toLowerCase();
+      return [key, { key, zone: true, label: `Recuperaciones en ${zone}*`, axis: `↑ más recuperaciones en ${zone}*`, unit: 'por 90 min', scale: 1 }];
+    }),
+  ),
 };
 
 function renderDefenseProfile(box) {
@@ -2213,48 +2192,36 @@ function renderDefenseProfile(box) {
   if (!measureSection(box, () => renderDefenseProfile(box))) return;
   const hasRivals = Boolean(state.oppPlayers?.length);
   const ref = state.defenseProfileRef === 'team' || !hasRivals ? 'team' : 'all';
-  const Y = DEFENSE_Y[state.defenseProfileY ?? 'interceptions'];
   const all = defenseProfileData(state.timeline, state.oppPlayers ?? [], ref);
+  // Las zonas aparecen cuando la base ya las trae (migración 044).
+  const axes = Object.values(DEFENSE_Y).filter((axis) => !axis.zone || all.some((d) => d.rates[axis.key].n));
+  const Y = axes.find((axis) => axis.key === state.defenseProfileY) ?? DEFENSE_Y.interceptions;
   const data = all.filter((d) => d.rates[Y.key].index != null);
-  const picker = (group, options) =>
-    el(
-      'div',
-      { class: 'ball-ctl' },
-      el('span', { class: 'muted small' }, group),
-      el(
-        'div',
-        { class: 'segmented', role: 'group', 'aria-label': group },
-        options.map(({ label, active, disabled, select }) => el('button', { type: 'button', 'aria-pressed': String(active), disabled: disabled ? '' : null, onclick: select }, label)),
-      ),
-    );
   const controls = el(
     'div',
-    { class: 'ball-controls' },
-    picker(
-      'Eje vertical',
-      Object.values(DEFENSE_Y).map((axis) => ({
-        label: axis.label,
-        active: Y === axis,
-        select: () => {
-          state.defenseProfileY = axis.key;
-          renderDefenseProfile(box);
-        },
-      })),
+    { class: 'ball-controls ball-compact' },
+    chartChoice(
+      'defense-y',
+      'Dato',
+      Y.key,
+      axes.map((axis) => [axis.key, axis.label]),
+      (v) => {
+        state.defenseProfileY = v;
+        renderDefenseProfile(box);
+      },
     ),
-    picker(
+    chartChoice(
+      'defense-ref',
       'Comparar con',
+      ref,
       [
-        { key: 'all', label: 'Todos los humanos', disabled: !hasRivals },
-        { key: 'team', label: 'Compañeros' },
-      ].map(({ key, label, disabled }) => ({
-        label,
-        active: ref === key,
-        disabled,
-        select: () => {
-          state.defenseProfileRef = key;
-          renderDefenseProfile(box);
-        },
-      })),
+        ['team', 'Compañeros'],
+        ['all', 'Todos los humanos', !hasRivals],
+      ],
+      (v) => {
+        state.defenseProfileRef = v;
+        renderDefenseProfile(box);
+      },
     ),
   );
   if (!data.length) {
@@ -2265,6 +2232,7 @@ function renderDefenseProfile(box) {
         { class: 'muted small chart-empty' },
         `Se requieren ${PROFILE_MIN} actuaciones propias y ${PROFILE_MIN} de referencia con datos y una referencia mayor que cero.`,
         Y.key === 'success' ? ` El porcentaje requiere también ${DEFENSE_MIN_TACKLES} intentos en cada grupo.` : '',
+        Y.zone ? ' Por zona hacen falta más partidos, porque hay pocas recuperaciones.' : '',
       ),
     );
     return;
@@ -2807,11 +2775,15 @@ function renderLineup(box) {
         el(
           'ul',
           {},
-          el('li', {}, lineWhy),
-          resultLine('Con él ahí', a.outcome),
-          alt ? resultLine(`De ${lineName(alt[0])}`, alt[1].outcome) : null,
-          good.length ? el('li', {}, el('span', { class: 'why-good' }, 'Destaca en '), good.map((d) => short(d, true)).join(' y '), '.') : null,
-          bad.length ? el('li', {}, el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.') : null,
+          el('li', {}, a.alone ? lineWhy : `${fmtNum(a.rating, 2)} de calificación en ${a.n} PJ de ${lineName(p.slot.line)}: índice ${fmtNum(a.idx, 0)} frente a los demás ahí.`),
+          good.length || bad.length
+            ? el(
+                'li',
+                {},
+                good.length ? [el('span', { class: 'why-good' }, 'Destaca en '), short(good[0], true), '. '] : null,
+                bad.length ? [el('span', { class: 'why-bad' }, 'A mejorar: '), short(bad[0]), '.'] : null,
+              )
+            : null,
         ),
         archetypeChoice(p.id, p.slot.line),
         slotChoiceFor(p.id, p.slot, c),
@@ -2819,6 +2791,7 @@ function renderLineup(box) {
           'details',
           { class: 'why-more' },
           el('summary', {}, 'Todos los datos'),
+          el('ul', {}, resultLine('Con él ahí', a.outcome), alt ? resultLine(`De ${lineName(alt[0])}`, alt[1].outcome) : null),
           el('div', { class: 'muted small' }, why(p.id, p.slot, c.close.length > 0)),
           el('button', { type: 'button', class: 'link-btn', onclick: () => openPerson(p.id) }, 'Ver su detalle →'),
         ),
@@ -2997,8 +2970,9 @@ function lineupOutcomeSection(placed, expected, nameOf) {
           'div',
           { class: 'lineup-pairs' },
           el('h4', {}, 'Parejas en esas posiciones'),
-          el('p', { class: 'small muted' }, 'Puntos por partido frente a lo esperado. Pudieron jugar con otros compañeros.'),
-          lineupPairList(pairs, nameOf),
+          el('p', { class: 'small muted' }, pairs.length > 3 ? 'Las tres con más partidos juntos.' : 'Con sus partidos juntos.'),
+          lineupPairList(pairs.slice(0, 3), nameOf),
+          el('button', { type: 'button', class: 'link-btn', onclick: () => /** @type {HTMLElement} */ ($('.tab[data-view="pairs"]')).click() }, 'Ver todas en Compañeros →'),
         )
       : few
         ? el('p', { class: 'small muted' }, `Ninguna pareja en esas posiciones llega a ${OUTCOME_MIN} PJ.`)
@@ -5638,6 +5612,56 @@ function contributionSection(personId) {
   );
 }
 
+/** Recuperaciones por zona* del jugador en cada posición, frente a compañeros y rivales de esa posición. */
+function recoveryZonesSection(personId) {
+  const rows = defenseProfileData(state.timeline, state.oppPlayers ?? [])
+    .filter((d) => d.id === personId && d.rates.zoneDef.n >= PROFILE_MIN)
+    .sort((a, b) => b.rates.zoneDef.n - a.rates.zoneDef.n);
+  if (!rows.length) return null;
+  return el(
+    'div',
+    { class: 'recovery-zones' },
+    el(
+      'div',
+      { class: 'table-wrap' },
+      el(
+        'table',
+        { class: 'data' },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            ['Posición', 'PJ', ...RECOVERY_ZONES.map((z) => z.short)].map((h, i) => el('th', { scope: 'col', class: i ? null : 'left' }, h)),
+          ),
+        ),
+        el(
+          'tbody',
+          {},
+          rows.map((d) =>
+            el(
+              'tr',
+              {},
+              el('td', { class: 'left' }, posBadge(d.position)),
+              el('td', {}, fmtNum(d.rates.zoneDef.n)),
+              RECOVERY_ZONES.map(({ key }) => {
+                const { actual, index } = d.rates[key];
+                return el('td', {}, fmtNum(actual, 2), index == null ? null : el('span', { class: 'muted' }, ` (${fmtNum(index, 0)})`));
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+    el(
+      'p',
+      { class: 'muted small' },
+      'Recuperaciones por zona del campo, por 90 min. Entre paréntesis, frente a los demás de su posición: 100 es igual. Sin paréntesis, faltan partidos. Depende de cuánto le toca defender.',
+    ),
+  );
+}
+
 async function renderPerson(filters, requestId) {
   const box = $('#person-detail');
   if (state.personId == null) {
@@ -5857,6 +5881,7 @@ async function renderPerson(filters, requestId) {
       sec('Su lugar en el equipo', teamPlaceSection(state.personId)),
       sec('Rendimiento y participación', advanced),
       sec('Comparado con su posición · 100 es el promedio', relTiles),
+      sec('Dónde recupera el balón*', recoveryZonesSection(state.personId)),
       el('div', { class: 'grid-2' }, rivalSlot, distSlot),
       weeklyBox,
       sec('Posición recomendada', fit),
@@ -7439,8 +7464,8 @@ async function refreshData() {
       })
       .catch(() => {});
     const tasks = [];
+    if (state.view === 'lineup') renderLineup($('#lineup'));
     if (state.view === 'roles') {
-      renderLineup($('#lineup'));
       renderBallUse($('#ball-use'));
       renderDefenseProfile($('#defense-profile'));
       renderRotation($('#rotation-table'));

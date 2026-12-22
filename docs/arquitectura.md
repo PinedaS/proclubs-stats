@@ -230,7 +230,7 @@ erDiagram
 | `person_records` | Récords y rachas. |
 | `v_member_latest`, `member_snapshots`, `v_member_profile` | Última foto de miembros, historial de medias y perfil del Pro. |
 | `v_reconciliation` | Conciliación entre los totales de EA y los registros capturados. |
-| `v_opponent_snapshots`, `v_opponent_player_stats` | Contexto histórico del rival y actuaciones de sus humanos sin identificarlos, con datos para Con el balón (033) y arquetipos (034). |
+| `v_opponent_snapshots`, `v_opponent_player_stats` | Contexto histórico del rival y actuaciones de sus humanos sin identificarlos, con datos para Con balón (033), arquetipos (034) y recuperaciones por zona (044). |
 | `clubs`, `club_snapshots`, `club_seasons`, `v_club_season_status` | Selector, fotos del club, fechas de temporada y estado público del seguimiento (035). |
 | `matches`, `player_match_stats` | Marcadores, detección de encuentros nuevos y minutos de los jugadores. |
 | `v_collector_status` | Último estado de la captura automática. |
@@ -356,7 +356,7 @@ En `collector/`, instala con `npm ci`. `npm run typecheck` comprueba los tipos. 
 
 **Dashboard en local:** `python3 -m http.server 8778 -d dashboard` y abrir http://127.0.0.1:8778/. Usa la clave pública incorporada en `config.js` para leer la base real.
 
-**Migraciones:** el repositorio contiene las migraciones 001–043. El procedimiento de despliegue y verificación del esquema está en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos).
+**Migraciones:** el repositorio contiene las migraciones 001–044. El procedimiento de despliegue y verificación del esquema está en [CONTRIBUTING.md](../CONTRIBUTING.md#base-de-datos).
 
 Cómo aportar (ramas, PR, reglas del proyecto): [CONTRIBUTING.md](../CONTRIBUTING.md).
 

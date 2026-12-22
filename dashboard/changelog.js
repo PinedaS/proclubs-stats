@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.111.0',
+    date: '2026-12-21',
+    title: 'Alineación en su pestaña y recuperaciones por zona',
+    changes: [
+      'Alineación tiene su propia pestaña, con dos motivos por jugador y las tres parejas con más partidos juntos. El resto está en «Todos los datos» y en Compañeros.',
+      'Por posición abre en Rendimiento y sigue con Con balón, Sin balón y Rotación, con menos texto y listas para elegir qué comparar.',
+      'Sin balón y el detalle del jugador muestran en qué zona del campo recupera el balón* cada uno, frente a los demás de su posición.',
+    ],
+  },
+  {
     version: '0.110.0',
     date: '2026-12-21',
     title: 'Compartir solo una parte',
