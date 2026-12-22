@@ -1,4 +1,4 @@
-// Guarda el acceso a Cloudflare fuera del repositorio: npm run clave. El token no se ve al pegarlo.
+// Guarda el acceso a Cloudflare fuera del repositorio: npm run clave [-- ACCOUNT_ID]. El token no se ve al pegarlo.
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { comprobarAcceso, crearInterprete, guardarAcceso } from './interprete.js';
@@ -19,7 +19,7 @@ const salida = new Writable({
 const consola = readline.createInterface({ input: process.stdin, output: salida, terminal: true, historySize: 0 });
 
 try {
-  const cuenta = (await consola.question('Account ID: ')).trim();
+  const cuenta = process.argv[2] ?? (await consola.question('Account ID: ')).trim();
   process.stdout.write('Token (no se verá al pegarlo) y Enter: ');
   oculto = true;
   const token = (await consola.question('')).trim();
