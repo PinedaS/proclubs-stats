@@ -53,7 +53,7 @@ describe('textos', () => {
       textoUltimosPartidos({ partidos, filas }, 3),
       [
         '*Últimos 3 partidos*',
-        '1 victoria, 1 empate y 1 derrota · Goles: 4 a favor y 4 en contra',
+        '1 victoria, 1 empate y 1 derrota (33 % ganados) · Goles: 4 a favor y 4 en contra',
         '',
         '• 2/12 *Victoria 3-1* contra Rival 3 (Liga)',
         '• 1/12 *Empate 1-1* contra Rival 2 (Amistoso)',
@@ -73,14 +73,14 @@ describe('textos', () => {
     const cien = Array.from({ length: 100 }, (_, i) => ({ ...partidos[0], match_id: String(i + 1), opponent_name: `Rival ${i + 1}` }));
     const tantos = cien.map((p) => ({ ...filas[2], match_id: p.match_id, goals: 1 }));
     const texto = textoUltimosPartidos({ partidos: cien, filas: tantos }, 100000);
-    assert.match(texto, /^\*Últimos 100 partidos\*\n100 victorias, 0 empates y 0 derrotas · Goles: 300 a favor y 100 en contra/);
+    assert.match(texto, /^\*Últimos 100 partidos\*\n100 victorias, 0 empates y 0 derrotas \(100\s% ganados\) · Goles: 300 a favor y 100 en contra/);
     assert.equal(texto.match(/^• /gm).length, 10);
     assert.match(texto, /contra Rival 10 \(Liga\)\n…y 90 más\n\n\*Goles:\* Uno \(100\)\n\n_Reviso hasta 100 partidos\._$/);
   });
   test('un jugador en varios partidos, en uno y sin jugar', () => {
     assert.equal(
       textoJugadorReciente('uno', { partidos, filas }, jugadores, 3),
-      'Uno · últimos 3 partidos del equipo\n\n*Jugó:* 3 de 3\n*Calificación promedio:* 7,50\n*Goles:* 3\n*Asistencias:* 0\n*MVP:* 1\n\n_Incluye 1 partido abandonado._',
+      'Uno · últimos 3 partidos del equipo\n\n*Jugó:* 3 de 3 (100 %)\n*Calificación promedio:* 7,50\n*Goles:* 3\n*Asistencias:* 0\n*MVP:* 1 de 3 partidos (33 %)\n\n_Incluye 1 partido abandonado._',
     );
     const ultimo = { partidos: partidos.slice(0, 1), filas: filas.slice(2) };
     assert.equal(textoJugadorReciente('uno', ultimo, jugadores, 1), 'Uno · último partido del equipo\n*Victoria 3-1* contra Rival 3\n\n*Calificación:* 9,0\n*Goles:* 2\n*Asistencias:* 0\n*MVP:* sí');
