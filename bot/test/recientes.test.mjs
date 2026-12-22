@@ -69,10 +69,10 @@ describe('textos', () => {
   test('un jugador en varios partidos, en uno y sin jugar', () => {
     assert.equal(
       textoJugadorReciente('uno', { partidos, filas }, jugadores, 3),
-      'Uno · últimos 3 partidos del equipo\nJugó: 3 de 3\nCalificación promedio: 7,50\nGoles: 3\nAsistencias: 0\nMVP: 1\nIncluye 1 partido abandonado.',
+      'Uno · últimos 3 partidos del equipo\nJugó: 3 de 3\nCalificación promedio: 7,50 · MVP: 1\nGoles: 3 · Asistencias: 0\nIncluye 1 partido abandonado.',
     );
     const ultimo = { partidos: partidos.slice(0, 1), filas: filas.slice(2) };
-    assert.equal(textoJugadorReciente('uno', ultimo, jugadores, 1), 'Uno · último partido del equipo\nVictoria 3-1 contra Rival 3\nCalificación: 9,0\nGoles: 2\nAsistencias: 0\nMVP: sí');
+    assert.equal(textoJugadorReciente('uno', ultimo, jugadores, 1), 'Uno · último partido del equipo\nVictoria 3-1 contra Rival 3\nCalificación: 9,0 · MVP: sí\nGoles: 2 · Asistencias: 0');
     assert.equal(textoJugadorReciente('tres', ultimo, jugadores, 1), 'Tres no aparece en el último partido del equipo.');
     assert.match(textoJugadorReciente('nadie', ultimo, jugadores, 1), /No encontré/);
   });
@@ -111,4 +111,13 @@ test('una calificación ausente no cuenta como cero', () => {
   const texto = (notas) => textoJugadorReciente('uno', { partidos, filas: notas.map((n, i) => fila(String(i + 1), n)) }, [{ person_id: 1, person_name: 'Uno' }], 2);
   assert.match(texto([8, null]), /Calificación promedio: 8,00/);
   assert.match(texto([null, null]), /Calificación promedio: sin datos/);
+});
+
+test('la respuesta de un solo dato también avisa del abandono y del límite', () => {
+  const partidos = [{ match_id: '1' }];
+  const filas = [{ match_id: '1', person_id: 1, person_name: 'Uno', goals: 0, assists: 0, rating: 7, incomplete: true }];
+  assert.equal(
+    textoJugadorReciente('uno', { partidos, filas }, [{ person_id: 1, person_name: 'Uno' }], 40, ['Tiros: 2']),
+    'Uno · último partido\nTiros: 2\nPartido abandonado.\nReviso hasta 10 partidos.',
+  );
 });
