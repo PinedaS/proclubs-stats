@@ -34,7 +34,7 @@ Las cuatro son SHA-256, en hexadecimal, del texto UTF-8 del JSON tal como lo esc
 EA devuelve los últimos 10 partidos de cada tipo en cada consulta. El colector guarda el JSON con *upsert* (insertar o actualizar) por `match_id` (`collector/src/repository.ts`). Por eso **cada recaptura sobrescribe el JSON anterior**: en la base solo queda la última captura. Las anteriores solo sobreviven en:
 
 - las huellas publicadas;
-- los respaldos semanales cifrados (rama `backups`).
+- los respaldos cifrados (rama `backups`).
 
 Antes de llegar a Postgres, el JSON pasa por JavaScript: el SDK lo interpreta y supabase-js lo vuelve a escribir con `JSON.stringify`. Por eso los números guardados ya tienen la forma que les da JavaScript; por ejemplo, un `7.40` numérico se guarda como `7.4`. EA manda como texto los datos con decimales relevantes (por ejemplo, `"rating": "7.40"`).
 
