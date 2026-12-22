@@ -109,7 +109,7 @@
       <p id="filters-summary" class="filters-summary" role="status">Todos los partidos</p>
       <div class="filter-actions">
         <button type="button" class="link-btn" id="reset-filters">Restablecer filtros</button>
-        <button type="button" class="primary-btn" popovertarget="filters-panel" popovertargetaction="hide">Listo</button>
+        <button type="button" class="primary-btn" popovertarget="filters-panel" popovertargetaction="hide">Cerrar</button>
       </div>
     </section>
   </div>
@@ -166,12 +166,12 @@
   </dialog>
   <dialog id="view-search" class="guide" aria-labelledby="view-search-title">
     <div class="panel-head">
-      <strong id="view-search-title">Ir a una vista o sección</strong>
+      <strong id="view-search-title">Ir a una vista, sección o jugador</strong>
       <button type="button" id="close-search" class="icon-btn" aria-label="Cerrar buscador"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
     <input type="search" id="view-search-input" role="combobox" aria-labelledby="view-search-title" aria-autocomplete="list" aria-expanded="true" aria-controls="view-search-results" placeholder="Por ejemplo, rotación" autocomplete="off">
     <div id="view-search-results" role="listbox" aria-labelledby="view-search-title"></div>
-    <p id="view-search-empty" class="muted small" role="status" hidden>No hay vistas con ese nombre.</p>
+    <p id="view-search-empty" class="muted small" role="status" hidden>No hay vistas ni jugadores con ese nombre.</p>
   </dialog>
 
   <main>
@@ -210,7 +210,7 @@
             <details class="pop" id="col-picker">
               <summary><span>+ Añadir dato</span><span class="pop-value" id="col-picker-count"></span></summary>
               <div class="pop-panel picker-panel">
-                <p class="muted small">Para quitar un dato, usa la × en su columna.</p>
+                <p class="muted small">Toca un dato para añadirlo. Los añadidos salen primero y se quitan al tocarlos.</p>
                 <div id="col-picker-body"></div>
               </div>
             </details>
@@ -496,7 +496,7 @@
         <div class="card chart-card"><div class="card-head"><h2>División partido a partido</h2><p class="muted small">División del club en cada partido con estos filtros. Más arriba indica una división más alta. El color muestra el resultado.</p></div><div id="club-division" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Resultados según los jugadores humanos del rival</h2><p class="muted small">Compara puntos y goles por partido según cuántos jugadores humanos tenía el rival. Lee con cautela los grupos con pocos partidos.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
       </div>
-      <div data-section="Evolución" class="card chart-card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart data-share-part="Gráfica" class="chart"></div><div id="club-trends" data-share-part="Tendencias"></div></div>
+      <div data-section="Evolución" class="card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart data-share-part="Gráfica" class="chart"></div><div id="club-trends" data-share-part="Tendencias"></div></div>
       <div data-section="Temporada" class="card"><div class="card-head"><h2>Temporada a temporada</h2><p class="muted small">El equipo y cada jugador en cada temporada, con los filtros actuales.</p></div><div id="club-seasons"></div></div>
     </section>
 
@@ -522,13 +522,13 @@
       <p>La web de EA muestra hasta <strong>10 partidos recientes por tipo</strong>. Buscamos partidos nuevos cada 15 minutos y la página se actualiza sola cuando llegan. Puedes filtrar por tipo (liga, play-off o amistoso), fechas y mínimo de partidos.</p>
 
       <h3>Ranking</h3>
-      <p>Toca un encabezado para ordenar y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, tasas y promedios, y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> y <strong>×</strong> para ajustar las columnas.</p>
+      <p>Toca un encabezado para ordenar (en el celular, usa «Ordenar por») y un jugador para abrir su detalle. En <strong>Datos</strong> puedes mostrar totales, tasas y promedios, y datos oficiales o experimentales*. Usa <strong>+ Añadir dato</strong> para añadir o quitar otros.</p>
       <p>Con <strong>Posición</strong> y <strong>Arquetipo</strong>, la tabla y las gráficas cuentan solo los partidos que cada uno jugó así. Puedes combinarlos. El mínimo de partidos se aplica sobre esos partidos.</p>
       <p>En Ranking, abre «Filtros» y elige una posición o un arquetipo en «Solo Ranking». Puedes combinar los dos. Si hay filtros en uso, aparecen arriba en <strong>Filtros activos</strong>. Toca uno para quitarlo.</p>
       <p>En <strong>Su aporte</strong> puedes comparar los puntos del equipo cuando marca, asiste o supera su calificación media y cuando no. Abre «Por posición» o «Por arquetipo» para ver los mismos cortes según dónde jugó o con qué arquetipo. La calificación se compara siempre con su media de todos los partidos del filtro.</p>
       <p><strong>Secciones.</strong> Usa los botones al comienzo de cada vista para cambiar de análisis sin perder los filtros. Con <strong>Buscar</strong> vas directo a cualquier vista o sección. En Partidos, abre «Rivales repetidos» para consultar los enfrentamientos anteriores. Toca el escudo o el nombre del club para ver su nivel, división y resultados recientes.</p>
       <p><strong>Gráficas del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
-      <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (las de menos del 10 % se ven al pasar el cursor).</p>
+      <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (en el celular, la tarjeta resume las principales y su detalle las muestra todas).</p>
 
       <h3>Índice 100 (Por posición)</h3>
       <p>En «Por posición», <strong>100 es el promedio del club</strong> para la posición o el arquetipo. Cada posición cuenta según los minutos jugados. En «Datos por posición» ves los valores originales.</p>

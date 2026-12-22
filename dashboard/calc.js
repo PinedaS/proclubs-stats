@@ -3978,6 +3978,9 @@ const colorSlots = new Map(); // person_id -> 1..n, del club actual
 let colorClub = null,
   colorMembers = null;
 
+/** Color de quienes no alcanzan uno propio. */
+export const SHARED_COLOR = 'var(--ink-3)';
+
 export function personColor(id) {
   // Se rehace al cambiar de club o cuando llegan los miembros (una vez por club).
   if (colorClub !== state.clubId || colorMembers !== state.members) {
@@ -3990,7 +3993,7 @@ export function personColor(id) {
   }
   if (!colorSlots.has(id)) colorSlots.set(id, colorSlots.size + 1);
   const n = colorSlots.get(id);
-  return n <= SERIES_SLOTS ? `var(--s${n})` : 'var(--ink-3)';
+  return n <= SERIES_SLOTS ? `var(--s${n})` : SHARED_COLOR;
 }
 
 export const median = (vals) => {

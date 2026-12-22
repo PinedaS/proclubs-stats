@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.114.0',
+    date: '2026-12-21',
+    title: 'Busca jugadores y arma tus tarjetas',
+    changes: [
+      'El buscador de la cabecera también encuentra jugadores y abre su ficha.',
+      'En el celular, los datos que añades en Ranking salen en cada tarjeta. Se quitan desde el mismo menú.',
+      'La ficha de un jugador ya no mueve la pantalla cuando se actualizan los datos.',
+    ],
+  },
+  {
     version: '0.113.1',
     date: '2026-12-21',
     title: 'Datos y textos más claros',

@@ -635,6 +635,67 @@ test('las respuestas del club anterior no reemplazan el resumen ni sus avisos', 
   }
 });
 
+test('buscar jugadores, datos añadidos, ficha abierta y controles sin efecto', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 20 });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const idle = () => expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  await idle();
+  const mobile = page.viewportSize().width < 760;
+
+  // Datos añadidos: en la tarjeta o en la tabla, y se quitan desde el menú.
+  const picker = page.locator('#col-picker');
+  await picker.locator('summary').first().click();
+  await picker.locator('.picker-item').first().click();
+  await expect(picker.locator('.picker-added')).toHaveCount(1);
+  const stats = page.locator('.rank-card').first().locator('.rank-card-stats > div');
+  if (mobile) await expect(stats).toHaveCount(5);
+  await picker.locator('.picker-added').click();
+  await expect(picker.locator('.picker-added')).toHaveCount(0);
+  if (mobile) await expect(stats).toHaveCount(4);
+  await picker.locator('summary').first().click();
+
+  // El buscador encuentra jugadores y abre su ficha.
+  await page.locator('#open-search').click();
+  await page.locator('#view-search-input').fill('jugador b');
+  await expect(page.locator('#view-search').getByRole('option')).toHaveText([/Jugador B.*Jugador$/]);
+  await page.keyboard.press('Enter');
+  const person = page.locator('#person-detail');
+  await expect(person.getByRole('heading', { name: 'Jugador B' })).toBeVisible();
+  await expect(person).toBeInViewport();
+  await idle();
+
+  // Una recarga con la ficha abierta no mueve la pantalla.
+  await page.waitForTimeout(600);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await chooseView(page, 'club');
+  await idle();
+  await expect(person).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  // Sin gráficas, la tabla semanal del club sigue a la vista.
+  await page.locator('#open-filters').click();
+  await page.locator('#filters-panel').getByText('Gráficas', { exact: true }).click();
+  await page.locator('#filters-panel .primary-btn').click();
+  await page.locator('#view-club .section-nav').getByRole('button', { name: 'Evolución' }).click();
+  await expect(page.locator('#club-trends')).toBeVisible();
+  await expect(page.locator('#view-club .charts-off')).toBeHidden();
+
+  // Intercambiar no aplica al promedio del equipo.
+  await chooseView(page, 'h2h');
+  await expect(page.locator('#h2h-swap')).toBeEnabled();
+  await page.locator('#h2h-b').selectOption({ index: 0 });
+  await expect(page.locator('#h2h-swap')).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
 test('volver a un club ya visitado detecta sus partidos nuevos', async ({ page, baseURL }) => {
   const latest = { 1: { match_id: '10', first_collected_at: '2026-12-01T10:00:00Z' }, 2: { match_id: '20', first_collected_at: '2026-12-01T10:00:00Z' } };
   await page.route('**/*', (route) => {
@@ -1025,7 +1086,7 @@ test('secciones, enlaces internos y navegación del historial individual', async
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
   const toggles = page.locator('.chart-toggle');
-  await expect(toggles).toHaveCount(5);
+  await expect(toggles).toHaveCount(6);
   await expect(page.locator('.chart-card .chart-toggle')).toHaveCount(0);
   expect(await toggles.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-controls')))).toEqual([
     'roles-chart',
@@ -1033,6 +1094,7 @@ test('secciones, enlaces internos y navegación del historial individual', async
     'impact-chart',
     'pairs-matrix',
     'matches-chart',
+    'club-weekly',
   ]);
   await expect(toggles.and(page.locator('[aria-controls="roles-chart"]'))).toHaveAttribute('aria-expanded', 'false');
   const tab = (view) => chooseView(page, view);
@@ -1204,7 +1266,7 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   await pick('Delantero');
   await expect(panel.getByRole('button', { name: 'Todos', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#filters-count')).toHaveText('1');
-  await pick('Listo');
+  await page.locator('#filters-panel .primary-btn').click();
   await expect(people).toHaveCount(ids(played('forward')));
 
   await page.locator('#view-ranking .section-nav').getByRole('button', { name: 'Mapa de calor' }).click();
@@ -1215,12 +1277,12 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   await expect(page.locator('#filters-count')).toBeHidden();
   await page.locator('#open-filters').click();
   await pick('Defensa');
-  await pick('Listo');
+  await page.locator('#filters-panel .primary-btn').click();
   await chooseView(page, 'matches');
   await page.locator('#open-filters').click();
   await expect(page.locator('#rank-role')).toBeHidden();
   await expect(page.locator('#filters-count')).toBeHidden();
-  await pick('Listo');
+  await page.locator('#filters-panel .primary-btn').click();
   await chooseView(page, 'ranking');
   await page.locator('#open-filters').click();
   await expect(panel.getByRole('button', { name: 'Defensa', exact: true })).toHaveAttribute('aria-pressed', 'true');
