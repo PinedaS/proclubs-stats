@@ -9,6 +9,12 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.6.1',
+    date: '2026-12-22',
+    title: 'Preguntas que solo nombran el dato',
+    changes: ['Entiendo preguntas como «precisión de pases del último partido» o «goles y asistencias».'],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-22',
     title: 'Respuestas más claras',
