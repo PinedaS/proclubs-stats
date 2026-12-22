@@ -128,6 +128,9 @@ jobs:
       # (95 % de líneas y funciones, 75 % de ramas). Sin dependencias: solo Node.
       - name: Pruebas unitarias de los cálculos
         run: npm run test:dashboard
+      # El bot usa el código del dashboard: un cambio en él no debe romper sus respuestas.
+      - name: Pruebas del bot
+        run: npm run test:bot
 
   navegador:
     name: Dashboard (Chromium)
