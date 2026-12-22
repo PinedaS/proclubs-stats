@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.109.9',
+    date: '2026-12-21',
+    internal: true,
+    title: 'Consultas más rápidas',
+    changes: ['Las consultas del ranking, los récords y las posiciones solo calculan los datos que usan. Los resultados no cambian.'],
+  },
+  {
     version: '0.109.8',
     date: '2026-12-21',
     internal: true,
