@@ -1,7 +1,7 @@
 // Entiende la pregunta y devuelve la respuesta. No sabe por dónde llegó: la consola o un chat.
 import { DECENAS, JUEGOS, N, NUMEROS } from './numeros.js';
 import { entenderComando, esComando } from './comandos.js';
-import { entenderPorPartes } from './partes.js';
+import { POR_90, entenderPorPartes, limpiar, repetirNombre, sacarDatos } from './partes.js';
 import {
   AVISOS,
   AYUDA,
@@ -179,7 +179,11 @@ export function entender(texto) {
   )
     return cantidad === 1 ? { tipo: 'ultimo' } : { tipo: 'ultimos', cantidad };
   const nombrados = soloDatos(base);
-  if (nombrados) return { tipo: 'dato', datos: nombrados, ...recientes };
+  if (nombrados) {
+    // "Goles y asistencias por 90": el "por 90" del final vale para todos.
+    const por90 = nombrados.length > 1 && / (?:por|cada|x|p) ?90(?: min\w*)?(?: de todos| de cada uno)?$/.test(base) ? nombrados.map((d) => ({ ...d, dato: POR_90[d.dato] ?? d.dato })) : nombrados;
+    return { tipo: 'dato', datos: new Set(por90.map((d) => d.dato)).size === por90.length ? por90 : nombrados, ...recientes };
+  }
   if (cantidad) {
     // Desde el final: en "precisión de pase de Uno", el nombre va tras el último «de».
     for (const de of [...original.matchAll(/ de /giu)].reverse()) {
@@ -304,6 +308,20 @@ export async function resolver(texto, interpretar, avisar = () => {}, leerNombre
   };
   if (esComando(texto)) return entenderComando(texto, nombresDelClub);
   const pregunta = entender(texto);
+  // "Estadísticas de pases" nombra un dato, salvo que alguien del club se llame así.
+  if ((pregunta.tipo === 'jugador' || pregunta.tipo === 'reciente') && !pregunta.datos && /^\W*(?:datos|estadisticas|stats) de /.test(limpiar(texto))) {
+    const nombre = limpiar(pregunta.nombres[0]);
+    const tema = sacarDatos(repetirNombre(nombre));
+    if (
+      tema?.datos.length &&
+      /^(?:(?:y|e|los|las|el|la)(?: |$))*$/.test(tema.resto) &&
+      !buscarJugador(
+        nombre,
+        (await nombresDelClub()).map((person_name) => ({ person_name })),
+      ).length
+    )
+      return { tipo: 'dato', datos: tema.datos.map(({ dato, orden }) => ({ dato, orden: orden ?? 'mayor' })), ...(pregunta.cantidad && { cantidad: pregunta.cantidad }) };
+  }
   if (!(pregunta.tipo === 'ayuda' ? !pregunta.pedida : 'aproximada' in pregunta)) return pregunta;
   const cantidad = cantidadDe(texto);
   const sinConsulta = cantidad != null || 'aproximada' in pregunta ? { tipo: 'aviso', motivo: cantidad === 0 ? 'periodo' : 'filtro' } : pregunta;

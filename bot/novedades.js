@@ -10,6 +10,12 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.8.1',
+    date: '2026-12-22',
+    title: 'Dos datos abreviados',
+    changes: ['Entiende «pases acertados y fallados» sin el modelo y acorta el aviso de cuota.'],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-22',
     title: 'Comandos',
