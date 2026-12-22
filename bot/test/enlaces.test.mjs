@@ -16,7 +16,8 @@ const api = {
   getNthLatestMatchDate: async (_f, n) => partidos[n - 1].played_at,
   loadDivisionContext: async () => {},
   getMembers: async () => [],
-  getPersonStats: async () => fx.ranking.map((r) => ({ ...r, club_matches: 40 })),
+  // El último jugó muy poco: así la tabla sí pide un mínimo.
+  getPersonStats: async () => fx.ranking.map((r, i, todos) => ({ ...r, goals: i, club_matches: 40, matches: i === todos.length - 1 ? 1 : 30 })),
   getPersonRecords: async () => [],
   getRelativeStats: async () => [],
   getRatingsTimeline: async (f) => fx.timeline.filter((t) => !f.from || t.played_at >= f.from),

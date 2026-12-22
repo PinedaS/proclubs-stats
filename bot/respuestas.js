@@ -440,38 +440,47 @@ export const sentido = (columna, orden) => ({ mayor: -1, menor: 1, mejor: column
 /** Solo se aclara el orden que no se da por hecho. */
 const DE_A = { mayor: '', menor: ' (de menos a más)', mejor: '', peor: ' (de peor a mejor)' };
 
-/** Partidos para entrar a una clasificación: con proporciones, o de menos a más, hace falta un mínimo. */
+/** Con tan pocos partidos, o tan poca diferencia entre quien más y quien menos jugó, todos van en la misma tabla. */
+const POCOS_PARTIDOS = 10;
+const POCA_DIFERENCIA = 3;
+const tieneDato = (columna) => (j) => j[columna.key] != null && Number.isFinite(Number(j[columna.key]));
+
+/** Partidos para entrar a una clasificación: con proporciones, o de menos a más, hace falta un mínimo si hay muchos partidos. */
 export function minimoDe(columna, orden, jugadores) {
   if (columna.kind !== 'rate' && sentido(columna, orden) < 0) return 1;
   const delClub = Math.max(1, ...jugadores.map((j) => Number(j.club_matches ?? 0)));
+  const jugados = jugadores.filter(tieneDato(columna)).map((j) => Number(j.matches));
+  // La diferencia es entre dos o más: el único con el dato sigue necesitando el mínimo.
+  const parejos = jugados.length > 1 && Math.max(...jugados) - Math.min(...jugados) <= POCA_DIFERENCIA;
+  if (delClub <= POCOS_PARTIDOS || parejos) return 1;
   return Math.min(delClub, Math.max(PODIUM_MIN_MATCHES, Math.ceil(0.15 * delClub)));
 }
 
 /** Clasificación por un dato. */
 export function textoDato(columna, orden, jugadores, ultimos, pedidos = ultimos, fecha = null, fallados = false) {
   const minimo = minimoDe(columna, orden, jugadores);
-  const filas = jugadores
-    .filter((j) => j[columna.key] != null && Number.isFinite(Number(j[columna.key])) && Number(j.matches) >= minimo)
-    .sort((a, b) => (Number(a[columna.key]) - Number(b[columna.key])) * sentido(columna, orden));
+  const filas = jugadores.filter((j) => tieneDato(columna)(j) && Number(j.matches) >= minimo).sort((a, b) => (Number(a[columna.key]) - Number(b[columna.key])) * sentido(columna, orden));
   const periodo = periodoDe(ultimos, jugadores, fecha);
   const titulo = `${negrita(rotulo(columna))}${periodo}${DE_A[orden]}`;
-  // En un recorte corto, quien jugó poco también se ve, sin puesto.
-  const pocos = ultimos && minimo > 1 ? jugadores.filter((j) => j[columna.key] != null && Number.isFinite(Number(j[columna.key])) && Number(j.matches) < minimo) : [];
+  // En un recorte largo, quien jugó mucho menos también se ve, sin puesto.
+  const pocos = ultimos && minimo > 1 ? jugadores.filter((j) => tieneDato(columna)(j) && Number(j.matches) < minimo) : [];
   if (!filas.length && !pocos.length) return conLimite(`${titulo}\n\nNadie tiene este dato con al menos ${contar(minimo, 'partido', 'partidos')}.`, pedidos);
   if (columna.kind === 'abs' && sentido(columna, orden) < 0 && !pocos.length && filas.every((j) => Number(j[columna.key]) === 0)) return conLimite(`${titulo}\n\nTodos están en cero.`, pedidos);
   const textos = filas.map((j) => valorDe(j, columna));
   // Las medallas son para lo bueno: no para quien pierde más balones.
   const medallas = sentido(columna, orden) === sentido(columna, 'mejor');
+  const distintos = new Set(filas.map((j) => Number(j.matches))).size > 1;
   const escribir = (j) => {
     const texto = valorDe(j, columna);
     let dato = completo(j, columna, true);
     if (fallados && Number(j.pass_attempts)) dato = `${texto} (${fmtNum(j.passes_made)} bien, ${fmtNum(j.passes_failed)} mal)`;
     // Los partidos jugados solo hacen falta si nada más dice cuánto jugó: así la línea cabe en el celular.
-    const partidos = columna.kind === 'abs' && ultimos !== 1 && (dato === texto || llevaNota(columna.key, [j]));
+    const partidos = (columna.kind === 'abs' || (minimo === 1 && distintos)) && ultimos !== 1 && (dato === texto || llevaNota(columna.key, [j]));
     return `${j.person_name}: ${dato}${partidos ? ` · ${j.matches} PJ` : ''}`;
   };
   const lineas = filas.map((j, i) => `${puestoDe(textos.indexOf(textos[i]) + 1, medallas)} ${escribir(j)}`);
-  const notas = [llevaNota(columna.key, filas) && cursiva(notaEquipo(rotulo(columna))), minimo > 1 && !pocos.length && cursiva(`Mínimo: ${minimo} PJ`), pedidos > MAX_FILTRO && LIMITE];
+  const fuera = jugadores.some((j) => tieneDato(columna)(j) && Number(j.matches) < minimo);
+  const notas = [llevaNota(columna.key, filas) && cursiva(notaEquipo(rotulo(columna))), fuera && !pocos.length && cursiva(`Mínimo: ${minimo} PJ`), pedidos > MAX_FILTRO && LIMITE];
   return bloques([titulo], lineas, [pocos.length && cursiva(`Con menos de ${minimo} PJ:`), ...pocos.map((j) => `• ${escribir(j)}`)], notas);
 }
 

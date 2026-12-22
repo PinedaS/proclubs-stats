@@ -128,7 +128,7 @@ test('los recortes acotan la lectura y el enlace conserva el partido, la métric
   const ranking = await responder('menos goles en los últimos 7 partidos');
   assert.match(ranking, /^\*Goles\* · últimos 7 partidos \(de menos a más\)/);
   const link = new URL(ranking.split('\n').at(-1));
-  assert.deepEqual(Object.fromEntries(link.searchParams), { club: '1', dato: 'goals', orden: 'asc', ultimos: '7', minimo: '3' });
+  assert.deepEqual(Object.fromEntries(link.searchParams), { club: '1', dato: 'goals', orden: 'asc', ultimos: '7' });
 });
 
 test('cero partidos, datos parciales y medianoche colombiana producen respuestas utilizables', async () => {
