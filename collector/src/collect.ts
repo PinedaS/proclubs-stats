@@ -205,6 +205,8 @@ export async function collect(deps: CollectDeps): Promise<RunResult> {
           const message = `${matchType}: no se pudo comprobar la ventana de EA: ${messageOf(err)}`;
           failures.push({ code: errorCodeOf(err), message });
           log.error(message);
+          // Los partidos ya están guardados: la próxima ejecución no podría detectar el hueco.
+          deps.onWindowGap?.();
         }
         if (hasEarlier) {
           const message = `${matchType}: los ${raws.length} partidos que dio EA son nuevos y ninguno enlaza con los guardados. Pudo perderse alguno anterior.`;

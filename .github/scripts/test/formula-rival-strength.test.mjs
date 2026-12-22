@@ -25,7 +25,7 @@ test('ambos modelos usan los mismos partidos con el nivel de la última foto pro
   const snap = (index, minutes, skill_rating, club_id = club.club_id) => ({ club_id, skill_rating, captured_at: at(index, minutes) });
   const clubSnapshots = matches.slice(1).flatMap((_, i) => {
     const index = i + 1;
-    return [snap(index, 5, 2000), snap(index, -29, 1850), snap(index, -30, level(index)), snap(index, -31, 1300), snap(index, -30, 2100, 2)];
+    return [snap(index, 5, 2000), snap(index, -29, 1850), snap(index, -31, 1300), snap(index, -30, level(index)), snap(index, -30, null), snap(index, -30, 2100, 2)];
   });
   const pms = matches.map((match) => ({ ...match, person_id: 1, position: 'forward', seconds_played: 5400, incomplete: false, rating: 7 }));
   const [report] = analyzeReview({ clubs: [club], matches, pms, clubSnapshots }).clubs;

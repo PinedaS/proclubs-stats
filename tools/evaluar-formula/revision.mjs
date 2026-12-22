@@ -306,7 +306,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
   const priorSkills = Map.groupBy(
     clubSnapshots
       .map((snapshot) => ({ ...snapshot, capturedAt: Date.parse(snapshot.captured_at) }))
-      .filter((snapshot) => Number.isFinite(snapshot.capturedAt))
+      .filter((snapshot) => Number.isFinite(snapshot.capturedAt) && number(snapshot.skill_rating) != null)
       .sort((a, b) => a.capturedAt - b.capturedAt),
     (snapshot) => String(snapshot.club_id),
   );

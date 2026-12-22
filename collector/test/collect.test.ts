@@ -752,6 +752,16 @@ describe('ventana de partidos de EA', () => {
     }
   });
 
+  test('si no se puede comprobar la ventana, también avisa de un posible hueco', async (t) => {
+    const repo = new FakeRepo();
+    await run(repo, { leagueMatch: windowOf(0, 10) });
+    t.mock.method(repo, 'hasMatchesBefore', async () => { throw new RepositoryError('consulta fallida'); });
+    const d = deps(new FakeSource({ leagueMatch: windowOf(12, 10) }), repo);
+    const onWindowGap = t.mock.fn();
+    assert.equal(await collectClubs({ ...d, config: { ...d.config, clubNames: [d.config.clubName] }, onWindowGap }), false);
+    assert.equal(onWindowGap.mock.callCount(), 1);
+  });
+
   test('varios huecos disparan un solo aviso inmediato y el siguiente recorrido no lo repite', async (t) => {
     const repo = new FakeRepo();
     await run(repo, { leagueMatch: windowOf(0, 10), friendlyMatch: windowOf(40, 10) });
