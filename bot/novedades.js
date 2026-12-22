@@ -1,22 +1,20 @@
 // Versiones del bot, aparte de las del dashboard (la primera es la actual). Al encenderse con una versión nueva,
 // el bot publica sus cambios una sola vez, en el grupo elegido con "novedades ID".
 //   - MENOR: algo nuevo que se le puede pedir o que cambia en las respuestas. PARCHE: arreglos y textos.
-//   - Al grupo solo van las funciones nuevas que la gente puede usar. Un PARCHE nunca se publica, y una MENOR
-//     que no traiga nada que pedir lleva internal: true. Ante la duda, no se publica.
+//   - Al grupo van las funciones nuevas que la gente puede usar (changes) y los errores corregidos que se
+//     notaban en el grupo (fixes). Lo demás lleva internal: true. Ante la duda, no se publica.
 //   - Los textos no nombran clubes ni jugadores.
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[] }[]} */
+/** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[], fixes?: string[] }[]} */
 export const NOVEDADES = [
   {
     version: '0.10.0',
     date: '2026-12-22',
     title: 'Preguntas por fecha',
-    changes: [
-      'Pregunta por fecha: hoy, ayer, esta semana, el sábado, diciembre o el 20/12. También en los comandos: /top goles hoy.',
-      'Las tablas de pases y entradas se ordenan por precisión, no por cantidad.',
-    ],
+    changes: ['Pregunta por fecha: hoy, ayer, esta semana, el sábado, diciembre o el 20/12. También en los comandos: /top goles hoy.'],
+    fixes: ['Las tablas de pases y entradas premiaban a quien jugó más. Ahora se ordenan por precisión.', '«Pases acertados y fallados» no se entendía cuando se acababa la cuota.'],
   },
   {
     version: '0.9.0',
@@ -113,9 +111,12 @@ export function guardarAnuncio(carpeta, anuncio) {
 export function textoNovedades(ultima, novedades = NOVEDADES) {
   const hasta = ultima ? novedades.findIndex((n) => n.version === ultima) : 1;
   // Una versión que no está en la lista (se volvió a una anterior) no publica nada.
-  const nuevas = novedades.slice(0, Math.max(0, hasta)).filter((n) => !n.internal && n.version.endsWith('.0'));
+  const nuevas = novedades.slice(0, Math.max(0, hasta)).filter((n) => !n.internal);
   if (!nuevas.length) return null;
-  return [`*Novedades del bot* · ${nuevas[0].version}`, '', ...nuevas.flatMap((n) => n.changes.map((cambio) => `• ${cambio}`))].join('\n');
+  const lista = (textos) => textos.map((texto) => `• ${texto}`).join('\n');
+  const cambios = lista(nuevas.flatMap((n) => n.changes));
+  const arreglos = lista(nuevas.flatMap((n) => n.fixes ?? []));
+  return [`*Novedades del bot* · ${nuevas[0].version}`, cambios, arreglos && `*Errores corregidos:*\n${arreglos}`].filter(Boolean).join('\n\n');
 }
 
 /**

@@ -58,7 +58,7 @@ El nombre debe identificar a un único jugador de los clubes autorizados. Para c
 
 ## Versión y novedades
 
-El bot tiene su propia versión semántica, actualmente `0.5.0`. La primera entrada de `novedades.js` coincide con `bot/package.json` y `bot/package-lock.json`. Al encenderse, anuncia las novedades pendientes en el grupo autorizado que elijas. La primera vez solo considera la versión actual. Las entradas con `internal: true` se omiten.
+El bot tiene su propia versión semántica, actualmente `0.5.0`. La primera entrada de `novedades.js` coincide con `bot/package.json` y `bot/package-lock.json`. Al encenderse, anuncia las novedades pendientes en el grupo autorizado que elijas. La primera vez solo considera la versión actual. Incluye las funciones nuevas (`changes`) y los errores corregidos que se notaban (`fixes`). Las entradas con `internal: true` se omiten.
 
 ```bash
 npm run whatsapp -- novedades       # muestra el aviso pendiente

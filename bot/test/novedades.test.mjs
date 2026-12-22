@@ -45,15 +45,17 @@ test('un grupo sin autorizar no recibe nada y un envío fallido no se repite', a
   assert.equal(enviados.length, 1);
 });
 test('los textos caben en un mensaje corto', () => {
-  for (const { changes } of NOVEDADES) for (const cambio of changes) assert.ok(cambio.length <= 120, cambio);
+  for (const { changes, fixes = [] } of NOVEDADES) for (const cambio of [...changes, ...fixes]) assert.ok(cambio.length <= 120, cambio);
 });
 
-test('un arreglo no se anuncia, y su versión queda anotada', () => {
+test('los errores corregidos van aparte, también en un parche, salvo los internos', () => {
   const lista = [
-    { version: '0.4.1', date: '2026-01-02', title: 'x', changes: ['arreglo'] },
-    { version: '0.4.0', date: '2026-01-01', title: 'x', changes: ['función'] },
-    { version: '0.3.0', date: '2026-01-01', title: 'x', changes: ['vieja'] },
+    { ...version('0.4.2', 'x', { internal: true }), fixes: ['invisible'] },
+    { ...version('0.4.1', ''), changes: [], fixes: ['arreglo'] },
+    version('0.4.0', 'función'),
+    version('0.3.0', 'vieja'),
   ];
-  assert.equal(textoNovedades('0.4.0', lista), null);
-  assert.match(textoNovedades('0.3.0', lista), /0\.4\.0\n\n• función$/);
+  assert.equal(textoNovedades('0.4.0', lista), '*Novedades del bot* · 0.4.1\n\n*Errores corregidos:*\n• arreglo');
+  assert.equal(textoNovedades('0.3.0', lista), '*Novedades del bot* · 0.4.1\n\n• función\n\n*Errores corregidos:*\n• arreglo');
+  assert.equal(textoNovedades('0.4.1', lista), null);
 });
