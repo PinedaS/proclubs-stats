@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.118.5',
+    date: '2026-12-22',
+    title: 'Los partidos aparecen antes',
+    changes: ['Buscamos partidos nuevos cada 5 minutos. Antes era cada 15.'],
+  },
+  {
     version: '0.118.4',
     date: '2026-12-21',
     title: 'Regla de revisión de la fórmula',

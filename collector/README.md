@@ -1,6 +1,6 @@
 # Colector
 
-Lee los últimos partidos de cada club configurado en la API no oficial de EA (vía `proclubs-sdk`) y los guarda en Supabase. Supabase dispara el colector cada 15 minutos. GitHub mantiene un disparo de respaldo en los minutos 7 y 37. Repetir una captura conserva un solo registro por partido.
+Lee los últimos partidos de cada club configurado en la API no oficial de EA (vía `proclubs-sdk`) y los guarda en Supabase. Supabase dispara el colector cada 5 minutos. GitHub mantiene un disparo de respaldo en los minutos 7 y 37. Repetir una captura conserva un solo registro por partido.
 
 ## Requisitos
 

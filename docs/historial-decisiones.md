@@ -1021,3 +1021,13 @@ Con 196 partidos del Club A y 117 del Club B; corte: 2026-12-22 03:46 UTC. Resul
 Aprobado por el dueño. La regla marcaba como daño cualquier caída repetida del puntaje medio de una posición, aunque fuera de centésimas. El puntaje es relativo y volver a calcularlo siempre mueve algo. Ahora la caída debe ser, en los dos bloques, de al menos 1 punto y mayor que dos errores típicos. La vía por peor predicción no cambia. El mínimo de 1 punto es un criterio, no sale de una medición. El error se estima entre las 2 o 3 personas de cada posición, así que es impreciso; con una sola persona no se juzga.
 
 Una segunda medición de #273 y #294, hecha en otra sesión con un partido más por club, llegó a lo mismo: ningún cambio de la fórmula. Agrega dos datos. Sin «Amarra y la pierde*» y con «Cuida el balón*» de vuelta en 10, los puntajes cambian de −1,5 a +2,0 en el Club A y de −1,9 a +1,3 en el Club B, y al dueño −0,2 y +0,5, sin pasar a primero. La variante de escala congelada el 2026-12-14 sigue sin evaluarse: el Club B completó su primer bloque de 15, y la decisión espera el segundo.
+
+## 2026-12-22 · Captura cada 5 minutos (0.118.5, #386)
+
+Aprobado por el dueño. El disparo desde Supabase pasa de cada 15 a cada 5 minutos (migración 047) para que los partidos se vean antes. No cambia el riesgo de perder partidos: con 15 minutos ya sobraba margen.
+
+- **Medido** en 193 partidos de los últimos 21 días: mediana de 7,7 minutos entre la hora del partido que da EA y el guardado, y percentil 90 de 13,5. Las esperas se reparten casi parejo entre 0 y 15 minutos. **Inferencia:** EA publica casi enseguida y la espera sale sobre todo de la frecuencia. **Estimado, sin comprobar:** con 5 minutos, la mediana bajaría a unos 3.
+- **Costo:** cero. Las ejecuciones recientes tardan entre 33 y 70 segundos, los minutos de Actions son gratis en un repo público y la base pesa 20 MB.
+- **Riesgo:** las consultas a EA se triplican (de unas 1.900 a 5.800 al día) y EA no publica un límite. En los 14 días anteriores no hubo fallas de EA en 2.770 capturas. Se vigila una semana; si aumentan, se vuelve a 15 minutos con otra migración y los umbrales de aviso de antes.
+- **Avisos a Discord:** cuentan fallas seguidas, así que pasan de 3 y 24 a 9 y 72 para conservar los tiempos (~45 min y cada ~6 h).
+- **Descartado:** cada 1 o 2 minutos. Ganaría uno o dos minutos más, con muchas más consultas y ejecuciones que podrían encimarse.
