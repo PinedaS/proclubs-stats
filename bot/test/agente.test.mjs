@@ -15,13 +15,13 @@ const jugador = (id, nombre, datos = {}) => ({ person_id: id, person_name: nombr
 describe('consultas nuevas', () => {
   const jugadores = [jugador(1, 'Uno', { goals: 3 }), jugador(2, 'Dos', { goals: 9, matches: 1 }), jugador(3, 'Tres')];
   test('se piden con frases fijas', () => {
-    assert.deepEqual(entender('¿Goleadores?'), { tipo: 'dato', dato: 'goals', orden: 'mayor' });
+    assert.deepEqual(entender('¿Goleadores?'), { tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }] });
     assert.deepEqual(entender('Datos de Uno'), { tipo: 'jugador', nombres: ['Uno'] });
     assert.deepEqual(entender('estadísticas de Uno'), { tipo: 'jugador', nombres: ['Uno'] });
   });
   test('goleadores ordena de más a menos y los empatados comparten puesto', () => {
     const lista = [jugador(1, 'A', { goals: 5, matches: 1 }), jugador(2, 'B', { goals: 5 }), jugador(3, 'C', { goals: 9 }), jugador(4, 'D', { goals: null })];
-    assert.equal(textoDato(columnaDe('goals'), 'mayor', lista, null), 'Goles · todos los partidos\nVa de más a menos.\n1. C: 9 en 10 partidos\n2. A: 5 en 1 partido\n2. B: 5 en 10 partidos');
+    assert.equal(textoDato(columnaDe('goals'), 'mayor', lista, null), 'Goles\n1. C: 9 (10 PJ)\n2. A: 5 (1 PJ)\n2. B: 5 (10 PJ)');
   });
   test('mejor y peor respetan los datos en los que menos es mejor', () => {
     const [pase, perdidos] = ['pass_accuracy_pct', 'possession_lost_exp'].map(columnaDe);
@@ -35,20 +35,20 @@ describe('consultas nuevas', () => {
       ],
     );
   });
-  test('las proporciones exigen un mínimo de partidos, y lo experimental se avisa', () => {
+  test('las proporciones exigen un mínimo de partidos, y lo experimental lleva *', () => {
     const lista = [
       jugador(1, 'Poco', { club_matches: 40, matches: 2, pass_accuracy_pct: 100, dribbles_exp_p90: 9 }),
       jugador(2, 'Fijo', { club_matches: 40, matches: 30, pass_accuracy_pct: 81.25, dribbles_exp_p90: 1.5 }),
     ];
-    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, null), /mejor a peor\.\n1\. Fijo: 81,3 %\nCon al menos 6 partidos\.$/);
-    assert.match(textoDato(columnaDe('dribbles_exp_p90'), 'mayor', lista, null), /\*.*\n[\s\S]*experimental/);
+    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, null), /^Precisión de pase\n1\. Fijo: 81,3 %\nMínimo: 6 PJ$/);
+    assert.match(textoDato(columnaDe('dribbles_exp_p90'), 'mayor', lista, null), /^[^\n]*\*\n/);
     assert.match(textoDato(columnaDe('red_cards'), 'mayor', [jugador(1, 'A', { red_cards: 0 })], 10, 40), /últimos 10 partidos\nTodos están en cero/);
     assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'mejor', lista, 10, 40), /Reviso hasta 10 partidos\.$/);
-    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'peor', [], 5), /últimos 5 partidos\nNadie/);
+    assert.match(textoDato(columnaDe('pass_accuracy_pct'), 'peor', [], 5), /últimos 5 partidos \(de peor a mejor\)\nNadie/);
   });
   test('se pide un dato con su nombre, sin agente', () => {
-    assert.deepEqual(entender('¿Quién tiene más asistencias?'), { tipo: 'dato', dato: 'assists', orden: 'mayor' });
-    assert.deepEqual(entender('peor precisión de pase'), { tipo: 'dato', dato: 'pass_accuracy_pct', orden: 'peor' });
+    assert.deepEqual(entender('¿Quién tiene más asistencias?'), { tipo: 'dato', datos: [{ dato: 'assists', orden: 'mayor' }] });
+    assert.deepEqual(entender('peor precisión de pase'), { tipo: 'dato', datos: [{ dato: 'pass_accuracy_pct', orden: 'peor' }] });
     assert.deepEqual(entender('peor jugador'), { tipo: 'mejor', orden: 'peor' });
     assert.deepEqual(entender('¿Quién fue el mejor jugador de noviembre?'), { tipo: 'aviso', motivo: 'periodo' });
     assert.deepEqual(entender('para ti quién es el mejor jugador'), { tipo: 'mejor', aproximada: true });
@@ -56,8 +56,9 @@ describe('consultas nuevas', () => {
   });
   test('datos de un jugador, con y sin puntaje', () => {
     const datos = { jugadores, minimo: 5, puestos: [{ id: 1, nombre: 'Uno', puntaje: 61.26 }] };
-    assert.match(textoJugador('uno', datos), /^Uno · todos los partidos\nMejor jugador: 61,3\nPartidos: 10\n[\s\S]*Goles: 3/);
-    assert.match(textoJugador('dos', datos), /sin puntaje[\s\S]*al menos 5 partidos/);
+    assert.match(textoJugador('uno', datos), /^Uno · 10 partidos\nMejor jugador: 61,3 · Calificación: 7,25\nGoles: 3 /);
+    assert.equal(textoJugador('uno', datos, ['Tiros: 8']), 'Uno\nTiros: 8');
+    assert.match(textoJugador('dos', datos), /sin puntaje \(mínimo 5 PJ\)/);
     assert.match(textoJugador('nadie', datos), /No encontré a "nadie"/);
   });
 });
@@ -67,9 +68,9 @@ describe('lo que se envía a Cloudflare', () => {
     const pedidos = [];
     const interpretar = crearInterprete({
       ...ACCESO,
-      pedir: async (url, opciones) => (pedidos.push({ url, opciones }), responde({ consulta: 'dato', nombres: [], cantidad: 0, dato: 'goals', orden: 'mayor' })),
+      pedir: async (url, opciones) => (pedidos.push({ url, opciones }), responde({ consulta: 'dato', nombres: [], cantidad: 0, datos: [{ dato: 'goals', orden: 'mayor' }] })),
     });
-    assert.deepEqual(await interpretar('quién la mete más @573001234567 o +57 300 123-4567'), { tipo: 'dato', dato: 'goals', orden: 'mayor', cantidad: null });
+    assert.deepEqual(await interpretar('quién la mete más @573001234567 o +57 300 123-4567'), { tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }], cantidad: null });
     const [{ url, opciones }] = pedidos;
     assert.ok(url.startsWith(`https://api.cloudflare.com/client/v4/accounts/${ACCESO.cuenta}/ai/run/@cf/`));
     const { messages, chat_template_kwargs } = JSON.parse(opciones.body);
@@ -99,9 +100,12 @@ describe('lo que se acepta del modelo', () => {
       'hola',
       { consulta: 'borrar' },
       { consulta: 'constructor' },
-      { consulta: 'dato', dato: 'ninguno', orden: 'mayor' },
-      { consulta: 'dato', dato: 'person_name', orden: 'mayor' },
-      { consulta: 'dato', dato: 'goals', orden: 'raro' },
+      { consulta: 'dato', datos: [] },
+      { consulta: 'dato', datos: 'goals' },
+      { consulta: 'dato', datos: Array(4).fill({ dato: 'goals', orden: 'mayor' }) },
+      { consulta: 'dato', datos: [{ dato: 'ninguno', orden: 'mayor' }] },
+      { consulta: 'dato', datos: [{ dato: 'person_name', orden: 'mayor' }] },
+      { consulta: 'dato', datos: [{ dato: 'goals', orden: 'raro' }] },
       { consulta: 'ninguna', nombres: [] },
       { consulta: 'jugador', nombres: [] },
       { consulta: 'jugador', nombres: 'ana' },
@@ -118,7 +122,7 @@ describe('el bot con agente', () => {
   const datos = { ultimoPartido: async () => null, enlace: () => 'https://ejemplo', jugadores: async () => [jugador(1, 'Uno', { goals: 3 })] };
   test('las frases fijas no lo usan y las demás sí', async () => {
     const textos = [];
-    const responder = crearBot(datos, assert.fail, async (t) => (textos.push(t), { tipo: 'dato', dato: 'goals', orden: 'mayor' }));
+    const responder = crearBot(datos, assert.fail, async (t) => (textos.push(t), { tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }] }));
     assert.match(await responder('último partido'), /no hay partidos/);
     assert.match(await responder('quién la mete más'), /1\. Uno: 3/);
     assert.deepEqual(textos, ['quién la mete más']);
@@ -142,6 +146,19 @@ describe('el bot con agente', () => {
     assert.equal(avisos.length, 2);
     assert.match(avisos[0], /agente.*429/);
     assert.doesNotMatch(avisos.join(), /algo raro|token-inventado/);
+  });
+  test('varios datos en una pregunta: una lista y un enlace por cada uno', async () => {
+    const filas = [jugador(1, 'Uno', { passes_failed: 9, shots_missed: 1 }), jugador(2, 'Dos', { passes_failed: 4, shots_missed: 3 })];
+    const vistos = [];
+    const conDatos = { ...datos, jugadores: async (n) => (vistos.push(n), filas), enlace: (d) => 'https://ejemplo/' + d.dato };
+    const salida = { consulta: 'dato', nombres: [], cantidad: 1, datos: ['shots_missed', 'passes_failed'].map((dato) => ({ dato, orden: 'mayor' })) };
+    const texto = await crearBot(conDatos, assert.fail, crearInterprete({ ...ACCESO, pedir: async () => responde(salida) }))('quién falló más goles y pases en el último partido');
+    assert.match(texto, /^Tiros[^\n]* · último partido\n1\. Dos: 3[\s\S]*shots_missed\n\nPases[^\n]*\n1\. Uno: 9[\s\S]*passes_failed$/);
+    assert.deepEqual(vistos, [1], 'los datos se leen una sola vez');
+  });
+  test('el más y el menos de un mismo dato son dos pedidos', () => {
+    const datos = ['mayor', 'menor', 'mayor'].map((orden) => ({ dato: 'passes_failed', orden }));
+    assert.deepEqual(validar({ consulta: 'dato', datos }, 'x').datos, datos.slice(0, 2));
   });
   test('lo que no tiene consulta recibe su propia respuesta', async () => {
     for (const motivo of Object.keys(AVISOS)) {
@@ -179,7 +196,7 @@ describe('el bot con agente', () => {
       await crearBot(
         roto,
         () => {},
-        async () => ({ tipo: 'dato', dato: 'goals', orden: 'mayor' }),
+        async () => ({ tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }] }),
       )('quién la mete más'),
       ERROR,
     );

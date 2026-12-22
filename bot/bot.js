@@ -26,11 +26,12 @@ import {
 export const ULTIMOS = 5;
 
 /** @typedef {'mayor' | 'menor' | 'mejor' | 'peor'} Orden */
+/** @typedef {{ dato: string, orden: Orden }} Pedido */
 /**
  * "aproximada": la frase nombra el último partido o al mejor jugador pero dice algo más; si hay agente, la interpreta él.
  * @typedef {{ tipo: 'ultimo', aproximada?: boolean } | { tipo: 'ayuda', pedida?: boolean, falla?: boolean } | { tipo: 'aviso', motivo: keyof typeof AVISOS } | { tipo: 'mejor', orden?: Orden, aproximada?: boolean } | { tipo: 'ultimos', cantidad: number }
- *   | { tipo: 'dato', dato: string, orden: Orden, cantidad?: number | null } | { tipo: 'comparar', nombres: string[] }
- *   | { tipo: 'jugador', nombres: string[], dato?: string } | { tipo: 'reciente', nombres: string[], cantidad: number, dato?: string }} Pregunta
+ *   | { tipo: 'dato', datos: Pedido[], cantidad?: number | null } | { tipo: 'comparar', nombres: string[] }
+ *   | { tipo: 'jugador', nombres: string[], datos?: Pedido[] } | { tipo: 'reciente', nombres: string[], cantidad: number, datos?: Pedido[] }} Pregunta
  */
 
 const PERIODO = /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|hoy|ayer|semana|mes|temporada|20\d\d)\b/;
@@ -61,10 +62,10 @@ export function entender(texto) {
   if (/^(?:quien (?:es|va de) )?(?:el )?(?:mejor jugador|mvp)(?: del equipo)?$/.test(simple)) return { tipo: 'mejor' };
   if (/\bmejor jugador\b/.test(simple)) return PERIODO.test(simple) ? { tipo: 'aviso', motivo: 'periodo' } : { tipo: 'mejor', aproximada: true };
   if (/^(?:quien es )?(?:el )?peor jugador$/.test(simple)) return { tipo: 'mejor', orden: 'peor' };
-  if (/^(?:los )?goleadores$/.test(simple)) return { tipo: 'dato', dato: 'goals', orden: 'mayor' };
+  if (/^(?:los )?goleadores$/.test(simple)) return { tipo: 'dato', datos: [{ dato: 'goals', orden: 'mayor' }] };
   const dato = /^(?:quien (?:tiene|hizo|es el de|lleva) )?(?:el |la )?(mas|menos|mayor|menor|mejor|peor) (.+)$/.exec(simple);
   const columna = dato && COLUMNAS.find((c) => [c.title, c.label, c.pick].some((nombre) => nombre && clave(nombre) === clave(dato[2])));
-  if (columna) return { tipo: 'dato', dato: columna.key, orden: ORDENES[dato[1]] };
+  if (columna) return { tipo: 'dato', datos: [{ dato: columna.key, orden: ORDENES[dato[1]] }] };
   return { tipo: 'ayuda' };
 }
 
@@ -90,15 +91,15 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
   }
 
   /** Agrega el enlace al lugar del dashboard donde está ese dato. */
-  const conEnlace = (texto, destino) => `${texto}\n\nVer en el dashboard: ${datos.enlace(destino)}`;
+  const conEnlace = (texto, destino) => `${texto}\n${datos.enlace(destino)}`;
   /** La persona, si el nombre corresponde a una sola; si no, la respuesta explica el problema y no lleva enlace. */
   const unica = (nombre, jugadores) => {
     const encontrados = buscarJugador(nombre, jugadores);
     return encontrados.length === 1 ? encontrados[0].person_id : null;
   };
-  const valorDe = (filas, id, dato) => {
-    const fila = dato && filas.find((f) => f.person_id === id);
-    return fila ? nombreDe(fila, columnaDe(dato)) : null;
+  const valoresDe = (filas, id, pedidos) => {
+    const fila = filas.find((f) => f.person_id === id);
+    return fila ? [...new Set(pedidos.map(({ dato }) => nombreDe(fila, columnaDe(dato))))] : [];
   };
 
   const RESPUESTAS = {
@@ -123,29 +124,32 @@ export function crearBot(datos, avisar = () => {}, interpretar = null, esperaMs 
       return conEnlace(texto, { view: 'best' });
     },
 
-    async dato({ dato, orden, cantidad }) {
+    async dato({ datos: pedidos, cantidad }) {
       const ultimos = cantidad ? Math.min(cantidad, MAX_ULTIMOS) : null;
-      const columna = columnaDe(dato);
       const jugadores = await datos.jugadores(ultimos);
-      const texto = textoDato(columna, orden, jugadores, ultimos, cantidad);
-      const minimo = minimoDe(columna, orden, jugadores);
-      return conEnlace(texto, { dato, orden: sentido(columna, orden) > 0 ? 'asc' : 'desc', ultimos, minimo: minimo > 1 ? minimo : null });
+      const partes = pedidos.map(({ dato, orden }) => {
+        const columna = columnaDe(dato);
+        const minimo = minimoDe(columna, orden, jugadores);
+        const destino = { dato, orden: sentido(columna, orden) > 0 ? 'asc' : 'desc', ultimos, minimo: minimo > 1 ? minimo : null };
+        return conEnlace(textoDato(columna, orden, jugadores, ultimos, cantidad), destino);
+      });
+      return partes.join('\n\n');
     },
 
-    async jugador({ nombres: [nombre], dato }) {
+    async jugador({ nombres: [nombre], datos: pedidos = [] }) {
       const mejor = await datos.mejorJugador();
       const id = unica(nombre, mejor.jugadores);
-      const texto = textoJugador(nombre, mejor, valorDe(mejor.jugadores, id, dato));
+      const texto = textoJugador(nombre, mejor, valoresDe(mejor.jugadores, id, pedidos));
       return id == null ? texto : conEnlace(texto, { jugador: id });
     },
 
-    async reciente({ nombres: [nombre], cantidad, dato }) {
+    async reciente({ nombres: [nombre], cantidad, datos: pedidos = [] }) {
       const ultimos = Math.min(cantidad, MAX_ULTIMOS);
       const recientes = await datos.ultimosPartidos(ultimos);
       const jugadores = await datos.nombres();
       const id = unica(nombre, jugadores);
-      const valor = dato && id != null ? valorDe(await datos.jugadores(ultimos), id, dato) : null;
-      const texto = textoJugadorReciente(nombre, recientes, jugadores, cantidad, valor);
+      const valores = pedidos.length && id != null ? valoresDe(await datos.jugadores(ultimos), id, pedidos) : [];
+      const texto = textoJugadorReciente(nombre, recientes, jugadores, cantidad, valores);
       if (id == null || !recientes.partidos.length) return texto;
       return conEnlace(texto, ultimos === 1 ? { partido: recientes.partidos[0].match_id } : { jugador: id, ultimos });
     },

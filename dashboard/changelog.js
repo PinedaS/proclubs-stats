@@ -15,11 +15,17 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
-    version: '0.117.1',
+    version: '0.118.1',
     date: '2026-12-21',
     title: 'Ajustes de captura y respaldo',
     internal: true,
     changes: ['Mejora la captura de partidos, la comprobación de respaldos y la revisión del nivel rival.'],
+  },
+  {
+    version: '0.118.0',
+    date: '2026-12-21',
+    title: 'Pases fallados y tiros sin gol',
+    changes: ['Ranking: en «Datos» puedes agregar los pases fallados y los tiros sin gol de cada jugador.'],
   },
   {
     version: '0.117.0',

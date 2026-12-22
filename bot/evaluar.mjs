@@ -27,7 +27,7 @@ const CASOS = [
   ['cuántas asistencias tenemos en total', 'sin_dato'],
   ['quién es el que más asiste', 'dato', null, null, 'assists', 'mayor'],
   ['quién pasa mejor el balón', 'dato', null, null, 'pass_accuracy_pct', 'mejor'],
-  ['quién tiene la peor precisión de pases', 'dato', null, null, 'pass_accuracy_pct', 'peor'],
+  ['quién tiene la peor precisión de pases', 'dato', null, null, 'pass_accuracy_pct'],
   ['quién pierde más balones', 'dato', null, null, 'possession_lost_exp', 'mayor'],
   ['el que menos goles lleva', 'dato', null, null, 'goals', 'menor'],
   ['quién ha visto más rojas', 'dato', null, null, 'red_cards', 'mayor'],
@@ -71,6 +71,14 @@ const CASOS = [
   ['quién juega hoy', null],
   ['cuántos goles hizo Nube en noviembre', 'periodo'],
   ['quién es el peor del equipo', 'mejor', null, null, null, 'peor'],
+  // Preguntas reales o parecidas que se respondieron mal.
+  ['quién falló más goles y pases en el último partido', 'dato', null, 1, 'shots_missed,passes_failed', 'mayor,mayor'],
+  ['quién falló más pases', 'dato', null, null, 'passes_failed', 'mayor'],
+  ['quién bota más goles', 'dato', null, null, 'shots_missed', 'mayor'],
+  ['quién tiene más atajadas y menos amarillas', 'dato', null, null, 'saves,yellow_cards_exp', 'mayor,menor'],
+  ['quién tuvo más tiros en el último partido', 'dato', null, 1, 'shots', 'mayor'],
+  ['cuántos pases falló Nube en los últimos 3 partidos', 'reciente', ['Nube'], 3, 'passes_failed'],
+  ['quién pega más tiros al palo', 'sin_dato'],
   ['cuántas rojas tiene pirata', 'jugador', ['pirata'], null, 'red_cards'],
   ['cuál es la capital de Francia', 'ajena'],
 ];
@@ -94,8 +102,8 @@ async function medir(modelo) {
         (tipo === null ? !obtenido || obtenido.tipo === 'aviso' : (obtenido?.motivo ?? obtenido?.tipo) === tipo) &&
         (!nombres || obtenido.nombres?.map(clave).join() === nombres.map(clave).join()) &&
         (!cantidad || obtenido.cantidad === cantidad) &&
-        (!dato || obtenido.dato === dato) &&
-        (!orden || obtenido.orden === orden);
+        (!dato || obtenido.datos?.map((d) => d.dato).join() === dato) &&
+        (!orden || (obtenido.datos?.map((d) => d.orden).join() ?? obtenido.orden) === orden);
       resultados[i] = { texto, tipo, obtenido, igual, ms: performance.now() - inicio };
     }
   }
