@@ -1,21 +1,45 @@
-// Una sola lista de botones sirve para el menú lateral y para la hoja «Más» del celular.
-// Los anchos coinciden con las reglas de «Navegación» en styles.css.
+// Cinco áreas en el menú lateral y en la barra inferior del celular. Cada área agrupa vistas y
+// cada vista puede tener secciones. Los anchos coinciden con «Navegación» en styles.css.
 const PHONE = '(max-width: 700px)';
 const WIDE = '(min-width: 1488px)';
 const HOVER_DELAY_MS = 120;
 
-/** Nombre de la vista sin la marca de experimental. */
-export const tabLabel = (tab) => tab.textContent.replaceAll('*', '').trim();
+/** Áreas en el orden del menú, con sus vistas. El asterisco marca lo experimental. */
+export const AREAS = [
+  { key: 'players', label: 'Jugadores', views: { ranking: 'Ranking', h2h: 'Cara a cara', compare: 'Comparar' } },
+  { key: 'best', label: 'Mejor jugador', views: { best: 'Mejor jugador' } },
+  { key: 'team', label: 'Equipo', views: { lineup: 'Alineación*', roles: 'Posiciones', pairs: 'Compañeros' } },
+  { key: 'matches', label: 'Partidos', views: { matches: 'Partidos' } },
+  { key: 'club', label: 'Club', views: { club: 'Temporada', progress: 'Evolución', findings: 'Hallazgos*' } },
+];
+const areaOf = (view) => AREAS.find((area) => Object.hasOwn(area.views, view));
+const plainLabel = (label) => label.replaceAll('*', '');
+/** Última vista abierta de cada área: al volver al área se retoma. */
+const lastViews = new Map();
+
+export const isView = (view) => Boolean(view && areaOf(view));
+
+/** Vistas y secciones para el buscador, en el orden del menú. */
+export function searchTargets() {
+  return AREAS.flatMap((area) => {
+    const icon = document.querySelector(`.tab[data-area="${area.key}"] svg`);
+    const several = Object.keys(area.views).length > 1;
+    return Object.entries(area.views).flatMap(([view, label]) => {
+      const name = several ? `${area.label} › ${plainLabel(label)}` : area.label;
+      const sections = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`#view-${view} > .section-nav button`));
+      return [null, ...sections].map((section) => ({ view, section, icon, label: section ? `${name} › ${section.textContent}` : name }));
+    });
+  });
+}
 
 export function setupNavigation(onSelect) {
   const nav = /** @type {HTMLElement} */ (document.querySelector('.tabs'));
   const list = document.getElementById('nav-views');
   const toggle = document.getElementById('toggle-nav');
-  const drawer = /** @type {HTMLDialogElement} */ (document.getElementById('view-drawer'));
-  const trigger = document.getElementById('open-views');
   const phone = matchMedia(PHONE);
   const wide = matchMedia(WIDE);
   const activeTab = () => /** @type {HTMLElement} */ (list.querySelector('[aria-pressed="true"]'));
+  const quickActive = () => /** @type {HTMLElement} */ (document.querySelector('.quick-views [aria-pressed="true"]') ?? document.querySelector('.quick-views button'));
   let pinned = false;
   let timer = 0;
 
@@ -26,16 +50,14 @@ export function setupNavigation(onSelect) {
     if (!show) pinned = false;
     nav.classList.toggle('expanded', show);
     toggle.setAttribute('aria-expanded', String(show));
-    toggle.setAttribute('aria-label', show ? 'Ocultar nombres de las vistas' : 'Mostrar nombres de las vistas');
+    toggle.setAttribute('aria-label', show ? 'Ocultar nombres de las áreas' : 'Mostrar nombres de las áreas');
   }
   function layout() {
-    const focused = nav.contains(document.activeElement) || drawer.contains(document.activeElement);
-    if (drawer.open) drawer.close();
-    (phone.matches ? drawer : nav).append(list);
+    const focused = nav.contains(document.activeElement);
     // La guía y Novedades van al pie del menú; en el celular, al panel del club.
     (phone.matches ? document.querySelector('#club-panel .panel-actions') : nav).append(document.getElementById('nav-extras'));
     expand(false);
-    if (focused) (phone.matches ? trigger : wide.matches ? (activeTab() ?? toggle) : toggle).focus({ preventScroll: true });
+    if (focused) (phone.matches ? quickActive() : wide.matches ? (activeTab() ?? toggle) : toggle).focus({ preventScroll: true });
   }
   phone.addEventListener('change', layout);
   wide.addEventListener('change', layout);
@@ -69,31 +91,19 @@ export function setupNavigation(onSelect) {
     if (!nav.contains(/** @type {Node} */ (event.target))) expand(false);
   });
 
-  trigger.onclick = () => {
-    drawer.showModal();
-    trigger.setAttribute('aria-expanded', 'true');
-    const active = activeTab();
-    if (active?.offsetWidth) active.focus();
-  };
-  drawer.onclose = () => trigger.setAttribute('aria-expanded', 'false');
-  document.getElementById('close-views').onclick = () => drawer.close();
-  drawer.onclick = (event) => {
-    if (event.target === drawer && event.clientY < drawer.getBoundingClientRect().top) drawer.close();
-  };
-
-  for (const tab of list.querySelectorAll('.tab')) {
-    tab.addEventListener('click', () => {
-      if (drawer.open) {
-        drawer.close();
-        trigger.focus({ preventScroll: true });
-      }
+  for (const button of document.querySelectorAll('[data-area]')) {
+    button.addEventListener('click', () => {
       expand(false);
-      onSelect(tab.getAttribute('data-view'));
+      const area = AREAS.find(({ key }) => key === button.getAttribute('data-area'));
+      const first = Object.keys(area.views)[0];
+      // Tocar el área abierta vuelve a su primera vista.
+      onSelect(button.getAttribute('aria-pressed') === 'true' ? first : (lastViews.get(area.key) ?? first));
     });
   }
-  for (const button of document.querySelectorAll('[data-quick]')) {
-    button.addEventListener('click', () => onSelect(button.getAttribute('data-quick')));
-  }
+  document.getElementById('area-nav').addEventListener('click', (event) => {
+    const view = /** @type {HTMLElement} */ (event.target).closest('button')?.dataset.view;
+    if (view) onSelect(view);
+  });
 
   for (const view of document.querySelectorAll('main > .view')) {
     const panels = [...view.querySelectorAll(':scope > [data-section]')];
@@ -133,22 +143,30 @@ export function revealSection(target) {
 }
 
 export function showView(view) {
-  let label = 'Verificación';
-  let more = false;
-  for (const tab of document.querySelectorAll('.tab[data-view]')) {
-    const active = tab.getAttribute('data-view') === view;
-    tab.setAttribute('aria-pressed', String(active));
-    if (!active) continue;
-    label = tabLabel(tab);
-    more = !document.querySelector(`[data-quick="${view}"]`);
+  const area = areaOf(view);
+  if (area) lastViews.set(area.key, view);
+  for (const button of document.querySelectorAll('[data-area]')) {
+    button.setAttribute('aria-pressed', String(button.getAttribute('data-area') === area?.key));
   }
-  for (const button of document.querySelectorAll('[data-quick]')) {
-    button.setAttribute('aria-pressed', String(button.getAttribute('data-quick') === view));
+  const views = Object.entries(area?.views ?? {});
+  const bar = document.getElementById('area-nav');
+  bar.hidden = views.length < 2;
+  bar.setAttribute('aria-label', `Vistas de ${area?.label ?? ''}`);
+  // Conserva los botones del área abierta para no perder el foco.
+  if (bar.dataset.shown !== area?.key) {
+    bar.dataset.shown = area?.key ?? '';
+    bar.replaceChildren(
+      ...views.map(([key, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.view = key;
+        button.textContent = label;
+        return button;
+      }),
+    );
   }
-  const trigger = document.getElementById('open-views');
-  trigger.classList.toggle('active', more);
-  trigger.setAttribute('aria-label', more ? 'Más vistas. Vista actual: ' + label : 'Más vistas');
-  document.getElementById('current-view').textContent = label;
+  for (const button of /** @type {HTMLCollectionOf<HTMLElement>} */ (bar.children)) button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  document.getElementById('current-view').textContent = area ? plainLabel(area.views[view]) : 'Verificación';
   for (const panel of document.querySelectorAll('main > .view')) {
     panel.toggleAttribute('hidden', panel.id !== 'view-' + view);
   }

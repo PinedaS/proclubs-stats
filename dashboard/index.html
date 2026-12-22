@@ -130,40 +130,30 @@
     <button type="button" id="read-notices" class="link-btn" hidden>Marcar como leídos</button>
   </div>
 
-  <nav class="tabs" aria-label="Vistas">
+  <nav class="tabs" aria-label="Áreas">
     <div class="nav-head">
-      <button type="button" id="toggle-nav" class="icon-btn" aria-controls="nav-views" aria-expanded="false" aria-label="Mostrar nombres de las vistas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-      <span aria-hidden="true">Vistas</span>
+      <button type="button" id="toggle-nav" class="icon-btn" aria-controls="nav-views" aria-expanded="false" aria-label="Mostrar nombres de las áreas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <span aria-hidden="true">Áreas</span>
     </div>
     <div class="tabs-inner" id="nav-views">
-      <button type="button" class="tab" data-view="ranking" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-7h4v7M10 20V5h4v15M15 20V9h4v11M3 20h18"/></svg>Ranking</button>
-      <button type="button" class="tab" data-view="best" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor jugador <span class="tab-tag">*</span></button>
-      <button type="button" class="tab" data-view="lineup" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Alineación <span class="tab-tag">*</span></button>
-      <button type="button" class="tab" data-view="roles" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4"/></svg>Por posición</button>
-      <button type="button" class="tab" data-view="h2h" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>Cara a cara</button>
-      <button type="button" class="tab" data-view="compare" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M13 16V7M18 16V5"/></svg>Comparar</button>
-      <button type="button" class="tab" data-view="pairs" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-2a5 5 0 0 1 10 0v2M5 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5q6 3 0 6M16 14q5 0 5 6"/></svg>Compañeros</button>
-      <button type="button" class="tab" data-view="matches" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M8 16h3"/></svg>Partidos</button>
-      <button type="button" class="tab" data-view="club" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6q0 6-8 10-8-4-8-10V6Z"/></svg>Club</button>
-      <button type="button" class="tab" data-view="findings" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l6 6"/></svg>Hallazgos <span class="tab-tag">*</span></button>
+      <button type="button" class="tab" data-area="players" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-2a5 5 0 0 1 10 0v2M5 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5q6 3 0 6M16 14q5 0 5 6"/></svg>Jugadores</button>
+      <button type="button" class="tab" data-area="best" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor jugador <span class="tab-tag">*</span></button>
+      <button type="button" class="tab" data-area="team" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Equipo</button>
+      <button type="button" class="tab" data-area="matches" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M8 16h3"/></svg>Partidos</button>
+      <button type="button" class="tab" data-area="club" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6q0 6-8 10-8-4-8-10V6Z"/></svg>Club</button>
     </div>
     <div class="nav-foot" id="nav-extras">
       <button type="button" class="nav-extra" id="open-guide" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.6v.2"/></svg><span>Cómo leer esto</span></button>
       <button type="button" class="nav-extra" id="open-changelog" aria-haspopup="dialog" title="Ver qué cambió en cada versión"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4h3l8 4V6l-8 4zM18.5 9.5q2 2.5 0 5M8 14l1 5h2.5"/></svg><span class="nav-extra-copy">Novedades<small><span id="version-label">v—</span> <span title="La página sigue en prueba. Pueden cambiar las pestañas, las gráficas y los cálculos. Los datos de EA se guardan completos.">· Beta</span></small></span></button>
     </div>
   </nav>
-  <nav class="quick-views" aria-label="Accesos directos">
-    <button type="button" data-quick="ranking" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20v-7h4v7M10 20V5h4v15M15 20V9h4v11M3 20h18"/></svg>Ranking</button>
-    <button type="button" data-quick="best" aria-pressed="false" aria-label="Mejor jugador"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor</button>
-    <button type="button" data-quick="matches" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M8 16h3"/></svg>Partidos</button>
-    <button type="button" id="open-views" aria-haspopup="dialog" aria-controls="view-drawer" aria-expanded="false" aria-label="Más vistas"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Más</button>
+  <nav class="quick-views" aria-label="Áreas">
+    <button type="button" data-area="players" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20v-2a5 5 0 0 1 10 0v2M5 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5q6 3 0 6M16 14q5 0 5 6"/></svg>Jugadores</button>
+    <button type="button" data-area="best" aria-pressed="false" aria-label="Mejor jugador"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l3 6 6 1-4.5 4.5L18 21l-6-3-6 3 1.5-6.5L3 10l6-1Z"/></svg>Mejor</button>
+    <button type="button" data-area="team" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Equipo</button>
+    <button type="button" data-area="matches" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16M8 16h3"/></svg>Partidos</button>
+    <button type="button" data-area="club" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6q0 6-8 10-8-4-8-10V6Z"/></svg>Club</button>
   </nav>
-  <dialog id="view-drawer" aria-labelledby="views-title">
-    <div class="panel-head">
-      <strong id="views-title">Más vistas</strong>
-      <button type="button" id="close-views" class="icon-btn" aria-label="Cerrar menú"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
-    </div>
-  </dialog>
   <dialog id="view-search" class="guide" aria-labelledby="view-search-title">
     <div class="panel-head">
       <strong id="view-search-title">Ir a una vista, sección o jugador</strong>
@@ -175,6 +165,7 @@
   </dialog>
 
   <main>
+    <div id="area-nav" class="area-nav" role="group" aria-label="Vistas del área" hidden></div>
     <!-- Siempre a la vista cuando hay filtros: cada pastilla quita el suyo. -->
     <div id="active-filters" class="active-filters" role="group" aria-label="Filtros activos" hidden>
       <strong>Filtros activos</strong>
@@ -231,16 +222,22 @@
     </section>
 
     <section id="view-best" class="view" hidden>
-      <div class="card">
+      <div data-section="Ranking" class="card">
         <div class="card-head">
           <h2>Mejor jugador <span class="tag tag-exp">*</span></h2>
-          <p class="muted small">El puntaje muestra cuánto destaca cada uno frente a los de su posición. No compara en términos absolutos a un volante con un delantero.</p>
-          <p class="muted small">Puntaje de 0 a 100. <span data-share-skip>Abre una fila para ver el desglose. </span>El cambio de puntaje en 5 PJ compara el acumulado actual con el de hace cinco partidos del club, si ya clasificaba.</p><p class="muted small">Mínimo para entrar · <span id="best-min">—</span>.</p>
+          <p class="muted small">De 0 a 100: cuánto destaca cada uno frente a los de su posición.<span data-share-skip> Abre una fila para ver el desglose.</span> <span id="best-min"></span></p>
           <div id="best-eval-alert"></div>
         </div>
         <div id="best-body"></div>
-        <details class="best-how">
-          <summary>¿Cómo se calcula?</summary>
+      </div>
+      <div data-section="Cómo se calcula" class="card">
+        <div class="card-head">
+          <h2>Cómo se calcula <span class="tag tag-exp">*</span></h2>
+          <p class="muted small">No compara en términos absolutos a un volante con un delantero.</p>
+        </div>
+        <div class="best-how">
+          <p><strong>Mínimo para entrar:</strong> <span id="best-min-rule">—</span>.</p>
+          <p><strong>Cambio en 5 PJ:</strong> compara el puntaje actual con el de hace cinco partidos del club, si ya clasificaba.</p>
           <p>Fórmula 0.107.0 · En cada criterio, rendir igual que la referencia da una nota de 50 y rendir mejor la sube. El puntaje final suma las notas según su peso.</p>
           <div class="table-wrap"><table class="data"><thead><tr><th scope="col" class="left">Criterio</th><th scope="col">Peso base</th><th scope="col" class="left">Qué mide</th></tr></thead><tbody id="best-weights"></tbody></table></div>
           <p class="muted small">Consulta el desglose de cada jugador para ver sus pesos efectivos. Los datos experimentales llevan un asterisco.</p>
@@ -257,10 +254,10 @@
           <li><strong>Amistosos y abandonos</strong>. Un amistoso pesa la mitad que un partido de liga o de play-off. Un partido marcado como «Abandonado» pesa según el mayor tiempo que jugó alguien del club.</li></ul></details>
           <details><summary>Conversión a puntos</summary><ul><li><strong>Nota de 0 a 100:</strong> <span id="best-note-rule">El índice corregido se convierte en una nota con 50 como referencia. La escala reduce el efecto de diferencias pequeñas entre jugadores.</span></li>
           <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li></ul></details>
-
-        </details>
+        </div>
       </div>
-      <div id="best-eval" class="find-grid"></div>
+      <div id="best-eval" data-section="Cómo se calcula" class="find-grid"></div>
+      <div id="formula-panel" data-section="Cómo se calcula" class="find-grid"></div>
     </section>
 
     <section id="view-lineup" class="view" hidden>
@@ -371,7 +368,7 @@
             <button type="button" class="swap" id="h2h-swap" title="Intercambiar" aria-label="Intercambiar jugadores">⇄</button>
             <label class="field">Jugador B <select id="h2h-b"></select></label>
           </div>
-          <p class="muted small">El color fuerte indica quién gana cada dato. <strong>↓</strong> significa que menos es mejor. En los datos que suman al marcador, dos valores iguales en pantalla cuentan como empate. * indica una estimación.<span data-share-skip> Toca o pasa el cursor sobre un dato para ver el detalle.</span></p>
+          <p class="muted small">El color fuerte indica quién gana cada dato. <strong>↓</strong> menos es mejor. * Estimación.<span data-share-skip> Toca un dato para ver el detalle.</span></p>
         </div>
         <div id="h2h-body" class="h2h-body"></div>
       </div>
@@ -431,7 +428,7 @@
 
     <section id="view-matches" class="view" hidden>
       <div data-section="Historial" class="card table-card">
-        <div class="card-head"><h2>Partidos</h2><p class="muted small share-m-hide"><strong>Nivel del rival.</strong> Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel se estimó con un registro diario de EA.<span data-share-skip> Toca un partido para ver a los jugadores.</span></p></div>
+        <div class="card-head"><h2>Partidos</h2><p class="muted small" data-share-skip>Toca un partido para ver a los jugadores.</p><details class="col-help small"><summary>¿Qué es el nivel del rival?</summary><p>Son los puntos que registró EA para ese equipo al guardar el partido. Entre paréntesis, su diferencia con nuestro nivel: positiva si el rival era superior. «≈» indica que nuestro nivel se estimó con un registro diario de EA.</p></details></div>
         <div id="matches-chart" data-chart data-share-part="Gráfica" class="viz"></div>
         <div class="table-wrap" data-share-part="Lista" data-share-main><table id="matches-table" class="data" data-share-rows></table></div>
       </div>
@@ -475,29 +472,27 @@
     </section>
 
     <section id="view-findings" class="view" hidden>
-      <div class="card"><div class="card-head"><h2>Hallazgos<span class="tag tag-exp">*</span></h2><p class="muted small">Qué cambia cuando ganamos, empatamos o perdemos con los filtros actuales.</p></div></div>
       <div id="findings" data-section="Resultados" class="find-grid"></div>
       <div data-section="Rivales" class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo en los mismos partidos, por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
       <div data-section="Tiros recibidos" class="card"><div class="card-head"><h2>Goles y tiros que recibimos <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde rematan cuando ganamos o perdemos.</p></div><div id="club-hurt"></div></div>
       <div data-section="Contexto" class="card"><div class="card-head"><h2>Resultados según el contexto del partido</h2><p class="muted small">Qué cambia entre victorias y derrotas, y en qué situaciones nos va mejor y peor.</p></div><div id="club-improve"></div></div>
       <div id="findings-when" data-section="Contexto" class="find-grid"></div>
-      <div id="formula-panel" data-section="Fórmula" class="find-grid"></div>
+      <div data-section="Contexto" class="card chart-card"><div class="card-head"><h2>Resultados según los jugadores humanos del rival</h2><p class="muted small">Compara puntos y goles por partido según cuántos jugadores humanos tenía el rival. Lee con cautela los grupos con pocos partidos.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
     </section>
     <section id="view-club" class="view" hidden>
-      <div data-section="Temporada" class="grid-2">
+      <div class="grid-2">
         <div class="card"><div class="card-head"><h2>Temporada actual</h2></div><div id="club-season-card"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Nivel del club</h2><p class="muted small">Puntos de nivel del club. Se guarda un registro diario de EA.</p></div><div id="club-chart" data-chart class="chart"></div></div>
       </div>
-      <div data-section="Evolución" class="grid-2">
+      <div class="card"><div class="card-head"><h2>Temporada a temporada</h2><p class="muted small">El equipo y cada jugador en cada temporada, con los filtros actuales.</p></div><div id="club-seasons"></div></div>
+    </section>
+    <section id="view-progress" class="view" hidden>
+      <div class="grid-2">
         <div class="card chart-card"><div class="card-head"><h2>Resultados por semana</h2><p class="muted small">Victorias, empates y derrotas de cada semana (lunes a domingo), con los filtros actuales.</p></div><div id="club-results" data-chart class="chart"></div></div>
         <div class="card chart-card"><div class="card-head"><h2>Goles por partido</h2><p class="muted small">Goles a favor y en contra de hasta 20 partidos recientes con estos filtros. Los partidos marcados como «Abandonado» se ven atenuados.</p></div><div id="club-goals" data-chart class="chart"></div></div>
       </div>
-      <div data-section="Contexto" class="grid-2">
-        <div class="card chart-card"><div class="card-head"><h2>División partido a partido</h2><p class="muted small">División del club en cada partido con estos filtros. Más arriba indica una división más alta. El color muestra el resultado.</p></div><div id="club-division" data-chart class="chart"></div></div>
-        <div class="card chart-card"><div class="card-head"><h2>Resultados según los jugadores humanos del rival</h2><p class="muted small">Compara puntos y goles por partido según cuántos jugadores humanos tenía el rival. Lee con cautela los grupos con pocos partidos.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
-      </div>
-      <div data-section="Evolución" class="card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart data-share-part="Gráfica" class="chart"></div><div id="club-trends" data-share-part="Tendencias"></div></div>
-      <div data-section="Temporada" class="card"><div class="card-head"><h2>Temporada a temporada</h2><p class="muted small">El equipo y cada jugador en cada temporada, con los filtros actuales.</p></div><div id="club-seasons"></div></div>
+      <div class="card"><div class="card-head"><h2>Cómo está cambiando el equipo</h2><p class="muted small">Calificación media y tendencias del equipo por semana, de lunes a domingo.</p></div><div id="club-weekly" data-chart data-share-part="Gráfica" class="chart"></div><div id="club-trends" data-share-part="Tendencias"></div></div>
+      <div class="card chart-card"><div class="card-head"><h2>División partido a partido</h2><p class="muted small">División del club en cada partido con estos filtros. Más arriba indica una división más alta. El color muestra el resultado.</p></div><div id="club-division" data-chart class="chart"></div></div>
     </section>
 
     <section id="person-detail" class="detail card" hidden aria-live="polite"></section>
@@ -530,8 +525,8 @@
       <p><strong>Gráficas del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (en el celular, la tarjeta resume las principales y su detalle las muestra todas).</p>
 
-      <h3>Índice 100 (Por posición)</h3>
-      <p>En «Por posición», <strong>100 es el promedio del club</strong> para la posición o el arquetipo. Cada posición cuenta según los minutos jugados. En «Datos por posición» ves los valores originales.</p>
+      <h3>Índice 100 (Posiciones)</h3>
+      <p>En «Equipo › Posiciones», <strong>100 es el promedio del club</strong> para la posición o el arquetipo. Cada posición cuenta según los minutos jugados. En «Datos por posición» ves los valores originales.</p>
 
       <h3>Arquetipos</h3>
       <p>Usamos los <strong>nombres oficiales de EA</strong>. La comunidad identificó qué arquetipo corresponde a cada registro. <strong>?</strong> indica que la correspondencia está sin confirmar. Pasa el cursor para ver el nombre en inglés.</p>

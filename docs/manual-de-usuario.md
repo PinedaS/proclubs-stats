@@ -69,11 +69,21 @@ Se abren con el botón **Filtros** de la cabecera y se aplican al cambiarlos, en
 
   El navegador recuerda qué mostrar. Los filtros de partidos vuelven a su valor inicial al recargar la página.
 
-## 4. Pestañas
+## 4. Áreas y vistas
 
-En el computador, las vistas están en el menú de la izquierda. En ventanas anchas muestra iconos y nombres. En las más angostas muestra solo iconos, y se abre encima del contenido al pasar el cursor, con el teclado o con **☰**. En el celular, la barra de abajo tiene **Ranking**, **Mejor** (Mejor jugador), **Partidos** y **Más**, que abre las otras siete. Los botones al comienzo de cada vista cambian de sección sin perder los filtros. En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Los índices están en **Por posición → Rendimiento**. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos, Contexto o Fórmula.
+El dashboard tiene cinco áreas. En el celular están en la barra de abajo y en el computador, en el menú de la izquierda. En ventanas anchas el menú muestra iconos y nombres. En las más angostas muestra solo iconos y se abre encima del contenido al pasar el cursor, con el teclado o con **☰**.
 
-En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa Temporada, Evolución y Contexto. **Partidos** abre en Historial y permite pasar a Rivales repetidos. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
+| Área | Vistas |
+| --- | --- |
+| **Jugadores** | Ranking, Cara a cara y Comparar |
+| **Mejor jugador\*** | Ranking y Cómo se calcula |
+| **Equipo** | Alineación\*, Posiciones y Compañeros |
+| **Partidos** | Historial y Rivales repetidos |
+| **Club** | Temporada, Evolución y Hallazgos\* |
+
+Las vistas de cada área están arriba, subrayadas. Los botones de debajo cambian de sección. Los filtros se conservan. Al volver a un área se abre la última vista que usaste, y al tocar el área abierta vuelves a su primera vista. La dirección de la página recuerda la vista: puedes copiarla para compartirla. No guarda los filtros ni la sección.
+
+En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Los índices están en **Posiciones → Rendimiento**. En **Compañeros** elige Impacto individual, Parejas o Grupos. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos o Contexto. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 
 ### Ranking
 
@@ -95,7 +105,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
   - **Dispersión:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.
   - **Mapa de calor:** cada dato coloreado según el puesto en el equipo (más intenso = mejor).
 - Otras secciones también tienen gráficas:
-  - **Por posición:** puntos alrededor del 100.
+  - **Posiciones:** puntos alrededor del 100.
   - **Comparar:** una línea por jugador entre los grupos.
   - **Compañeros:** matriz de % de victorias por pareja.
   - **Partidos:** diferencia de nivel con el rival contra la diferencia de goles.
@@ -105,7 +115,7 @@ En **Compañeros** elige Impacto individual, Parejas o Grupos. **Club** separa T
 
 ### Quién rota de posición o de arquetipo
 
-En **Por posición → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya y su calificación en cada caso. **Otro arquetipo en su posición principal** cuenta solo los partidos en esa posición con un arquetipo distinto del habitual allí. Los partidos en otras posiciones se cuentan en **Fuera de su posición**. En **Arquetipos**, el habitual en la posición principal se ve en negrita. «(fuera)» marca los que solo usó en otras posiciones. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar el puntaje de Mejor jugador.
+En **Equipo → Posiciones → Rotación** puedes ver, por jugador, sus posiciones y sus arquetipos (del más usado al menos usado), cuántos partidos jugó fuera de su posición principal (la de más minutos), en cuántos de esos un compañero ocupaba la suya y su calificación en cada caso. **Otro arquetipo en su posición principal** cuenta solo los partidos en esa posición con un arquetipo distinto del habitual allí. Los partidos en otras posiciones se cuentan en **Fuera de su posición**. En **Arquetipos**, el habitual en la posición principal se ve en negrita. «(fuera)» marca los que solo usó en otras posiciones. El cambio de posición se muestra como información. El cambio de arquetipo dentro de la posición principal puede ajustar el puntaje de Mejor jugador.
 
 Debajo, **"Qué cambia al rotar"**: lo que cambia dato por dato al jugar fuera de la posición principal (por ejemplo, menos goles, asistencias y tiros, pero más regates y conducciones), con su margen de error. "Mejora" o "Empeora" = efecto claro; "Parece que mejora / empeora" = va en esa dirección, pero faltan partidos para confirmarlo; "Sin efecto claro" = todavía no se sabe. **Se calcula en vivo** con los partidos del club y los filtros de arriba, para **todo el equipo** (cada uno comparado consigo mismo) o para **un jugador** (botones arriba de la tabla), y para **"Cambiar de posición"** o **"Cambiar de arquetipo"** (en su posición principal). Hacen falta al menos 5 partidos fuera de lo habitual para el equipo y 3 para un jugador.
 
@@ -201,7 +211,7 @@ La **revisión periódica** cubre todos los temas de la lista cada 15 partidos n
 - Las instalaciones, sus costos y el presupuesto vienen de Pro Clubs HQ, no de EA, y casi todo está heredado de FC 26. Compáralos con el juego. Los nombres están en inglés porque no se han confirmado los oficiales en español.
 - EA no informa la táctica ni las instalaciones de cada equipo, así que no se ha comprobado que el plan mejore los resultados.
 
-### Por posición
+### Posiciones
 
 **Con balón (experimental).** Compara a delanteros y mediocampistas con los demás jugadores de su posición o arquetipo. El índice 100 equivale a la referencia. Puedes incluir compañeros y rivales, o solo compañeros. A lo ancho se muestran conducciones por pase completado. El tamaño de los puntos representa los toques aproximados por 90 min. En el eje vertical puedes elegir peligro por toque, creación por toque (pases filtrados completados y rivales superados), proporción de pases con aviso «debió pasar a otro» o pérdidas por toque.
 
@@ -262,7 +272,6 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 - Temporada actual, nivel del club día a día, resultados por semana y goles a favor y en contra por partido.
 - **Cómo está cambiando el equipo:** la calificación media del equipo por semana (lunes a domingo) y una tabla semanal con puntos, goles recibidos, balones perdidos, fuera de posición, tiros desde el área y nivel de los rivales.
 - **División partido a partido:** en qué división se jugó cada partido, con el color del resultado. EA no da un puesto en una tabla general, sino la división y los puntos.
-- **El equipo según los humanos rivales:** puntos por partido y goles según cuántos humanos tenía el rival.
 
 ### Hallazgos (experimental)
 
@@ -271,6 +280,7 @@ Lo que dicen nuestros partidos sobre qué nos hace ganar. Todo se calcula en viv
 - **Qué decide nuestros partidos:** para cada dato (tiros, tiros desde el área, pases, entradas…), los puntos por partido cuando se lo ganamos al rival (por humano y por 90 minutos, o en proporción) frente a cuando nos lo gana. "Claro" = la diferencia pasa de dos veces su margen de error, con 5+ partidos de cada lado.
 - **Nosotros contra los rivales (experimental):** nuestros humanos frente a los humanos rivales en los mismos partidos, por jugador y por 90 minutos o en %. Barras a la derecha = mejor nosotros; a la izquierda = mejor ellos. Con "Partidos" se elige todos, victorias o derrotas (por ejemplo, para ver en qué nos ganan cuando perdemos). Solo humanos, sin abandonos ni arqueros. Lo que hace cada lado lo hace contra el otro: si ellos tiran más, también habla de nuestra defensa.
 - **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
+- **Resultados según los jugadores humanos del rival:** puntos por partido y goles según cuántos humanos tenía el rival.
 - **Para mejorar como equipo:** qué datos cambian entre victorias y derrotas (por jugador humano y por 90 minutos, sin abandonos) y en qué situaciones nos va peor y mejor (humanos propios y rivales, rival superior, parejo o inferior, división, tipo de partido; solo con 4+ partidos). Son relaciones, no causas.
 - **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con la diferencia de nivel con el rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar". Si nada pasa el filtro, este bloque no aparece. Cada hallazgo es una tarjeta: verde si es mejor para el equipo, rojo si es peor.
 

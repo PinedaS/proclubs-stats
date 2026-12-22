@@ -15,6 +15,16 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.116.0',
+    date: '2026-12-21',
+    title: 'Todo en cinco áreas',
+    changes: [
+      'Las diez vistas ahora están en Jugadores, Mejor jugador, Equipo, Partidos y Club. En el celular, las cinco están en la barra de abajo.',
+      'Mejor jugador abre directo en el ranking. La explicación, los valores en evaluación y qué se relaciona con ganar están en «Cómo se calcula».',
+      'La dirección recuerda la vista: puedes compartirla o recargar sin perderla.',
+    ],
+  },
+  {
     version: '0.115.1',
     date: '2026-12-21',
     title: 'Mejor jugador ya no congela la página',
