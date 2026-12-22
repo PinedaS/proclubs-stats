@@ -128,6 +128,36 @@ test('sin la lista de clubes no pide estadísticas y permite reintentar', async 
   expect(paths.filter((path) => path.includes('"p_club_id":null'))).toEqual([]);
 });
 
+test('si falla el corte de «Últimos N», lo dice y permite reintentar', async ({ page, baseURL }) => {
+  let failing = true;
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname === '/rest/v1/clubs') return route.fulfill({ json: clubs });
+    if (url.pathname === '/rest/v1/matches' && url.searchParams.get('select') === 'played_at') {
+      if (failing) return route.fulfill({ status: 503, json: { message: 'sin servicio' } });
+      return route.fulfill({ json: Array.from({ length: 5 }, (_, i) => ({ played_at: `2026-10-0${5 - i}T00:00:00Z` })) });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  await page.locator('#dismiss-release-update').click();
+  const notice = page.locator('#last-n-failed');
+  await expect(page.locator('#club-name')).toContainText('Norte');
+  await expect(notice).toBeHidden();
+  await page.locator('#open-filters').click();
+  await page.locator('#last-n').selectOption('5');
+  await page.keyboard.press('Escape');
+  await expect(notice).toContainText('No pudimos aplicar «Últimos 5»');
+  await expect(page.locator('#active-filters-list')).toContainText('Últimos 5 (sin aplicar)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  failing = false;
+  await notice.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(notice).toBeHidden();
+  await expect(page.locator('#filters-summary')).toHaveText('Últimos 5');
+});
+
 test('el menú se adapta al ancho y conserva la vista y la sección', async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
