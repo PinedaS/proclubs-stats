@@ -4875,7 +4875,7 @@ function openPerson(personId) {
   profileOrigin = document.activeElement?.closest('.clickable, .rank-card, .podium-card, button, [tabindex]') ?? document.activeElement;
   if (state.personId !== personId) state.personTab = 'resumen';
   state.personId = personId;
-  withLoading(renderPerson(readFilters(), state.dataRequestId)).catch(showError);
+  withLoading(renderPerson(readFilters()));
 }
 
 // ---------------------------------------------------------------------------
@@ -5386,7 +5386,7 @@ function photoControls(personId, name) {
     state.photos = photos;
     state.photoByName = photoNames(state.ranking, photos);
     renderRanking();
-    renderPerson(readFilters(), state.dataRequestId).catch(showError);
+    renderPerson(readFilters());
   };
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
@@ -5668,23 +5668,63 @@ function recoveryZonesSection(personId) {
   );
 }
 
-async function renderPerson(filters, requestId) {
+function closePerson() {
   const box = $('#person-detail');
-  if (state.personId == null) {
+  state.personId = null;
+  box.hidden = true;
+  const origin =
+    profileOrigin?.isConnected && profileOrigin.offsetWidth && profileOrigin !== document.body
+      ? profileOrigin
+      : $('#open-views').offsetWidth
+        ? $('#open-views')
+        : ($('.tab[aria-pressed="true"]') ?? $('#close-verification'));
+  origin.focus({ preventScroll: true });
+  origin.scrollIntoView({ block: 'center' });
+}
+
+let personRun = 0;
+/** Perfil del jugador abierto. Si mientras carga se abre otro, se cierra o se recarga, este intento se descarta. */
+async function renderPerson(filters) {
+  const run = ++personRun;
+  const { personId } = state;
+  const box = $('#person-detail');
+  if (personId == null) {
     box.hidden = true;
     return;
   }
-  const summary = state.ranking.find((r) => r.person_id === state.personId);
-  const rec = state.records.get(state.personId);
-  const [matches, fitAll] = filters.types.length ? await Promise.all([api.getPersonMatches(state.personId, filters), api.getPositionFit(filters).catch(() => [])]) : [[], []];
-  if (requestId !== state.requestId) return;
+  const isCurrent = () => run === personRun && personId === state.personId;
+  try {
+    await drawPerson(box, personId, filters, isCurrent);
+  } catch {
+    if (!isCurrent()) return;
+    const name = state.ranking.find((r) => r.person_id === personId)?.person_name ?? 'este jugador';
+    box.replaceChildren(
+      el(
+        'p',
+        { role: 'alert' },
+        `No pudimos cargar el perfil de ${name}. `,
+        el('button', { type: 'button', class: 'link-btn', onclick: () => withLoading(renderPerson(readFilters())) }, 'Reintentar'),
+        ' · ',
+        el('button', { type: 'button', class: 'link-btn', onclick: closePerson }, 'Cerrar'),
+      ),
+    );
+    box.hidden = false;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+async function drawPerson(box, personId, filters, isCurrent) {
+  const summary = state.ranking.find((r) => r.person_id === personId);
+  const rec = state.records.get(personId);
+  const [matches, fitAll] = filters.types.length ? await Promise.all([api.getPersonMatches(personId, filters), api.getPositionFit(filters).catch(() => [])]) : [[], []];
+  if (!isCurrent()) return;
   // Tiempos de todos los jugadores de esos partidos (para saber cuándo terminó cada uno).
   const personTimes = playerTimeFlags(await api.getPlayerTimes([...new Set(matches.map((m) => m.match_id))]).catch(() => []));
-  if (requestId !== state.requestId) return;
-  const fit = positionFitSection(fitAll.filter((f) => f.person_id === state.personId));
+  if (!isCurrent()) return;
+  const fit = positionFitSection(fitAll.filter((f) => f.person_id === personId));
   // Los totales de EA salen de members/stats del club actual.
   const [profiles, members] = await Promise.all([api.getProfiles(state.clubId).catch(() => []), state.members ?? api.getMembers(state.clubId).catch(() => [])]);
-  if (requestId !== state.requestId) return;
+  if (!isCurrent()) return;
   const accountNames = new Set(matches.map((m) => m.playername).filter(Boolean));
   const careerSection = careerTiles(members.filter((c) => accountNames.has(c.member_name)));
   const profileSection = profileTiles(profiles.filter((p) => accountNames.has(p.member_name)));
@@ -5697,18 +5737,7 @@ async function renderPerson(filters, requestId) {
       type: 'button',
       class: 'close',
       'aria-label': 'Cerrar detalle del jugador',
-      onclick: () => {
-        state.personId = null;
-        box.hidden = true;
-        const origin =
-          profileOrigin?.isConnected && profileOrigin.offsetWidth && profileOrigin !== document.body
-            ? profileOrigin
-            : $('#open-views').offsetWidth
-              ? $('#open-views')
-              : ($('.tab[aria-pressed="true"]') ?? $('#close-verification'));
-        origin.focus({ preventScroll: true });
-        origin.scrollIntoView({ block: 'center' });
-      },
+      onclick: closePerson,
     },
     'Cerrar',
   );
@@ -5723,7 +5752,7 @@ async function renderPerson(filters, requestId) {
     tile('% MVP en sus partidos', fmtPct(summary?.mom_pct)),
     tile('Precisión de pase', fmtPct(summary?.pass_accuracy_pct)),
   );
-  const rel = state.relative.get(state.personId);
+  const rel = state.relative.get(personId);
   const relTiles = rel
     ? el(
         'div',
@@ -5822,7 +5851,7 @@ async function renderPerson(filters, requestId) {
   const weeklyBox = el('div', { class: 'chart' }, el('h3', {}, 'Calificación media por semana'));
   const drawWeekly = () => {
     const team = new Map(weeklyAverages(state.timeline).map((w) => [w.week, w]));
-    drawLineChart(weeklyBox, weeklyAverages(state.timeline, state.personId), {
+    drawLineChart(weeklyBox, weeklyAverages(state.timeline, personId), {
       label: 'Calificación media por semana',
       value: (w) => w.avg,
       date: (w) => `${w.week}T12:00:00`,
@@ -5875,8 +5904,8 @@ async function renderPerson(filters, requestId) {
   const panels = {
     resumen: [
       basics,
-      el('div', { class: 'person-overview' }, playerRadar(summary, state.ranking), el('div', { class: 'person-strengths' }, sec('Fortalezas y aspectos por mejorar', improveBlock(state.personId)))),
-      contributionSection(state.personId),
+      el('div', { class: 'person-overview' }, playerRadar(summary, state.ranking), el('div', { class: 'person-strengths' }, sec('Fortalezas y aspectos por mejorar', improveBlock(personId)))),
+      contributionSection(personId),
       sec('En este club, según EA', careerSection),
       sec('Su Pro', profileSection),
       el('div', { class: 'grid-2' }, chartBox, overallBox),
@@ -5884,10 +5913,10 @@ async function renderPerson(filters, requestId) {
     // Orden por importancia (decisión del usuario): rendimiento, relativo a la posición,
     // evolución y, al final, la posición recomendada (orientativa).
     rendimiento: [
-      sec('Su lugar en el equipo', teamPlaceSection(state.personId)),
+      sec('Su lugar en el equipo', teamPlaceSection(personId)),
       sec('Rendimiento y participación', advanced),
       sec('Comparado con su posición · 100 es el promedio', relTiles),
-      sec('Dónde recupera el balón*', recoveryZonesSection(state.personId)),
+      sec('Dónde recupera el balón*', recoveryZonesSection(personId)),
       el('div', { class: 'grid-2' }, rivalSlot, distSlot),
       weeklyBox,
       sec('Posición recomendada', fit),
@@ -5972,7 +6001,7 @@ async function renderPerson(filters, requestId) {
         el(
           'div',
           { class: 'detail-id' },
-          el('div', { class: 'detail-avatar' }, avatar(name, true), photoControls(state.personId, name)),
+          el('div', { class: 'detail-avatar' }, avatar(name, true), photoControls(personId, name)),
           el(
             'div',
             {},
@@ -5980,10 +6009,10 @@ async function renderPerson(filters, requestId) {
             el(
               'div',
               { class: 'badges' },
-              state.positions?.get(state.personId)?.length ? positionShares(state.personId, summary?.main_position) : posBadge(summary?.main_position),
+              state.positions?.get(personId)?.length ? positionShares(personId, summary?.main_position) : posBadge(summary?.main_position),
               platforms.map((p) => el('span', { class: 'badge' }, platformLabel(p))),
-              ...(state.archLevels?.get(state.personId) ?? []).map((a) => el('span', { class: 'badge', title: archLevelTitle(a) }, archLevelText(a))),
-              !state.archLevels?.get(state.personId)?.some((a) => a.ovr != null) && summary?.pro_overall != null
+              ...(state.archLevels?.get(personId) ?? []).map((a) => el('span', { class: 'badge', title: archLevelTitle(a) }, archLevelText(a))),
+              !state.archLevels?.get(personId)?.some((a) => a.ovr != null) && summary?.pro_overall != null
                 ? el('span', { class: 'badge', title: 'Media del Pro que EA registra para el club. EA no indica a qué arquetipo corresponde.' }, `Media del Pro ${summary.pro_overall}`)
                 : null,
               summary?.pro_name ? el('span', { class: 'badge', title: 'Nombre del personaje' }, summary.pro_name) : null,
@@ -5999,7 +6028,7 @@ async function renderPerson(filters, requestId) {
             origin: () => box.querySelector('.detail-tabs'),
             content: () => [box.querySelector('.detail-head').cloneNode(true), basics.cloneNode(true)],
           }),
-          el('button', { type: 'button', class: 'close', onclick: () => compareWith(state.personId) }, 'Comparar con…'),
+          el('button', { type: 'button', class: 'close', onclick: () => compareWith(personId) }, 'Comparar con…'),
           close,
         ),
       ),
@@ -6039,9 +6068,9 @@ async function renderPerson(filters, requestId) {
 
   // Media del Pro: fotos diarias de members/stats enlazadas a esta persona por gamertag.
   try {
-    const names = members.filter((m) => m.person_id === state.personId).map((m) => m.member_name);
+    const names = members.filter((m) => m.person_id === personId).map((m) => m.member_name);
     const history = (await api.getMemberHistory(names, state.clubId)).filter((h) => h.pro_overall != null);
-    if (requestId !== state.requestId) return;
+    if (!isCurrent()) return;
     fillLevelTiles(levelTiles, history, matches);
     drawLineChart(overallBox, history, {
       label: 'Media del Pro',
@@ -7486,7 +7515,7 @@ async function refreshData() {
     if (state.view === 'matches') tasks.push(renderMatches(filters, requestId));
     if (state.view === 'members') tasks.push(renderMembers(requestId));
     if (state.view === 'findings') renderFindings();
-    if (state.personId != null) tasks.push(renderPerson(filters, requestId));
+    if (state.personId != null) tasks.push(renderPerson(filters));
     await Promise.all(tasks);
     if (!isCurrent()) return false;
     document.body.classList.remove('club-pending');
