@@ -4,6 +4,9 @@ import { crearBot } from './bot.js';
 import { CLUB, crearDatos } from './datos.js';
 import { crearInterprete, leerAcceso } from './interprete.js';
 import { carpetaDelBot } from './sesion.js';
+import { soloLectura } from './solo-lectura.js';
+
+globalThis.fetch = soloLectura(fetch);
 
 const acceso = leerAcceso(carpetaDelBot());
 const avisar = (error) => {

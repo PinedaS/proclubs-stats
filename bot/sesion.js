@@ -46,10 +46,10 @@ export function cambiarGrupo(carpeta, id, club) {
  * Impide que dos procesos usen la misma sesión, porque la dañarían. El nombre vive en la memoria de
  * Linux (empieza por \0): se libera solo aunque el proceso termine mal.
  */
-export async function reservarSesion(carpeta) {
+export async function reservarSesion(carpeta, ocupado = 'El bot ya está encendido en otra ventana. Ciérralo primero con Ctrl+C.') {
   const servidor = net.createServer();
   await new Promise((listo, fallo) => {
-    servidor.once('error', (error) => fallo(error.code === 'EADDRINUSE' ? new Error('El bot ya está encendido en otra ventana. Ciérralo primero con Ctrl+C.') : error));
+    servidor.once('error', (error) => fallo(error.code === 'EADDRINUSE' ? new Error(ocupado) : error));
     servidor.listen(`\0proclubs-bot:${carpeta}`, listo);
   });
   servidor.unref();
