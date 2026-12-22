@@ -200,6 +200,9 @@ test('los nombres con espacios o signos son buscables y un apodo ambiguo pide el
   assert.deepEqual(buscarJugador('zórro 7', jugadores), [jugadores[2]]);
   assert.deepEqual(buscarJugador('Lince', jugadores), [jugadores[4]]);
   assert.deepEqual(entender('datos de GoLes'), { tipo: 'jugador', nombres: ['GoLes'] });
+  assert.deepEqual(await resolver('datos de GoLes', null, assert.fail, async () => ['GoLes']), { tipo: 'jugador', nombres: ['GoLes'] });
+  assert.equal((await resolver('datos de goles', null, assert.fail, async () => ['Nube'])).tipo, 'dato');
+  for (const texto of ['cómo jugó Pases', 'datos de Pases']) assert.deepEqual((await resolver(texto, null, assert.fail, async () => ['Pases Locos', 'Pases Lentos'])).nombres, ['Pases'], texto);
   assert.deepEqual(await resolver('goles por partido del último juego', async () => null), { tipo: 'aviso', motivo: 'sin_dato' });
   const responder = crearBot({ mejorJugador: async () => ({ jugadores, puestos: [], minimo: 3 }) }, assert.fail);
   assert.match(await responder('datos de nube'), /Hay varios jugadores.+Nube Azul y Nube Sur.+nombre completo/);
