@@ -454,3 +454,11 @@ El dueño aprobó sacar del dashboard lo que sirve para revisar la fórmula y no
 - **Pesos más bajos, simulados el mismo día.** Con 18 o menos, el dueño pasa al primer puesto del club B. Con 10 o menos, también se intercambian el segundo y el tercero del club A con todos los partidos.
 - **Evidencia.** No cumple la regla de evidencia: es un cambio por criterio, aprobado por el dueño sabiendo que lo favorece y que faltaba la segunda revisión independiente. Queda en la revisión periódica (tema «Peso de la calificación»), con la fórmula de la 0.125.0 para comparar.
 - **Sin aplicar: goles recibidos.** En defensas rivales con las mismas acciones, cada gol recibido va con 0,11 ± 0,04 menos de calificación (43 actuaciones). Devolver 0,05 por gol sobre la media del club, con tope de 0,25, hoy no cambia ningún puntaje. Queda como candidata en el mismo tema, con sus condiciones.
+
+## 2026-12-23 · Mejor jugador: dos temas nuevos en la revisión periódica, sin cambiar la fórmula
+
+- **Pedido.** El dueño no quiere que convenga acumular números sin ayudar al equipo, y señaló que la calificación baja cuando los compañeros fallan las ocasiones que uno crea.
+- **Pases fáciles de más.** Simulado con todos los partidos: 10 pases completados más en cada partido, con +0,3 de calificación, darían entre 4,7 y 8,0 puntos. Bajar la calificación no lo frena, porque también suben Pase y Cuida el balón*. No hay señales de que alguien lo haga.
+- **Candidata.** Los pases por encima de la media de la posición cuentan la cuarta parte. Con 5 pases más por partido, la ganancia del dueño en el club A baja de 3,5 a 2,5. Nadie cambia de puesto. **Perjudica al dueño:** −0,2 en el club A y −1,0 en el club B. Las predicciones aciertan casi lo mismo. La cuarta parte se eligió para probar.
+- **Fallos de los compañeros.** Por cada gol menos de lo habitual en sus compañeros, la calificación baja 0,10 ± 0,02 en mediocampistas y 0,21 ± 0,03 en delanteros. En un partido puede quitar hasta medio punto, pero en la media de cada jugador queda en 0,04 o menos. No justifica una corrección.
+- **Aprobación.** El dueño aprobó agregar los dos temas a la revisión y no aplicar nada. La segunda revisión independiente queda pendiente.

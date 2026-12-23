@@ -30,7 +30,8 @@ import {
   summarizeReview,
 } from '../../dashboard/calc.js';
 import { clubSkillAt, clubSkillReadings } from '../../dashboard/club-skill.js';
-import { printRatingBias, ratingBias } from './rating.mjs';
+import { printPasses, reviewPasses } from './passes.mjs';
+import { finishingLuck, printFinishingLuck, printRatingBias, ratingBias } from './rating.mjs';
 import { formulaSignals, printSignals } from './signals.mjs';
 
 const FORMULAS = {
@@ -402,6 +403,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       signals: formulaSignals({ timeline: chronological.flatMap((m) => m.rows), oppPlayers: opp.filter((row) => String(row.club_id) === String(club.club_id)) }),
       supply: reviewSupply(chronological),
       unpaired: { all: reviewUnpaired(chronological), recent: reviewUnpaired(chronological.slice(-REVIEW_DAMAGE_MATCHES)) },
+      passes: reviewPasses(chronological),
       damage: damageReview(chronological, since),
       rivalStrength: reviewRivalStrength(rivalMatches, since),
       recentForecast: cut > 0 ? Object.fromEntries(formulaEntries.map(([key, { options }]) => [key, predictiveValidity(chronological, options, cut)])) : null,
@@ -412,6 +414,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
   return {
     clubs: clubReports,
     ratingBias: ratingBias({ matches, pms, opp }),
+    finishing: finishingLuck({ matches, pms }),
     completeMatches,
     missingSnapshot,
     rivals: groups.map((group, i) => ({
@@ -450,7 +453,7 @@ function rankingText(groups) {
 export function printReview(capture, options) {
   const review = analyzeReview(capture, options);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, matrix, signals, previous, supply, unpaired, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
+  for (const { name, matrix, signals, previous, supply, unpaired, passes, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
     console.log(`  Comparación de fórmulas sobre los mismos partidos (dispersión mínima ${BEST_MIN_SPREAD})`);
     for (const [label, metrics] of [...formulaEntries.map(([key, { label }]) => [label, matrix[key]]), ['0.90.0 (referencia histórica)', previous]]) {
@@ -498,6 +501,7 @@ export function printReview(capture, options) {
         `    ${title}: ${unpaired[key].map(({ name: player, share, over, total, change }) => `${player} ${decimal(100 * share)} %${over ? '!' : ''}, ${decimal(total)} (${change > 0 ? '+' : ''}${decimal(change)})`).join(' · ') || '—'}`,
       );
     }
+    printPasses(passes);
     if (damage) {
       for (const { label, positions, repeatedFalls, forecast } of damage) {
         console.log(`  ${label} · daños en los dos bloques nuevos`);
@@ -544,6 +548,7 @@ export function printReview(capture, options) {
     for (const p of predictive.players) console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);
   }
   printRatingBias(review.ratingBias);
+  printFinishingLuck(review.finishing, capture.clubs);
   console.log(`\n  ${REVIEW_DAMAGE_RULE}`);
   if (review.clubs.length >= 2 && review.clubs.every((club) => club.damage)) {
     for (const [i, { label }] of COMPONENTS.entries()) {

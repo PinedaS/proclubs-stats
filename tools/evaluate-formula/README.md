@@ -51,6 +51,10 @@ La quinta es 0.106.0: 0.105.0 más la diferencia de nivel con el rival. La sexta
 
 **Peso de la calificación (0.126.0).** El bloque «Qué mueve la calificación de EA» (`rating.mjs`) mide por posición cuánto cambia con un gol o una asistencia, una acción defensiva* (entrada ganada, intercepción* o recuperación*) y un gol recibido por el equipo. Los nuestros se comparan cada uno consigo mismo. Los rivales no traen identidad, así que se comparan entre sí. Cada posición necesita 40 actuaciones. El cambio de peso se aplicó por decisión del dueño, por criterio. Se mantiene salvo que se cumpla la regla de daños (§3).
 
+**Pases fáciles de más.** El bloque «Pases de más» (`passes.mjs`) muestra por club los pases por 90 min de cada persona antes y en los últimos 15 partidos, el puntaje con la candidata y lo que ganaría cada quien con 5 pases completados más por partido. No suma el efecto de esos pases en la calificación. La candidata (`REVIEW_PASS_EXCESS`) cuenta solo una parte de los pases por encima de la media de la posición. No está en la fórmula.
+
+**Fallos de los compañeros.** El bloque «Puntería de los compañeros» (`rating.mjs`) mide cuánto cambia la calificación propia cuando los demás marcan más o menos de lo que suelen con sus tiros, y cuánto queda en la media de cada persona. La conversión habitual incluye el propio partido, así que el efecto sale algo corto.
+
 Para cada variante se muestran la clasificación al cierre, el movimiento medio diario, los cambios de líder, las notas en 0 y 100, la fiabilidad entre partidos impares y pares y las correlaciones del puntaje con la calificación y los puntos posteriores. El informe repite las correlaciones reservando los últimos 15 partidos como validación y conserva 0.90.0 como referencia histórica.
 
 El tema «El pase de sus compañeros» calcula tres variantes. Para cada una informa cuántas posiciones se activan y, por posición, las actuaciones válidas, los partidos, las personas con muestra, la pendiente limitada y el ajuste medio.

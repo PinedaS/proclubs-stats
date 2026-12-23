@@ -8,6 +8,9 @@ export const REVIEW_CANDIDATES_DATE = '2026-12-15';
 // Reparto candidato de los 30 puntos de ataque y defensa (2026-12-17). Solo se simula: el vigente es ARCH_SPLIT.
 export const REVIEW_ARCH_SPLIT = { offensive: { attack: 18, defense: 12 }, balanced: { attack: 15, defense: 15 }, defensive: { attack: 12, defense: 18 } };
 const { attack: archMain, defense: archOther } = REVIEW_ARCH_SPLIT.offensive;
+// Pases de más (2026-12-23). Solo se simula: parte que contaría cada pase por encima de lo normal en la posición, y pases fáciles por partido con que se prueba.
+export const REVIEW_PASS_EXCESS = 0.25;
+export const REVIEW_PASS_FARM = 5;
 export const REVIEW_CANDIDATES = [
   'Filtrados* con peso 25 dentro de Pase.',
   'Conversión con peso 20 y tiros con peso 10. Conversión = (goles + 20 × referencia) ÷ (tiros + 20).',
@@ -146,6 +149,19 @@ export const REVIEW_TOPICS = [
     title: 'Peso de la calificación',
     question: '¿La calificación premia más a quien ataca que a quien defiende? Revisamos su peso y cuánto la baja recibir goles que no dependen solo de la defensa.',
     review: `Bajó de 25 a 20 en la 0.126.0 por decisión del dueño, por criterio, antes de cumplir la regla de evidencia y con una segunda revisión independiente pendiente. Comparar en \`measure.mjs\` la fórmula vigente con la de la 0.125.0 en cada club y simular otros pesos con la opción \`ratingWeight\` de \`computeBest\`. Decir a quién favorece, también si es al dueño. Revisar por posición cuánto suben la calificación un gol o una asistencia y una acción defensiva, y cuánto la baja un gol recibido. Candidata: devolver al defensa 0,05 de calificación por cada gol recibido sobre la media del club, con tope de 0,25. Se propone solo si otro compañero ya juega de defensa, el efecto se repite en los dos clubes y mueve algún puntaje medio punto o más. ${REVIEW_DAMAGE_RULE}`,
+  },
+  {
+    id: 'easy-passes',
+    title: 'Pases fáciles de más',
+    question: '¿Se puede subir en el puntaje solo por sumar pases fáciles? Vigilamos si alguien hace muchos más sin que el equipo mejore.',
+    review: `Mirar en \`measure.mjs\` los pases por 90 min de cada persona antes y en los últimos ${REVIEW_EVERY_MATCHES} partidos, y cuánto ganaría con ${REVIEW_PASS_FARM} más por partido. Candidata: los pases por encima de la media de la posición cuentan ${REVIEW_PASS_EXCESS} en la cantidad de Pase y en Cuida el balón*. El valor se eligió para probar, no sale de los datos. Se propone solo si alguien sube mucho sus pases sin que mejoren los resultados con esa persona en cancha, y si la candidata no empeora la predicción. Decir a quién favorece, también si es al dueño.`,
+  },
+  {
+    id: 'finishing',
+    title: 'Fallos de los compañeros al definir',
+    question: '¿Cuánto baja la calificación de quien crea ocasiones cuando los compañeros las fallan? Revisamos si en la media de cada jugador se compensa.',
+    review:
+      'Mirar en `measure.mjs` cuánto cambia la calificación por cada gol de más o de menos de los compañeros frente a su conversión habitual, y el efecto en la media de cada persona. EA no da ocasiones creadas ni quién dio el pase, y no se sabe qué tan clara era cada ocasión. Tampoco detecta a quien juega siempre con compañeros que definen mal. Llevar una corrección al dueño solo si el efecto en la media de alguien llega a 0,1 de calificación en dos revisiones seguidas.',
   },
   {
     id: 'overlap',

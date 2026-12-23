@@ -4,6 +4,7 @@ import { POS_LABEL } from '../../dashboard/calc.js';
 import { feOls } from './ols.mjs';
 
 export const RATING_MIN_ROWS = 40;
+const FINISHING_MIN_GAMES = 15;
 const MIN_SECONDS = 45 * 60;
 const FACTORS = [
   ['ga', 'gol o asistencia'],
@@ -82,5 +83,67 @@ export function printRatingBias(report) {
         : `hacen falta ${RATING_MIN_ROWS}`;
       console.log(`      ${POS_LABEL[position]} (${size}): ${text}`);
     }
+  }
+}
+
+const FINISHING_CONTROLS = ['shots', 'goals', 'passes', 'through', 'defense', 'lost'];
+
+/**
+ * Cuánto cambia la calificación cuando los compañeros marcan más o menos de lo que suelen con sus tiros.
+ * EA no da ocasiones creadas ni quién dio el pase: la puntería de cada compañero es su conversión en el club.
+ */
+export function finishingLuck({ matches, pms }) {
+  const valid = new Map(matches.filter((m) => m.winner_by_dnf === false).map((m) => [JSON.stringify([String(m.club_id), String(m.match_id)]), m]));
+  const gameKey = (row) => JSON.stringify([String(row.club_id), String(row.match_id)]);
+  const personKey = (row) => JSON.stringify([String(row.club_id), row.person_id]);
+  const played = pms.filter((row) => row.incomplete === false && row.rating != null && Number(row.seconds_played) >= MIN_SECONDS && valid.has(gameKey(row)));
+  const total = (rows, key) => rows.reduce((sum, row) => sum + value(row[key]), 0);
+  const conversion = new Map([...Map.groupBy(played, personKey)].map(([key, rows]) => [key, total(rows, 'goals') / Math.max(1, total(rows, 'shots'))]));
+  const rows = [...Map.groupBy(played, gameKey)].flatMap(([match, game]) =>
+    game.flatMap((row) => {
+      const others = game.filter((other) => other.person_id !== row.person_id);
+      if (!others.length) return [];
+      return [
+        {
+          ...sample(row, 0, personKey(row), match),
+          club: String(row.club_id),
+          name: row.person_name,
+          goals: value(row.goals),
+          through: value(row.through_passes_exp),
+          shots: total(others, 'shots'),
+          luck: others.reduce((sum, other) => sum + value(other.goals) - value(other.shots) * conversion.get(personKey(other)), 0),
+        },
+      ];
+    }),
+  );
+  const positions = Object.keys(POS_LABEL).flatMap((position) => {
+    const own = rows.filter((row) => row.position === position);
+    if (own.length < RATING_MIN_ROWS || own.every((row) => row.luck === own[0].luck)) return [];
+    const keys = ['luck', ...FINISHING_CONTROLS].filter((key) => own.some((row) => row[key] !== own[0][key]));
+    const { coef } = feOls(
+      own,
+      'rating',
+      keys,
+      (row) => row.person,
+      (row) => row.match,
+    );
+    return [{ position, n: own.length, luck: coef.luck }];
+  });
+  const slope = new Map(positions.map(({ position, luck }) => [position, luck[0]]));
+  // Una posición sin estimación no se cuenta como efecto cero.
+  const measured = rows.filter((row) => slope.has(row.position));
+  const people = [...Map.groupBy(measured, (row) => row.person).values()].map((own) => {
+    const effects = own.map((row) => row.luck * slope.get(row.position));
+    return { club: own[0].club, name: own[0].name, n: own.length, effect: effects.reduce((sum, effect) => sum + effect, 0) / own.length, worst: Math.min(...effects) };
+  });
+  return { positions, people };
+}
+
+export function printFinishingLuck({ positions, people }, clubs) {
+  console.log('\n  Puntería de los compañeros y calificación propia (por cada gol de más o de menos frente a su conversión habitual)');
+  for (const { position, n, luck } of positions) console.log(`    ${POS_LABEL[position]} (${n} actuaciones): ${luck[0].toFixed(2)} ± ${luck[1].toFixed(2)}`);
+  for (const [club, own] of Map.groupBy(people, (person) => person.club)) {
+    console.log(`    ${clubs.find((c) => String(c.club_id) === club)?.name ?? club} · efecto en su calificación media (peor partido)`);
+    for (const { name, n, effect, worst } of own.filter((person) => person.n >= FINISHING_MIN_GAMES)) console.log(`      ${name} (${n} PJ): ${effect.toFixed(2)} (${worst.toFixed(2)})`);
   }
 }
