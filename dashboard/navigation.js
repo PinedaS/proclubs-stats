@@ -16,6 +16,10 @@ const areaOf = (view) => AREAS.find((area) => Object.hasOwn(area.views, view));
 const plainLabel = (label) => label.replaceAll('*', '');
 /** Última vista abierta de cada área: al volver al área se retoma. */
 const lastViews = new Map();
+/** Secciones de cada vista: sus nombres, la abierta y cómo cambiarla. */
+const viewSections = /** @type {Map<string, { labels: string[], current: string, select: (label: string) => void }>} */ (new Map());
+/** Nombre de una sección en la dirección: «Tiros recibidos» es tiros-recibidos. */
+const sectionKey = (label) => label.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll(' ', '-');
 
 export const isView = (view) => Boolean(view && areaOf(view));
 
@@ -32,7 +36,11 @@ export function searchTargets() {
   });
 }
 
-export function setupNavigation(onSelect) {
+/**
+ * @param {(view: string) => void} onSelect Al elegir una vista.
+ * @param {() => void} onSection Al elegir una sección de la vista abierta.
+ */
+export function setupNavigation(onSelect, onSection) {
   const nav = /** @type {HTMLElement} */ (document.querySelector('.tabs'));
   const list = document.getElementById('nav-views');
   const toggle = document.getElementById('toggle-nav');
@@ -116,8 +124,11 @@ export function setupNavigation(onSelect) {
     notice.className = 'charts-off muted';
     notice.textContent = 'Las gráficas están ocultas. Activa «Gráficas» en Filtros para ver esta sección.';
     view.prepend(nav, notice);
-    const labels = new Set(panels.map((panel) => panel.getAttribute('data-section')));
+    const labels = [...new Set(panels.map((panel) => panel.getAttribute('data-section')))];
+    const sections = { labels, current: labels[0], select };
+    viewSections.set(view.id.replace('view-', ''), sections);
     function select(label) {
+      sections.current = label;
       const selected = panels.filter((panel) => panel.getAttribute('data-section') === label);
       notice.hidden = !selected.every((panel) => panel.matches('.chart-card') || (panel.matches('.grid-2') && [...panel.children].every((child) => child.matches('.chart-card'))));
       for (const panel of panels) panel.classList.toggle('section-hidden', panel.getAttribute('data-section') !== label);
@@ -127,10 +138,13 @@ export function setupNavigation(onSelect) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
-      button.onclick = () => select(label);
+      button.onclick = () => {
+        select(label);
+        onSection();
+      };
       nav.append(button);
     }
-    select(panels[0].getAttribute('data-section'));
+    select(labels[0]);
   }
 }
 
@@ -138,8 +152,19 @@ export function setupNavigation(onSelect) {
 export function revealSection(target) {
   const panel = target?.closest('[data-section]');
   if (!panel) return;
-  const buttons = panel.parentElement.querySelectorAll(':scope > .section-nav button');
-  for (const button of buttons) if (button.textContent === panel.getAttribute('data-section')) button.click();
+  viewSections.get(panel.parentElement.id.replace('view-', ''))?.select(panel.getAttribute('data-section'));
+}
+
+/** Sección abierta de una vista, como va en la dirección; null si es la primera o no tiene. */
+export function sectionInLink(view) {
+  const sections = viewSections.get(view);
+  return sections && sections.current !== sections.labels[0] ? sectionKey(sections.current) : null;
+}
+
+/** Abre la sección que pide la dirección, o la primera si no la pide o no existe. */
+export function openLinkedSection(view, key) {
+  const sections = viewSections.get(view);
+  sections?.select(sections.labels.find((label) => sectionKey(label) === key) ?? sections.labels[0]);
 }
 
 export function showView(view) {
