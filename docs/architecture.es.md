@@ -227,9 +227,9 @@ erDiagram
 |---|---|
 | `v_player_match_stats` | Un jugador en un partido, con contexto (división, nivel del rival, abandono, experimentales). |
 | `person_stats` | Totales y tasas por persona (Ranking). Al filtrar Ranking por posición o arquetipo, `personStats` (`calc.js`) hace la misma cuenta en el navegador con `v_player_match_stats`: si cambia una, hay que cambiar la otra. |
-| `relative_stats`, `relative_stats_detail` | Índices relativos a la posición: 100 = promedio de la posición o arquetipo. |
+| `relative_stats` | Índices relativos a la posición: 100 = promedio de la posición o arquetipo. |
 | `person_split_stats` | Comparar: tipo y jugadores en cancha. Los grupos por rival, división y humanos rivales se calculan en el navegador (`clientSplitRows`). |
-| `position_stats`, `position_fit` | Valores por posición y posición recomendada. |
+| `relative_stats_detail`, `position_stats`, `position_fit` | El dashboard no las usa desde la 0.122.0. Falta retirarlas con una migración. |
 | `person_records` | Récords y rachas. |
 | `v_member_latest`, `member_snapshots`, `v_member_profile` | Última foto de miembros, historial de medias y perfil del Pro. |
 | `v_reconciliation` | Conciliación entre los totales de EA y los registros capturados. |

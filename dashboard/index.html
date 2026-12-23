@@ -233,10 +233,6 @@
           <div class="sc-axes"><label class="field">Eje horizontal <select id="sc-x"></select></label><label class="field">Eje vertical <select id="sc-y"></select></label></div></div>
         <div id="rk-scatter" data-chart class="viz"></div>
       </div>
-      <div data-section="Mapa de calor" class="card table-card chart-card">
-        <div class="card-head"><h2>Mapa de calor</h2><p class="muted small">El color indica el puesto de cada jugador en cada dato.</p></div>
-        <div id="rk-heat" data-chart class="viz"></div>
-      </div>
     </section>
 
     <section id="view-best" class="view" hidden>
@@ -298,39 +294,6 @@
     </section>
 
     <section id="view-roles" class="view" hidden>
-      <section data-section="Rendimiento" class="card table-card" aria-labelledby="role-stats-title">
-        <div class="card-head">
-          <h2 id="role-stats-title">Rendimiento por posición</h2>
-          <div class="segmented role-modes" role="group" aria-label="Cómo ver el rendimiento" id="role-mode-buttons">
-            <button type="button" data-mode="relative" aria-pressed="true">Comparado con el promedio</button>
-            <button type="button" data-mode="real" aria-pressed="false">Datos por posición</button>
-          </div>
-        </div>
-        <div id="roles-card">
-          <div class="card-head role-options">
-            <label class="field role-select">Comparar por
-              <select id="role-group-select"><option value="position">Posición</option><option value="archetype">Arquetipo</option></select>
-            </label>
-            <p class="muted small" id="role-average-note"><strong>100 es el promedio del club en esa posición.</strong> Cada posición pesa según los minutos jugados ahí.<span data-share-skip> Toca una fila para ver el desglose.</span></p>
-          </div>
-          <div id="roles-chart" data-chart data-share-part="Gráfica" class="viz"></div>
-          <div class="table-wrap" data-share-part="Tabla"><table id="roles-table" class="data"></table></div>
-        </div>
-        <div id="positions-card" hidden>
-          <div class="card-head role-options">
-            <label class="field role-select">Posición
-              <select id="position-select">
-                <option value="forward">Delanteros</option>
-                <option value="midfielder">Mediocampistas</option>
-                <option value="defender">Defensas</option>
-                <option value="goalkeeper">Arqueros</option>
-              </select>
-            </label>
-            <p class="muted small">Estadísticas de cada jugador en los partidos que disputó en la posición elegida.</p>
-          </div>
-          <div class="table-wrap"><table id="positions-table" class="data"></table></div>
-        </div>
-      </section>
       <div data-section="Con balón" class="card chart-card">
         <div class="card-head">
           <h2>Con balón <span class="tag tag-exp">experimental*</span></h2>
@@ -393,7 +356,8 @@
     </section>
 
     <section id="view-compare" class="view" hidden>
-      <div class="card table-card">
+      <p class="charts-off muted">Las gráficas están ocultas. Activa «Gráficas» en Filtros para ver esta sección.</p>
+      <div class="card chart-card">
         <div class="card-head">
           <h2>Comparar rendimiento</h2>
           <div class="segmented" role="group" aria-label="Agrupar por" id="split-buttons">
@@ -406,8 +370,7 @@
           <label class="field metric-pick">Dato <select id="split-metric" aria-label="Dato a comparar"></select></label>
           <p class="muted small" id="split-help"></p>
         </div>
-        <div id="compare-chart" data-chart data-share-part="Gráfica" class="viz"></div>
-        <div class="table-wrap" data-share-part="Tabla"><table id="compare-table" class="data"></table></div>
+        <div id="compare-chart" data-chart class="viz"></div>
       </div>
     </section>
 
@@ -540,11 +503,8 @@
       <p>En Ranking, abre «Filtros» y elige una posición o un arquetipo en «Solo Ranking». Puedes combinar los dos. Si hay filtros en uso, aparecen arriba en <strong>Filtros activos</strong>. Toca uno para quitarlo.</p>
       <p>En <strong>Su aporte</strong> puedes comparar los puntos del equipo cuando marca, asiste o supera su calificación media y cuando no. Abre «Por posición» o «Por arquetipo» para ver los mismos cortes según dónde jugó o con qué arquetipo. La calificación se compara siempre con su media de todos los partidos del filtro.</p>
       <p><strong>Secciones.</strong> Usa los botones al comienzo de cada vista para cambiar de análisis sin perder los filtros. Con <strong>Buscar</strong> vas directo a cualquier vista o sección. En Partidos, abre «Rivales repetidos» para consultar los enfrentamientos anteriores. Toca el escudo o el nombre del club para ver su nivel, división y resultados recientes.</p>
-      <p><strong>Gráficas del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana. En «Mapa de calor» un color más intenso señala un puesto más alto.</p>
+      <p><strong>Gráfica del ranking.</strong> En «Dispersión» eliges un dato por eje. Las líneas marcan la mediana.</p>
       <p><strong>Posiciones:</strong> cada jugador muestra todas las posiciones que jugó y el % de sus minutos en cada una (en el celular, la tarjeta resume las principales y su detalle las muestra todas).</p>
-
-      <h3>Índice 100 (Posiciones)</h3>
-      <p>En «Equipo › Posiciones», <strong>100 es el promedio del club</strong> para la posición o el arquetipo. Cada posición cuenta según los minutos jugados. En «Datos por posición» ves los valores originales.</p>
 
       <h3>Arquetipos</h3>
       <p>Usamos los <strong>nombres oficiales de EA</strong>. La comunidad identificó qué arquetipo corresponde a cada registro. <strong>?</strong> indica que la correspondencia está sin confirmar. Pasa el cursor para ver el nombre en inglés.</p>
@@ -552,11 +512,8 @@
       <h3>Cara a cara</h3>
       <p>Elige dos jugadores o usa <strong>Promedio del equipo</strong> como segundo. Puedes abrir varios grupos a la vez. El marcador incluye también los datos de los grupos cerrados que puntúan. La barra más intensa señala el mejor resultado de cada dato. Los empates se basan en los valores que ves. Comparte el enlace para conservar la selección.</p>
 
-      <h3>Posición recomendada (detalle del jugador)</h3>
-      <p>El <strong>índice</strong> compara su calificación con la de otros en esa posición. El <strong>perfil</strong> muestra a qué posiciones se parecen sus estadísticas. Consulta los requisitos en el detalle.</p>
-
       <h3>Comparar</h3>
-      <p>Elige una situación y un <strong>dato</strong> para comparar. Mira cuántos partidos hay detrás de cada cifra. En un grupo pequeño, un solo partido puede cambiar mucho el resultado.</p>
+      <p>Elige una situación y un <strong>dato</strong>. Toca un jugador para ver sus valores y cuántos partidos hay detrás de cada uno. En un grupo pequeño, un solo partido puede cambiar mucho el resultado.</p>
 
       <h3>Compañeros</h3>
       <p>Arriba puedes comparar los resultados del equipo <strong>con y sin</strong> cada jugador. Elige a un jugador para ver cómo rinde cada compañero cuando juega con él y cuando falta.</p>

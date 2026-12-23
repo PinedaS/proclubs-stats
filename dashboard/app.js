@@ -174,8 +174,6 @@ import {
   trendByPerson,
   weeklyAverages,
   archetypeTitle,
-  roleLabel,
-  roleReference,
   ballRel,
   fmtSigned2,
   per90,
@@ -259,16 +257,12 @@ const state = {
   personId: null,
   split: 'rival',
   splitMetric: 'avg_rating',
-  position: 'forward',
-  roleGroup: 'position',
-  roleMode: 'relative', // 'relative' (índices vs. la posición) | 'real' (valores por posición)
   h2h: { a: null, b: null }, // Cara a cara: person_id de cada lado
   h2hChosen: false, // la pareja viene de un enlace o la eligió el usuario: no se cambia sola
   trend: new Map(), // person_id -> calificaciones por partido (de más vieja a más nueva)
   personTab: 'resumen', // pestaña abierta en el detalle del jugador
   timeline: [], // filas {match_id, played_at, person_id, rating} con los filtros actuales
   oppPlayers: undefined, // jugadores rivales: undefined = sin pedir, null = la lectura falló
-  roleSort: { key: 'rating_idx', dir: -1 },
   relative: new Map(),
   clubs: [],
   clubId: null, // club seleccionado (todas las consultas se filtran por él)
@@ -1005,7 +999,6 @@ function renderRanking() {
   // Gráficas del ranking (se dibujan al ancho real; ocultas no tienen ancho).
   if (state.view === 'ranking') {
     renderScatter(rows);
-    renderHeatmap(rows);
   }
 
   // Selector "Ordenar por" (solo celular): mismas columnas que la tabla, sin las de texto.
@@ -1115,147 +1108,6 @@ function sparkline(values) {
   t.textContent = `Últimas calificaciones: ${v.map((n) => fmtNum(n, 1)).join(' → ')}`;
   s.prepend(t);
   return s;
-}
-
-/** Índice relativo: valor + flecha y color. 100 = promedio del grupo. */
-function idxCell(v, extraClass = '', group = 'position') {
-  if (v == null) return el('td', { class: `muted ${extraClass}`.trim() }, '—');
-  const n = Number(v);
-  const dir = n >= 105 ? 'up' : n <= 95 ? 'down' : '';
-  return el(
-    'td',
-    { class: extraClass || null, title: `${fmtNum(n, 1)} (100 = promedio ${roleReference(group)})` },
-    el('span', { class: `idx ${dir}` }, fmtNum(n, 0), dir ? el('span', { class: 'arrow', 'aria-hidden': 'true' }, dir === 'up' ? '▲' : '▼') : null),
-  );
-}
-
-const ROLE_COLUMNS = [
-  { key: 'rating_idx', label: 'Calificación', title: 'Calificación media' },
-  { key: 'ga90_idx', label: 'G+A por 90 min', title: 'Goles + asistencias por 90 min' },
-  { key: 'pass_idx', label: 'Precisión de pase', title: 'Precisión de pase' },
-  { key: 'tackles90_idx', label: 'Entradas ganadas por 90 min', title: 'Entradas ganadas por 90 min' },
-  { key: 'save_idx', label: '% Atajadas', title: 'Solo arqueros: porcentaje de atajadas' },
-  { key: 'interceptions90_idx_exp', label: 'Intercep. por 90 min*', title: 'Experimental: intercepciones por 90 min', exp: true },
-];
-
-async function renderRoles(filters, requestId) {
-  const group = state.roleGroup;
-  const [rows, detail] = filters.types.length ? await Promise.all([api.getRelativeStats(group, filters), api.getRelativeDetail(group, filters)]) : [[], []];
-  if (requestId !== state.requestId) return;
-  const cols = ROLE_COLUMNS.filter((c) => state.showExp || !c.exp);
-  const { key, dir } = state.roleSort;
-  const list = rows.filter((r) => r.matches >= state.minMatches).sort((a, b) => Number(a[key] == null) - Number(b[key] == null) || (Number(a[key]) - Number(b[key])) * dir);
-  const byPerson = new Map();
-  for (const d of detail) {
-    if (!byPerson.has(d.person_id)) byPerson.set(d.person_id, []);
-    byPerson.get(d.person_id).push(d);
-  }
-
-  const head = el(
-    'tr',
-    {},
-    el('th', { scope: 'col', class: 'rank' }, '#'),
-    el('th', { scope: 'col', class: 'left' }, 'Jugador'),
-    el('th', { scope: 'col', class: 'left' }, group === 'archetype' ? 'Arquetipos jugados' : 'Posiciones jugadas'),
-    el('th', { scope: 'col' }, 'PJ'),
-    el('th', { scope: 'col' }, 'Min.'),
-    cols.map((c) => {
-      const active = key === c.key;
-      return el(
-        'th',
-        { scope: 'col', title: `${c.title} frente al promedio ${roleReference(group)}`, class: c.exp ? 'exp' : null, 'aria-sort': active ? (dir === 1 ? 'ascending' : 'descending') : null },
-        el(
-          'button',
-          {
-            type: 'button',
-            onclick: () => {
-              state.roleSort = active ? { key: c.key, dir: -dir } : { key: c.key, dir: -1 };
-              renderRoles(readFilters(), state.dataRequestId);
-            },
-          },
-          c.label + (active ? (dir === 1 ? ' ▲' : ' ▼') : ''),
-        ),
-      );
-    }),
-  );
-  const colspan = cols.length + 5;
-  const body = el('tbody');
-  if (!list.length) body.append(emptyRow(colspan));
-  list.forEach((r, i) => {
-    const roles = (r.roles ?? '').split(', ').filter(Boolean);
-    const row = el(
-      'tr',
-      { class: 'clickable', 'aria-expanded': 'false' },
-      el('td', { class: 'rank' }, String(i + 1)),
-      el('td', { class: 'left' }, playerCell(r.person_name)),
-      el('td', { class: 'left' }, group === 'position' ? roles.map((p) => [posBadge(p), ' ']) : roles.map((a) => [el('span', { class: 'badge', title: archetypeTitle(a) }, roleLabel(group, a)), ' '])),
-      el('td', {}, fmtNum(r.matches)),
-      el('td', {}, fmtNum(r.minutes)),
-      cols.map((c) => idxCell(r[c.key], [c.exp ? 'exp' : '', c.key === key ? 'sorted' : ''].join(' ').trim(), group)),
-    );
-    const toggle = () => {
-      const next = row.nextElementSibling;
-      if (next?.classList.contains('role-detail')) {
-        next.remove();
-        row.setAttribute('aria-expanded', 'false');
-        return;
-      }
-      row.setAttribute('aria-expanded', 'true');
-      const parts = (byPerson.get(r.person_id) ?? []).sort((a, b) => b.seconds - a.seconds);
-      row.after(
-        el(
-          'tr',
-          { class: 'role-detail' },
-          el(
-            'td',
-            { colspan },
-            el(
-              'table',
-              { class: 'data' },
-              el(
-                'thead',
-                {},
-                el(
-                  'tr',
-                  {},
-                  [
-                    group === 'archetype' ? 'Arquetipo' : 'Posición',
-                    'PJ',
-                    'Calificación · jugador / promedio',
-                    'G+A por 90 min · jugador / promedio',
-                    'Precisión de pase · jugador / promedio',
-                    'Entradas ganadas por 90 min · jugador / promedio',
-                    'Actuaciones de referencia',
-                  ].map((h, k) => el('th', { scope: 'col', class: k === 0 ? 'left' : null }, h)),
-                ),
-              ),
-              el(
-                'tbody',
-                {},
-                parts.map((d) =>
-                  el(
-                    'tr',
-                    {},
-                    el('td', { class: 'left' }, group === 'position' ? posBadge(d.group_key) : roleLabel(group, d.group_key)),
-                    el('td', {}, fmtNum(d.matches)),
-                    el('td', {}, `${fmtNum(d.rating, 2)} / ${fmtNum(d.group_rating, 2)}`),
-                    el('td', {}, `${fmtNum(d.ga90, 2)} / ${fmtNum(d.group_ga90, 2)}`),
-                    el('td', {}, `${fmtNum(d.pass_pct, 1)} / ${fmtNum(d.group_pass_pct, 1)}`),
-                    el('td', {}, `${fmtNum(d.tackles90, 2)} / ${fmtNum(d.group_tackles90, 2)}`),
-                    el('td', { title: 'Registros del club en el grupo de comparación. Con pocos, el promedio es menos confiable.' }, fmtNum(d.group_rows)),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    };
-    Object.entries(onActivate(toggle)).forEach(([k, v]) => (k.startsWith('on') ? row.addEventListener(k.slice(2), v) : row.setAttribute(k, v)));
-    body.append(row);
-  });
-  $('#roles-table').replaceChildren(el('thead', {}, head), body);
-  renderRoleDots(list, group);
 }
 
 /**
@@ -3135,7 +2987,6 @@ async function renderCompare(filters, requestId) {
     const extra = splitExtra(metric, state.split);
     for (const r of rows) r[metric] = extra.get(`${r.person_id}|${r.bucket}`) ?? null;
   }
-  const low = Boolean(METRIC[metric].low);
   const buckets = [...new Map(rows.map((r) => [r.bucket, r.bucket_order])).entries()].sort((a, b) => a[1] - b[1]).map(([b]) => b);
   const people = new Map();
   for (const r of rows) {
@@ -3145,59 +2996,11 @@ async function renderCompare(filters, requestId) {
     p.cells[r.bucket] = r;
   }
   const list = [...people.entries()].filter(([, p]) => p.total >= state.minMatches).sort((a, b) => a[1].name.localeCompare(b[1].name, 'es'));
-  const max = Math.max(1, ...rows.map((r) => Number(r[metric] ?? 0)));
-  const table = $('#compare-table');
   // Los grupos de división llegan como "División N" con el número de EA: se muestran como en el juego.
   const bucketLabel = (b) => {
     const m = /^División (\d+)$/.exec(b);
     return m ? { text: Number(m[1]) > 1 ? `División ${gameDivision(m[1])}` : TOP_DIVISION_NAME, title: divisionTitle(m[1]) } : { text: b, title: null };
   };
-  const head = el(
-    'thead',
-    {},
-    el(
-      'tr',
-      {},
-      el('th', { scope: 'col' }, 'Jugador'),
-      buckets.map((b) => el('th', { scope: 'col', title: bucketLabel(b).title }, bucketLabel(b).text)),
-    ),
-  );
-  const body = el(
-    'tbody',
-    {},
-    list.length
-      ? list.map(([id, p]) => {
-          const values = buckets
-            .map((b) => p.cells[b]?.[metric])
-            .filter((v) => v != null)
-            .map(Number);
-          const best = values.length > 1 ? (low ? Math.min(...values) : Math.max(...values)) : null;
-          return el(
-            'tr',
-            { class: 'clickable', ...onActivate(() => openPerson(id)) },
-            el('td', {}, playerCell(p.name)),
-            buckets.map((b) => {
-              const c = p.cells[b];
-              if (!c) return el('td', { class: 'muted', title: 'Sin partidos en este grupo' }, '—');
-              const v = c[metric];
-              if (v == null) return el('td', { class: 'muted', title: 'Sin este dato en esos partidos' }, el('span', { class: 'muted small' }, `${c.matches} PJ · —`));
-              return el(
-                'td',
-                {},
-                el(
-                  'span',
-                  { class: `bar-cell ${best != null && Number(v) === best ? 'best' : ''}` },
-                  el('span', { class: 'muted small' }, `${c.matches} PJ`),
-                  el('span', { class: 'bar', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.max(0, Math.min(100, (Number(v ?? 0) / max) * 100))}%` })),
-                  el('span', { class: 'val' }, metric.endsWith('pct') ? fmtPct(v) : fmtNum(v, METRIC[metric].digits)),
-                ),
-              );
-            }),
-          );
-        })
-      : [emptyRow(buckets.length + 1)],
-  );
-  table.replaceChildren(head, body);
   renderSlope(list, buckets, metric, bucketLabel);
 }
 
@@ -3462,53 +3265,6 @@ function renderImpactChart(list) {
       ),
     ),
     el('p', { class: 'dbar-legend muted small' }, el('span', { class: 'sw pos' }), ' Mayor porcentaje de victorias con él  ', el('span', { class: 'sw neg' }), ' Mayor porcentaje de victorias sin él'),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Por posición
-// ---------------------------------------------------------------------------
-
-async function renderPositions(filters, requestId) {
-  const rows = filters.types.length ? await api.getPositionStats(filters) : [];
-  if (requestId !== state.requestId) return;
-  const list = rows.filter((r) => r.player_position === state.position && r.matches >= state.minMatches).sort((a, b) => Number(b.avg_rating) - Number(a.avg_rating));
-  const isGk = state.position === 'goalkeeper';
-  const cols = ['#', 'Jugador', 'PJ', 'Calif.', 'G', 'A', 'G+A por 90 min', 'Precisión de pase', '% de entradas ganadas', 'Vallas', '% MVP en sus partidos', '% Vic.'];
-  $('#positions-table').replaceChildren(
-    el(
-      'thead',
-      {},
-      el(
-        'tr',
-        {},
-        cols.map((h, i) => el('th', { scope: 'col', class: i === 1 ? 'left' : i === 0 ? 'rank' : null }, h)),
-      ),
-    ),
-    el(
-      'tbody',
-      {},
-      list.length
-        ? list.map((r, i) =>
-            el(
-              'tr',
-              { class: 'clickable', ...onActivate(() => openPerson(r.person_id)) },
-              el('td', { class: 'rank' }, String(i + 1)),
-              el('td', { class: 'left' }, playerCell(r.person_name)),
-              el('td', {}, fmtNum(r.matches)),
-              el('td', { class: 'sorted' }, fmtNum(r.avg_rating, 2)),
-              el('td', {}, fmtNum(r.goals)),
-              el('td', {}, fmtNum(r.assists)),
-              el('td', {}, fmtNum(r.ga_per90, 2)),
-              el('td', {}, fmtPct(r.pass_accuracy_pct)),
-              el('td', {}, fmtPct(r.tackle_success_pct)),
-              el('td', {}, isGk || r.clean_sheets ? fmtNum(r.clean_sheets) : '—'),
-              el('td', {}, fmtPct(r.mom_pct)),
-              el('td', {}, fmtPct(r.win_pct)),
-            ),
-          )
-        : [emptyRow(cols.length, `Nadie jugó de ${POS_LABEL[state.position].toLowerCase()} con estos filtros.`)],
-    ),
   );
 }
 
@@ -4746,102 +4502,6 @@ function withLoading(promise) {
 }
 
 const MIN_FIT_MATCHES = 3;
-const POS_ORDER = ['forward', 'midfielder', 'defender', 'goalkeeper'];
-
-/**
- * Posición recomendada (sugerencia del equipo). Dos lecturas distintas:
- *  - rendimiento: su calificación en cada posición que jugó vs. el promedio del club ahí;
- *  - perfil: a qué posición se parece su forma de jugar (aunque no la haya jugado).
- * Solo orientativo: no es la fórmula de "mejor jugador".
- */
-function positionFitSection(fit) {
-  if (!fit.length) return null;
-  const played = fit.filter((f) => f.matches >= MIN_FIT_MATCHES && f.rating_idx != null).sort((a, b) => Number(b.rating_idx) - Number(a.rating_idx));
-  const profiled = fit.filter((f) => f.profile_match_pct != null && f.others_matches >= MIN_FIT_MATCHES).sort((a, b) => Number(b.profile_match_pct) - Number(a.profile_match_pct));
-  const best = played[0],
-    like = profiled[0];
-  const name = (p) => POS_LABEL[p]?.toLowerCase() ?? p;
-  const notes = [];
-  if (played.length >= 2) {
-    notes.push(
-      el('li', {}, 'Rinde mejor como ', el('strong', {}, name(best.player_position)), `: índice ${fmtNum(best.rating_idx, 0)} en ${best.matches} PJ (100 = promedio del club en esa posición).`),
-    );
-  } else if (played.length === 1) {
-    notes.push(el('li', {}, `Solo tiene ${MIN_FIT_MATCHES}+ PJ como ${name(best.player_position)}: hacen falta al menos dos posiciones para comparar su rendimiento.`));
-  } else {
-    notes.push(el('li', {}, `Todavía no tiene ${MIN_FIT_MATCHES} PJ en ninguna posición para comparar su rendimiento.`));
-  }
-  if (like && profiled.length >= 2) {
-    notes.push(
-      el(
-        'li',
-        {},
-        'Su forma de jugar se parece más a la de un ',
-        el('strong', {}, name(like.player_position)),
-        ` (${fmtNum(like.profile_match_pct, 0)} % de su perfil).`,
-        Number(like.matches) === 0 ? ' Nunca jugó ahí: podría probarse, pero es solo una pista.' : '',
-      ),
-    );
-  }
-  const rows = [...fit].sort((a, b) => POS_ORDER.indexOf(a.player_position) - POS_ORDER.indexOf(b.player_position));
-  return el(
-    'div',
-    {},
-    el('ul', { class: 'fit-summary' }, notes),
-    el(
-      'div',
-      { class: 'table-wrap' },
-      el(
-        'table',
-        { class: 'data' },
-        el(
-          'thead',
-          {},
-          el(
-            'tr',
-            {},
-            el('th', { scope: 'col', class: 'left' }, 'Posición'),
-            el('th', { scope: 'col' }, 'PJ'),
-            el('th', { scope: 'col' }, 'Calif.'),
-            el('th', { scope: 'col', title: 'Calificación vs. el promedio del club en esa posición (100 = promedio)' }, 'Índice de calificación'),
-            el(
-              'th',
-              {
-                scope: 'col',
-                title: 'Reparte el perfil según cuánto se parecen sus estadísticas a las de otros jugadores en cada posición. Suma 100 %.',
-              },
-              'Perfil',
-            ),
-          ),
-        ),
-        el(
-          'tbody',
-          {},
-          rows.map((f) =>
-            el(
-              'tr',
-              { class: f === best && played.length >= 2 ? 'fit-best' : null },
-              el('td', { class: 'left' }, posBadge(f.player_position)),
-              el('td', {}, fmtNum(f.matches)),
-              el('td', {}, fmtNum(f.rating, 2)),
-              idxCell(f.rating_idx),
-              el(
-                'td',
-                { title: f.others_matches < MIN_FIT_MATCHES ? 'Pocos datos de otros jugadores en esa posición' : null },
-                f.profile_match_pct == null || f.others_matches < MIN_FIT_MATCHES ? '—' : fmtPct(f.profile_match_pct, 0),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-    el(
-      'p',
-      { class: 'muted small' },
-      `El índice compara su calificación con el promedio del club en esa posición (100), con al menos ${MIN_FIT_MATCHES} partidos propios para destacar una posición. El perfil compara goles, asistencias, tiros, pases, entradas, atajadas, intercepciones* y regates* por 90 min con los demás jugadores del club. Solo se muestra para posiciones con al menos ${MIN_FIT_MATCHES} registros de ellos.`,
-    ),
-  );
-}
 
 /**
  * "Nivel y división" del detalle: dónde entró, el nivel de sus rivales y su
@@ -5528,12 +5188,11 @@ async function renderPerson(filters) {
 async function drawPerson(box, personId, filters, isCurrent) {
   const summary = state.ranking.find((r) => r.person_id === personId);
   const rec = state.records.get(personId);
-  const [matches, fitAll] = filters.types.length ? await Promise.all([api.getPersonMatches(personId, filters), api.getPositionFit(filters).catch(() => []), ensureRivals()]) : [[], []];
+  const [matches] = filters.types.length ? await Promise.all([api.getPersonMatches(personId, filters), ensureRivals()]) : [[]];
   if (!isCurrent()) return;
   // Tiempos de todos los jugadores de esos partidos (para saber cuándo terminó cada uno).
   const personTimes = playerTimeFlags(await api.getPlayerTimes([...new Set(matches.map((m) => m.match_id))]).catch(() => []));
   if (!isCurrent()) return;
-  const fit = positionFitSection(fitAll.filter((f) => f.person_id === personId));
   // Los totales de EA salen de members/stats del club actual.
   const [profiles, members] = await Promise.all([api.getProfiles(state.clubId).catch(() => []), state.members ?? api.getMembers(state.clubId).catch(() => [])]);
   if (!isCurrent()) return;
@@ -5722,8 +5381,7 @@ async function drawPerson(box, personId, filters, isCurrent) {
       sec('Su Pro', profileSection),
       el('div', { class: 'grid-2' }, chartBox, overallBox),
     ],
-    // Orden por importancia: rendimiento, relativo a la posición,
-    // evolución y, al final, la posición recomendada (orientativa).
+    // Orden por importancia: rendimiento, relativo a la posición y evolución.
     rendimiento: [
       sec('Su lugar en el equipo', teamPlaceSection(personId)),
       sec('Rendimiento y participación', advanced),
@@ -5731,7 +5389,6 @@ async function drawPerson(box, personId, filters, isCurrent) {
       sec('Dónde recupera el balón*', recoveryZonesSection(personId)),
       el('div', { class: 'grid-2' }, rivalSlot, distSlot),
       weeklyBox,
-      sec('Posición recomendada', fit),
     ],
     contexto: [
       sec('Nivel y división', divisionSection),
@@ -5933,7 +5590,7 @@ function groupedOptions(cols, labelOf) {
     ),
   );
 }
-/** Datos numéricos que tienen sentido en un eje o en el mapa de calor. */
+/** Datos numéricos que tienen sentido en un eje. */
 const numericColumns = () => RANKING_COLUMNS.filter((c) => !c.text && c.key !== 'wins');
 
 /** 1. Dos datos a la vez: dispersión con ejes a elegir; el tamaño es PJ y las líneas punteadas, la mediana. */
@@ -6018,215 +5675,126 @@ function renderScatter(rows) {
   );
 }
 
-/** 2. Mapa de calor: jugador × dato, color según el puesto en el equipo (más intenso = mejor). */
-function renderHeatmap(rows) {
-  const box = $('#rk-heat');
-  const cols = visibleColumns().filter((c) => !c.text && c.kind !== 'base' && betterOf(c));
-  const people = rows.filter((r) => r.matches >= state.minMatches);
-  if (people.length < 2 || !cols.length) {
-    box.replaceChildren(el('p', { class: 'muted small' }, 'Hacen falta al menos 2 jugadores.'));
-    return;
-  }
-  const places = new Map(
-    cols.map((c) => {
-      const o = bestFirst(people, c) ?? [];
-      return [c.key, { p: placesOf(o, c), n: o.length }];
-    }),
-  );
-  const shade = (place, n) => (n < 2 ? 50 : Math.round(15 + 85 * (1 - (place - 1) / (n - 1))));
-  const head = el(
-    'tr',
-    {},
-    el('th', { scope: 'col', class: 'left' }, 'Jugador'),
-    cols.map((c) => el('th', { scope: 'col', class: c.exp ? 'exp' : null, title: c.title }, c.label)),
-  );
-  const body = people.map((r) =>
-    el(
-      'tr',
-      { class: `clickable${r.matches < PODIUM_MIN_MATCHES ? ' low-sample' : ''}`, ...onActivate(() => openPerson(r.person_id)) },
-      el('td', { class: 'left' }, playerCell(r.person_name)),
-      cols.map((c) => {
-        const { p, n } = places.get(c.key);
-        const place = p.get(r.person_id);
-        if (r[c.key] == null || place == null) return el('td', { class: 'muted' }, '—');
-        const pct = shade(place, n);
-        return el('td', { class: 'heat', style: `--heat:${pct}%`, title: `${c.title ?? c.label}: ${place}º de ${n}` }, c.render ? c.render(r) : fmtNum(r[c.key], c.digits ?? 0));
-      }),
-    ),
-  );
-  box.replaceChildren(
-    el('div', { class: 'table-wrap' }, el('table', { class: 'data heatmap', 'data-share-cols': '' }, el('thead', {}, head), el('tbody', {}, body))),
-    el(
-      'p',
-      { class: 'muted small heat-legend' },
-      'Puesto en el equipo: ',
-      el('span', { class: 'heat-sw', style: '--heat:15%' }),
-      ' último ',
-      el('span', { class: 'heat-sw', style: '--heat:57%' }),
-      ' medio ',
-      el('span', { class: 'heat-sw', style: '--heat:100%' }),
-      ' primero. En datos como las pérdidas, ocupa el primer puesto quien tiene menos.',
-    ),
-  );
-}
-
-/** 4. Por posición: cada índice como un punto por jugador alrededor de la línea 100. */
-function renderRoleDots(rows, group) {
-  const box = $('#roles-chart');
-  if (!measureSection(box, () => renderRoleDots(rows, group))) return;
-  const people = rows.filter((r) => r.matches >= state.minMatches);
-  // Sin arqueros, por ejemplo, no hay atajadas que comparar.
-  const cols = ROLE_COLUMNS.filter((c) => (state.showExp || !c.exp) && people.some((r) => r[c.key] != null));
-  const vals = people.flatMap((r) =>
-    cols
-      .map((c) => r[c.key])
-      .filter((v) => v != null)
-      .map(Number),
-  );
-  if (!vals.length) {
-    box.replaceChildren(el('p', { class: 'muted small chart-empty' }, 'Sin índices para estos filtros.'));
-    return;
-  }
-  // Si todos dan 100, nadie comparte posición con otro (p. ej. cada uno con un arquetipo
-  // distinto): cada uno ES el promedio de su posición y no hay con quién compararlo.
-  if (vals.every((v) => Math.abs(v - 100) < 0.5)) {
-    box.replaceChildren(
-      el(
-        'p',
-        { class: 'muted small' },
-        group === 'archetype'
-          ? 'Todos los índices se muestran en 100. Esto puede ocurrir si nadie comparte arquetipo. Elige «Posición» para probar otra referencia.'
-          : 'Todos los índices se muestran en 100. Esto puede ocurrir si nadie comparte posición.',
-      ),
-    );
-    return;
-  }
-  // Escala limitada a ±60: un valor extremo (p. ej. 332 con 2 PJ) no aplasta a los demás;
-  // se dibuja en el borde, hueco y con su número.
-  const CAP = 60;
-  const span = Math.min(CAP, Math.max(30, ...vals.map((v) => Math.abs(v - 100)))) * 1.1;
-  const labels = cols.map((c) => (c.key === 'tackles90_idx' ? 'Entradas por 90 min' : c.label));
-  const measureLabel = textWidth('700 12px ' + getComputedStyle(box).fontFamily);
-  const W = widthOf(box),
-    L = Math.max(120, Math.ceil(Math.max(...labels.map(measureLabel))) + 12),
-    R = 44,
-    rowH = 34,
-    T = 10,
-    H = T + cols.length * rowH + 26;
-  const sxRaw = (v) => L + ((v - (100 - span)) / (2 * span)) * (W - L - R);
-  const sx = (v) => sxRaw(Math.max(100 - span, Math.min(100 + span, v)));
-  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': `Índices de cada jugador frente al promedio ${roleReference(group)}` });
-  // En pantallas angostas, textos cortos para que no se pisen.
-  const narrow = W < 460;
-  s.append(
-    svg('line', { x1: sx(100), x2: sx(100), y1: T - 4, y2: H - 24, class: 'axis-line' }),
-    svgText(sx(100), H - 8, narrow ? '100' : `100 = promedio ${roleReference(group)}`, { class: 'axis', 'text-anchor': 'middle' }),
-  );
-  s.append(
-    svgText(L, H - 8, narrow ? `${fmtNum(100 - span)}` : `${fmtNum(100 - span)} peor`, { class: 'axis' }),
-    svgText(W - R, H - 8, narrow ? `${fmtNum(100 + span)}` : `mejor ${fmtNum(100 + span)}`, { class: 'axis', 'text-anchor': 'end' }),
-  );
-  cols.forEach((c, i) => {
-    const y = T + i * rowH + rowH / 2;
-    s.append(svg('line', { x1: L, x2: W - R, y1: y, y2: y, class: 'grid-line' }), svgText(L - 8, y + 4, labels[i], { class: 'axis strong', 'text-anchor': 'end' }));
-    for (const r of people) {
-      if (r[c.key] == null) continue;
-      const v = Number(r[c.key]);
-      const g = svg('g', { tabindex: '0' });
-      const out = Math.abs(v - 100) > span;
-      g.append(
-        svg('line', { x1: sx(100), x2: sx(v), y1: y, y2: y, style: `stroke:${personColor(r.person_id)}`, class: 'lolli' }),
-        svg('circle', { cx: sx(v), cy: y, r: 6, style: out ? `fill:none;stroke:${personColor(r.person_id)};stroke-width:2.5` : `fill:${personColor(r.person_id)}` }),
-      );
-      // Si queda por debajo de la escala, el número va encima del punto: a la izquierda está el nombre de la fila.
-      if (out)
-        g.append(
-          v > 100 ? svgText(sx(v) + 9, y + 4, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'start' }) : svgText(sx(v), y - 10, fmtNum(v, 0), { class: 'axis strong', 'text-anchor': 'middle' }),
-        );
-      svgTitle(g, `${r.person_name} · ${c.label}: ${fmtNum(v, 0)} (${r.matches} PJ)${out ? ' · fuera de la escala' : ''}`);
-      s.append(g);
-    }
-  });
-  box.replaceChildren(
-    s,
-    el(
-      'p',
-      { class: 'chart-legend muted small' },
-      people.map((r) => el('span', {}, el('span', { class: 'sw', style: `background:${personColor(r.person_id)}` }), ` ${r.person_name}  `)),
-    ),
-    el(
-      'p',
-      { class: 'muted small' },
-      el('span', { 'data-share-skip': '' }, 'Pasa el cursor sobre un punto para ver el jugador y su índice. '),
-      'Un círculo hueco indica un valor fuera de la escala, con el índice al lado.',
-    ),
-  );
-}
-
-/** 5. Comparar: una línea por jugador entre los grupos (p. ej. rival superior → inferior). */
+/**
+ * Comparar: una línea por jugador entre los grupos (p. ej. rival superior → inferior).
+ * Debajo, los valores y los partidos del jugador elegido, sin depender del cursor.
+ */
 function renderSlope(list, buckets, metric, bucketLabel) {
   const box = $('#compare-chart');
-  if (!measureSection(box, () => renderSlope(list, buckets, metric, bucketLabel))) return;
-  // La gráfica compara grupos: con uno solo (p. ej. todos los partidos de liga) no hay nada que unir.
-  if (buckets.length < 2) {
-    box.replaceChildren(
-      el(
-        'p',
-        { class: 'muted small chart-empty' },
-        buckets.length ? `Solo hay partidos en un grupo (${bucketLabel(buckets[0]).text}). La gráfica aparece cuando haya partidos en otro grupo.` : 'Sin partidos para estos filtros.',
-      ),
-    );
-    return;
-  }
-  const series = list
-    .map(([id, p]) => ({ id, name: p.name, pts: buckets.map((b, i) => ({ i, b, v: p.cells[b]?.[metric] == null ? null : Number(p.cells[b][metric]), n: p.cells[b]?.matches })) }))
-    .filter((s) => s.pts.filter((p) => p.v != null).length >= 2);
+  const redraw = () => renderSlope(list, buckets, metric, bucketLabel);
+  if (!measureSection(box, redraw)) return;
+  const series = list.map(([id, p]) => ({
+    id,
+    name: p.name,
+    total: p.total,
+    pts: buckets.map((b, i) => ({ i, b, v: p.cells[b]?.[metric] == null ? null : Number(p.cells[b][metric]), n: p.cells[b]?.matches ?? 0 })),
+  }));
   if (!series.length) {
-    box.replaceChildren(el('p', { class: 'muted small' }, 'Nadie tiene datos en al menos dos grupos todavía.'));
+    box.replaceChildren(el('p', { class: 'muted small chart-empty' }, 'Sin partidos para estos filtros.'));
     return;
   }
-  const W = widthOf(box),
-    H = 240,
-    L = 40,
+  // Quien jugó pero no tiene este dato no se dibuja, aunque se puede elegir para ver sus partidos.
+  const drawn = series.filter((s) => s.pts.some((p) => p.v != null));
+  const selected = series.find((s) => s.id === state.splitPerson) ?? series.reduce((a, b) => (b.total > a.total ? b : a));
+  const select = (id) => {
+    state.splitPerson = id;
+    redraw();
+    box.querySelector('.compare-people [aria-pressed="true"]')?.focus({ preventScroll: true });
+  };
+  const L = 40,
     R = 120,
     T = 14,
-    B = 30;
-  const [y0, y1] = niceRange(
-    series.flatMap((s) => s.pts.filter((p) => p.v != null).map((p) => p.v)),
-    0.15,
-  );
-  const sx = (i) => L + (i / (buckets.length - 1)) * (W - L - R),
+    B = 30,
+    W = widthOf(box),
+    H = Math.max(240, T + B + drawn.length * 16);
+  const [y0, y1] = niceRange(drawn.length ? drawn.flatMap((s) => s.pts.filter((p) => p.v != null).map((p) => p.v)) : [0, 1], 0.15);
+  const single = buckets.length === 1;
+  const sx = (i) => L + (single ? 0.5 : i / (buckets.length - 1)) * (W - L - R),
     sy = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
   const digits = METRIC[metric]?.digits ?? 1;
+  const fmt = (v) => (metric.endsWith('pct') ? fmtPct(v) : fmtNum(v, digits));
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pchart-svg', role: 'img', 'aria-label': `${METRIC[metric]?.label ?? metric} de cada jugador en cada grupo` });
   for (let i = 0; i <= 4; i++) {
     const v = y0 + ((y1 - y0) * i) / 4;
     s.append(svg('line', { x1: L, x2: W - R, y1: sy(v), y2: sy(v), class: 'grid-line' }), svgText(L - 6, sy(v) + 4, fmtNum(v, digits), { class: 'axis', 'text-anchor': 'end' }));
   }
-  buckets.forEach((b, i) =>
+  // En pantallas angostas los nombres de los grupos no caben: se acortan todos a la vez.
+  const anchorOf = (i) => (single ? 'middle' : i === 0 ? 'start' : i === buckets.length - 1 ? 'end' : 'middle');
+  const measureLabel = textWidth('12px ' + getComputedStyle(box).fontFamily);
+  const full = buckets.map((b) => bucketLabel(b).text);
+  const spans = full.map((text, i) => {
+    const width = measureLabel(text);
+    const left = sx(i) - { start: 0, middle: width / 2, end: width }[anchorOf(i)];
+    return [left, left + width];
+  });
+  const fits = spans.every(([left], i) => i === 0 || left > spans[i - 1][1] + 6);
+  const shorten = (text) => /^\d+(?= )/.exec(text)?.[0] ?? text.replace(/^(Rival|División) (.)/, (_, _prefix, letter) => letter.toUpperCase());
+  buckets.forEach((_, i) =>
     s.append(
       svg('line', { x1: sx(i), x2: sx(i), y1: T, y2: H - B, class: 'grid-line' }),
-      svgText(sx(i), H - 8, bucketLabel(b).text, { class: 'axis', 'text-anchor': i === 0 ? 'start' : i === buckets.length - 1 ? 'end' : 'middle' }),
+      svgText(sx(i), H - 8, fits ? full[i] : shorten(full[i]), { class: 'axis', 'text-anchor': fits ? anchorOf(i) : 'middle' }),
     ),
   );
-  const ends = series
+  const ends = drawn
     .map((se) => ({ se, last: se.pts.filter((p) => p.v != null).at(-1) }))
     .map((e) => ({ ...e, y: sy(e.last.v) }))
     .sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-  for (const { se, last, y } of ends) {
+  // Si los nombres se pasan del borde inferior, se empujan hacia arriba.
+  for (let i = ends.length - 1, limit = H - B; i >= 0 && ends[i].y > limit; i--, limit -= 14) ends[i].y = limit;
+  // El elegido va al final para quedar encima de los demás.
+  for (const { se, last, y } of [...ends].sort((a, b) => Number(a.se === selected) - Number(b.se === selected))) {
     const color = personColor(se.id);
-    const g = svg('g', { class: 'race-line', tabindex: '0' });
+    const g = svg('g', { class: `race-line${se === selected ? ' selected' : ' faded'}` });
     const ok = se.pts.filter((p) => p.v != null);
     g.append(svg('polyline', { points: ok.map((p) => `${sx(p.i)},${sy(p.v)}`).join(' '), style: `stroke:${color}` }));
-    for (const p of ok) g.append(svg('circle', { cx: sx(p.i), cy: sy(p.v), r: 4 + Math.min(4, (p.n ?? 1) / 3), style: `fill:${color}` }));
-    g.append(svgText(sx(last.i) + 10, y + 4, `${se.name}`, { class: 'dot-label' }));
-    svgTitle(g, `${se.name}: ${ok.map((p) => `${bucketLabel(p.b).text} ${fmtNum(p.v, digits)} (${p.n} PJ)`).join(' · ')}`);
-    g.addEventListener('click', () => openPerson(se.id));
+    // Une el último punto con el nombre, que siempre va a la derecha.
+    g.append(svg('polyline', { class: 'race-guide', points: `${sx(last.i)},${sy(last.v)} ${W - R + 6},${y}`, style: `stroke:${color}` }));
+    for (const p of ok) g.append(svg('circle', { cx: sx(p.i), cy: sy(p.v), r: 4 + Math.min(4, (p.n || 1) / 3), style: `fill:${color}` }));
+    g.append(svgText(W - R + 10, y + 4, se.name, { class: 'dot-label' }));
+    svgTitle(g, `${se.name}: ${ok.map((p) => `${bucketLabel(p.b).text} ${fmt(p.v)} (${p.n} PJ)`).join(' · ')}`);
+    g.addEventListener('click', () => select(se.id));
     s.append(g);
   }
+  const people = el(
+    'div',
+    { class: 'chips-btn compare-people', role: 'group', 'aria-label': 'Jugador con los valores a la vista', 'data-share-skip': '' },
+    series.map((se) =>
+      el(
+        'button',
+        { type: 'button', 'aria-pressed': String(se === selected), onclick: () => select(se.id) },
+        el('span', { class: 'sw', 'aria-hidden': 'true', style: `background:${personColor(se.id)}` }),
+        ` ${se.name}`,
+      ),
+    ),
+  );
+  const values = el(
+    'div',
+    { class: 'compare-values', role: 'group', 'aria-label': `${METRIC[metric]?.label ?? metric} de ${selected.name}` },
+    el(
+      'p',
+      { class: 'compare-who' },
+      el('strong', {}, selected.name),
+      el('button', { type: 'button', class: 'link-btn', 'data-share-skip': '', onclick: () => openPerson(selected.id) }, 'Ver su ficha'),
+    ),
+    el(
+      'ul',
+      {},
+      selected.pts.map((p) =>
+        el(
+          'li',
+          { class: p.v == null ? 'muted' : null },
+          el('span', { class: 'small', title: bucketLabel(p.b).title }, bucketLabel(p.b).text),
+          el('strong', {}, p.v == null ? '—' : fmt(p.v)),
+          el('span', { class: 'muted small' }, p.n ? `${p.n} PJ` : 'Sin partidos'),
+        ),
+      ),
+    ),
+  );
   box.replaceChildren(
-    s,
+    drawn.length ? s : el('p', { class: 'muted small' }, 'Nadie tiene este dato con estos filtros.'),
+    people,
+    values,
     el(
       'p',
       { class: 'muted small' },
@@ -7364,8 +6932,6 @@ async function refreshData() {
       renderBallUse($('#ball-use'));
       renderDefenseProfile($('#defense-profile'));
       renderRotation($('#rotation-table'));
-      const real = state.roleMode === 'real';
-      tasks.push(real ? renderPositions(filters, requestId) : renderRoles(filters, requestId));
     }
     if (state.view === 'h2h') renderH2h();
     if (state.view === 'best') tasks.push(renderBest(requestId));
@@ -7736,11 +7302,11 @@ function bindSegmented(containerSel, attr, onPick) {
  */
 function watchPlayerColumns() {
   const mark = (table) => {
-    const row = table.querySelector(':scope > tbody > tr:not(.match-players):not(.role-detail)');
+    const row = table.querySelector(':scope > tbody > tr:not(.match-players)');
     const cells = row ? [...row.children] : [];
     const idx = cells.findIndex((td) => td.querySelector(':scope > .player-cell'));
     if (idx < 0) return;
-    for (const r of table.querySelectorAll(':scope > thead > tr, :scope > tbody > tr:not(.match-players):not(.role-detail)')) {
+    for (const r of table.querySelectorAll(':scope > thead > tr, :scope > tbody > tr:not(.match-players)')) {
       r.children[idx]?.classList.add('player-col');
     }
   };
@@ -9045,23 +8611,6 @@ async function init() {
     syncKinds();
     refresh();
   });
-  $('#role-group-select').addEventListener('change', (e) => {
-    state.roleGroup = e.target.value;
-    const byArchetype = state.roleGroup === 'archetype';
-    $('#role-average-note').replaceChildren(
-      el('strong', {}, byArchetype ? '100 es el promedio del club con el mismo arquetipo.' : '100 es el promedio del club en esa posición.'),
-      ' Cada arquetipo o posición cuenta según los minutos jugados ahí.',
-      el('span', { 'data-share-skip': '' }, ' Toca una fila para ver el desglose.'),
-    );
-    refresh();
-  });
-  bindSegmented('#role-mode-buttons', 'mode', (v) => {
-    state.roleMode = v;
-    const real = v === 'real';
-    $('#roles-card').hidden = real;
-    $('#positions-card').hidden = !real;
-    refresh();
-  });
   $('#h2h-a').addEventListener('change', (e) => {
     state.h2h.a = Number(e.target.value);
     state.h2hChosen = true;
@@ -9113,10 +8662,6 @@ async function init() {
       refresh();
     });
   }
-  $('#position-select').addEventListener('change', (e) => {
-    state.position = e.target.value;
-    refresh();
-  });
 
   renderStatus();
   setInterval(renderStatus, 60_000);

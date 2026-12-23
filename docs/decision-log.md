@@ -1089,3 +1089,7 @@ El dueño aprobó preparar dos cambios: adelantar los módulos comunes con `modu
 ## 2026-12-23 · Se retiran las fotos de los jugadores (0.121.0)
 
 El dueño decidió quitar la función completa antes de difundir el proyecto: cualquiera podía cambiar las fotos y solo una persona la había usado. Reemplaza la decisión del 2026-11-15 (migración 016). La migración 049 quita los permisos del público y deja privado el bucket. El dashboard muestra siempre las iniciales. Las pruebas SQL simulan Storage para comprobar que `anon` y `authenticated` no pueden ver, subir, cambiar ni quitar archivos.
+
+## 2026-12-23 · Simplificar el dashboard, lote 1 (0.122.0, #428)
+
+El dueño pidió reducir la complejidad y aprobó la lista tras un análisis con dos revisiones independientes. Se quitan Mapa de calor, Posiciones › Rendimiento, la Posición recomendada de la ficha y la tabla de Comparar. Comparar conserva sus cinco grupos: los valores y los partidos, que solo estaban en la tabla y al pasar el cursor, se ven debajo de la gráfica para el jugador elegido. Se conservan por decisión del dueño Dispersión, Compañeros, el Plan de equipo (sin ampliarlo) y, en la ficha, el radar, el calendario y las recuperaciones. Reglas para que no vuelva a crecer: una sola sección por pregunta, lo nuevo dice qué decisión ayuda a tomar y qué reemplaza, y no se agregan funciones hasta cerrar los cuatro lotes. Las funciones `position_fit`, `position_stats` y `relative_stats_detail` quedan sin uso y se retiran aparte.
