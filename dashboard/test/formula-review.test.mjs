@@ -12,10 +12,12 @@ import {
   compareBestScales,
   computeBest,
   reviewBestFormula,
+  reviewMatchRows,
   scaleReviewMatches,
 } from '../calc.js';
 import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls, reviewUnpaired } from '../../tools/evaluate-formula/review.mjs';
-import { ratingBias } from '../../tools/evaluate-formula/rating.mjs';
+import { countedPasses, reviewPasses, scoreWithPassExcess } from '../../tools/evaluate-formula/passes.mjs';
+import { finishingLuck, ratingBias } from '../../tools/evaluate-formula/rating.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -844,4 +846,39 @@ test('qué mueve la calificación: recupera el efecto de atacar, defender y reci
   // Un partido incompleto no entra.
   const partial = pms.map((row) => (row.match_id === '0' ? { ...row, incomplete: true } : row));
   assert.equal(ratingBias({ matches, pms: partial })[0].positions.find(({ position }) => position === 'midfielder').rows, 98);
+});
+
+test('pases de más: solo recorta el exceso, frena la ganancia y no deja rastro en la fórmula', () => {
+  const rows = [10, 20, 30].map((passes_made) => ({ position: 'midfielder', seconds_played: 5400, passes_made }));
+  assert.deepEqual(rows.map(countedPasses(rows, 0.25)), [10, 20, 22.5]);
+  const matches = scaleReviewMatches(
+    Array.from({ length: 20 }, (_, i) => match(i + 1, i + 1)).flatMap((m, i) =>
+      [1, 2, 3].map((id) => player(m, id, 7 + ((i + id) % 3) / 2, { position: 'midfielder', passes_made: 12 + 4 * id, pass_attempts: 20 + 4 * id, possession_lost_exp: 2 + (i % 2), carries_exp: 10 })),
+    ),
+  );
+  const before = reviewBestFormula(matches);
+  assert.deepEqual(
+    scoreWithPassExcess(matches, 1).map(({ total }) => total),
+    reviewMatchRows(matches).map(({ total }) => total),
+    'contar todo el exceso es la fórmula vigente',
+  );
+  const report = reviewPasses(matches);
+  assert.deepEqual(reviewBestFormula(matches), before, 'simular no deja rastro');
+  const most = report.find(({ id }) => id === 3);
+  assert.ok(most.change < 0);
+  assert.ok(most.farm > 0 && most.farmCandidate < most.farm);
+  close(most.before, most.recent);
+});
+
+test('puntería de los compañeros: recupera el efecto y lo promedia por persona', () => {
+  const matches = Array.from({ length: 48 }, (_, i) => match(i, 1 + (i % 28)));
+  const pms = matches.flatMap((m, i) => {
+    const goals = i % 2; // La compañera marca uno de cada dos tiros.
+    return [player(m, 1, 7 + 0.2 * (goals - 0.5), { position: 'midfielder' }), player(m, 2, 7, { position: 'forward', goals, shots: 1 })];
+  });
+  const { positions, people } = finishingLuck({ matches, pms });
+  close(positions.find(({ position }) => position === 'midfielder').luck[0], 0.2);
+  const creator = people.find(({ name }) => name === 'Jugador 1');
+  close(creator.effect, 0);
+  close(creator.worst, -0.1);
 });
