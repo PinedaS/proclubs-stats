@@ -15,4 +15,4 @@ Cuatro archivos con huellas SHA-256 y su fecha de publicación.
   y escudo, entre otros datos). Cada cambio genera un aviso y agrega una línea.
 
 Una línea publicada no se cambia nunca, y esta rama no se puede borrar ni reescribir.
-[Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/huellas.md).
+[Cómo se calculan y se comprueban las huellas](https://github.com/PinedaS/proclubs-stats/blob/main/docs/fingerprints.md).
