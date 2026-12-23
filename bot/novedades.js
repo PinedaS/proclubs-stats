@@ -10,6 +10,13 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[], fixes?: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.10.3',
+    date: '2026-12-23',
+    title: 'Temas en singular',
+    changes: [],
+    fixes: ['«Estadísticas de tiro» buscaba a un jugador llamado «tiro». Ya entiende tiro, pase, falta, defensa, ataque y más.', 'La tabla de tiros ahora dice cuántos fueron gol.'],
+  },
+  {
     version: '0.10.2',
     date: '2026-12-22',
     title: 'Enlace de las comparaciones',

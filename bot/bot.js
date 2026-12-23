@@ -2,7 +2,7 @@
 import { DECENAS, JUEGOS, N, NUMEROS } from './numeros.js';
 import { entenderComando, esComando } from './comandos.js';
 import { separarFecha, sinMuletillas } from './fechas.js';
-import { POR_90, entenderPorPartes, limpiar, repetirNombre, sacarDatos } from './partes.js';
+import { POR_90, entenderPorPartes, entenderTema, limpiar } from './partes.js';
 import {
   AVISOS,
   AYUDA,
@@ -333,31 +333,31 @@ const SOLO_FECHA = new RegExp(
 
 /** @returns {Promise<Pregunta>} */
 async function sinFecha(texto, interpretar, avisar, leerNombres) {
-  const nombresDelClub = async () => {
-    try {
-      return await leerNombres();
-    } catch (error) {
+  // Se leen una sola vez, y solo si hacen falta.
+  let leidos = null;
+  const nombresDelClub = () =>
+    (leidos ??= leerNombres().catch((error) => {
       avisar(error);
       return [];
-    }
-  };
+    }));
   if (esComando(texto)) return entenderComando(texto, nombresDelClub);
   const pregunta = entender(texto);
-  // "Estadísticas de pases" nombra un dato, salvo que alguien del club se llame así.
-  if ((pregunta.tipo === 'jugador' || pregunta.tipo === 'reciente') && !pregunta.datos && /^\W*(?:datos|estadisticas|stats) de /.test(limpiar(texto))) {
-    const nombre = limpiar(pregunta.nombres[0]).replace(/ (?:de|por) (?:cada (?:jugador|uno)|tod[oa]s(?: los jugadores)?|(?:los )?jugadores|el equipo)$| del equipo$/, '');
-    const tema = sacarDatos(repetirNombre(nombre));
-    if (
-      tema?.datos.length &&
-      /^(?:(?:y|e|los|las|el|la)(?: |$))*$/.test(tema.resto) &&
-      !buscarJugador(
+  const sinResolver = pregunta.tipo === 'ayuda' ? !pregunta.pedida : 'aproximada' in pregunta;
+  // "Estadísticas de tiro" nombra un dato, salvo que alguien del club se llame así.
+  const nombre = (pregunta.tipo === 'jugador' || pregunta.tipo === 'reciente') && !pregunta.datos ? pregunta.nombres[0] : '';
+  if (sinResolver || / de /i.test(nombre) || (nombre && entenderTema(texto, []))) {
+    const nombres = await nombresDelClub();
+    // También manda un apodo que comparten dos: la respuesta pide el nombre completo.
+    const esAlguien =
+      nombre &&
+      buscarJugador(
         nombre,
-        (await nombresDelClub()).map((person_name) => ({ person_name })),
-      ).length
-    )
-      return { tipo: 'dato', datos: tema.datos.map(({ dato, orden }) => ({ dato, orden: orden ?? 'mayor' })), ...(pregunta.cantidad && { cantidad: pregunta.cantidad }) };
+        nombres.map((person_name) => ({ person_name })),
+      ).length;
+    const tema = esAlguien ? null : entenderTema(texto, nombres);
+    if (tema) return tema;
   }
-  if (!(pregunta.tipo === 'ayuda' ? !pregunta.pedida : 'aproximada' in pregunta)) return pregunta;
+  if (!sinResolver) return pregunta;
   const cantidad = cantidadDe(texto);
   const sinConsulta = cantidad != null || 'aproximada' in pregunta ? { tipo: 'aviso', motivo: cantidad === 0 ? 'periodo' : 'filtro' } : pregunta;
   if (cantidad === 0) return sinConsulta;

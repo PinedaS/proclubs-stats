@@ -68,7 +68,7 @@ test('sin total, con cero o en un solo partido no inventa una proporción', () =
   assert.equal(decir('assists', { ...FILA, team_goals: 0 }), '2');
   assert.equal(decir('fouls_exp', { ...FILA, fouls_exp: 0 }), '0');
   assert.equal(decir('fouls_exp', { ...FILA, seconds_played: 21600, carries_sec: 16200 }), '2', 'a un partido le faltan los contadores');
-  assert.equal(decir('shots', { ...FILA, shots: 1, seconds_played: 90, minutes_played: 2 }), '1 (60,00 por 90 min)');
+  assert.equal(decir('shots', { ...FILA, shots: 1, goals: null, seconds_played: 90, minutes_played: 2 }), '1 (60,00 por 90 min)');
   assert.equal(decir('fouls_exp', { ...FILA, matches: 1, minutes_played: 90 }), '2 (2,00 por 90 min)', 'jugó uno de los cinco');
   assert.equal(decir('goals', { ...FILA, goals: null }), 'sin datos');
   const uno = { ...FILA, matches: 1, club_matches: 1 };
