@@ -127,19 +127,19 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 **Evolución del puntaje** permite elegir jugadores y ver los últimos 15 o 30 partidos o todos. Cada punto usa el historial filtrado hasta ese partido. Los huecos corresponden a jugadores que todavía no alcanzaban el mínimo.
 
-- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 100. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
+- **Puntaje de 0 a 100** con 9 criterios. Impacto aumenta según la muestra comparable. También varían ataque y defensa, que suman 30 y se reparten según la familia del arquetipo (ofensivo 20/10, equilibrado 15/15, defensivo 10/20). Con Impacto completo los pesos base suman 95. Cada peso representa su proporción sobre ese total. El desglose de cada jugador muestra los porcentajes efectivos después del reparto por arquetipo y de redistribuir los criterios sin dato.
 
   | Criterio | Peso base | % base |
   |---|---|---|
-  | Calificación frente a su posición | 25 | 25 % |
-  | Ataque frente a su posición | 15 | 15 % |
-  | Defensa frente a su posición | 15 | 15 % |
-  | Pase frente a su posición | 10 | 10 % |
-  | Cuida el balón* | 15 | 15 % |
-  | Impacto en el equipo | 0–5 | Hasta 5 % |
-  | MVP | 5 | 5 % |
-  | Juego limpio | 5 | 5 % |
-  | Ubicación* | 5 | 5 % |
+  | Calificación frente a su posición | 20 | 21,1 % |
+  | Ataque frente a su posición | 15 | 15,8 % |
+  | Defensa frente a su posición | 15 | 15,8 % |
+  | Pase frente a su posición | 10 | 10,5 % |
+  | Cuida el balón* | 15 | 15,8 % |
+  | Impacto en el equipo | 0–5 | Hasta 5,3 % |
+  | MVP | 5 | 5,3 % |
+  | Juego limpio | 5 | 5,3 % |
+  | Ubicación* | 5 | 5,3 % |
 
   **Cuida el balón\*** (desde el 29/11/2026): pérdidas por cada vez que tiene el balón (pases completados + conducciones) frente a los demás de su posición. Castiga perderla, no conducir: quien conduce mucho sin perderla no pierde nada. Desde el 02/12/2026 vale 15 (antes 10): un tercio es **"Amarra y la pierde\*"**, las veces que pierde el balón por quedarse con él (código 212 de EA, **⚠ sin confirmar**: con nuestros partidos encaja, pero falta compararlo con el juego).
 

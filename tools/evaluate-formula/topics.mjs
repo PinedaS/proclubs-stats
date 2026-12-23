@@ -142,6 +142,12 @@ export const REVIEW_TOPICS = [
       'Desde la 0.107.0 usa los puntos menos los esperados según la diferencia de nivel. Comparar la fórmula vigente con la de 0.106.0, que multiplicaba los puntos por la dificultad. Comparar los pesos base 10 y 5. Mostrar partidos comparables con y sin cada jugador, dificultad, humanos, alineaciones repetidas y cambios de puntaje y puesto. Comprobar ambos clubes, partidos completos y un tramo posterior.',
   },
   {
+    id: 'rating-weight',
+    title: 'Peso de la calificación',
+    question: '¿La calificación premia más a quien ataca que a quien defiende? Revisamos su peso y cuánto la baja recibir goles que no dependen solo de la defensa.',
+    review: `Bajó de 25 a 20 en la 0.126.0 por decisión del dueño, por criterio, antes de cumplir la regla de evidencia y con una segunda revisión independiente pendiente. Comparar en \`measure.mjs\` la fórmula vigente con la de la 0.125.0 en cada club y simular otros pesos con la opción \`ratingWeight\` de \`computeBest\`. Decir a quién favorece, también si es al dueño. Revisar por posición cuánto suben la calificación un gol o una asistencia y una acción defensiva, y cuánto la baja un gol recibido. Candidata: devolver al defensa 0,05 de calificación por cada gol recibido sobre la media del club, con tope de 0,25. Se propone solo si otro compañero ya juega de defensa, el efecto se repite en los dos clubes y mueve algún puntaje medio punto o más. ${REVIEW_DAMAGE_RULE}`,
+  },
+  {
     id: 'overlap',
     title: 'Goles y asistencias en varios criterios',
     question: '¿Cuánto cuentan en total los goles y las asistencias? Revisamos qué aportan además de la calificación, los tiros y la conversión de tiros.',

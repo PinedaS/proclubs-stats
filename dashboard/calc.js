@@ -1804,11 +1804,16 @@ export function levelOn(playername, playedAt) {
   for (const s of list) if (s.snapshot_date <= day) best = s;
   return Number(best.pro_overall);
 }
+// Peso de la calificación hasta la 0.125.0. Solo lo usa la revisión periódica.
+export const BEST_RATING_WEIGHT_1250 = 25;
+
 export const BEST_CRITERIA = [
+  // Pesaba 25 hasta la 0.125.0: un gol o una asistencia la sube varias veces más que una acción
+  // defensiva y ya cuenta en Ataque.
   {
     key: 'rating',
     label: 'Calificación frente a su posición',
-    weight: 25,
+    weight: 20,
     short: 'Su calificación de EA frente a la de los demás en esa posición.',
     help: 'Compara su calificación de EA con la de los demás compañeros habituales de su posición. Ajusta por la diferencia de nivel con el rival, por cuántos jugadores del club estuvieron en cancha y por la precisión de pase de sus compañeros en ese partido, en los dos sentidos. Este último ajuste se activa en cada posición cuando hay suficientes partidos. La calificación de EA sigue igual.',
   },
@@ -2675,6 +2680,7 @@ export function computeBest(
     archSplit = ARCH_SPLIT,
     neutralUnpaired = legacy || formula1033,
     unpairedFree = BEST_UNPAIRED_FREE,
+    ratingWeight = legacy || formula1033 ? BEST_RATING_WEIGHT_1250 : null,
   } = {},
 ) {
   // Sin nuestro nivel en ningún partido (p. ej. falló esa lectura), también se usa el del rival solo.
@@ -2700,7 +2706,7 @@ export function computeBest(
         const v = raw[c.key];
         // Peso de la persona: ataque y defensa según su arquetipo; Impacto según la muestra comparable.
         // El modo histórico conserva el peso anterior al cambio de 0.96.
-        const base = c.key === 'impact' && previousImpact ? 10 : (raw.weights?.[c.key] ?? c.weight);
+        const base = c.key === 'impact' && previousImpact ? 10 : c.key === 'rating' ? (ratingWeight ?? c.weight) : (raw.weights?.[c.key] ?? c.weight);
         const weight = c.key === 'impact' && !previousImpact ? base * Math.min(1, raw.impactN / BEST_IMPACT_FULL) : base;
         if (v == null || !Number.isFinite(v)) return { c, weight, idx: null, adj: null, sub: raw.sub[c.key] };
         // Partidos efectivos (amistoso = ½); Impacto, por el menor entre con y sin él.

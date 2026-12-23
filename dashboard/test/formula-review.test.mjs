@@ -15,6 +15,7 @@ import {
   scaleReviewMatches,
 } from '../calc.js';
 import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls, reviewUnpaired } from '../../tools/evaluate-formula/review.mjs';
+import { ratingBias } from '../../tools/evaluate-formula/rating.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -136,7 +137,9 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   assert.match(output, /Precisión \+ balones recibidos \(estimados\)\* · 0 de 4 posiciones activas/);
   assert.match(output, /Calificación futura ajustada .* · puntos futuros ajustados/);
   assert.match(output, /Notas en los extremos: 0 en 0 y 0 en 100 de 21/);
-  assert.match(output, /Correlación: escala 5 r=0\.51 .* \| A \(10\) r=0\.77/);
+  const correlationLine = output.split('\n').find((line) => line.includes('Correlación: escala 5'));
+  assert.ok(correlationLine.includes(`escala 5 r=${reliability.correlation.r.toFixed(2)} `));
+  assert.ok(correlationLine.includes(`A (10) r=${scaleA.reliability.correlation.r.toFixed(2)} `));
   const movementLine = output.split('\n').find((line) => line.includes('Cambio absoluto medio diario del club'));
   assert.ok(movementLine.includes(`escala 5 ${stability.movement.mean.toFixed(2)} ±`));
   assert.ok(movementLine.includes(`A (10) ${scaleA.stability.movement.mean.toFixed(2)} ±`));
@@ -463,7 +466,7 @@ test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'impactExpected', 'current', 'archSplit']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'impactExpected', 'unpaired', 'current', 'archSplit']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -540,6 +543,8 @@ test('conserva los pesos de 0.103.3 y omite el ajuste por el pase de sus compañ
       criterion(result, 1, 'passing').sub.map(({ w }) => w),
       SUB.passing.map(({ w }) => w),
     );
+    assert.equal(rated.weight, options.legacy || options.formula1033 ? 25 : 20);
+    assert.equal(criterion(computeBest(ranking, rows, { ...options, ratingWeight: 12 }), 1, 'rating').weight, 12);
     const multiplier = options.formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD;
     assert.equal(rated.score, 50 + (multiplier * (rated.adj - 100)) / 10);
     if (options.legacy || options.formula1033) assert.equal(rated.idx, criterion(computeBest(ranking, missing, options), 1, 'rating').idx);
@@ -652,9 +657,10 @@ test('informe 2×2: cruza escalas y ajuste por precisión con los mismos partido
   const ordered = scaleReviewMatches(rows);
   const expected = {
     baseline1033: { formula1033: true },
-    scaleOnly: { supply: false, neutralUnpaired: true },
-    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033, neutralUnpaired: true },
-    impactExpected: { neutralUnpaired: true },
+    scaleOnly: { supply: false, neutralUnpaired: true, ratingWeight: 25 },
+    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033, neutralUnpaired: true, ratingWeight: 25 },
+    impactExpected: { neutralUnpaired: true, ratingWeight: 25 },
+    unpaired: { ratingWeight: 25 },
     current: {},
   };
   for (const [key, options] of Object.entries(expected)) {
@@ -816,4 +822,26 @@ test('la regla de daños exige en los dos bloques una caída de al menos 1 punto
   assert.deepEqual(falls({ n: 3, mean: -1.5, se: 0.3 }, { n: 3, mean: -1.5, se: 0.75 }), [], 'no supera dos errores típicos');
   assert.deepEqual(falls({ n: 3, mean: -1.5, se: 0.3 }, { n: 3, mean: 1.5, se: 0.3 }), [], 'solo en un bloque');
   assert.deepEqual(falls({ n: 1, mean: -3, se: null }, { n: 3, mean: -3, se: 0.3 }), [], 'una persona no permite estimar el error');
+});
+
+test('qué mueve la calificación: recupera el efecto de atacar, defender y recibir goles por posición', () => {
+  const matches = Array.from({ length: 50 }, (_, i) => match(i, 1 + (i % 28), { played_at: new Date(Date.UTC(2026, 10, 1, i)).toISOString(), goals_against: i % 4 }));
+  const pms = matches.flatMap((m, i) =>
+    [1, 2].map((id) => {
+      const goals = (i + id) % 3,
+        tackles = (i * id) % 5;
+      return player(m, id, 6 + id / 2 + 0.5 * goals + 0.1 * tackles - 0.04 * m.goals_against, { position: 'midfielder', goals, tackles_made: tackles });
+    }),
+  );
+  const [own, rivals] = ratingBias({ matches, pms });
+  const { rows, fit } = own.positions.find(({ position }) => position === 'midfielder');
+  assert.equal(rows, 100);
+  close(fit.coef.ga[0], 0.5);
+  close(fit.coef.defense[0], 0.1);
+  close(fit.coef.against[0], -0.04);
+  assert.equal(own.positions.find(({ position }) => position === 'forward').fit, null, 'sin muestra no estima');
+  assert.ok(rivals.positions.every(({ rows: n }) => n === 0));
+  // Un partido incompleto no entra.
+  const partial = pms.map((row) => (row.match_id === '0' ? { ...row, incomplete: true } : row));
+  assert.equal(ratingBias({ matches, pms: partial })[0].positions.find(({ position }) => position === 'midfielder').rows, 98);
 });

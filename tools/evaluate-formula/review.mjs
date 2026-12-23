@@ -12,6 +12,7 @@ import {
 import {
   BEST_MIN_SPREAD,
   BEST_NOTE_PER_SD_1033,
+  BEST_RATING_WEIGHT_1250,
   BEST_REFERENCE_SPREAD,
   BEST_SCALE_A_SPREAD,
   bestSupply,
@@ -29,16 +30,18 @@ import {
   summarizeReview,
 } from '../../dashboard/calc.js';
 import { clubSkillAt, clubSkillReadings } from '../../dashboard/club-skill.js';
+import { printRatingBias, ratingBias } from './rating.mjs';
 import { formulaSignals, printSignals } from './signals.mjs';
 
 const FORMULAS = {
   baseline1033: { label: '0.103.3', options: { formula1033: true } },
-  scaleOnly: { label: 'Solo escala', options: { supply: false, rivalByLevel: true, neutralUnpaired: true } },
-  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033, rivalByLevel: true, neutralUnpaired: true } },
-  rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true, neutralUnpaired: true } },
-  impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true, neutralUnpaired: true } },
-  impactExpected: { label: '0.124.0, con Impacto frente a los puntos esperados', options: { neutralUnpaired: true } },
-  current: { label: 'Vigente, con margen para los minutos sin compañeros en la posición', options: {} },
+  scaleOnly: { label: 'Solo escala', options: { supply: false, rivalByLevel: true, neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033, rivalByLevel: true, neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true, neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true, neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  impactExpected: { label: '0.124.0, con Impacto frente a los puntos esperados', options: { neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  unpaired: { label: '0.125.0, con margen para los minutos sin compañeros en la posición', options: { ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  current: { label: 'Vigente, con menos peso para la calificación', options: {} },
   // Candidata: no es un componente publicado, así que no entra en la revisión de daños (COMPONENTS).
   archSplit: {
     label: `Candidata: vigente con ataque y defensa ${REVIEW_ARCH_SPLIT.offensive.attack}/${REVIEW_ARCH_SPLIT.offensive.defense} según el arquetipo`,
@@ -51,7 +54,8 @@ const COMPONENTS = [
   { label: 'El pase de sus compañeros', withComponent: 'rivalLevel', withoutComponent: 'scaleOnly' },
   { label: 'Diferencia de nivel con el rival', withComponent: 'impactFactor', withoutComponent: 'rivalLevel' },
   { label: 'Impacto frente a los puntos esperados', withComponent: 'impactExpected', withoutComponent: 'impactFactor' },
-  { label: 'Minutos sin compañeros en la posición', withComponent: 'current', withoutComponent: 'impactExpected' },
+  { label: 'Minutos sin compañeros en la posición', withComponent: 'unpaired', withoutComponent: 'impactExpected' },
+  { label: 'Peso de la calificación', withComponent: 'current', withoutComponent: 'unpaired' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
@@ -284,7 +288,7 @@ export function repeatedFalls(positions) {
 /** Quiénes jugaron sin compañeros en su posición y cuánto cambia su puntaje frente a contar esos minutos como neutros. */
 export function reviewUnpaired(matches) {
   const before = new Map(scoreReviewMatches(matches, FORMULAS.impactExpected.options).map((p) => [p.id, p.total]));
-  return reviewMatchRows(matches, FORMULAS.current.options)
+  return reviewMatchRows(matches, FORMULAS.unpaired.options)
     .filter(({ total }) => Number.isFinite(total))
     .map(({ p, total, unpairedShare, unpairedNeutral }) => ({ id: p.person_id, name: p.person_name, share: unpairedShare, over: unpairedNeutral > 0, total, change: total - before.get(p.person_id) }))
     .sort((a, b) => b.share - a.share);
@@ -407,6 +411,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
   });
   return {
     clubs: clubReports,
+    ratingBias: ratingBias({ matches, pms, opp }),
     completeMatches,
     missingSnapshot,
     rivals: groups.map((group, i) => ({
@@ -538,6 +543,7 @@ export function printReview(capture, options) {
     console.log(`    Calificación ajustada: ${correlationText(predictive.rating)} · puntos ajustados: ${correlationText(predictive.points)}`);
     for (const p of predictive.players) console.log(`    ${p.name} (${decimal(p.total)}): calificación ${comparisonText(p.rating)} · puntos con él ${comparisonText(p.points)}`);
   }
+  printRatingBias(review.ratingBias);
   console.log(`\n  ${REVIEW_DAMAGE_RULE}`);
   if (review.clubs.length >= 2 && review.clubs.every((club) => club.damage)) {
     for (const [i, { label }] of COMPONENTS.entries()) {
