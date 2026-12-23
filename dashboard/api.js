@@ -602,6 +602,12 @@ export async function getOpponentPlayers(f) {
   }
 }
 
+/**
+ * Todas las actuaciones de rivales registradas, sin los filtros: la referencia de Mejor jugador para
+ * quien no tiene compañeros en su posición. Pocos rivales defienden, así que hacen falta todos.
+ */
+export const getRivalReference = () => getOpponentPlayers({ types: ['leagueMatch', 'playoffMatch', 'friendlyMatch'] });
+
 function requestOpponentPlayers(f) {
   const p = filterParams(f);
   // Todas las columnas: la vista solo tiene números, posición, fecha y tipo (027), nada que identifique.

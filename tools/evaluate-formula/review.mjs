@@ -26,6 +26,7 @@ import {
   reviewLeaders,
   reviewMatchRows,
   scoreReviewMatches,
+  setState,
   skillGap,
   summarizeReview,
 } from '../../dashboard/calc.js';
@@ -41,8 +42,9 @@ const FORMULAS = {
   rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true, neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
   impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true, neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
   impactExpected: { label: '0.124.0, con Impacto frente a los puntos esperados', options: { neutralUnpaired: true, ratingWeight: BEST_RATING_WEIGHT_1250 } },
-  unpaired: { label: '0.125.0, con margen para los minutos sin compañeros en la posición', options: { ratingWeight: BEST_RATING_WEIGHT_1250 } },
-  current: { label: 'Vigente, con menos peso para la calificación', options: {} },
+  unpaired: { label: '0.125.0, con margen para los minutos sin compañeros en la posición', options: { rivalTrust: 0, ratingWeight: BEST_RATING_WEIGHT_1250 } },
+  ratingWeight: { label: '0.126.0, con menos peso para la calificación', options: { rivalTrust: 0 } },
+  current: { label: 'Vigente, con los rivales como referencia para quien juega solo en su posición', options: {} },
   // Candidata: no es un componente publicado, así que no entra en la revisión de daños (COMPONENTS).
   archSplit: {
     label: `Candidata: vigente con ataque y defensa ${REVIEW_ARCH_SPLIT.offensive.attack}/${REVIEW_ARCH_SPLIT.offensive.defense} según el arquetipo`,
@@ -58,7 +60,8 @@ const COMPONENTS = [
   { label: 'Diferencia de nivel con el rival', version: '0.106.0', since: '2026-12-17T18:55:08Z', withComponent: 'impactFactor', withoutComponent: 'rivalLevel' },
   { label: 'Impacto frente a los puntos esperados', version: '0.107.0', since: '2026-12-17T19:10:23Z', withComponent: 'impactExpected', withoutComponent: 'impactFactor' },
   { label: 'Minutos sin compañeros en la posición', version: '0.125.0', since: '2026-12-23T20:38:58Z', withComponent: 'unpaired', withoutComponent: 'impactExpected' },
-  { label: 'Peso de la calificación', version: '0.126.0', since: '2026-12-23T21:39:38Z', withComponent: 'current', withoutComponent: 'unpaired' },
+  { label: 'Peso de la calificación', version: '0.126.0', since: '2026-12-23T21:39:38Z', withComponent: 'ratingWeight', withoutComponent: 'unpaired' },
+  { label: 'Rivales como referencia en la posición', version: '0.127.0', since: '2026-12-23T23:35:46Z', withComponent: 'current', withoutComponent: 'ratingWeight' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
@@ -339,6 +342,8 @@ function aiGoals(match, matchesByPublicKey, opponentRows) {
 }
 
 export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots = [], clubSnapshots = [] }, { since = null } = {}) {
+  // La misma referencia que carga el dashboard: todas las fórmulas de la revisión la leen del estado.
+  setState({ rivalReference: opp });
   const byMatch = Map.groupBy(pms, matchKey);
   const matchesByPublicKey = Map.groupBy(matches, publicRivalKey);
   const opponentRows = Map.groupBy(opp, publicRivalKey);

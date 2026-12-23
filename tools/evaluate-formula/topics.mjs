@@ -133,6 +133,12 @@ export const REVIEW_TOPICS = [
     review: `Se aplicó en la 0.125.0 por decisión del dueño, por equidad, antes de cumplir la regla de evidencia y con una segunda revisión independiente pendiente. Mirar en \`measure.mjs\` qué parte de los minutos de cada persona es sin compañeros, quién pasa del margen, cuánto cambia su puntaje y si eso favorece al dueño. Simular otros márgenes con la opción \`unpairedFree\` de \`computeBest\`. Si alguien sube por acumular esos partidos o entra al ranking gracias a ellos, llevarlo al dueño. Cuando otro empiece a jugar ahí, comprobar que el puntaje no salta y que puede superar a quien lleva más partidos. Revisar también si la calificación de los defensas baja por los goles recibidos con las mismas acciones defensivas. ${REVIEW_DAMAGE_RULE}`,
   },
   {
+    id: 'rival-reference',
+    title: 'Rivales como referencia en la posición',
+    question: '¿Es justo comparar con los rivales a quien juega solo en su posición? Revisamos si distingue jugar bien de jugar mal sin inflar ni hundir a nadie.',
+    review: `Se aplicó en la 0.127.0 por decisión del dueño, antes de cumplir la regla de evidencia y con una segunda revisión independiente pendiente. Comparar en \`measure.mjs\` la fórmula vigente con la de la 0.126.0 en cada club, también con filtros de pocos partidos, donde más cambia. Decir a quién favorece, también si es al dueño. Repetir la comprobación: esconder a los compañeros de quienes sí los tienen y medir cuánto se acerca cada opción a su puntaje real. Simular otras partes de la diferencia con la opción \`rivalTrust\` de \`computeBest\`. Cuando otro compañero juegue de defensa, comparar su referencia con la de los rivales. ${REVIEW_DAMAGE_RULE}`,
+  },
+  {
     id: 'mvp',
     title: 'MVP y jugadores en cancha',
     question: 'El MVP vale más cuando juegan más humanos entre ambos equipos. Revisamos si ese ajuste es adecuado.',

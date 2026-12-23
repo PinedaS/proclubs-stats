@@ -10,6 +10,13 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[], fixes?: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.10.6',
+    date: '2026-12-23',
+    title: 'Mejor jugador con la fórmula nueva',
+    internal: true,
+    changes: ['Lee los rivales registrados, que la fórmula de Mejor jugador usa desde la 0.127.0. El puntaje es el mismo del dashboard.'],
+  },
+  {
     version: '0.10.5',
     date: '2026-12-23',
     title: 'Sin fotos de jugadores',

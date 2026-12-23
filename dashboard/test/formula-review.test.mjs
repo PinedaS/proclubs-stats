@@ -14,6 +14,7 @@ import {
   reviewBestFormula,
   reviewMatchRows,
   scaleReviewMatches,
+  setState,
 } from '../calc.js';
 import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls, reviewUnpaired } from '../../tools/evaluate-formula/review.mjs';
 import { countedPasses, reviewPasses, scoreWithPassExcess } from '../../tools/evaluate-formula/passes.mjs';
@@ -428,6 +429,55 @@ test('sin compañeros en ninguna posición, los criterios por posición quedan e
   }
 });
 
+// Rivales de los mismos días: delanteros de 7 y defensas de 6, con el doble de entradas que los delanteros.
+function rivalRows(defenders = 20, at = (i) => match(i, 1 + (i % 28)).played_at) {
+  const row = (i, position, rating, tackles) => ({ played_at: at(i), position, seconds_played: 5400, rating, tackles_made: tackles, tackle_attempts: 10, passes_made: 10, pass_attempts: 15 });
+  return [...Array.from({ length: 24 }, (_, i) => row(i, 'forward', 7, 2)), ...Array.from({ length: defenders }, (_, i) => row(i, 'defender', 6, 4))];
+}
+
+test('sin compañeros en la posición, los rivales distinguen jugar bien de jugar mal', () => {
+  const rating = (value, options) => indices(unpaired(value), { rivals: rivalRows(), ...options }).rating;
+  assert.ok(rating(8) > rating(6) && rating(6) > rating(4));
+  assert.equal(rating(8, { rivalTrust: 0 }), rating(4, { rivalTrust: 0 }), 'sin rivales daba igual');
+  // Solo de defensa, igual que un defensa rival y con un compañero del nivel de sus delanteros: 100 exacto.
+  const alone = (value) =>
+    computeBest(
+      CLUB,
+      Array.from({ length: 24 }, (_, i) => [
+        player(match(i, 1 + (i % 28), { opponent_skill_rating: 400 }), 1, value, { position: 'defender' }),
+        player(match(i, 1 + (i % 28), { opponent_skill_rating: 400 }), 2, 7),
+      ]).flat(),
+      {
+        rivals: rivalRows(),
+        rivalByLevel: true,
+      },
+    ).rows.find(({ p }) => p.person_id === 1);
+  close(alone(6).parts[0].idx, 100);
+  // Cuenta la mitad de la diferencia: 9 frente a 6 es 1,5 veces, así que 125.
+  close(alone(9).parts[0].idx, 125);
+  assert.deepEqual([alone(6).rivalPositions, alone(6).marginPositions], [['defender'], []]);
+});
+
+test('sin rivales suficientes, posteriores o en el arco, se conserva el margen', () => {
+  const pms = unpaired(9);
+  const before = indices(pms, { rivalTrust: 0 });
+  assert.deepEqual(indices(pms, { rivals: rivalRows(14) }), before);
+  assert.deepEqual(indices(pms, { rivals: rivalRows(20, () => '2027-01-01T00:00:00Z') }), before, 'un partido posterior no cuenta');
+  assert.notDeepEqual(indices(pms, { rivals: rivalRows() }), before);
+  const keeper = (rows) => rows.map((t) => (t.position === 'defender' ? { ...t, position: 'goalkeeper' } : t));
+  assert.deepEqual(indices(keeper(pms), { rivals: keeper(rivalRows()) }), indices(keeper(pms), { rivalTrust: 0 }));
+  assert.deepEqual(rated(pms, { rivals: rivalRows(14) }).marginPositions, ['defender']);
+});
+
+test('con compañeros completos en la posición, los rivales no cambian nada', () => {
+  const pms = unpaired(9, 12);
+  assert.deepEqual(indices(pms, { rivals: rivalRows() }), indices(pms, { rivalTrust: 0 }));
+  // El dashboard los toma del estado.
+  setState({ rivalReference: rivalRows() });
+  assert.deepEqual(indices(unpaired(9)), indices(unpaired(9), { rivals: rivalRows() }));
+  setState({ rivalReference: undefined });
+});
+
 test('la revisión informa qué minutos no cuentan y cuánto cambia cada puntaje', () => {
   const report = reviewUnpaired(scaleReviewMatches(unpaired(9, 0, 4)));
   assert.deepEqual(
@@ -468,7 +518,7 @@ test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'impactExpected', 'unpaired', 'current', 'archSplit']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'impactExpected', 'unpaired', 'ratingWeight', 'current', 'archSplit']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -662,7 +712,8 @@ test('informe 2×2: cruza escalas y ajuste por precisión con los mismos partido
     scaleOnly: { supply: false, neutralUnpaired: true, ratingWeight: 25 },
     supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033, neutralUnpaired: true, ratingWeight: 25 },
     impactExpected: { neutralUnpaired: true, ratingWeight: 25 },
-    unpaired: { ratingWeight: 25 },
+    unpaired: { rivalTrust: 0, ratingWeight: 25 },
+    ratingWeight: { rivalTrust: 0 },
     current: {},
   };
   for (const [key, options] of Object.entries(expected)) {
