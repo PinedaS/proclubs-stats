@@ -1791,6 +1791,18 @@ test('Comparar muestra los valores y los partidos sin cursor e incluye a quien j
   await box.locator('.race-line').filter({ hasText: second.person_name }).locator('circle').first().click();
   await expect(box.locator('.compare-who strong')).toHaveText(second.person_name);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  // Quien jugó sin tener el dato no se dibuja, pero conserva sus partidos.
+  split = [row(first, 'Liga', 1, 9, 7.25), row(first, 'Play-off', 2, 3, 8.5), row(second, 'Liga', 1, 6, null)];
+  await page.reload();
+  await page.locator('#split-buttons').getByRole('button', { name: 'Tipo de partido' }).click();
+  await expect(box.locator('.race-line')).toHaveCount(1);
+  await people.filter({ hasText: second.person_name }).click();
+  await expect(values).toHaveText([/^Liga\s*—\s*6 PJ$/, /^Play-off\s*—\s*Sin partidos$/]);
+  split = [row(second, 'Liga', 1, 6, null)];
+  await page.reload();
+  await page.locator('#split-buttons').getByRole('button', { name: 'Tipo de partido' }).click();
+  await expect(box).toContainText('Nadie tiene este dato');
+  await expect(values).toHaveText([/^Liga\s*—\s*6 PJ$/]);
   // Los nombres del eje no se pisan, aunque haya muchos grupos.
   split = [2, 3, 4, 5, 6, 7, 8, 9].map((n) => row(first, n + ' jugadores', n, n, 7));
   await page.reload();

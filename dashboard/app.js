@@ -5683,17 +5683,18 @@ function renderSlope(list, buckets, metric, bucketLabel) {
   const box = $('#compare-chart');
   const redraw = () => renderSlope(list, buckets, metric, bucketLabel);
   if (!measureSection(box, redraw)) return;
-  const all = list.map(([id, p]) => ({
+  const series = list.map(([id, p]) => ({
     id,
     name: p.name,
     total: p.total,
     pts: buckets.map((b, i) => ({ i, b, v: p.cells[b]?.[metric] == null ? null : Number(p.cells[b][metric]), n: p.cells[b]?.matches ?? 0 })),
   }));
-  const series = all.filter((s) => s.pts.some((p) => p.v != null));
   if (!series.length) {
-    box.replaceChildren(el('p', { class: 'muted small chart-empty' }, all.length ? 'Nadie tiene este dato con estos filtros.' : 'Sin partidos para estos filtros.'));
+    box.replaceChildren(el('p', { class: 'muted small chart-empty' }, 'Sin partidos para estos filtros.'));
     return;
   }
+  // Quien jugó pero no tiene este dato no se dibuja, aunque se puede elegir para ver sus partidos.
+  const drawn = series.filter((s) => s.pts.some((p) => p.v != null));
   const selected = series.find((s) => s.id === state.splitPerson) ?? series.reduce((a, b) => (b.total > a.total ? b : a));
   const select = (id) => {
     state.splitPerson = id;
@@ -5705,11 +5706,8 @@ function renderSlope(list, buckets, metric, bucketLabel) {
     T = 14,
     B = 30,
     W = widthOf(box),
-    H = Math.max(240, T + B + series.length * 16);
-  const [y0, y1] = niceRange(
-    series.flatMap((s) => s.pts.filter((p) => p.v != null).map((p) => p.v)),
-    0.15,
-  );
+    H = Math.max(240, T + B + drawn.length * 16);
+  const [y0, y1] = niceRange(drawn.length ? drawn.flatMap((s) => s.pts.filter((p) => p.v != null).map((p) => p.v)) : [0, 1], 0.15);
   const single = buckets.length === 1;
   const sx = (i) => L + (single ? 0.5 : i / (buckets.length - 1)) * (W - L - R),
     sy = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
@@ -5737,7 +5735,7 @@ function renderSlope(list, buckets, metric, bucketLabel) {
       svgText(sx(i), H - 8, fits ? full[i] : shorten(full[i]), { class: 'axis', 'text-anchor': fits ? anchorOf(i) : 'middle' }),
     ),
   );
-  const ends = series
+  const ends = drawn
     .map((se) => ({ se, last: se.pts.filter((p) => p.v != null).at(-1) }))
     .map((e) => ({ ...e, y: sy(e.last.v) }))
     .sort((a, b) => a.y - b.y);
@@ -5794,7 +5792,7 @@ function renderSlope(list, buckets, metric, bucketLabel) {
     ),
   );
   box.replaceChildren(
-    s,
+    drawn.length ? s : el('p', { class: 'muted small' }, 'Nadie tiene este dato con estos filtros.'),
     people,
     values,
     el(
