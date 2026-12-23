@@ -1,6 +1,6 @@
 // Comandos con "/": una forma corta y exacta de pedir lo mismo que las frases. Nunca usan el modelo.
 import { columnaPorNombre, mejorDe } from './bot.js';
-import { limpiar, marcarNombres, sacarDatos } from './partes.js';
+import { limpiar, marcarNombres, datosDelTema } from './partes.js';
 import { COMANDOS, NOMBRES_CORTOS, clave } from './respuestas.js';
 
 /** Otras formas de escribir cada comando, sin tildes ni signos. */
@@ -59,8 +59,9 @@ function datoDe(texto) {
   if (exacto) return { dato: exacto, orden };
   const columna = columnaPorNombre(nombre);
   if (columna) return { dato: columna.key, orden };
-  const sacados = sacarDatos(nombre);
-  return sacados?.datos.length === 1 && !sacados.resto && !sacados.ordenes.length ? { dato: sacados.datos[0].dato, orden } : null;
+  const datos = datosDelTema(nombre);
+  // El orden va delante del dato: "/top menos tiros".
+  return datos?.length === 1 && !datos[0].orden ? { dato: datos[0].dato, orden } : null;
 }
 
 /**
