@@ -66,10 +66,30 @@ describe('qué mensajes se contestan', () => {
   });
   test('para al llegar al máximo por minuto y después sigue', () => {
     const { enviar, reloj } = escenario();
-    for (let i = 0; i < LIMITES.porMinuto; i++) assert.notEqual(enviar(), null);
-    assert.equal(enviar(), null);
+    for (let i = 0; i < LIMITES.porMinuto; i++) assert.notEqual(enviar({ key: { participant: `${i}@lid` } }), null);
+    assert.equal(enviar({ key: { participant: 'otra@lid' } }), null);
     reloj.ahora += 60_000;
-    assert.notEqual(enviar(), null);
+    assert.notEqual(enviar({ key: { participant: 'otra@lid' } }), null);
+  });
+  test('a quien pregunta sin parar deja de contestarle, sin avisarle ni afectar a los demás', () => {
+    const { enviar, reloj } = escenario();
+    const de = (participant, texto) => enviar({ texto: `@111 ${texto}`, key: { participant } });
+    for (let i = 0; i < LIMITES.porPersona; i++) assert.equal(de('5:1@lid', `goles ${i}`), `goles ${i}`);
+    assert.equal(de('5:2@lid', 'otra'), null, 'desde otro dispositivo es la misma persona');
+    for (let i = 0; i < 20; i++) assert.equal(de('5:1@lid', `más ${i}`), null);
+    assert.equal(de('6@lid', 'goles'), 'goles', 'lo que se ignora no gasta el máximo de todos');
+    reloj.ahora += 60_000;
+    assert.equal(de('5:1@lid', 'goles'), 'goles');
+  });
+  test('la misma pregunta repetida en un minuto se contesta una vez', () => {
+    const { enviar, reloj } = escenario();
+    const key = { participant: '5@lid' };
+    assert.equal(enviar({ key }), 'último partido');
+    assert.equal(enviar({ key: { ...key, id: 'otra' }, texto: '@111  ÚLTIMO  partido' }), null);
+    assert.equal(enviar({ key, texto: '@222 último partido', menciones: ['222@s.whatsapp.net'] }), null, 'mencionado de la otra forma');
+    assert.equal(enviar({ key: { participant: '6@lid' } }), 'último partido');
+    reloj.ahora += 60_000;
+    assert.equal(enviar({ key }), 'último partido');
   });
 });
 
@@ -119,8 +139,16 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
     message: { extendedTextMessage: { text: texto, contextInfo: { mentionedJid: ['111@lid'] } } },
   });
 
-  function encendido({ alAbrir = async () => false, guardar = async () => {}, responder = async ({ texto }) => `Respuesta a ${texto}`, falla = false, contestados } = {}) {
-    const visto = { sockets: [], enviados: [], notas: [], esperas: [] };
+  function encendido({
+    alAbrir = async () => false,
+    guardar = async () => {},
+    responder = async ({ texto }) => `Respuesta a ${texto}`,
+    falla = false,
+    contestados,
+    reloj = { ahora: AHORA },
+    avanza = false,
+  } = {}) {
+    const visto = { sockets: [], enviados: [], notas: [], esperas: [], horas: [] };
     const control = new AbortController();
     const fin = mantener({
       crear() {
@@ -130,8 +158,9 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
           cerrado: false,
           end: () => (socket.cerrado = true),
           sendMessage: async (...datos) => {
-            if (falla) throw new Error('detalle con el teléfono 222');
+            if (falla === true || (typeof falla === 'function' && falla(socket, visto))) throw new Error('detalle con el teléfono 222');
             visto.enviados.push(datos);
+            visto.horas.push(reloj.ahora);
           },
         };
         visto.sockets.push(socket);
@@ -141,10 +170,14 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
       vinculado: () => true,
       alAbrir,
       ...crearContestador({
-        preguntaDe: crearFiltro({ grupos: new Set([GRUPO, OTRO]), ahora: () => AHORA, contestados }),
-        esperar: async (ms) => void visto.esperas.push(ms),
+        preguntaDe: crearFiltro({ grupos: new Set([GRUPO, OTRO]), ahora: () => reloj.ahora, contestados }),
+        esperar: async (ms) => {
+          visto.esperas.push(ms);
+          if (avanza) reloj.ahora += ms;
+        },
         responder,
         contenidoDe: (m) => m,
+        ahora: () => reloj.ahora,
         anotar: (t) => visto.notas.push(t),
       }),
       esperar: async (ms) => void visto.esperas.push(ms),
@@ -257,7 +290,7 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
     await pausa();
     assert.equal(visto.sockets.length, 2);
     assert.deepEqual(visto.esperas, [2000]);
-    visto.sockets[1].ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('a'), mensaje('b')] });
+    visto.sockets[1].ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('a'), mensaje('b', '@111 goles')] });
     visto.sockets[0].ev.emit('connection.update', corte(428));
     await pausa();
     assert.equal(visto.enviados.length, 2);
@@ -288,7 +321,118 @@ describe('de la conexión a la respuesta, con un WhatsApp simulado', () => {
     const { visto, fin, apagar } = encendido({ falla: true });
     visto.sockets[0].ev.emit('messages.upsert', { type: 'notify', messages: [mensaje('a')] });
     await pausa();
-    assert.deepEqual(visto.notas, ['No se pudo enviar una respuesta.']);
+    assert.deepEqual(visto.notas, ['No se pudo enviar una respuesta. Se reintentará una vez al volver la conexión.']);
+    apagar();
+    await fin;
+  });
+
+  const abrir = (socket) => socket.ev.emit('connection.update', { connection: 'open' });
+  const recibir = (socket, ...messages) => socket.ev.emit('messages.upsert', { type: 'notify', messages });
+  const calma = async () => {
+    for (let i = 0; i < 40; i++) await pausa();
+  };
+  const primero = (socket, visto) => socket === visto.sockets[0];
+
+  test('una respuesta que no salió por un corte se envía una vez al volver', async () => {
+    const { visto, fin, apagar } = encendido({ falla: primero });
+    abrir(visto.sockets[0]);
+    recibir(visto.sockets[0], mensaje('a'));
+    await pausa();
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    await calma();
+    assert.equal(visto.enviados.length, 0, 'sin conexión no envía');
+    abrir(visto.sockets[1]);
+    await calma();
+    abrir(visto.sockets[1]);
+    await calma();
+    assert.equal(visto.enviados.length, 1);
+    assert.equal(visto.enviados[0][1].text, 'Respuesta a último partido');
+    assert.equal(visto.notas.at(-1), 'Contestó una pregunta. Fue un reintento.');
+    apagar();
+    await fin;
+  });
+  test('si la conexión vuelve antes de tener la respuesta, también la envía', async () => {
+    let soltar;
+    const { visto, fin, apagar } = encendido({ falla: primero, responder: () => new Promise((listo) => (soltar = () => listo('tarde'))) });
+    abrir(visto.sockets[0]);
+    recibir(visto.sockets[0], mensaje('a'));
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    await calma();
+    abrir(visto.sockets[1]);
+    await calma();
+    soltar();
+    await calma();
+    assert.deepEqual(
+      visto.enviados.map((e) => e[1].text),
+      ['tarde'],
+    );
+    apagar();
+    await fin;
+  });
+  test('muchos cortes no producen spam: tres por grupo, con pausa, un reintento y sin respuestas viejas', async () => {
+    const reloj = { ahora: AHORA };
+    const cortado = encendido({ falla: primero, reloj });
+    const { visto } = cortado;
+    abrir(visto.sockets[0]);
+    for (let i = 0; i < 6; i++) recibir(visto.sockets[0], { ...mensaje(`m${i}`, `@111 goles ${i}`), key: { remoteJid: GRUPO, id: `m${i}`, participant: `${i}@lid` } });
+    await calma();
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    await calma();
+    visto.esperas.length = 0;
+    abrir(visto.sockets[1]);
+    await calma();
+    assert.deepEqual(
+      visto.enviados.map((e) => e[1].text),
+      ['Respuesta a goles 3', 'Respuesta a goles 4', 'Respuesta a goles 5'],
+    );
+    assert.deepEqual(visto.esperas, [5000, 5000, 5000]);
+    cortado.apagar();
+    await cortado.fin;
+
+    let intentos = 0;
+    const siempre = encendido({ falla: () => ++intentos > 0 });
+    abrir(siempre.visto.sockets[0]);
+    recibir(siempre.visto.sockets[0], mensaje('a'));
+    await calma();
+    for (let i = 0; i < 4; i++) {
+      siempre.visto.sockets.at(-1).ev.emit('connection.update', corte(428));
+      await calma();
+      abrir(siempre.visto.sockets.at(-1));
+      await calma();
+    }
+    assert.equal(intentos, 2, 'el envío y un solo reintento');
+    siempre.apagar();
+    await siempre.fin;
+
+    const tarde = { ahora: AHORA };
+    const vieja = encendido({ falla: primero, reloj: tarde });
+    abrir(vieja.visto.sockets[0]);
+    recibir(vieja.visto.sockets[0], mensaje('a'));
+    await calma();
+    vieja.visto.sockets[0].ev.emit('connection.update', corte(428));
+    await calma();
+    tarde.ahora += LIMITES.reintentoMs + 1;
+    abrir(vieja.visto.sockets[1]);
+    await calma();
+    assert.equal(vieja.visto.enviados.length, 0, 'pasó demasiado tiempo');
+    vieja.apagar();
+    await vieja.fin;
+  });
+  test('los reintentos gastan del mismo máximo por minuto que las respuestas nuevas', async () => {
+    const reloj = { ahora: AHORA };
+    const { visto, fin, apagar } = encendido({ falla: primero, reloj, avanza: true });
+    abrir(visto.sockets[0]);
+    recibir(visto.sockets[0], mensaje('a'));
+    await calma();
+    visto.sockets[0].ev.emit('connection.update', corte(428));
+    await calma();
+    reloj.ahora += 61_000;
+    for (let i = 0; i < 10; i++) recibir(visto.sockets[1], { ...mensaje(`n${i}`, `@111 goles ${i}`, { hace: -61_000 }), key: { remoteJid: GRUPO, id: `n${i}`, participant: `${i}@lid` } });
+    await calma();
+    abrir(visto.sockets[1]);
+    await calma();
+    assert.equal(visto.enviados.length, 11);
+    assert.ok(visto.horas[10] - visto.horas[0] >= 60_000, 'el reintento espera su turno');
     apagar();
     await fin;
   });

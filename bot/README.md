@@ -56,6 +56,12 @@ npm run whatsapp -- desvincular "Nombre del jugador"
 
 El nombre debe identificar a un único jugador de los clubes autorizados. Para cambiar la cuenta de un jugador ya vinculado, primero usa `desvincular`. El bot entiende `quién soy`, `mis datos`, `comparar A conmigo` y `datos de @persona`. Etiqueta a los vinculados presentes en el grupo cuando salen en una respuesta con datos. WhatsApp les avisa. Los vínculos se guardan en `jugadores.json`, en la carpeta privada.
 
+## Control contra el spam
+
+Los topes están en `LIMITES` (`bot/filtro.js`): 10 respuestas por minuto entre todos los grupos y 4 por persona en cada grupo. A quien se pasa no se le contesta, ni se le avisa, hasta que pase el minuto. La misma pregunta de la misma persona se contesta una vez por minuto.
+
+Si la conexión se corta al enviar, la respuesta se guarda en memoria y se reintenta una sola vez al volver, con 5 segundos de pausa: hasta 3 por grupo y durante 10 minutos. Nunca salen más mensajes que preguntas aceptadas.
+
 ## Versión y novedades
 
 El bot tiene su propia versión semántica, actualmente `0.5.0`. La primera entrada de `novedades.js` coincide con `bot/package.json` y `bot/package-lock.json`. Al encenderse, anuncia las novedades pendientes en el grupo autorizado que elijas. La primera vez solo considera la versión actual. Incluye las funciones nuevas (`changes`) y los errores corregidos que se notaban (`fixes`). Las entradas con `internal: true` se omiten.
