@@ -1,9 +1,9 @@
 # Respaldos cifrados de proclubs-stats
 
-Generados cada semana por `.github/workflows/backup.yml`. Cada archivo es un
+Generados por `.github/workflows/backup.yml`. Cada archivo es un
 respaldo **completo** de la base, comprimido y cifrado con AES-256 (GPG simétrico).
 Sin la contraseña (`BACKUP_PASSPHRASE`, guardada por el administrador) son ilegibles.
-En la rama quedan los últimos 12; los anteriores siguen en el historial de git
+En la rama quedan los más recientes; los anteriores siguen en el historial de git
 (la rama está protegida: no se puede borrar ni reescribir).
 
 ## Restaurar
