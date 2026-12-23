@@ -4,6 +4,8 @@ Regla del dueño: **todo el algoritmo** (cada criterio, cada dato y sus pesos) s
 
 El workflow `Revisión de la fórmula` (`.github/workflows/formula-review.yml`) cuenta los partidos a diario y abre una tarea cuando un club suma 15 desde su última revisión.
 
+**Resultado automático.** El mismo workflow mide cada cambio publicado con los 30 partidos posteriores a su propia fecha (`COMPONENTS` en `review.mjs`) y escribe el estado en la tarea abierta de cada club: cuántos partidos faltan, si hay daños y si predice mejor, igual o peor. Lo actualiza cuando hay partidos nuevos. Si aparece una alerta de la regla de daños o de las señales por tema, menciona al dueño en un comentario aparte, una vez por alerta y tarea. El resumen (`status.mjs`) no lleva nombres de jugadores, y no se publica si encuentra alguno. Al publicar un cambio de la fórmula hay que agregarlo a `COMPONENTS` con su versión y su fecha. Para ensayar sin publicar: `GITHUB_REPOSITORY=PinedaS/proclubs-stats node .github/scripts/formula-review.mjs --dry-run`. Las simulaciones y las propuestas de cambio siguen siendo manuales.
+
 Todo usa solo la **clave pública** del dashboard. La salida lleva nombres de jugadores: es para mirarla en la terminal, **no para publicarla** (ni en tareas ni en PR).
 
 ## 1. Medir

@@ -50,13 +50,15 @@ const FORMULAS = {
   },
 };
 const formulaEntries = Object.entries(FORMULAS);
+// `since`: desde cuándo se juzga cada cambio publicado. La escala y el pase usan el corte fijado con la captura
+// de referencia; los demás, la hora en que se integró su versión.
 const COMPONENTS = [
-  { label: 'Escala', withComponent: 'rivalLevel', withoutComponent: 'supplyOnly' },
-  { label: 'El pase de sus compañeros', withComponent: 'rivalLevel', withoutComponent: 'scaleOnly' },
-  { label: 'Diferencia de nivel con el rival', withComponent: 'impactFactor', withoutComponent: 'rivalLevel' },
-  { label: 'Impacto frente a los puntos esperados', withComponent: 'impactExpected', withoutComponent: 'impactFactor' },
-  { label: 'Minutos sin compañeros en la posición', withComponent: 'unpaired', withoutComponent: 'impactExpected' },
-  { label: 'Peso de la calificación', withComponent: 'current', withoutComponent: 'unpaired' },
+  { label: 'Escala', version: '0.104.0', since: '2026-12-15T18:52:35Z', withComponent: 'rivalLevel', withoutComponent: 'supplyOnly' },
+  { label: 'El pase de sus compañeros', version: '0.104.0', since: '2026-12-15T18:52:35Z', withComponent: 'rivalLevel', withoutComponent: 'scaleOnly' },
+  { label: 'Diferencia de nivel con el rival', version: '0.106.0', since: '2026-12-17T18:55:08Z', withComponent: 'impactFactor', withoutComponent: 'rivalLevel' },
+  { label: 'Impacto frente a los puntos esperados', version: '0.107.0', since: '2026-12-17T19:10:23Z', withComponent: 'impactExpected', withoutComponent: 'impactFactor' },
+  { label: 'Minutos sin compañeros en la posición', version: '0.125.0', since: '2026-12-23T20:38:58Z', withComponent: 'unpaired', withoutComponent: 'impactExpected' },
+  { label: 'Peso de la calificación', version: '0.126.0', since: '2026-12-23T21:39:38Z', withComponent: 'current', withoutComponent: 'unpaired' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
@@ -295,7 +297,7 @@ export function reviewUnpaired(matches) {
     .sort((a, b) => b.share - a.share);
 }
 
-function damageReview(matches, since) {
+function damageReview(matches, since, components = COMPONENTS) {
   if (since == null) return null;
   const start = matches.findIndex((m) => Date.parse(m.played_at) > since);
   if (start <= 0 || matches.length - start < REVIEW_DAMAGE_MATCHES) return null;
@@ -303,7 +305,7 @@ function damageReview(matches, since) {
     const cut = start + offset;
     return { history: matches.slice(0, cut), next: matches.slice(cut, cut + REVIEW_EVERY_MATCHES) };
   });
-  return COMPONENTS.map(({ label, withComponent, withoutComponent }) => {
+  return components.map(({ label, withComponent, withoutComponent }) => {
     const positions = blocks.map(({ history, next }) => positionChanges(history, next, withComponent, withoutComponent));
     const forecast = Object.fromEntries(
       Object.keys(targetModels).map((metric) => {
@@ -312,6 +314,16 @@ function damageReview(matches, since) {
       }),
     );
     return { label, positions, repeatedFalls: repeatedFalls(positions), forecast };
+  });
+}
+
+/** Cada cambio publicado, juzgado con los partidos posteriores a su publicación. `left`: cuántos faltan. */
+function publishedChanges(matches) {
+  return COMPONENTS.map((component) => {
+    const since = parseSince(component.since);
+    const played = matches.filter((m) => Date.parse(m.played_at) > since).length;
+    const { label, version } = component;
+    return { label, version, left: Math.max(0, REVIEW_DAMAGE_MATCHES - played), damage: damageReview(matches, since, [component])?.[0] ?? null };
   });
 }
 
@@ -398,6 +410,8 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       formulaEntries.map(([key, { options }]) => [key, { ...(key === 'current' ? scales.scaleA : reviewBestFormula(chronological, options)), predictive: predictiveValidity(chronological, options) }]),
     );
     return {
+      id: club.club_id,
+      total: chronological.length,
       name: club.name,
       matrix,
       signals: formulaSignals({ timeline: chronological.flatMap((m) => m.rows), oppPlayers: opp.filter((row) => String(row.club_id) === String(club.club_id)) }),
@@ -405,6 +419,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       unpaired: { all: reviewUnpaired(chronological), recent: reviewUnpaired(chronological.slice(-REVIEW_DAMAGE_MATCHES)) },
       passes: reviewPasses(chronological),
       damage: damageReview(chronological, since),
+      published: publishedChanges(chronological),
       rivalStrength: reviewRivalStrength(rivalMatches, since),
       recentForecast: cut > 0 ? Object.fromEntries(formulaEntries.map(([key, { options }]) => [key, predictiveValidity(chronological, options, cut)])) : null,
       previous: { ...reviewBestFormula(chronological, { legacy: true }), predictive: predictiveValidity(chronological, { legacy: true }) },
