@@ -1,6 +1,6 @@
 -- 050: retira dos funciones y una vista de solo lectura sin uso (issue #432).
 --
--- El dashboard dejó de usar position_stats() y position_fit() en la 0.122.0, y nunca mostró los
+-- El dashboard dejó de usar position_stats() y position_fit() en la 0.122.0, y mucho antes quitó los
 -- logros en play-off. No guardan datos: la fuente sigue en player_match_stats y ea_snapshots.
 -- relative_stats_detail() se conserva porque relative_stats() la usa.
 -- Para recuperarlas, sus definiciones están en las migraciones 007, 013 y 025.
