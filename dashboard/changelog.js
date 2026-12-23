@@ -8,6 +8,13 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.126.1',
+    date: '2026-12-23',
+    title: 'Dos temas nuevos en la revisión de la fórmula',
+    internal: true,
+    changes: ['La revisión periódica vigila los pases fáciles de más y los fallos de los compañeros al definir. La fórmula no cambia.'],
+  },
+  {
     version: '0.126.0',
     date: '2026-12-23',
     title: 'La calificación pesa un poco menos',
