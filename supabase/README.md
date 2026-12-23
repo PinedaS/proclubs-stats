@@ -2,7 +2,7 @@
 
 ## Migraciones
 
-Los archivos se aplican en orden y siguen el formato del Supabase CLI (interfaz de línea de comandos): `AAAAMMDDhhmmss_nombre.sql`. El directorio [migrations/](migrations/) contiene las migraciones 001–039.
+Los archivos se aplican en orden y siguen el formato del Supabase CLI (interfaz de línea de comandos): `AAAAMMDDhhmmss_nombre.sql`. El directorio [migrations/](migrations/) las contiene todas.
 
 | Migraciones | Qué incorporan |
 |---|---|
@@ -11,6 +11,7 @@ Los archivos se aplican en orden y siguen el formato del Supabase CLI (interfaz 
 | 017–025 | Calificaciones de EA, capturas crudas complementarias, temporadas, escudos, media del Pro por partido, humanos rivales y vistas de datos adicionales. |
 | 026–034 | Vista anónima de actuaciones rivales, contadores de división, integridad y caché de su informe, huellas originales y datos rivales para Con el balón y arquetipos. |
 | 035–039 | Seguimiento y corrección de temporadas, huellas de contenido y perfil, ascensos y descensos de temporada, y detección de funciones del esquema para el colector. |
+| 040–050 | Nivel del club por partido, huellas de contenido v2 y por páginas, consultas más rápidas, recuperaciones por zona, disparo cada 5 minutos, huella de la captura y retiro de fotos, funciones y vistas sin uso. |
 
 ### Cómo aplicarlas
 
@@ -24,7 +25,7 @@ Desde WSL o Linux, con Docker:
 bash supabase/tests/run_tests.sh
 ```
 
-Levanta un Postgres 17 desechable, simula los roles de Supabase y aplica las migraciones. [01_schema_test.sql](tests/01_schema_test.sql) comprueba, entre otros, permisos, escrituras idempotentes, cuentas y personas, estadísticas, integridad, huellas y estado de temporadas. El mismo comando ejecuta las pruebas de [concurrencia de temporadas](tests/season_concurrency.sh), [esquemas parciales y reversión](tests/revert_schema.sh) y [reversión de la 037](tests/revert_037.sh).
+Levanta un Postgres 17 desechable, simula los roles de Supabase y aplica las migraciones. [01_schema_test.sql](tests/01_schema_test.sql) comprueba, entre otros, permisos, escrituras idempotentes, cuentas y personas, estadísticas, integridad, huellas y estado de temporadas. El mismo comando ejecuta las pruebas de [concurrencia de temporadas](tests/season_concurrency.sh) y [reversión de las huellas](tests/revert_037.sh).
 
 **Límite:** es una imitación de Supabase. Aplicar las migraciones al proyecto real sigue siendo la validación final.
 

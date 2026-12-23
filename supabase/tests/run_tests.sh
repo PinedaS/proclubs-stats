@@ -42,6 +42,5 @@ echo "== Pruebas"
 # Los errores (FAIL o SQL) también se muestran, con su línea.
 psql_run -o /dev/null -f /supabase/tests/01_schema_test.sql 2>&1 | sed -n -e 's/.*NOTICE:  //p' -e '/ERROR/p'
 bash "$SUPABASE_DIR/tests/season_concurrency.sh" "$CONTAINER"
-bash "$SUPABASE_DIR/tests/revert_schema.sh" "$CONTAINER"
 bash "$SUPABASE_DIR/tests/revert_037.sh" "$CONTAINER"
 echo "TODAS LAS PRUEBAS PASARON"

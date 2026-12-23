@@ -1,7 +1,7 @@
 # Stats de Clubes FC 27 — contexto del proyecto
 
-> Antes de trabajar, lee [CONTRIBUTING.es.md](CONTRIBUTING.es.md) (flujo, pruebas y reglas resumidas).
-> Este archivo tiene solo lo **vigente**. El historial completo (cada versión, medición y simulación, con fechas) está en [docs/decision-log.md](docs/decision-log.md): ábrelo cuando la tarea lo necesite, no en cada sesión.
+> Antes de trabajar, lee [CONTRIBUTING.es.md](CONTRIBUTING.es.md) (flujo, pruebas y reglas).
+> Este archivo tiene solo lo **vigente**. El historial (cada medición y simulación, con fechas) está en [docs/decision-log.md](docs/decision-log.md) y, hasta el 2026-12-08, en [su archivo](docs/decision-log-archive.md): ábrelos cuando la tarea lo necesite, no en cada sesión.
 > Detalle técnico: [docs/architecture.es.md](docs/architecture.es.md). Datos de EA: [docs/ea-data.md](docs/ea-data.md).
 
 ## 1. Objetivo
@@ -37,23 +37,16 @@ API no oficial de EA ──► Colector (GitHub Actions) ──► Supabase (Pos
 
 ## 4. Reglas vigentes del usuario
 
-No se cambian sin que el usuario lo pida. El origen y la fecha de cada una están en el historial.
+**La fuente de las reglas para aportar es [CONTRIBUTING.es.md](CONTRIBUTING.es.md)** (secciones 1, 3 y 4) y obliga también al agente: léela antes de editar. Aquí solo va lo que se agrega al trabajar con el usuario. No se cambian sin que él lo pida; el origen de cada una está en el historial.
 
-1. **Todo cambio pasa por tarea y PR, también los del agente.** Issue (`gh issue create`) → rama `task-<N>-<topic>` → commits en inglés (también los PR y los nombres de archivos) → PR con `Closes #N` (en inglés: GitHub no reconoce "Cierra") → CI en verde (`gh pr checks <PR> --watch`) → `gh pr merge <PR> --squash --admin --delete-branch` (nunca con la CI en rojo) → si es versión, etiqueta anotada `vX.Y.Z` en el commit de `main`. No hay push directo a `main`. Pedir autorización al dueño antes de crear tareas, hacer commits, subir cambios, abrir PR o hacer merge, si no la dio ya para esa tarea.
-2. **Versionado semántico** (`CONTRIBUTING.es.md` → "Versiones"): en beta `0.MENOR.PARCHE`; MENOR = función o sección nueva o cambio de la fórmula o de los datos que se muestran; PARCHE = arreglos, textos, diseño, rendimiento. El bot usa su propia versión en `bot/novedades.js` y `bot/package.json`, sin etiqueta. La versión de `dashboard/changelog.js` es la del dashboard, el colector y la base y coincide con `collector/package.json`; si un PR cambia `dashboard/`, `collector/src/` o `supabase/migrations/`, la versión sube (lo exige la CI). Una versión solo técnica va con `internal: true`; si mezcla, en `changes` solo lo que nota el equipo.
-3. **Datos tal cual los da EA.** No ajustarlos ni ponderarlos al guardarlos o mostrarlos; lo especial (abandonos, entró/salió, parcial) se señala con etiquetas.
-4. **Nunca escribir en el código datos medidos que deberían ser dinámicos.** Lo medido se calcula en vivo con los datos y los filtros; en el código solo van parámetros **decididos** (pesos, topes, mínimos). Los textos tampoco citan cifras fijas medidas.
-5. **El dashboard de un club nunca hace referencia al otro**, en ninguna parte; única excepción, el selector de club. En textos, Novedades y comentarios de `dashboard/`, no nombrar clubes ni jugadores concretos.
-6. **No atribuir funciones a personas** en lo que ve el equipo (nada de "sugerencia de X").
-7. **Fórmula de Mejor jugador:** no se cambian criterios, datos, pesos ni mínimos sin aprobación del usuario. Se mide, se simula con datos reales y se le propone (en simple: qué cambia en los puntajes de cada uno; **decir si favorece o perjudica al usuario**, que también juega). El algoritmo se evalúa **constantemente**: cada 15 partidos nuevos de un club, `revision-formula` abre la tarea "Revisión de la fórmula: <club> llegó a N partidos" (pasos en `tools/evaluate-formula/README.md`). **Evaluar seguido, cambiar solo con evidencia** (decisión del usuario, 2026-12-08, #149): un dato o criterio solo se propone cambiar si cumple la regla de evidencia del README (se repite en dos revisiones, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés); si no, queda como pista. Los errores se corrigen siempre, y el usuario puede aprobar un cambio por principio sabiendo qué condiciones no cumple. **Al empezar cada sesión, revisar si hay una tarea de revisión abierta.** `golden-best.json` solo se regenera con un cambio aprobado.
-8. **Colores de las gráficas:** nunca dos parecidos. Usar `personColor` o la paleta validada (`--s1..--s5`, con `validate_palette.js`); del 6.º color en adelante, gris.
-9. **Datos experimentales** (códigos de `match_event_aggregate`): se pueden usar en comparaciones, gráficas y la fórmula, siempre marcados con *. No valen la mitad.
-10. **Textos para el equipo:** sin códigos de EA; "posición", no "rol" (EA solo da 4 posiciones); fechas en hora de Colombia.
-11. **Dashboard:** probar los dos clubes, la pestaña tocada y el celular (375 px, sin desbordes). Al tocar una sección, revisar su diseño, duplicados, largo de los textos y desplegables.
-12. **Secretos y privacidad:** las claves están solo en el entorno `produccion` de GitHub (solo rama `main`); **nunca pedirlas ni escribirlas en el chat** (`SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE`, token de Vault). Nunca publicar datos sin cifrar en el repo, que es público. En issues públicas no van ajustes de seguridad pendientes ni nombres de jugadores.
-13. **Supabase desde el agente** (plugin): lectura, *advisors*, *logs* y docs sí; escritura solo para aplicar migraciones que ya están en `main`, con aprobación; nunca crear proyectos o *branches*, nada con costo, pausa o restauración, *edge functions* ni borrados.
-14. **SQL:** las funciones usadas por fila en vistas grandes deben poder expandirse (*inlining*): SQL simple, sin `SET` ni subconsultas. El aviso `function_search_path_mutable` sobre `event_sum` y `filtered_player_matches` es esperado.
-15. **Herramientas:** PowerShell 5.1 lee los `.ps1` como Windows-1252 (para reemplazos con tildes, usar Node). En Node, `String.replace` convierte `$$` en `$` (usar una función como reemplazo).
+1. **Autorización.** Todo cambio pasa por tarea y PR, también los del agente. Pedir autorización al dueño antes de crear tareas, hacer commits, subir cambios, abrir PR o hacer merge, si no la dio ya para esa tarea.
+2. **Integrar.** Con la CI en verde (`gh pr checks <PR> --watch`), nunca en rojo: `gh pr merge <PR> --squash --admin --delete-branch` y, si es versión, etiqueta anotada `vX.Y.Z` en el commit de `main`.
+3. **Fórmula de Mejor jugador.** No se cambian criterios, datos, pesos ni mínimos sin aprobación del usuario. Se mide, se simula con datos reales y se le propone (en simple: qué cambia en los puntajes de cada uno; **decir si favorece o perjudica al usuario**, que también juega). **Evaluar seguido, cambiar solo con evidencia:** cada 15 partidos nuevos de un club se abre una tarea de revisión; los pasos y la regla de evidencia están en [tools/evaluate-formula/README.md](tools/evaluate-formula/README.md). Los errores se corrigen siempre, y el usuario puede aprobar un cambio por principio sabiendo qué condiciones no cumple. **Al empezar cada sesión, revisar si hay una tarea de revisión abierta.** `golden-best.json` solo se regenera con un cambio aprobado.
+4. **El dashboard de un club nunca hace referencia al otro** ni nombra jugadores concretos; única excepción, el selector de club.
+5. **Secretos.** Están solo en el entorno `produccion` de GitHub (solo rama `main`); **nunca pedirlos ni escribirlos en el chat** (`SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE`, token de Vault). Nunca publicar datos sin cifrar en el repo, que es público.
+6. **Supabase desde el agente.** Leer sí; escribir solo para aplicar migraciones que ya están en `main`, con aprobación; nada con costo ni borrados. La lista completa está en `CONTRIBUTING.es.md` → "Base de datos".
+7. **Colores de las gráficas.** Validar los nuevos con `validate_palette.js`.
+8. **Herramientas.** En Node, `String.replace` convierte `$$` en `$` (usar una función como reemplazo).
 
 ## 5. Fórmula de Mejor jugador (estado)
 
@@ -113,7 +106,7 @@ La lista viva está en el tablero y en `REVIEW_TOPICS`. Además:
 
 ## 10. Dónde anotar
 
-- **Decisiones y mediciones nuevas:** al final de `docs/decision-log.md` ("Anotaciones desde el 2026-12-08"), con fecha, qué se decidió, quién lo aprobó y los datos.
-- **Este archivo** solo cambia cuando cambia una regla o una decisión vigente; si es una regla para aportantes, actualizar también `CONTRIBUTING.es.md`.
-- **Antes de una revisión de la fórmula,** leer en el historial la sección 7 (punto 2 y 2b: fórmula y revisión de los 50 partidos) y las entradas del dashboard de la sección 3 que tocan la fórmula.
+- **Decisiones y mediciones nuevas:** al final de `docs/decision-log.md`, con fecha, qué se decidió, quién lo aprobó y los datos.
+- **Este archivo** solo cambia cuando cambia una regla o una decisión vigente; una regla para aportantes va en `CONTRIBUTING`, en los dos idiomas, sin repetirla aquí.
+- **Antes de una revisión de la fórmula,** leer en `docs/decision-log-archive.md` la sección 7 (punto 2 y 2b: fórmula y revisión de los 50 partidos) y las entradas del dashboard de la sección 3 que tocan la fórmula, y en `docs/decision-log.md` las posteriores.
 - **Documentos en dos idiomas:** solo `README`, `CONTRIBUTING` y `docs/architecture`, con el inglés en `archivo.md` y el español en `archivo.es.md`. Todo cambio actualiza los dos. Lo demás va en español, con nombre de archivo en inglés.

@@ -9,7 +9,9 @@ const otherDocs = [
   'CLAUDE.md',
   '.github/PULL_REQUEST_TEMPLATE.md',
   ...['collector', 'supabase', 'tools/evaluate-formula'].map((dir) => `${dir}/README.md`),
-  ...['auditoria', 'data-audit', 'decision-log', 'ea-data', 'fingerprints', 'huellas', 'metrics', 'season-3-correction', 'season-change', 'user-guide'].map((name) => `docs/${name}.md`),
+  ...['auditoria', 'data-audit', 'decision-log', 'decision-log-archive', 'ea-data', 'fingerprints', 'huellas', 'metrics', 'season-3-correction', 'season-change', 'user-guide'].map(
+    (name) => `docs/${name}.md`,
+  ),
 ];
 const tableDivider = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 const inlineCode = /(`+)(.+?)\1(?!`)/g;
