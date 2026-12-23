@@ -124,6 +124,12 @@ export const REVIEW_TOPICS = [
       'Comparar MI-100 con 0.90.0 en measure.mjs por club. Revisar fiabilidad, estabilidad, predicción, cuidado del balón, media del Pro y posiciones sin pares. Ejecutar `node tools/evaluate-formula/lineup.mjs <carpeta>` con la misma captura. Revisar la estabilidad y comparabilidad entre humanos propios y rivales. Los resultados rivales no entran en los pesos de producción. Candidata: referencia por arquetipo.',
   },
   {
+    id: 'unpaired',
+    title: 'Minutos sin compañeros en la posición',
+    question: '¿Está bien el margen para jugar donde nadie más juega? Revisamos si ayuda a quien cambia de posición por el equipo sin premiar a quien se queda solo ahí.',
+    review: `Se aplicó en la 0.125.0 por decisión del dueño, por equidad, antes de cumplir la regla de evidencia y con una segunda revisión independiente pendiente. Mirar en \`measure.mjs\` qué parte de los minutos de cada persona es sin compañeros, quién pasa del margen, cuánto cambia su puntaje y si eso favorece al dueño. Simular otros márgenes con la opción \`unpairedFree\` de \`computeBest\`. Si alguien sube por acumular esos partidos o entra al ranking gracias a ellos, llevarlo al dueño. Cuando otro empiece a jugar ahí, comprobar que el puntaje no salta y que puede superar a quien lleva más partidos. Revisar también si la calificación de los defensas baja por los goles recibidos con las mismas acciones defensivas. ${REVIEW_DAMAGE_RULE}`,
+  },
+  {
     id: 'mvp',
     title: 'MVP y jugadores en cancha',
     question: 'El MVP vale más cuando juegan más humanos entre ambos equipos. Revisamos si ese ajuste es adecuado.',

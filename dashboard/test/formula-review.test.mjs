@@ -14,7 +14,7 @@ import {
   reviewBestFormula,
   scaleReviewMatches,
 } from '../calc.js';
-import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluate-formula/review.mjs';
+import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls, reviewUnpaired } from '../../tools/evaluate-formula/review.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -305,13 +305,15 @@ test('MI-100 pondera por intentos, excluye al propio y usa el histórico si falt
   const zero = datum(1, 1, 0);
   assert.equal(roleIndex([zero], [zero, datum(2, 1, 0)], inverse), 100);
 });
-test('MI-100 conserva minutos sin compañeros como neutros y distingue datos ausentes', () => {
+test('MI-100 no cuenta los minutos sin compañeros y distingue datos ausentes', () => {
   const peer = datum(2, 1, 2),
     first = datum(1, 1, 4);
   const base = roleIndex([first], [first, peer], rate);
   for (const share of [0.1, 0.25, 0.4, 0.5]) {
     const rows = [{ ...first, seconds_played: 5400 * (1 - share) }, datum(1, 2, 9, 'defender', 5400 * share)];
-    close(roleIndex(rows, [...rows, peer], rate), 100 + (base - 100) * (1 - share));
+    close(roleIndex(rows, [...rows, peer], rate), base);
+    // Hasta la 0.124.0 esos minutos valían 100.
+    close(roleIndex(rows, [...rows, peer], rate, undefined, null, new Set(), false, new Map(), null), 100 + (base - 100) * (1 - share));
   }
   assert.equal(roleIndex([first], [first, peer], { ...rate, ok: (t) => t.person_id === 1 }), null);
 });
@@ -349,6 +351,90 @@ test('misma actuación por partido con especialistas y dos jugadores que alterna
       100,
     );
 });
+// Dos delanteros con diferencias claras. El primero juega además de defensa, donde al principio está solo.
+function unpaired(value, mates = 0, extra = 12) {
+  const row = (id, i, position, rating, tackles) =>
+    player(match(i, 1 + (i % 28)), id, rating, { position, tackles_made: tackles, tackle_attempts: 10, passes_made: 10, pass_attempts: 15, is_mom: id === 1 && position === 'forward' && i % 3 === 0 });
+  const pms = Array.from({ length: 12 }, (_, i) => [row(1, i, 'forward', 8, 4), row(2, i, 'forward', 7, 2)]).flat();
+  for (let i = 0; i < extra; i++) pms.push(row(1, 12 + i, 'defender', value, value), row(2, 12 + i, i < mates ? 'defender' : 'forward', 7, i < mates ? 5 : 2));
+  return pms;
+}
+const CLUB = [1, 2].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 24, club_matches: 24 }));
+const POSITIONAL = ['rating', 'attack', 'defense', 'passing', 'ballcare', 'positioning', 'mvp'];
+const indices = (pms, options) =>
+  Object.fromEntries(
+    computeBest(CLUB, pms, options)
+      .rows.find(({ p }) => p.person_id === 1)
+      .parts.map(({ c, idx }) => [c.key, idx]),
+  );
+
+const rated = (pms, options) => computeBest(CLUB, pms, options).rows.find(({ p }) => p.person_id === 1);
+
+test('dentro del margen, jugar bien o mal donde nadie más juega no mueve los criterios por posición', () => {
+  const good = indices(unpaired(9, 0, 3)),
+    bad = indices(unpaired(3, 0, 3)),
+    none = indices(unpaired(9, 0, 0));
+  for (const key of POSITIONAL) if (key in good) assert.equal(good[key], bad[key], key);
+  assert.ok(none.rating > 100 && good.rating > 100);
+  assert.ok(indices(unpaired(9, 0, 3), { neutralUnpaired: true }).rating < good.rating, 'la fórmula anterior lo acercaba a 100');
+  const row = rated(unpaired(9, 0, 3));
+  close(row.unpairedShare, 0.2);
+  close(row.unpairedNeutral, 0);
+  assert.equal(rated(unpaired(9, 0, 3), { neutralUnpaired: true }).unpairedShare, 0);
+});
+
+test('quedarse solo en una posición más allá del margen acerca el puntaje a 100', () => {
+  const rating = (extra, options) => indices(unpaired(9, 0, extra), options).rating;
+  const values = [3, 6, 12, 24].map((extra) => rating(extra));
+  for (let i = 1; i < values.length; i++) assert.ok(values[i] < values[i - 1] && values[i] > 100, String(values));
+  assert.ok(rating(24, { unpairedFree: Infinity }) > rating(24));
+  // Sin margen se reproduce el trato neutral de todos los minutos sin compañeros.
+  close(rating(12, { unpairedFree: 0 }), rating(12, { neutralUnpaired: true }));
+  assert.ok(rated(unpaired(9, 0, 12)).unpairedNeutral > 0);
+});
+
+test('los minutos entran de a poco cuando aparece un compañero, para bien y para mal', () => {
+  const rating = (value, mates) => indices(unpaired(value, mates)).rating;
+  const total = Math.abs(rating(3, 10) - rating(3, 0));
+  assert.ok(total > 1);
+  for (let n = 1; n <= 10; n++) assert.ok(Math.abs(rating(3, n) - rating(3, n - 1)) < total / 2, `salto con ${n} partidos del compañero`);
+  assert.ok(rating(3, 10) < rating(3, 0), 'jugar mal baja el puntaje cuando hay con quién comparar');
+  assert.ok(rating(9, 10) > rating(3, 10));
+});
+
+test('quien juega mejor en la posición supera a quien lleva más partidos', () => {
+  const pms = Array.from({ length: 40 }, (_, i) => {
+    const m = match(i, 1 + (i % 28));
+    return i < 30 ? player(m, 1, 7, { position: 'defender' }) : player(m, 2, 8, { position: 'defender' });
+  });
+  const ranking = [30, 10].map((matches, i) => ({ person_id: i + 1, person_name: `Jugador ${i + 1}`, matches, club_matches: 40 }));
+  assert.equal(computeBest(ranking, pms, { position: 'defender' }).rows[0].p.person_id, 2);
+});
+
+test('sin compañeros en ninguna posición, los criterios por posición quedan en 100', () => {
+  const pms = Array.from({ length: 6 }, (_, i) => [player(match(i, i + 1), 1, 9, { position: 'defender' }), player(match(i, i + 1), 2, 5)]).flat();
+  const { rows } = computeBest(
+    CLUB.map((p) => ({ ...p, matches: 6, club_matches: 6 })),
+    pms,
+  );
+  for (const row of rows) {
+    assert.equal(row.unpairedShare, 1);
+    assert.equal(row.parts.find(({ c }) => c.key === 'rating').idx, 100);
+  }
+});
+
+test('la revisión informa qué minutos no cuentan y cuánto cambia cada puntaje', () => {
+  const report = reviewUnpaired(scaleReviewMatches(unpaired(9, 0, 4)));
+  assert.deepEqual(
+    report.map(({ id, share, over }) => [id, share, over]),
+    [
+      [1, 0.25, true],
+      [2, 0, false],
+    ],
+  );
+  assert.ok(report[0].change > 0);
+});
+
 test('un arquero sin pares aporta defensa neutral y no recibe bonificación por rotar', () => {
   const m = match(1, 1),
     p = player(m, 1, 8, { position: 'goalkeeper', saves: 5, goals_conceded: 0 });
@@ -377,7 +463,7 @@ test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'current', 'archSplit']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'impactExpected', 'current', 'archSplit']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -566,8 +652,9 @@ test('informe 2×2: cruza escalas y ajuste por precisión con los mismos partido
   const ordered = scaleReviewMatches(rows);
   const expected = {
     baseline1033: { formula1033: true },
-    scaleOnly: { supply: false },
-    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033 },
+    scaleOnly: { supply: false, neutralUnpaired: true },
+    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033, neutralUnpaired: true },
+    impactExpected: { neutralUnpaired: true },
     current: {},
   };
   for (const [key, options] of Object.entries(expected)) {

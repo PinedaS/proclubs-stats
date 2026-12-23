@@ -2024,8 +2024,10 @@ function specReference(all, spec, peers, legacy) {
 
 /** MI-100 compara tasas por posición y combina los índices por minutos efectivos.
  * legacy reproduce la 0.90.0 solo para la revisión periódica.
- * `references` guarda la referencia de cada dato entre jugadores: solo vale para el mismo `all` y `peers`, sin cambios. */
-export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = new Set(), legacy = false, references = new Map()) {
+ * `references` guarda la referencia de cada dato entre jugadores: solo vale para el mismo `all` y `peers`, sin cambios.
+ * `neutral` es la parte de los minutos sin compañeros que vale 100 (los demás no cuentan). Con null
+ * valen 100 todos, como hasta la 0.124.0. */
+export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = new Set(), legacy = false, references = new Map(), neutral = legacy ? null : 0) {
   const rf = rotF?.get(spec)?.f ?? 1; // Compensación por rotar (solo Ataque)
   const self = rows[0]?.person_id;
   let reference = references.get(spec);
@@ -2082,11 +2084,11 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
     w = 0;
   for (const [pos, m] of mine) {
     const b = base.get(pos);
-    // Sin compañeros, estos minutos aportan índice 100. Un dato ausente
-    // de un compañero existente sigue siendo desconocido.
+    // Sin compañeros no hay con quién comparar: solo cuenta, como 100, lo que pase del margen.
     if (!legacy && !positions.has(pos)) {
-      acc += m.sec;
-      w += m.sec;
+      const sec = m.sec * (neutral ?? 1);
+      acc += sec;
+      w += sec;
       continue;
     }
     if (!b || !b.den || !m.den) continue;
@@ -2097,8 +2099,12 @@ export function roleIndex(rows, all, spec, peers = all, rotF = null, compared = 
     else if (spec.low) r = mv === 0 ? (bv === 0 ? 1 : 2.5) : bv / mv;
     else r = bv === 0 ? (mv === 0 ? 1 : 2.5) : mv / bv;
     r = Math.min(2.5, Math.max(0.25, r));
-    acc += m.sec * (1 + (r - 1) * peerTrust(b.n, referenceCount(b.people, legacy, self)));
-    w += m.sec;
+    const people = referenceCount(b.people, legacy, self);
+    // Los minutos entran de a poco, hasta tener el equivalente a un compañero completo.
+    const paired = neutral == null ? 1 : Math.min(1, people);
+    const alone = (1 - paired) * (neutral ?? 0);
+    acc += m.sec * (paired * (1 + (r - 1) * peerTrust(b.n, people)) + alone);
+    w += m.sec * (paired + alone);
     if (m.sec > 0) compared.add(pos);
   }
   return w ? 100 * (acc / w) : null;
@@ -2167,6 +2173,9 @@ function referenceCount(people, legacy, self) {
   return count;
 }
 
+// Minutos sin compañeros en la posición que no cuentan, frente a los que sí se pueden comparar (0.125.0).
+export const BEST_UNPAIRED_FREE = 0.25;
+
 export const BEST_PEER_PEOPLE_K = 1;
 export function peerTrust(peerMatches, peerPeople) {
   if (!(peerMatches > 0) || !(peerPeople > 0)) return 0;
@@ -2185,8 +2194,8 @@ export const POSITIONING_SPEC = {
 };
 
 /** Índice compuesto de un criterio: promedio ponderado de sus datos (los que faltan se omiten). */
-export function compositeIndex(rows, all, specs, peers = all, rotF = null, compared = new Set(), legacy = false, references = new Map()) {
-  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF, compared, legacy, references) }));
+export function compositeIndex(rows, all, specs, peers = all, rotF = null, compared = new Set(), legacy = false, references = new Map(), neutral = legacy ? null : 0) {
+  const parts = specs.map((s) => ({ label: s.label, w: s.w, v: roleIndex(rows, all, s, peers, rotF, compared, legacy, references, neutral) }));
   const ok = parts.filter((x) => x.v != null);
   const ws = ok.reduce((a, x) => a + x.w, 0);
   return { v: ws ? ok.reduce((a, x) => a + x.v * x.w, 0) / ws : null, parts };
@@ -2275,6 +2284,8 @@ export function bestSupply(rows, extraComponent) {
  * @param {boolean | BestSupplyComponent} supply
  * @param {boolean} impactByFactor Impacto con los puntos multiplicados por la dificultad, como hasta la 0.106.0
  * @param {typeof ARCH_SPLIT} archSplit reparto de ataque y defensa por familia; otro valor solo se usa para simular
+ * @param {boolean} neutralUnpaired los minutos sin compañeros en la posición cuentan como 100, como hasta la 0.124.0
+ * @param {number} unpairedFree margen de minutos sin compañeros que no cuentan; otro valor solo se usa para simular
  */
 export function bestIndices(
   people,
@@ -2286,6 +2297,8 @@ export function bestIndices(
   supply = true,
   impactByFactor = previousImpact,
   archSplit = ARCH_SPLIT,
+  neutralUnpaired = legacy,
+  unpairedFree = BEST_UNPAIRED_FREE,
 ) {
   const out = new Map(people.map((p) => [p.person_id, { sub: {} }]));
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -2386,8 +2399,28 @@ export function bestIndices(
     e.n += t._mw;
     posAvg.set(t.position, e);
   }
+  // Qué parte de los minutos de una persona en cada posición se puede comparar: 0 sin compañeros
+  // y 1 con el equivalente a uno completo. Los que no, quedan fuera hasta `unpairedFree` de los
+  // comparables: ayudar en una posición que nadie ocupa no castiga. Lo que pase de ahí vale 100,
+  // para que quedarse solo en ella no congele un puntaje.
+  const unpairedOf = new Map(
+    people.map((p) => {
+      const paired = (t) => (neutralUnpaired ? 1 : Math.min(1, referenceCount(posAvg.get(t.position)?.people ?? [], false, p.person_id)));
+      let known = 0,
+        alone = 0;
+      for (const t of byPerson.get(p.person_id) ?? []) {
+        const sec = t._mw * Number(t.seconds_played ?? 0);
+        known += sec * paired(t);
+        alone += sec * (1 - paired(t));
+      }
+      const neutral = alone > 0 ? Math.max(0, 1 - (unpairedFree * known) / alone) : 0;
+      return [p.person_id, { neutral, weight: (t) => paired(t) + (1 - paired(t)) * neutral, share: alone / (known + alone || 1) }];
+    }),
+  );
   for (const p of people) {
     const mine = byPerson.get(p.person_id) ?? [];
+    const unpaired = unpairedOf.get(p.person_id);
+    const neutral = neutralUnpaired ? null : unpaired.neutral;
     const compared = new Set();
     // Promedio de los DEMÁS en la posición (se le restan sus propios partidos).
     const own = new Map();
@@ -2407,7 +2440,7 @@ export function bestIndices(
       const peerN = (pa?.n ?? 0) - o.n;
       if (!pa || peerN <= 1e-9) {
         if (!legacy) {
-          const seconds = t._mw * Number(t.seconds_played ?? 0);
+          const seconds = t._mw * Number(t.seconds_played ?? 0) * (neutral ?? 1);
           num += seconds;
           den += seconds;
         }
@@ -2417,9 +2450,12 @@ export function bestIndices(
       // al promedio de la posición, se mueve la referencia y el efecto puede invertirse.
       const ownRating = (Number(t.rating) + (supplyDeltas.get(t) ?? 0)) / t._sizeF;
       const r = (ownRating * t._d) / ((pa.s - o.s) / peerN) / (t._rotated ? rotFactor : t._archRotated ? archFactor : 1);
+      const peerPeople = referenceCount(pa.people, legacy, p.person_id);
       const w = t._mw * (Number(t.seconds_played ?? 0) || 1);
-      num += w * (1 + (r - 1) * peerTrust(peerN, referenceCount(pa.people, legacy, p.person_id)));
-      den += w;
+      const paired = neutral == null ? 1 : Math.min(1, peerPeople);
+      const alone = (1 - paired) * (neutral ?? 0);
+      num += w * (paired * (1 + (r - 1) * peerTrust(peerN, peerPeople)) + alone);
+      den += w * (paired + alone);
       compared.add(t.position);
     }
     const o = out.get(p.person_id);
@@ -2437,17 +2473,18 @@ export function bestIndices(
     const field = mine.filter((t) => t.position !== 'goalkeeper');
     const keeper = mine.filter((t) => t.position === 'goalkeeper');
     const secs = (list) => list.reduce((a, t) => a + t._mw * Number(t.seconds_played ?? 0), 0);
+    const countedSecs = (list) => list.reduce((a, t) => a + unpaired.weight(t) * t._mw * Number(t.seconds_played ?? 0), 0);
     // Partidos efectivos (amistoso = ½) para la corrección por pocos partidos.
     o.effMatches = [...new Map(mine.map((t) => [t.match_id, t._mw])).values()].reduce((a, v) => a + v, 0);
-    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF, compared, legacy, references) : null;
+    const att = field.length ? compositeIndex(field, rows, SUB.attack, peerRows, atkF, compared, legacy, references, neutral) : null;
     o.attack = att?.v ?? null;
     o.sub.attack = att?.parts;
-    const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows, null, compared, legacy, references) : null;
+    const defF = field.length ? compositeIndex(field, rows, SUB.defense, peerRows, null, compared, legacy, references, neutral) : null;
     const soloKeeper = !legacy && keeper.length && !peerRows.some((t) => t.position === 'goalkeeper' && t.person_id !== p.person_id);
-    const defK = soloKeeper ? { v: 100, parts: [] } : keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows, null, compared, legacy, references) : null;
+    const defK = soloKeeper ? { v: 100, parts: [] } : keeper.length ? compositeIndex(keeper, rows, SUB.defenseGk, peerRows, null, compared, legacy, references, neutral) : null;
     const parts = [
-      [defF, secs(field)],
-      [defK, secs(keeper)],
+      [defF, countedSecs(field)],
+      [defK, countedSecs(keeper)],
     ].filter(([c, s]) => c?.v != null && s > 0);
     const ws = parts.reduce((a, [, s]) => a + s, 0);
     o.defense = ws ? parts.reduce((a, [c, s]) => a + c.v * s, 0) / ws : null;
@@ -2459,16 +2496,19 @@ export function bestIndices(
     o.rotAttack = [...atkF.values()];
     o.archRotatedShare = mine.length ? secs(mine.filter((t) => t._archRotated)) / (secs(mine) || 1) : 0; // 0.63.0
     o.archFactor = archFactor;
+    o.unpairedShare = unpaired.share;
+    o.unpairedNeutral = unpaired.neutral;
     // Ataque y defensa (30 % entre los dos) se reparten según la familia del
-    // arquetipo de cada partido de campo, por minutos. Sin arquetipo conocido: 15/15.
-    const fs = secs(field);
-    const share = (fam) => (fs ? secs(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
-    o.families = Object.fromEntries(Object.keys(archSplit).map((f) => [f, share(f)]));
+    // arquetipo de cada partido de campo, por los minutos que cuentan. Sin arquetipo conocido: 15/15.
+    const measured = countedSecs(field) > 0 ? countedSecs : secs; // Un arquero puede tener su parte de campo fuera del margen.
+    const fs = measured(field);
+    const familyShare = (fam) => (fs ? measured(field.filter((t) => archFamily(t.archetype_id) === fam)) / fs : 0);
+    o.families = Object.fromEntries(Object.keys(archSplit).map((f) => [f, familyShare(f)]));
     o.weights = fs ? Object.fromEntries(['attack', 'defense'].map((k) => [k, Object.entries(o.families).reduce((a, [f, s]) => a + s * archSplit[f][k], 0)])) : null;
-    const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared, legacy, references);
+    const pas = compositeIndex(mine, rows, SUB.passing, peerRows, null, compared, legacy, references, neutral);
     o.passing = pas.v;
     o.sub.passing = pas.parts;
-    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows, null, compared, legacy, references);
+    const care = compositeIndex(mine, rows, SUB.ballcare, peerRows, null, compared, legacy, references, neutral);
     o.ballcare = care.v;
     o.sub.ballcare = care.parts;
   }
@@ -2491,7 +2531,7 @@ export function bestIndices(
   for (const p of people) {
     const mine = (byPerson.get(p.person_id) ?? []).filter((t) => t.position !== 'goalkeeper');
     const o = out.get(p.person_id);
-    o.positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers, null, o.compared, legacy, fieldReferences) : null;
+    o.positioning = mine.length ? roleIndex(mine, rows, POSITIONING_SPEC, fieldPeers, null, o.compared, legacy, fieldReferences, neutralUnpaired ? null : unpairedOf.get(p.person_id).neutral) : null;
     o.uncomparedPositions = [...new Set((byPerson.get(p.person_id) ?? []).map((t) => t.position).filter(Boolean))].filter((pos) => !o.compared.has(pos));
   }
   // Arqueros del club en el rango: con uno solo, sus índices de arquero dan 100 (no hay con quién compararlo).
@@ -2556,14 +2596,16 @@ export function bestIndices(
   const meanOpp = avg([...oppOf.values()]) ?? 0;
   const totalHumans = (t) => (Number(t.team_size) || 0) + (oppOf.get(t.match_id) ?? meanOpp);
   const meanTotal = avg(roster.map((m) => (sizeOf.get(m.id) ?? 0) + (oppOf.get(m.id) ?? meanOpp)).filter((v) => v > 0)) || 1;
-  // MVP frente al promedio de los que entran (amistoso = ½).
+  // MVP frente al promedio de los que entran (amistoso = ½). Un defensa lo gana menos, así que los
+  // partidos sin compañeros en la posición cuentan aquí en la misma parte que en los demás datos.
   const mvpPct = (p) => {
     const mine = byPerson.get(p.person_id) ?? [];
-    const n = mine.reduce((a, t) => a + t._mw, 0);
+    const { weight } = unpairedOf.get(p.person_id);
+    const n = mine.reduce((a, t) => a + t._mw * weight(t), 0);
     // Cada MVP vale según la dificultad del partido y su nivel (_d), y según
     // cuántos humanos había en cancha: ganarlo entre 8 vale el doble que entre 4. Se
     // divide por el promedio para no inflar el total.
-    return n ? (100 * mine.reduce((a, t) => a + (t.is_mom ? t._mw * t._d * ((totalHumans(t) || meanTotal) / meanTotal) : 0), 0)) / n : null;
+    return n ? (100 * mine.reduce((a, t) => a + (t.is_mom ? t._mw * weight(t) * t._d * ((totalHumans(t) || meanTotal) / meanTotal) : 0), 0)) / n : null;
   };
   const mvps = new Map(people.map((p) => [p.person_id, mvpPct(p)]));
   const mvpMean = avg([...mvps.values()].filter((v) => v != null));
@@ -2631,6 +2673,8 @@ export function computeBest(
     rivalByLevel = legacy || formula1033,
     impactByFactor = rivalByLevel || previousImpact,
     archSplit = ARCH_SPLIT,
+    neutralUnpaired = legacy || formula1033,
+    unpairedFree = BEST_UNPAIRED_FREE,
   } = {},
 ) {
   // Sin nuestro nivel en ningún partido (p. ej. falló esa lectura), también se usa el del rival solo.
@@ -2647,7 +2691,7 @@ export function computeBest(
   // Quiénes sirven de comparación en los promedios por posición.
   const peerMin = Math.max(BEST_PEER_MIN, Math.ceil(BEST_PEER_SHARE * clubMatches));
   const peerIds = new Set(ranking.filter((r) => r.matches >= peerMin).map((r) => r.person_id));
-  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply, impactByFactor, archSplit);
+  const idx = bestIndices(eligible, timeline, peerIds, legacy, position, previousImpact, formula1033 ? false : supply, impactByFactor, archSplit, neutralUnpaired, unpairedFree);
   // 1) Índice y corrección por pocos partidos de cada criterio.
   const pre = eligible.map((p) => {
     const raw = idx.get(p.person_id);
@@ -2703,6 +2747,8 @@ export function computeBest(
         families: raw.families,
         neutral: BEST_CRITERIA.filter((c) => raw.neutral?.includes(c.key)).map((c) => c.label),
         uncomparedPositions: raw.uncomparedPositions,
+        unpairedShare: raw.unpairedShare,
+        unpairedNeutral: raw.unpairedNeutral,
         difficulty: raw.difficulty,
         level: raw.level,
         ovr: raw.ovr,
@@ -2757,7 +2803,7 @@ export function reviewCorrelation(pairs) {
   return { n, r, ci95 };
 }
 
-function reviewMatchRows(matches, options) {
+export function reviewMatchRows(matches, options) {
   const timeline = matches.flatMap((m) => m.rows);
   const roster = matchRoster(timeline);
   const people = new Map();

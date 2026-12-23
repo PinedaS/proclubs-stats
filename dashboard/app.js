@@ -6279,10 +6279,13 @@ async function renderBest(requestId) {
         el('p', { class: 'muted small' }, impactSummary(r)),
         r.neutral?.length ? el('p', { class: 'muted small' }, `Se usa 100 como referencia por falta de datos comparables en ${r.neutral.join(', ')}.`) : null,
         r.uncomparedPositions.length
+          ? el('p', { class: 'muted small' }, `Sin compañeros con quienes compararlo en: ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`)
+          : null,
+        r.unpairedShare > 0.005
           ? el(
               'p',
               { class: 'muted small' },
-              `Posiciones sin referencia utilizable (índice neutral de 100 en los datos aplicables): ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`,
+              `El ${fmtNum(100 * r.unpairedShare, 0)} % de sus minutos fue donde faltan compañeros con partidos suficientes para compararlo. ${r.unpairedNeutral > 0 ? 'Pasa del margen de uno de cada cinco minutos: lo que sobra cuenta como 100 (nota de 50).' : 'Está dentro del margen: esos minutos no acercan su puntaje a 50.'}`,
             )
           : null,
         r.families && Object.values(r.families).some((s) => s > 0)

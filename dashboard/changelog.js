@@ -8,6 +8,15 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.125.0',
+    date: '2026-12-23',
+    title: 'Jugar en una posición que nadie más ocupa',
+    changes: [
+      'En Mejor jugador, los minutos en una posición que ningún otro compañero ocupa ya no acercan el puntaje a 50, hasta uno de cada cinco. Así, cambiar de posición para ayudar al equipo no castiga. Quien se queda casi siempre solo ahí pasa de ese margen y su puntaje sí se acerca a 50.',
+      'Cuando otro compañero empieza a jugar en esa posición, los dos se comparan de a poco y queda arriba quien lo haga mejor, aunque lleve menos partidos.',
+    ],
+  },
+  {
     version: '0.124.0',
     date: '2026-12-23',
     title: 'Conteo de vistas abiertas',
