@@ -1,5 +1,5 @@
 // El bot solo consulta. La base ya rechaza cualquier cambio con la clave pública; esto lo impide antes de
-// salir y cubre también las fotos, que esa clave sí puede cambiar.
+// salir.
 import { SUPABASE_URL } from '../dashboard/config.js';
 
 /** Funciones de la base que usa el bot. Las tres solo leen. */

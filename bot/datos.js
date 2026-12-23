@@ -29,7 +29,7 @@ export function crearDatos(api, clubName) {
 
   /** Lo mismo que carga el dashboard, con todos los datos del ranking calculados por persona. */
   async function cargar(clubId, ultimos, fechas = null) {
-    const datos = await loadRefreshData(api, { base: filters(clubId, fechas?.desde, fechas?.hasta), lastN: fechas ? null : ultimos, photos: new Map(), members: null }, () => true);
+    const datos = await loadRefreshData(api, { base: filters(clubId, fechas?.desde, fechas?.hasta), lastN: fechas ? null : ultimos, members: null }, () => true);
     if (datos.timelineFailed) throw new Error('No se pudieron leer los partidos de los jugadores');
     if (datos.lastFailed) throw new Error('No se pudo leer el corte de los últimos partidos');
     return { ...datos, jugadores: calc.addExtraCounters(datos.ranking, datos.timeline, api.EXTRA_COUNTERS).map(calc.deriveRow) };

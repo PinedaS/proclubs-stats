@@ -94,7 +94,7 @@ Detalle, endpoints y verificaciones en `docs/ea-data.md`.
 - **Tablero:** GitHub Projects #1 "Stats de Clubes · tablero" (Pendiente · En curso · En revisión · Hecho), con automatizaciones; plantillas de issues y etiquetas en `.github/`.
 - **Colaborador:** Hecodes98 (su aprobación no basta: CODEOWNERS exige la del dueño).
 - **Avisos de fallas:** correo de GitHub (fallas de workflows); Discord opcional si existe el secreto `DISCORD_WEBHOOK_URL`.
-- **Riesgos aceptados:** fotos de jugadores editables por cualquiera (bucket `player-photos`, decisión del usuario); 6 vistas *security definer* a propósito; GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad.
+- **Riesgos aceptados:** 6 vistas *security definer* a propósito; GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad.
 - **Ajustes de seguridad pendientes del usuario** (al 2026-12-01): desactivar las claves *legacy* JWT de Supabase, desactivar "Allow new users to sign up" en Auth y activar Dependabot alerts y CodeQL.
 
 ## 8. Clubes seguidos

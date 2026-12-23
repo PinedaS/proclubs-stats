@@ -12,11 +12,11 @@ export function withMatchCutoff(filters, lastFrom) {
 /**
  * Reúne una recarga sin escribir en el estado ni acceder a la interfaz.
  * @param {typeof import('./api.js')} api
- * @param {{base: Filters, lastN: number | null, photos: Map<number, string>, members: any[] | null}} previous
+ * @param {{base: Filters, lastN: number | null, members: any[] | null}} previous
  * @param {() => boolean} isCurrent
  * @param {{rivals?: boolean}} [options] Con `rivals: false` no se leen los jugadores rivales y `oppPlayers` queda en undefined.
  */
-export async function loadRefreshData(api, { base, lastN, photos: previousPhotos, members: previousMembers }, isCurrent, { rivals = true } = {}) {
+export async function loadRefreshData(api, { base, lastN, members: previousMembers }, isCurrent, { rivals = true } = {}) {
   // Contadores de la temporada para traducir las divisiones del club y los rivales.
   await api.loadDivisionContext(base.clubId);
   if (!isCurrent()) return;
@@ -33,7 +33,7 @@ export async function loadRefreshData(api, { base, lastN, photos: previousPhotos
   if (!isCurrent()) return;
   const filters = withMatchCutoff(base, lastFrom);
 
-  const [members, [ranking, records, relative, timeline, photos, oppPlayers]] = await Promise.all([
+  const [members, [ranking, records, relative, timeline, oppPlayers]] = await Promise.all([
     api.getMembers(filters.clubId).catch(() => previousMembers ?? []),
     filters.types.length
       ? Promise.all([
@@ -44,11 +44,10 @@ export async function loadRefreshData(api, { base, lastN, photos: previousPhotos
             (rows) => ({ rows, failed: false }),
             () => ({ rows: [], failed: true }),
           ),
-          api.getPlayerPhotos().catch(() => new Map()),
           rivals ? api.getOpponentPlayers(filters).catch(() => null) : undefined,
         ])
-      : [[], [], [], { rows: [], failed: false }, previousPhotos, []],
+      : [[], [], [], { rows: [], failed: false }, []],
   ]);
   if (!isCurrent()) return;
-  return { filters, lastFrom, lastFailed, ranking, records, relative, timeline: timeline.rows, timelineFailed: timeline.failed, photos, oppPlayers, members };
+  return { filters, lastFrom, lastFailed, ranking, records, relative, timeline: timeline.rows, timelineFailed: timeline.failed, oppPlayers, members };
 }

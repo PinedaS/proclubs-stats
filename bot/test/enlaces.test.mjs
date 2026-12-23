@@ -21,7 +21,6 @@ const api = {
   getPersonRecords: async () => [],
   getRelativeStats: async () => [],
   getRatingsTimeline: async (f) => fx.timeline.filter((t) => !f.from || t.played_at >= f.from),
-  getPlayerPhotos: async () => new Map(),
   getOpponentPlayers: async () => [],
 };
 const responder = crearBot(crearDatos(/** @type {any} */ (api), 'Club'), assert.fail);

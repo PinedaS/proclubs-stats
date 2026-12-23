@@ -202,7 +202,6 @@ test('arma minutos, posiciones y calificaciones por actuación, partido y semana
   assert.equal(C.archLevelText(levels[1]), C.archetypeName(2));
   assert.match(C.archLevelTitle(levels[0]), /3 partidos/);
   assert.match(C.archLevelTitle(levels[1]), /Sin media/);
-  assert.deepEqual(C.photoNames(fixture.ranking, new Map([[base.person_id, 'foto']])), new Map([[base.person_name, 'foto']]));
   const nextWeek = { ...base, match_id: 'semana-siguiente', played_at: '2026-11-04T15:00:00Z', rating: 9 };
   const unsorted = [nextWeek, ...rows];
   assert.deepEqual(C.trendByPerson(unsorted).get(base.person_id), [7, 9]);

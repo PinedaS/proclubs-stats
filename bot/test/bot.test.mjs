@@ -31,7 +31,6 @@ function apiFalsa(cambios = {}) {
     getPersonRecords: async () => [],
     getRelativeStats: async () => [],
     getRatingsTimeline: anotar(fx.timeline),
-    getPlayerPhotos: async () => new Map(),
     getOpponentPlayers: async () => [],
     ...cambios,
   };

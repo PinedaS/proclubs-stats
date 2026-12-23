@@ -5,7 +5,7 @@ import { createReadCache } from '../cache.js?v=__V__';
 import { loadRefreshData } from '../refresh-data.js';
 
 const filters = { clubId: 101, types: ['leagueMatch'], from: null, to: null, excludeIncomplete: false };
-const previous = { base: filters, lastN: null, photos: new Map(), members: null };
+const previous = { base: filters, lastN: null, members: null };
 
 function mockFetch(t, handler) {
   api.invalidateReadCache();
@@ -171,27 +171,6 @@ test('la línea de tiempo pagina en orden estable y permite reintentar si falla 
   assert.equal(fetch.mock.callCount(), 3);
 });
 
-test('subir y quitar una foto invalidan las lecturas, y cada escritura llega a Storage', async (t) => {
-  let file = null;
-  const fetch = mockFetch(t, (url, { method }) => {
-    if (url.pathname.includes('/object/list/')) return Response.json(file ? [file] : []);
-    file = method === 'POST' ? { name: '1.webp', updated_at: 'nuevo' } : null;
-    return Response.json({});
-  });
-  assert.equal((await api.getPlayerPhotos()).size, 0);
-  assert.equal((await api.getPlayerPhotos()).size, 0);
-  assert.equal(fetch.mock.callCount(), 1);
-
-  const photo = new Blob(['foto'], { type: 'image/webp' });
-  await api.uploadPlayerPhoto(1, photo);
-  assert.match((await api.getPlayerPhotos()).get(1), /1\.webp\?t=nuevo$/);
-  await api.uploadPlayerPhoto(1, photo);
-  assert.match((await api.getPlayerPhotos()).get(1), /1\.webp\?t=nuevo$/);
-  await api.deletePlayerPhoto(1);
-  assert.equal((await api.getPlayerPhotos()).size, 0);
-  assert.equal(fetch.mock.callCount(), 7);
-});
-
 test('integridad va siempre a la red y verificar de nuevo también invalida las otras lecturas', async (t) => {
   const fetch = mockFetch(t, () => Response.json([]));
   await api.getPersonStats(filters);
@@ -205,15 +184,13 @@ test('integridad va siempre a la red y verificar de nuevo también invalida las 
   assert.equal(fetch.mock.callCount(), 5);
 });
 
-test('los errores de Supabase y de la lista de fotos permiten volver a consultar', async (t) => {
+test('los errores de Supabase permiten volver a consultar', async (t) => {
   let fail = true;
   const fetch = mockFetch(t, () => (fail ? new Response('sin servicio', { status: 503 }) : Response.json([])));
   await assert.rejects(api.getPersonStats(filters), /503/);
-  assert.equal((await api.getPlayerPhotos()).size, 0);
   fail = false;
   assert.deepEqual(await api.getPersonStats(filters), []);
-  assert.equal((await api.getPlayerPhotos()).size, 0);
-  assert.equal(fetch.mock.callCount(), 4);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('una respuesta anterior a la invalidación no reemplaza ni borra la lectura nueva', async () => {
@@ -221,16 +198,16 @@ test('una respuesta anterior a la invalidación no reemplaza ni borra la lectura
   const { promise, resolve } = Promise.withResolvers();
   const { promise: failing, reject } = Promise.withResolvers();
   const old = reads.read('stats', () => promise);
-  const oldFailure = reads.read('photos', () => failing);
+  const oldFailure = reads.read('members', () => failing);
   reads.clear();
   const newStats = reads.read('stats', async () => ['nuevas']);
-  const newPhotos = reads.read('photos', async () => ['nuevas']);
+  const newMembers = reads.read('members', async () => ['nuevas']);
   resolve(['viejas']);
   reject(new Error('sin servicio'));
   assert.deepEqual(await old, ['viejas']);
   await assert.rejects(oldFailure, /sin servicio/);
   assert.equal(reads.read('stats', assert.fail), newStats);
-  assert.equal(reads.read('photos', assert.fail), newPhotos);
+  assert.equal(reads.read('members', assert.fail), newMembers);
 });
 
 test('Últimos N salta el abandono en el corte y cuenta cada partido una sola vez entre páginas', async (t) => {
@@ -258,7 +235,7 @@ test('Últimos N salta el abandono en el corte y cuenta cada partido una sola ve
   assert.equal(await api.getNthLatestMatchDate(excluding, 3), null);
 });
 
-test('respuestas en orden invertido no mezclan ranking, línea de tiempo, fotos, rivales ni corte', async (t) => {
+test('respuestas en orden invertido no mezclan ranking, línea de tiempo, rivales ni corte', async (t) => {
   const { promise: oldReads, resolve: allowOldReads } = Promise.withResolvers();
   const { promise: requested, resolve: oldRequested } = Promise.withResolvers();
   mockFetch(t, async (url, { body }) => {
@@ -267,7 +244,6 @@ test('respuestas en orden invertido no mezclan ranking, línea de tiempo, fotos,
     const args = body ? JSON.parse(body) : {};
     const club = args.p_club_id ?? Number(p.get('club_id')?.slice(3));
     if (table === 'matches') return Response.json([{ played_at: club === 101 ? '2026-12-01' : '2026-12-02' }]);
-    if (table === 'player-photos') return Response.json([{ name: '1.webp', updated_at: 'actual' }]);
     if (table === 'person_stats' && club === 101) {
       oldRequested();
       await oldReads;
@@ -294,7 +270,6 @@ test('respuestas en orden invertido no mezclan ranking, línea de tiempo, fotos,
   assert.equal(state.lastFailed, false);
   assert.equal(state.filters.from, state.lastFrom);
   for (const key of ['ranking', 'timeline', 'oppPlayers', 'members', 'relative', 'records']) assert.equal(state[key][0].club, 102);
-  assert.match(state.photos.get(1), /actual$/);
 });
 
 test('una recarga desplazada no continúa tras cargar divisiones o calcular el corte', async (t) => {
@@ -312,9 +287,7 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
     throw new Error('sin conexión');
   });
   const members = [{ person_id: 1 }];
-  const photos = new Map([[1, 'foto']]);
-  const empty = await loadRefreshData(api, { base: { ...filters, types: [] }, lastN: 1, members, photos }, () => true);
-  assert.equal(empty.photos, photos);
+  const empty = await loadRefreshData(api, { base: { ...filters, types: [] }, lastN: 1, members }, () => true);
   assert.equal(empty.members, members);
   assert.deepEqual(empty.ranking, []);
   assert.equal(empty.timelineFailed, false);
@@ -324,7 +297,6 @@ test('la recarga conserva las salidas previstas para filtros vacíos y lecturas 
   assert.equal(failed.lastFailed, true, 'el corte de "Últimos N" no se aplicó');
   assert.deepEqual(failed.timeline, []);
   assert.equal(failed.timelineFailed, true);
-  assert.equal(failed.photos.size, 0);
   assert.equal(failed.oppPlayers, null);
   assert.deepEqual(failed.members, []);
 });
