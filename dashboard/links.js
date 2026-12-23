@@ -2,6 +2,7 @@
 //   dato=CLAVE&orden=asc|desc   ranking ordenado por ese dato
 //   jugador=ID                  ficha de esa persona
 //   partido=ID                  ese partido, abierto en Partidos
+// La vista (view) y su sección (seccion) las escribe app.js según lo que esté abierto.
 // Los filtros se quedan en la dirección, para recargar o compartir lo que se ve:
 //   tipos=liga,playoff,amistoso solo esos tipos de partido ("ninguno" si no hay)
 //   temporada=N                 esa temporada; sin ella, desde y hasta

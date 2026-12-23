@@ -8,6 +8,12 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.127.0',
+    date: '2026-12-23',
+    title: 'Los enlaces abren la misma sección',
+    changes: ['Al recargar la página o compartir su dirección, se abre la sección que estabas viendo. Por ejemplo, Rivales en Hallazgos o Grupos en Compañeros.'],
+  },
+  {
     version: '0.126.1',
     date: '2026-12-23',
     title: 'Dos temas nuevos en la revisión de la fórmula',

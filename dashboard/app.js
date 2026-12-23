@@ -1,7 +1,7 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { renderClubSummary, resetClubSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { isView, revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
+import { isView, openLinkedSection, revealSection, sectionInLink, setupNavigation, showView } from './navigation.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { loadOnce } from './cache.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
@@ -6921,19 +6921,33 @@ function setView(view) {
   state.view = view;
   showView(view);
   updateFiltersSummary();
+  saveViewLink();
+  return refresh();
+}
+
+/** La dirección recuerda la vista y su sección, para compartirlas o recargar. Un enlace con # conserva las de origen. */
+function saveViewLink() {
+  const { view } = state;
   const url = new URL(location.href);
   if (view !== 'h2h') {
     // Los parámetros a/b solo tienen sentido en Cara a cara.
     url.searchParams.delete('a');
     url.searchParams.delete('b');
   }
-  // La dirección recuerda la vista para compartirla o recargar. Un enlace con # conserva la de origen.
   if (!location.hash) {
     if (view === 'ranking' || !isView(view)) url.searchParams.delete('view');
     else url.searchParams.set('view', view);
+    const section = sectionInLink(view);
+    if (section) url.searchParams.set('seccion', section);
+    else url.searchParams.delete('seccion');
   }
   if (url.href !== location.href) history.replaceState(null, '', url);
-  return refresh();
+}
+
+/** Al elegir una sección se sale del enlace con #, si lo había: ya no es lo que se ve. */
+function onSectionChosen() {
+  leaveHashLink();
+  saveViewLink();
 }
 
 /** Vista pedida en la dirección (?view=…). */
@@ -7037,9 +7051,18 @@ function showLinked(link) {
   }
 }
 
+function leaveHashLink() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+
+/** Muestra la sección que pide la dirección (?view=…&seccion=…). */
+function openSectionFromUrl() {
+  openLinkedSection(viewFromUrl(), new URLSearchParams(location.search).get('seccion'));
+}
+
 /** Abre una vista desde el comienzo y sale del enlace a una sección, si lo había. */
 function openView(view) {
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  leaveHashLink();
   setView(view);
   // La cabecera queda fija: cada vista empieza desde arriba.
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -8307,7 +8330,7 @@ async function init() {
     updateFiltersSummary();
     refresh();
   });
-  setupNavigation(openView);
+  setupNavigation(openView, onSectionChosen);
   showView(state.view);
   updateNotices = setupTopbar({
     prefs,
@@ -8332,7 +8355,10 @@ async function init() {
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     const oldHash = event ? new URL(event.oldURL).hash : '';
-    if (!location.hash && (SECTION_VIEWS[oldHash] || oldHash === '#verificacion')) await setView(viewFromUrl());
+    if (!location.hash && (SECTION_VIEWS[oldHash] || oldHash === '#verificacion')) {
+      openSectionFromUrl();
+      await setView(viewFromUrl());
+    }
     if (location.hash === '#verificacion') await setView('members');
     const { hash } = location;
     const view = SECTION_VIEWS[hash];
@@ -8448,7 +8474,10 @@ async function init() {
   else if (startH2h) await setView('h2h');
   else {
     const link = readLink(location.search);
-    await setView(prepareLink(link));
+    const view = prepareLink(link);
+    // El destino de un enlace está en la primera sección de su vista.
+    if (!link.partido && !link.jugador && !state.linkedCol) openSectionFromUrl();
+    await setView(view);
     showLinked(link);
   }
 }
@@ -8800,6 +8829,7 @@ function jump(title, view, target) {
         await setView(view);
         const section = $(target) ?? $('#view-' + view);
         revealSection(section);
+        saveViewLink();
         const fold = section.closest('details');
         if (fold) fold.open = true;
         section.setAttribute('tabindex', '-1');
