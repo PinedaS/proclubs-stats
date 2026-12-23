@@ -248,10 +248,10 @@ Compañeros (Teammates) is calculated in the browser from `v_player_match_stats`
 flowchart TB
   subgraph anon["Publishable key (dashboard, anyone)"]
     R1["SELECT on statistics tables and views"]
-    R2["EXECUTE on analysis functions"]
+    R2["EXECUTE on analysis functions<br/>and on count_view (051)"]
   end
   subgraph no["anon CANNOT"]
-    N1["Write to any table"]
+    N1["Write to any table directly"]
     N2["Read match_raw, ea_snapshots or error_message"]
     N3["Run merge_persons, purge_club or dispatch_collector"]
   end
@@ -269,6 +269,7 @@ flowchart TB
 - **Hardening (031, 2026-12-01, after an audit):** `integrity_report` stores its result in `integrity_cache` (RLS without policies: nobody reads it directly) and reuses it for 5 minutes per club, so calling it in a loop does not saturate the free compute (~0.5 s per calculation). Unneeded permissions (`TRUNCATE`, `TRIGGER`, `REFERENCES`) were removed from 5 views. The dashboard has a CSP (*Content Security Policy*) in `index.html`: only its own code, connections to Supabase, and images from EA. If another origin is added, it must be included there. On GitHub, workflows for PRs from forks always need approval, and only GitHub's own actions are allowed.
 - **Independent audit (032, 2026-12-01):** `raw_match_hashes()` (public key) returns the SHA-256 fingerprint of `match_raw.payload::text` (normalized jsonb, so it is stable), without its content. `fingerprints.yml` publishes them to the `huellas` branch (append-only; ruleset with no deletion or *force push*). `collector/scripts/audit.ts` (`npm run auditar`, no keys) compares live EA data with the database, and today's fingerprints with the published ones. Guide: `docs/data-audit.md`.
 - **Automatic PR review (`.github/scripts/check-code.mjs`, CI job "Revisión de código"):** fails if the dashboard or collector code contains hand-written player names or account IDs (it reads them from the database with the public key; they are not in the repository), comparisons with a fixed ID (`person_id === 9`) or new dependencies.
+- **View counts (051, temporary):** `count_view()` is the only write available with the public key. It adds one to `view_counts` (day, club and view, with no data about who opened it), only for known clubs and views, up to 500 per view and day, and until 2027-01-21 05:00 UTC. Anyone could inflate the count, so it is only a guide. Only the administrator reads the table, and the backups leave it out. [Query](../supabase/README.md#conteo-de-vistas-temporal)
 - **Third-party data:** test fixtures are anonymized (`scripts/anonymize.ts`).
 
 ## 5. Dashboard (`dashboard/`)

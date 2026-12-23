@@ -8,6 +8,13 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.124.0',
+    date: '2026-12-23',
+    title: 'Conteo de vistas abiertas',
+    internal: true,
+    changes: ['Durante cuatro semanas se cuenta cuántas veces se abre cada vista, sin guardar quién. Se puede desactivar en la guía (migración 051).'],
+  },
+  {
     version: '0.123.1',
     date: '2026-12-23',
     title: 'Limpieza interna',

@@ -201,6 +201,13 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     assert.ok(total(complete.data) < total(all.data));
   });
 
+  test('051: anon suma una vista abierta, pero no lee ni escribe la tabla', async () => {
+    const counted = await anon.rpc('count_view', { p_club_id: 1330384, p_view: 'ranking' });
+    assert.equal(counted.error, null);
+    assert.ok((await anon.from('view_counts').select('views')).error, 'anon no lee view_counts');
+    assert.ok((await anon.from('view_counts').insert({ day: '2026-12-24', club_id: 1330384, view: 'ranking' })).error, 'anon no escribe view_counts');
+  });
+
   test('fuerza del rival: se guarda en cada partido y no la pisa el upsert siguiente', async () => {
     const { data, error } = await service.from('matches').select('match_id, opponent_skill_rating');
     assert.equal(error, null);

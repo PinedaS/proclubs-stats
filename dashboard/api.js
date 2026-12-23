@@ -1,4 +1,4 @@
-// Acceso de solo lectura a Supabase vía su API REST (PostgREST), con fetch.
+// Lecturas de Supabase (y el conteo de vistas, countView) vía su API REST (PostgREST), con fetch.
 // Sin supabase-js: no hay dependencias de terceros que cargar desde un CDN.
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { MATCH_LIST_LIMIT, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.js?v=__V__';
@@ -55,6 +55,15 @@ async function request(path, { method = 'GET', body, fresh = false } = {}) {
     data.forEach(addClubSkill);
   }
   return data;
+}
+
+/** Suma una vista abierta (migración 051). Es lo único que escribe el dashboard y no espera respuesta útil. */
+export function countView(clubId, view) {
+  return fetch(`${REST}/rpc/count_view`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_club_id: clubId, p_view: view }),
+  });
 }
 
 /** Máximo de filas que la API entrega por petición. */

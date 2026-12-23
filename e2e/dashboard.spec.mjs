@@ -2018,3 +2018,33 @@ test('Partidos y Plan de equipo se cargan aparte y se pueden reintentar si falla
   await expect(missing).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('conteo de vistas en el sitio publicado, y cómo desactivarlo', async ({ page, baseURL }) => {
+  const visits = [];
+  // El sitio publicado, servido desde los archivos locales.
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'pinedas.github.io') return route.fulfill({ response: await route.fetch({ url: baseURL + url.pathname }) });
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    if (url.pathname === '/rest/v1/rpc/count_view') {
+      if (route.request().method() === 'POST') visits.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+    return route.fulfill({ json: url.pathname === '/rest/v1/clubs' ? clubs : [] });
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+  await page.goto('https://pinedas.github.io/?club=1&view=compare');
+  await expect.poll(() => visits, { timeout: 10_000 }).toEqual([{ p_club_id: 1, p_view: 'compare' }]);
+
+  await page.locator('#dismiss-release-update').click();
+  if (page.viewportSize().width === 375) await page.locator('#open-club').click();
+  await page.locator('#open-guide').click();
+  const box = page.getByLabel('Contar mis visitas en este navegador');
+  await expect(box).toBeChecked();
+  await page.locator('label', { has: page.locator('#count-views') }).click();
+  await expect(box).not.toBeChecked();
+  await page.goto('https://pinedas.github.io/?club=1&view=best');
+  await expect(page.locator('#club-name')).toContainText('Norte');
+  await page.waitForTimeout(4000);
+  expect(visits).toHaveLength(1);
+});
