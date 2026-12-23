@@ -25,7 +25,6 @@
   <link rel="modulepreload" href="metrics.js?v=__V__">
   <link rel="modulepreload" href="changelog.js?v=__V__">
   <link rel="modulepreload" href="views/summary.js?v=__V__">
-  <link rel="modulepreload" href="review-topics.js?v=__V__">
   <link rel="modulepreload" href="navigation.js?v=__V__">
   <link rel="modulepreload" href="topbar.js?v=__V__">
   <link rel="modulepreload" href="links.js?v=__V__">
@@ -240,7 +239,6 @@
         <div class="card-head">
           <h2>Mejor jugador <span class="tag tag-exp">*</span></h2>
           <p class="muted small">De 0 a 100: cuánto destaca cada uno frente a los de su posición.<span data-share-skip> Abre una fila para ver el desglose.</span> <span id="best-min"></span></p>
-          <div id="best-eval-alert"></div>
         </div>
         <div id="best-body"></div>
       </div>
@@ -270,8 +268,6 @@
           <li><strong>Puntaje</strong> = promedio de las notas según el peso de cada criterio. Si a alguien le falta un criterio (por ejemplo, el ataque de un arquero), su peso se reparte entre los demás.</li></ul></details>
         </div>
       </div>
-      <div id="best-eval" data-section="Cómo se calcula" class="find-grid"></div>
-      <div id="formula-panel" data-section="Cómo se calcula" class="find-grid"></div>
     </section>
 
     <section id="view-lineup" class="view" hidden>
@@ -454,11 +450,8 @@
 
     <section id="view-findings" class="view" hidden>
       <div id="findings" data-section="Resultados" class="find-grid"></div>
-      <div data-section="Rivales" class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo en los mismos partidos, por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
       <div data-section="Tiros recibidos" class="card"><div class="card-head"><h2>Goles y tiros que recibimos <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Quién nos marca y desde dónde rematan cuando ganamos o perdemos.</p></div><div id="club-hurt"></div></div>
-      <div data-section="Contexto" class="card"><div class="card-head"><h2>Resultados según el contexto del partido</h2><p class="muted small">Qué cambia entre victorias y derrotas, y en qué situaciones nos va mejor y peor.</p></div><div id="club-improve"></div></div>
-      <div id="findings-when" data-section="Contexto" class="find-grid"></div>
-      <div data-section="Contexto" class="card chart-card"><div class="card-head"><h2>Resultados según los jugadores humanos del rival</h2><p class="muted small">Compara puntos y goles por partido según cuántos jugadores humanos tenía el rival. Lee con cautela los grupos con pocos partidos.</p></div><div id="club-opp-humans" data-chart class="chart"></div></div>
+      <div data-section="Rivales" class="card"><div class="card-head"><h2>Nosotros contra los rivales <span class="tag tag-exp">experimental*</span></h2><p class="muted small">Compara jugadores de campo en los mismos partidos, por cada 90 minutos. Los porcentajes y la calificación se muestran sin ajustar.</p></div><div id="club-vs"></div></div>
     </section>
     <section id="view-club" class="view" hidden>
       <div class="grid-2">

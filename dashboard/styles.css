@@ -967,14 +967,6 @@ body:has(#changelog[open]) .release-update { opacity: 0; }
 
 /* Gráfica del dato ordenado (barras horizontales, una sola serie) */
 .ranking-chart { padding: 0 18px 18px; }
-.hbars { display: grid; gap: 6px; }
-.hbar { display: grid; grid-template-columns: minmax(90px, 160px) 1fr auto; gap: 10px; align-items: center; cursor: pointer; border-radius: 8px; padding: 2px 4px; }
-.hbar:hover, .hbar:focus-visible { background: var(--surface-2); }
-.hbar-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hbar-track { height: 14px; background: var(--grid); border-radius: 4px; overflow: hidden; }
-.hbar-track i { display: block; height: 100%; background: var(--series); border-radius: 0 4px 4px 0; }
-.hbar-val { font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 48px; text-align: right; }
-.hbar.low-sample .hbar-track i { opacity: .5; }
 
 /* Duplas: gráfica divergente (azul = mejor con él, naranja = mejor sin él) */
 .impact-chart { padding: 0 18px 12px; }
@@ -1129,8 +1121,7 @@ select.on { border-color: var(--accent); background-color: var(--accent-soft); }
 .best-row[aria-expanded=true] .best-score::after { content: '⌃'; }
 .best-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 18px; }
 .best-tools select { max-width: 100%; }
-.best-profile summary, .best-review summary, .best-tools label { cursor: pointer; }
-.best-review > summary { font-weight: 700; }
+.best-profile summary, .best-tools label { cursor: pointer; }
 .best-profile p { margin: 5px 0; }
 .best-profile details, .best-how details { margin: 12px 0; }
 .best-sure > summary { font-weight: 700; }
@@ -1238,8 +1229,6 @@ th.has-tip { cursor: help; text-decoration: underline dotted; text-underline-off
 .col-help dd { margin: 2px 0 0; }
 
 /* v2.28: barras sin clic (equipo según humanos rivales) y división partido a partido */
-.hbar.static { cursor: default; }
-.hbar.static:hover { background: none; }
 .step-line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
 .season-line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
 circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circle.dot-loss { fill: var(--loss); } circle.dot-none { fill: var(--ink-3); }
@@ -1254,12 +1243,6 @@ circle.dot-win { fill: var(--win); } circle.dot-draw { fill: var(--draw); } circ
 .improve-bars .dbar-name { display: grid; line-height: 1.25; white-space: normal; }
 .dbar-sub { font-weight: 400; font-size: var(--fs-xs); color: var(--ink-3); }
 .improve-bars .dbar { grid-template-columns: minmax(130px, 220px) 1fr 84px; }
-.avg-track { position: relative; overflow: visible; }
-.avg-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
-.hbar.below .hbar-track i { background: var(--pb); }
-.hbar.above .hbar-track i { background: var(--pa); }
-.improve .hbar { grid-template-columns: minmax(110px, 38%) 1fr auto; }
-.improve .hbar-name { white-space: normal; overflow: visible; line-height: 1.25; }
 /* v2.31: rivales repetidos (Partidos) */
 .rivals-repeat { padding: 0 18px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .rival-item { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
@@ -1485,57 +1468,26 @@ body.first-load .foot { visibility: hidden; }
 .combo-member { overflow-wrap: anywhere; }
 .find-rows { display: grid; gap: 10px; }
 .find-row { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 12px; align-items: center; }
-.find-row.muted .fr-div i { opacity: .45; }
 .find-row.muted .fr-bar i { opacity: .22; }
 .fr-label { font-weight: 600; font-size: var(--fs-sm); }
 .find-body > .chart-legend { margin: 0 0 12px; }
 .find-unclear { margin-top: 14px; }
 .find-unclear[open] > summary { margin-bottom: 10px; }
-.find-clear { margin-left: 6px; background: var(--accent-soft); color: var(--accent); }
 .fr-bars { display: grid; gap: 4px; }
 .fr-bar { position: relative; height: 22px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
 .fr-bar i { position: absolute; inset: 0 auto 0 0; opacity: .35; border-radius: 6px; }
 .fr-bar > span { position: relative; padding-left: 8px; font-size: var(--fs-xs); line-height: 22px; white-space: nowrap; }
-.fr-divwrap { display: grid; grid-template-columns: 1fr 9.5em; gap: 10px; align-items: center; }
-.fr-div { position: relative; height: 22px; border-radius: 6px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink-2) calc(50% - 1px), var(--ink-2) calc(50% + 1px), transparent calc(50% + 1px)), var(--surface-2); }
-.fr-div i { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; opacity: .75; }
-.fr-val { font-size: var(--fs-xs); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .find-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--fs-sm); }
 /* 0.69.1 · Hallazgos: tarjetas de "Cuando él hace más…" */
-.fw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 4px 0 10px; }
-.fw-card { background: var(--surface-2); border: 1px solid var(--grid); border-left: 4px solid var(--grid); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
-.fw-card.fw-good { border-left-color: var(--good); }
-.fw-card.fw-bad { border-left-color: var(--loss); }
-.fw-card.fw-faint { border-style: dashed; }
-.fw-when { font-weight: 600; }
-.fw-effect strong { font-size: var(--fs-xl); line-height: 1; font-variant-numeric: tabular-nums; }
-.fw-good .fw-effect strong { color: var(--good); }
-.fw-bad .fw-effect strong { color: var(--loss); }
-.fw-effect span { color: var(--ink-2); }
-.fw-more summary, .find-card details summary { cursor: pointer; }
+.find-card details summary { cursor: pointer; }
 
-/* 0.70.0 · Valores en evaluación */
-#best-eval { margin-top: 16px; }
-.eval-list { display: grid; gap: 10px; padding: 0 18px 12px; }
-.eval-item { background: var(--surface-2); border: 1px solid var(--grid); border-left: 4px solid var(--good); border-radius: 12px; padding: 10px 14px; }
-.eval-item.eval-alert { border-left-color: var(--warning); }
-.eval-item.eval-followup { border-left-color: var(--grid); }
-.eval-pending li + li { margin-top: 6px; }
-.eval-warn { margin: 6px 0; color: var(--warning); font-weight: 600; }
-.eval-ok { margin: 6px 0; }
-.eval-ev { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
-.eval-how { padding: 0 18px 14px; }
-.eval-how summary { cursor: pointer; }
-.eval-flag { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); font-weight: 600; font-size: var(--fs-sm); text-decoration: none; }
 /* 0.71.0 · Reorganización */
 .more-row td { text-align: center; padding: 12px; }
 .fold > summary { cursor: pointer; list-style: revert; }
 .fold > summary h3 { display: inline; }
 .h2h-fold > summary { cursor: pointer; }
 .h2h-fold:not([open]) { margin-bottom: 4px; }
-.eval-item > summary { cursor: pointer; display: block; }
-.eval-item > summary .eval-warn, .eval-item > summary .eval-ok { margin-left: 4px; }
-#pairs-combos, #findings-when { margin-top: 16px; }
+#pairs-combos { margin-top: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
@@ -1653,9 +1605,7 @@ body.first-load .foot { visibility: hidden; }
 
   .find-row { grid-template-columns: 1fr; gap: 6px; }
   .find-body { padding: 0 12px 12px; }
-  .fr-divwrap { grid-template-columns: 1fr 8.5em; }
 
-  .eval-list { padding: 0 12px 10px; }
 }
 
 @media (max-width: 760px) {
@@ -1681,7 +1631,7 @@ body.first-load .foot { visibility: hidden; }
 
 @media (max-width: 640px) {
   .pairs-grid { grid-template-columns: minmax(0, 1fr); padding: 0 8px 12px; }
-  .hbar, .dbar { grid-template-columns: 84px 1fr auto; gap: 6px; }
+  .dbar { grid-template-columns: 84px 1fr auto; gap: 6px; }
   .vcols, .vpairs { gap: 3px; }
 
   .viz { padding: 0 8px 12px; }

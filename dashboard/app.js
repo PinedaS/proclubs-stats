@@ -23,7 +23,6 @@ import { STALE_CRITICAL_MINUTES, STALE_WARNING_MINUTES } from './config.js?v=__V
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import { CHANGELOG } from './changelog.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
-import { REVIEW_EVERY_MATCHES, REVIEW_TOPICS } from './review-topics.js?v=__V__';
 import {
   $,
   TYPE_LABEL,
@@ -101,21 +100,10 @@ import {
   BEST_SUPPLY_MIN_PEOPLE,
   BEST_SUPPLY_MIN_ROWS_PER_PERSON,
   BEST_MIN_SPREAD,
-  BEST_REFERENCE_SPREAD,
-  BEST_SCALE_A_SPREAD,
-  compareBestScales,
   scaleReviewMatches,
   scoreReviewMatches,
-  scaleEvidence,
-  SCALE_MIN_HALF_MATCHES,
-  SCALE_MIN_SHARED_PLAYERS,
-  SCALE_MIN_DAYS,
-  RIVAL_ELASTICITY,
-  RIVAL_CAP,
   RIVAL_EVEN_GAP,
-  RIVAL_GROUPS,
   levelWithGap,
-  rivalGroup,
   skillGap,
   BEST_IMPACT_FULL,
   BEST_IMPACT_WINDOW,
@@ -203,23 +191,13 @@ import {
   median,
   niceRange,
   bestHistory,
-  FIND_MIN_PJ,
-  FIND_FDR,
   FIND_COMBO_MIN,
   OUTCOME_MIN,
   CONTRIBUTION_METRICS,
   playerContributionData,
   findDecideData,
-  findWhenMoreData,
   findCombosData,
   findTrendsData,
-  findFormulaData,
-  EVAL_MIN_MATCHES,
-  evalSign,
-  evalWeight,
-  evalTotal,
-  evalSubWeights,
-  evalItems,
   // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 } from './calc.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
@@ -3896,155 +3874,6 @@ function renderWhereHurt(box) {
   );
 }
 
-/**
- * "Para mejorar como equipo".
- * 1) Victorias frente a derrotas: datos del equipo por jugador humano y por 90 min
- *    (así no pesa cuántos humanos éramos), sin partidos abandonados.
- * 2) Situaciones: puntos por partido según humanos propios y rivales, nivel del rival
- *    frente al nuestro, división y tipo de partido; las 3 peores y las 2 mejores con 4+ partidos.
- */
-function renderTeamImprove(box, games, timeline) {
-  const note = (t) => el('p', { class: 'muted small' }, t);
-  const rows = timeline.filter((t) => !t.incomplete && Number(t.seconds_played) > 0);
-  const n = (k) => (t) => Number(t[k] ?? 0);
-  const METRICS = [
-    { label: 'Tiros', p90: n('shots') },
-    { label: 'Pases completados', p90: n('passes_made') },
-    { label: 'Precisión de pase', pct: [n('passes_made'), n('pass_attempts')] },
-    { label: 'Entradas ganadas', p90: n('tackles_made') },
-    { label: '% de entradas ganadas', pct: [n('tackles_made'), n('tackle_attempts')] },
-    { label: 'Intercepciones*', p90: n('interceptions_exp'), exp: 'interceptions_exp' },
-    { label: 'Recuperaciones*', p90: n('possession_won_exp'), exp: 'possession_won_exp' },
-    { label: 'Balones perdidos*', p90: n('possession_lost_exp'), exp: 'possession_lost_exp', low: true },
-    { label: 'Regates*', p90: n('dribbles_exp'), exp: 'dribbles_exp' },
-  ];
-  const val = (list, m) => {
-    const ok = m.exp ? list.filter((t) => t[m.exp] != null) : list;
-    if (m.pct) {
-      const d = ok.reduce((a, t) => a + m.pct[1](t), 0);
-      return d ? (100 * ok.reduce((a, t) => a + m.pct[0](t), 0)) / d : null;
-    }
-    const s = ok.reduce((a, t) => a + Number(t.seconds_played), 0);
-    return s ? (5400 * ok.reduce((a, t) => a + m.p90(t), 0)) / s : null;
-  };
-  const wins = rows.filter((t) => t.outcome === 'win'),
-    losses = rows.filter((t) => t.outcome === 'loss');
-  const nW = new Set(wins.map((t) => t.match_id)).size,
-    nL = new Set(losses.map((t) => t.match_id)).size;
-  let wl;
-  if (nW < 3 || nL < 3) wl = note('Hacen falta al menos 3 victorias y 3 derrotas (sin abandonos) para comparar.');
-  else {
-    const diffs = METRICS.map((m) => ({ m, w: val(wins, m), l: val(losses, m) }))
-      .filter((x) => x.w != null && x.l != null && x.l !== 0)
-      .map((x) => ({ ...x, d: x.w / x.l - 1 }))
-      .filter((x) => Math.abs(x.d) >= 0.1)
-      .sort((a, b) => Math.abs(b.d) - Math.abs(a.d))
-      .slice(0, 5);
-    const fmtV = (x, v) => (x.m.pct ? `${fmtNum(v, 1)} %` : fmtNum(v, 2));
-    // Derecha (azul): más en las victorias; izquierda (naranja): más en las derrotas.
-    wl = diffs.length
-      ? divergingBars(
-          diffs
-            .sort((a, b) => b.d - a.d)
-            .map((x) => ({
-              label: x.m.label,
-              value: Math.log(Math.min(2.5, Math.max(0.4, x.w / x.l))) / Math.log(2.5),
-              text: `${x.d > 0 ? '+' : '−'}${fmtNum(Math.abs(100 * x.d), 0)} %`,
-              sub: `victorias ${fmtV(x, x.w)} · derrotas ${fmtV(x, x.l)}${x.m.low ? ' · menos es mejor' : ''}`,
-              title: `${x.m.label}: ${fmtV(x, x.w)} en las victorias y ${fmtV(x, x.l)} en las derrotas, por jugador y por 90 min${x.m.exp ? '. Dato experimental' : ''}`,
-            })),
-          ['Más en las derrotas', 'Más en las victorias'],
-        )
-      : note('Ningún dato cambia más de un 10 % entre victorias y derrotas.');
-  }
-  // Situaciones: puntos por partido por grupo.
-  const rivalText = new Map(RIVAL_GROUPS.map((g, i) => [g, ['contra rivales superiores', 'contra rivales parejos', 'contra rivales inferiores'][i]]));
-  const first = new Map();
-  for (const t of timeline) if (!first.has(t.match_id)) first.set(t.match_id, t);
-  const pts = (g) => (g.outcome === 'win' ? 3 : g.outcome === 'draw' ? 1 : 0);
-  const ppmAll = games.length ? games.reduce((a, g) => a + pts(g), 0) / games.length : 0;
-  /** @type {Array<[string, (t: any) => string | null]>} */
-  const dims = [
-    ['humanos propios', (t) => (t.team_size ? `con ${t.team_size} humanos nuestros` : null)],
-    ['humanos rivales', (t) => (t.opponent_humans != null ? `contra ${t.opponent_humans} humanos rivales` : null)],
-    ['rival', (t) => rivalText.get(rivalGroup(t)) ?? null],
-    ['división', (t) => (t.club_division == null ? null : `en ${Number(t.club_division) > 1 ? `${gameDivision(t.club_division)} división` : TOP_DIVISION_NAME}`)],
-    ['tipo', (t) => (TYPE_LABEL[t.match_type] ? `en ${TYPE_LABEL[t.match_type].toLowerCase()}` : null)],
-  ];
-  const groups = [];
-  for (const [, f] of dims) {
-    const acc = new Map();
-    for (const g of games) {
-      const t = first.get(g.id);
-      const k = t ? f(t) : null;
-      if (!k) continue;
-      const a = acc.get(k) ?? { n: 0, p: 0 };
-      a.n++;
-      a.p += pts(g);
-      acc.set(k, a);
-    }
-    if (acc.size < 2) continue; // un solo grupo: nada que comparar
-    for (const [k, a] of acc) if (a.n >= 4) groups.push({ k, n: a.n, ppm: a.p / a.n });
-  }
-  const worst = [...groups]
-    .filter((x) => x.ppm < ppmAll - 0.15)
-    .sort((a, b) => a.ppm - b.ppm)
-    .slice(0, 3);
-  const best = [...groups]
-    .filter((x) => x.ppm > ppmAll + 0.15)
-    .sort((a, b) => b.ppm - a.ppm)
-    .slice(0, 2);
-  // Barras de puntos por partido (0–3) con una marca en el promedio del equipo:
-  // naranja por debajo, azul por encima.
-  const sitList = [...worst, ...best.reverse()];
-  const sits = sitList.length
-    ? el(
-        'div',
-        { class: 'hbars' },
-        sitList.map((x) =>
-          el(
-            'div',
-            { class: `hbar static ${x.ppm < ppmAll ? 'below' : 'above'}`, title: `${x.k}: ${fmtNum(x.ppm, 2)} puntos por partido en ${x.n} partidos (promedio del equipo: ${fmtNum(ppmAll, 2)})` },
-            el('span', { class: 'hbar-name' }, x.k.charAt(0).toUpperCase() + x.k.slice(1)),
-            el(
-              'span',
-              { class: 'hbar-track avg-track', 'aria-hidden': 'true' },
-              el('i', { style: `width:${(100 * x.ppm) / 3}%` }),
-              el('b', { class: 'avg-mark', style: `left:${(100 * ppmAll) / 3}%` }),
-            ),
-            el('span', { class: 'hbar-val' }, el('strong', {}, fmtNum(x.ppm, 2)), el('span', { class: 'muted small' }, ` · ${x.n} PJ`)),
-          ),
-        ),
-      )
-    : note('Ninguna situación con 4+ partidos se aleja claramente del promedio.');
-  box.replaceChildren(
-    el(
-      'div',
-      { class: 'improve', style: 'padding: 0 18px 18px' },
-      el(
-        'div',
-        { class: 'grid-2' },
-        el(
-          'div',
-          {},
-          el('p', { class: 'improve-title' }, 'Victorias frente a derrotas'),
-          wl,
-          note('Las cantidades se expresan por 90 min de juego de los jugadores humanos. Los porcentajes conservan su unidad. Se usan partidos completos.'),
-        ),
-        el(
-          'div',
-          {},
-          el('p', { class: 'improve-title' }, 'Dónde nos va peor y mejor'),
-          sits,
-          note(
-            `La raya marca el promedio del club con estos filtros (${fmtNum(ppmAll, 2)} puntos por partido). Cada grupo tiene al menos 4 partidos. Un rival es superior o inferior si su nivel se aleja más de ${RIVAL_EVEN_GAP} puntos del nuestro en ese partido. Si no, es parejo.`,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 const SEASON_LABEL_WIDTH = 100; // píxeles que ocupa «Temporadas 2 y 3»
 
 /**
@@ -4125,56 +3954,6 @@ function renderDivisionPath(box, games, timeline) {
       'p',
       { class: 'chart-legend muted small' },
       ['win', 'draw', 'loss'].map((o) => el('span', {}, el('span', { class: `sw seg-${o}` }), ` ${OUTCOME[o].letter} ${OUTCOME[o].label}  `)),
-    ),
-  );
-}
-
-/**
- * Resultados del equipo según los humanos del rival (023): puntos por partido
- * en barras, con PJ y goles a favor y en contra por partido de cada grupo.
- */
-function renderTeamByOppHumans(box, games, timeline) {
-  const oppOf = new Map(timeline.filter((t) => t.opponent_humans != null).map((t) => [t.match_id, Number(t.opponent_humans)]));
-  const groups = new Map();
-  for (const g of games) {
-    if (!oppOf.has(g.id)) continue;
-    const k = oppOf.get(g.id);
-    const a = groups.get(k) ?? { n: 0, pts: 0, gf: 0, ga: 0, ours: 0 };
-    a.n++;
-    a.pts += g.outcome === 'win' ? 3 : g.outcome === 'draw' ? 1 : 0;
-    a.gf += g.gf;
-    a.ga += g.ga;
-    a.ours += g.people.size;
-    groups.set(k, a);
-  }
-  if (!groups.size) {
-    box.replaceChildren(el('p', { class: 'muted small chart-empty' }, 'Sin partidos con el dato de humanos rivales en este rango.'));
-    return;
-  }
-  const list = [...groups].sort((a, b) => a[0] - b[0]);
-  box.replaceChildren(
-    el(
-      'div',
-      { class: 'hbars', role: 'list' },
-      list.map(([k, a]) => {
-        const ppm = a.pts / a.n;
-        return el(
-          'div',
-          {
-            class: `hbar static${a.n < 3 ? ' low-sample' : ''}`,
-            role: 'listitem',
-            title: `${a.n} partidos contra ${k} humanos · ${fmtNum(ppm, 2)} puntos por partido · goles ${fmtNum(a.gf / a.n, 2)} a favor y ${fmtNum(a.ga / a.n, 2)} en contra por partido · nosotros éramos ${fmtNum(a.ours / a.n, 1)} en promedio`,
-          },
-          el('span', { class: 'hbar-name' }, `${k} ${k === 1 ? 'jugador humano' : 'jugadores humanos'} del rival`),
-          el('span', { class: 'hbar-track', 'aria-hidden': 'true' }, el('i', { style: `width:${(100 * ppm) / 3}%` })),
-          el('span', { class: 'hbar-val' }, el('strong', {}, fmtNum(ppm, 2)), el('span', { class: 'muted small' }, ` pts · ${a.n} PJ · ${fmtNum(a.gf / a.n, 1)}-${fmtNum(a.ga / a.n, 1)}`)),
-        );
-      }),
-    ),
-    el(
-      'p',
-      { class: 'muted small' },
-      'La barra indica puntos por partido (3 por victoria, 1 por empate). Al lado están los partidos y los goles a favor y en contra por partido. En gris, menos de 3 partidos.',
     ),
   );
 }
@@ -5892,7 +5671,6 @@ function teamPlaceSection(personId) {
   );
 }
 
-const bestScaleName = BEST_MIN_SPREAD === BEST_SCALE_A_SPREAD ? 'Escala A' : 'Escala vigente';
 const bestNotePerSdText = new Intl.NumberFormat('es-CO', { maximumSignificantDigits: 15 }).format(BEST_NOTE_PER_SD);
 const bestNoteFormula = `50 + ${bestNotePerSdText} × (índice corregido − 100) ÷ dispersión del criterio entre los jugadores del ranking (mínimo ${BEST_MIN_SPREAD}).`;
 
@@ -6363,9 +6141,6 @@ const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function renderBest(requestId) {
   const box = $('#best-body');
   if (state.timelineFailed) {
-    $('#best-eval').replaceChildren();
-    $('#best-eval-alert').replaceChildren();
-
     $('#best-min').textContent = '';
     box.replaceChildren(
       el(
@@ -6415,16 +6190,6 @@ async function renderBest(requestId) {
   );
   $('#best-archetype-share').textContent = pct(ARCH_SPLIT.balanced.attack + ARCH_SPLIT.balanced.defense);
 
-  // Las mediciones van aparte, después de pintar el ranking.
-  $('#best-eval').replaceChildren();
-  setTimeout(async () => {
-    const isCurrent = () => requestId === state.requestId && state.view === 'best';
-    if (!isCurrent()) return;
-    await ensureRivals();
-    if (!isCurrent()) return;
-    renderBestEval();
-    renderFormulaFinding();
-  }, 50);
   $('#best-min').textContent = clubMatches ? `Mínimo para entrar: ${min} partidos.` : '';
   $('#best-min-rule').textContent = clubMatches
     ? Math.ceil(BEST_MIN_SHARE * clubMatches) < BEST_MIN_MATCHES
@@ -8695,17 +8460,8 @@ function renderFindings() {
 
   // Duplicados unificados. "Con quién nos va mejor" está en Compañeros y la tabla semanal en Club.
   box.replaceChildren(...[findDecide()].filter(Boolean));
-  const games = [...matchRoster(state.timeline).values()].sort((a, b) => a.at.localeCompare(b.at));
   renderUsVsThem($('#club-vs'));
   renderWhereHurt($('#club-hurt'));
-  renderTeamImprove($('#club-improve'), games, state.timeline);
-  $('#findings-when')?.replaceChildren(...[findWhenMore()].filter(Boolean));
-  renderTeamByOppHumans($('#club-opp-humans'), games, state.timeline);
-}
-
-/** Qué se relaciona con ganar: va junto a la fórmula, en Mejor jugador. */
-function renderFormulaFinding() {
-  $('#formula-panel').replaceChildren(findFormula() ?? el('p', { class: 'muted' }, 'Faltan partidos para evaluar la fórmula con estos filtros.'));
 }
 
 /** 1. Qué decide nuestros partidos. */
@@ -8749,55 +8505,6 @@ function findDecide() {
         'p',
         {},
         'Solo cuentan partidos completos con datos del rival. Las cantidades se calculan por 90 min de juego de los jugadores de campo y las proporciones conservan su unidad. En datos como las pérdidas, un valor menor cuenta como ventaja. «Diferencia clara» exige al menos 5 partidos por grupo y una diferencia de al menos dos veces su margen de error.',
-      ),
-    ),
-  );
-}
-
-function findWhenMore() {
-  const data = findWhenMoreData();
-  if (!data) return null;
-  const { keep, nearly, tests } = data;
-  // Una tarjeta por hallazgo.
-  const card = (t, faint) => {
-    const better = t.Y.good === 'high' ? t.b > 0 : t.b < 0;
-    return el(
-      'div',
-      { class: `fw-card ${better ? 'fw-good' : 'fw-bad'}${faint ? ' fw-faint' : ''}` },
-      el('div', { class: 'fw-who' }, playerCell(t.who)),
-      el('div', { class: 'fw-when' }, `Cuando ${t.X.label}`, el('span', { class: 'muted small' }, ` (${t.X.unit})`)),
-      el('div', { class: 'fw-effect' }, el('strong', {}, `${t.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(t.b), 2)}`), el('span', {}, ` ${t.Y.label} por partido`)),
-      el('div', { class: 'fw-foot muted small' }, `${better ? 'Asociado a mejores resultados' : 'Asociado a peores resultados'} · ± ${fmtNum(t.se, 2)} · ${t.n} PJ`),
-    );
-  };
-  return fcard(
-    'Resultados asociados a lo que hace cada jugador',
-    'Cada jugador se compara consigo mismo para ver qué resultados acompañan a valores por encima de lo habitual.',
-    el(
-      'div',
-      { class: 'fw-grid' },
-      keep.map((t) => card(t, false)),
-    ),
-    nearly.length
-      ? el(
-          'details',
-          { class: 'small fw-more' },
-          el('summary', {}, `Pistas sin confirmar (${nearly.length})`),
-          el(
-            'div',
-            { class: 'fw-grid' },
-            nearly.map((t) => card(t, true)),
-          ),
-        )
-      : null,
-    el(
-      'details',
-      { class: 'small muted' },
-      el('summary', {}, '¿Cómo se calcula?'),
-      el(
-        'p',
-        {},
-        `Se compara a cada jugador de campo consigo mismo con al menos ${FIND_MIN_PJ} partidos completos de 30 min o más con dato. El análisis tiene en cuenta la diferencia de nivel con el rival y cuántos jugadores tenía el club. Se probaron ${tests.length} combinaciones de jugador, dato y resultado. El filtro de Benjamini-Hochberg (${Math.round(FIND_FDR * 100)} %) reduce las coincidencias por azar. * indica una estimación.`,
       ),
     ),
   );
@@ -9070,160 +8777,6 @@ function periodTable(periods) {
   );
 }
 
-/** 5. Para la fórmula: qué tanto se relaciona cada dato con ganar (cada uno contra sí mismo). */
-function findFormula() {
-  const data = findFormulaData();
-  if (!data) return null;
-  const { rows, max } = data;
-  return fcard(
-    'Qué se relaciona con ganar',
-    'Cada jugador comparado consigo mismo. Es una asociación: no demuestra la causa ni modifica el puntaje.',
-    el(
-      'div',
-      { class: 'find-rows' },
-      rows.map((r) => {
-        return el(
-          'div',
-          { class: `find-row${r.clear ? '' : ' muted'}` },
-          el(
-            'div',
-            { class: 'fr-label' },
-            r.label,
-            el('span', { class: 'muted small' }, ` · ${r.matches} PJ · ${r.players} jugadores`),
-            r.clear ? el('span', { class: 'badge find-clear' }, '✓') : null,
-          ),
-          el(
-            'div',
-            { class: 'fr-divwrap' },
-            el(
-              'div',
-              { class: 'fr-div' },
-              el('i', { style: `left:${50 + (Math.min(0, r.b) / max) * 50}%;width:${(Math.abs(r.b) / max) * 50}%;background:${r.b >= 0 ? 'var(--good)' : 'var(--loss)'}` }),
-            ),
-            el('span', { class: 'fr-val' }, `${r.b >= 0 ? '+' : '−'}${fmtNum(Math.abs(r.b), 2)} ± ${fmtNum(r.se, 2)} pts`),
-          ),
-        );
-      }),
-    ),
-    el('p', { class: 'muted small' }, 'Verde indica más puntos para el equipo y rojo, menos. Las barras tenues son señales sin confirmar. * Dato experimental.'),
-    el(
-      'details',
-      { class: 'small muted' },
-      el('summary', {}, '¿Cómo se calcula?'),
-      el(
-        'p',
-        {},
-        'El cambio corresponde a una desviación típica más en cada dato, teniendo en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. ± muestra el error estándar. ✓ indica la misma dirección en ambas mitades.',
-      ),
-    ),
-  );
-}
-
-// ===========================================================================
-// "Valores en evaluación" en Mejor jugador. Cada tema de la revisión
-// periódica con su valor actual (parámetro decidido), el dato que lo sustenta (calculado en vivo con
-// los partidos del club y los filtros) y una alerta si los datos ya piden revisarlo. Nada medido se
-// escribe a mano: si cambia un partido, cambia lo que se ve.
-// ===========================================================================
-
-// Se calcula al abrir la ficha para no retrasar el ranking.
-function renderScaleEvaluation(topic, timeline, open) {
-  const list = el('ul', { class: 'eval-ev small' });
-  const details = el(
-    'details',
-    { class: 'eval-item eval-followup', open: open || null },
-    el(
-      'summary',
-      { class: 'eval-head' },
-      el('strong', {}, topic.title),
-      el(
-        'div',
-        { class: 'muted small' },
-        `En uso: ${bestScaleName} (dispersión mínima de ${BEST_MIN_SPREAD}). Las notas usan ${bestNotePerSdText} puntos por desviación. Comparamos mínimos de ${BEST_REFERENCE_SPREAD} y ${BEST_SCALE_A_SPREAD} para ver cuánto cambian las notas.`,
-      ),
-    ),
-    list,
-    el(
-      'p',
-      { class: 'muted small eval-ev' },
-      'Esta ficha ordena por puntaje. Para el título también cuenta el empate técnico. La revisión sigue los cambios diarios, el orden de los primeros y cuántas notas llegan a 0 o 100.',
-    ),
-  );
-  details.addEventListener('toggle', () => {
-    if (!details.open || list.childElementCount) return;
-    const matches = scaleReviewMatches(timeline);
-    const { scale5, scaleA } = compareBestScales(matches);
-    const missing = 'Muestra insuficiente';
-    const evidence = new Map([scale5, scaleA].map((result) => [result, scaleEvidence(result)]));
-    const line = (label, metric) => el('li', {}, `${label}: `, el('strong', {}, `${BEST_REFERENCE_SPREAD}: ${metric(scale5)} · A (${BEST_SCALE_A_SPREAD}): ${metric(scaleA)}`));
-    const sameOrder = (result) => {
-      const { reliability } = result;
-      if (!evidence.get(result).halves || reliability.sameOrder == null) return missing;
-      return reliability.sameOrder ? 'sí' : 'no';
-    };
-    const agreement = (result) => {
-      const { correlation } = result.reliability;
-      const sample = `${correlation.n} jugadores`;
-      if (!evidence.get(result).halves) return `${missing} (${sample})`;
-      return correlation.r == null ? `Sin variación suficiente (${sample})` : `${fmtNum(correlation.r, 2)} (${sample})`;
-    };
-    const movement = (result) => {
-      const { movement } = result.stability;
-      return evidence.get(result).movement ? `${fmtNum(movement.mean, 2)} puntos (${movement.n} comparaciones de jugadores)` : missing;
-    };
-    const changes = (result) => {
-      const { changes, compared } = result.stability;
-      return evidence.get(result).changes ? `${changes} de ${compared}` : missing;
-    };
-    const noteLimits = ({
-      stability: {
-        noteLimits: { low, high, total },
-      },
-    }) => (total ? `${low} en 0 y ${high} en 100 de ${total}` : missing);
-    const lastRanking = ({ stability }) =>
-      stability.days
-        .at(-1)
-        ?.ranking.map(({ name, total }) => `${name} (${fmtNum(total, 1)})`)
-        .join(' · ') || missing;
-    list.replaceChildren(
-      el('li', {}, `Mismos partidos para ambas escalas (${matches.length} con los filtros actuales).`),
-      el(
-        'li',
-        {},
-        `Se necesitan al menos ${SCALE_MIN_HALF_MATCHES} partidos por mitad y ${SCALE_MIN_SHARED_PLAYERS} jugadores en ambas. Los cambios diarios requieren al menos ${SCALE_MIN_DAYS} días con partidos y ${SCALE_MIN_DAYS - 1} comparaciones entre días.`,
-      ),
-      line('Coincidencia de puntajes entre mitades (de −1 a 1). Cerca de 1, quienes puntúan alto en una mitad tienden a puntuar alto en la otra', agreement),
-      line('Mismo orden en los primeros puestos de ambas mitades', sameOrder),
-      line('Cambio medio del puntaje entre días con partidos (hasta 12 días)', movement),
-      line('Cambios de líder entre días con un único líder', changes),
-      line('Orden y puntajes al último día', lastRanking),
-      line('Notas de criterio en los extremos al último día', noteLimits),
-    );
-  });
-  return details;
-}
-
-function renderPendingEvaluations(topics) {
-  const current = {
-    supply: 'La precisión oficial de pase de los compañeros ajusta la Calificación del puntaje en cada posición con suficientes actuaciones válidas.',
-    rivals: `La diferencia de nivel con el rival ajusta el aporte de cada partido hasta un ${fmtNum(100 * RIVAL_CAP)} % respecto al valor base (exponente ${fmtNum(RIVAL_ELASTICITY, 1)}).`,
-    mvp: `peso base ${evalWeight('mvp')}, ajustado por dificultad y humanos`,
-    impact: `peso base ${evalWeight('impact')}`,
-    overlap: `G+A en Ataque: ${SUB.attack.find(({ label }) => label === 'G+A por 90 min')?.w ?? 0} de ${evalTotal(SUB.attack)}`,
-    ballcare: evalSubWeights(SUB.ballcare),
-  };
-  return el(
-    'details',
-    { class: 'small muted eval-how eval-pending' },
-    el('summary', {}, `Temas que se revisan fuera de esta página (${topics.length})`),
-    el(
-      'ul',
-      { class: 'eval-ev' },
-      topics.map(({ id, title, question }) => el('li', {}, el('strong', {}, title), el('div', {}, question), current[id] ? el('div', {}, `Hoy: ${current[id]}`) : null)),
-    ),
-  );
-}
-
 function jump(title, view, target) {
   return el(
     'button',
@@ -9243,116 +8796,4 @@ function jump(title, view, target) {
     },
     title,
   );
-}
-function reviewCut() {
-  const club = state.clubId;
-  const line = el('p', { class: 'small muted' }, 'Corte de revisión no disponible.');
-  fetch('./reviews.json?v=__V__')
-    .then((res) => (res.ok ? res.json() : []))
-    .then((cuts) => {
-      const cut = cuts.find((c) => String(c.club) === String(club));
-      if (!cut || !Number.isInteger(cut.number)) return;
-      const next = cut.last + REVIEW_EVERY_MATCHES;
-      line.replaceChildren(
-        'Al publicar esta versión · ' + cut.count + ' partidos sin filtros · ',
-        el(
-          'a',
-          { href: 'https://github.com/PinedaS/proclubs-stats/issues/' + cut.number, target: '_blank', rel: 'noopener noreferrer' },
-          'Tarea ' + (cut.open ? 'abierta' : 'cerrada') + ' a los ' + cut.last + ' partidos',
-        ),
-        ' · ' + (cut.count >= next ? 'Umbral alcanzado en ' + next + ' PJ' : 'Próximo aviso a los ' + next + ' PJ (faltaban ' + (next - cut.count) + ')'),
-      );
-    })
-    .catch(() => {});
-  return line;
-}
-function renderBestEval() {
-  const box = $('#best-eval');
-  if (!box) return;
-  const scaleOpen = Boolean(box.querySelector('.eval-followup[open]'));
-  const evalById = new Map(evalItems().map((item) => [item.id, item]));
-  const items = REVIEW_TOPICS.flatMap((topic) => {
-    const item = evalById.get(topic.id);
-    return item ? [{ ...topic, ...item }] : [];
-  });
-  const scaleTopic = REVIEW_TOPICS.find(({ id }) => id === 'scale');
-  const pending = REVIEW_TOPICS.filter(({ id }) => id !== 'scale' && !evalById.has(id));
-  const alerts = items.filter((i) => i.alert).length;
-  const fitText = ({ fit, unit }) => {
-    const sample = `${fit.matches} PJ · ${fit.players} jugadores`;
-    return fit.b == null
-      ? `Muestra insuficiente · ${sample}`
-      : `${evalSign(fit.b)} ± ${fmtNum(fit.se, 2)} ${unit} · ${sample}${fit.status === 'insufficient' ? ' · Muestra insuficiente para confirmar' : ''}`;
-  };
-  box.replaceChildren(
-    el(
-      'details',
-      { class: 'card best-review', open: alerts > 0 },
-      el('summary', { class: 'card-head' }, 'Valores en evaluación · ' + REVIEW_TOPICS.length + ' temas · ' + alerts + ' alertas con estos filtros'),
-      el(
-        'div',
-        { class: 'card-head' },
-        el('p', { class: 'muted small' }, `La revisión completa abarca los ${REVIEW_TOPICS.length} temas cada ${REVIEW_EVERY_MATCHES} partidos nuevos del club.`),
-        reviewCut(),
-        el('h3', {}, 'Resultados con los filtros actuales'),
-        el('p', { class: 'muted small' }, 'Se recalculan con los partidos que coinciden con tus filtros. Una alerta señala un tema que vale la pena revisar.'),
-      ),
-      el(
-        'div',
-        { class: 'eval-list' },
-        scaleTopic ? renderScaleEvaluation(scaleTopic, state.timeline ?? [], scaleOpen) : null,
-        items.map((i) =>
-          el(
-            'details',
-            { class: `eval-item${i.alert ? ' eval-alert' : ''}`, open: i.alert ? true : null },
-            el(
-              'summary',
-              { class: 'eval-head' },
-              el('strong', {}, i.title),
-              ' ',
-              i.alert
-                ? el('span', { class: 'eval-warn' }, '⚠ Revisar')
-                : el('span', { class: 'eval-ok muted small' }, i.evidence.every((e) => e.fit.status === 'insufficient') ? 'Muestra insuficiente' : 'Sin sugerencia de cambio'),
-            ),
-            el('div', { class: 'muted small' }, 'En uso · ' + i.current),
-            i.alert ? el('p', { class: 'eval-warn' }, '⚠ ', i.alert) : null,
-            el(
-              'ul',
-              { class: 'eval-ev small' },
-              i.evidence.map((e) =>
-                el(
-                  'li',
-                  { class: e.fit?.clear ? null : 'muted' },
-                  `${e.label}: `,
-                  el('strong', {}, fitText(e)),
-                  e.fit.clear ? el('span', { class: 'badge find-clear' }, 'Misma dirección en las dos mitades') : null,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-      pending.length ? renderPendingEvaluations(pending) : null,
-      el(
-        'details',
-        { class: 'small muted eval-how' },
-        el('summary', {}, '¿Cómo se leen las mediciones?'),
-        el('p', {}, 'En «Escala de las notas», ordenamos los partidos por fecha y los alternamos entre dos mitades. Menos variación diaria indica un puntaje más estable.'),
-        el(
-          'p',
-          {},
-          `En las demás fichas comparamos actuaciones del mismo jugador o resultados del equipo. Según el dato, tenemos en cuenta la diferencia de nivel con el rival y cuántos jugadores del club jugaron. En Ataque y Pase, cada resultado corresponde a una desviación típica más en el dato. Una alerta exige una señal clara en la misma dirección en dos tramos de al menos ${EVAL_MIN_MATCHES} partidos cada uno. Los datos con asterisco son experimentales.`,
-        ),
-        // #153: la regla de evidencia (#149) se comprueba en la revisión periódica, no aquí. Sin
-        // nombrar otros clubes: "todos los partidos que mira la revisión".
-        el(
-          'p',
-          {},
-          'Una alerta o una señal que se repite en ambos tramos pide revisar el tema, no cambiarlo. Para cambiar la fórmula, la señal además tiene que confirmarse en la revisión periódica: que se repita entre revisiones, que aparezca con todos los partidos que mira la revisión (no solo con los que se ven aquí), con un motivo de fútbol creíble y sin que el resultado la explique al revés.',
-        ),
-      ),
-    ),
-  );
-  const flag = $('#best-eval-alert');
-  if (flag) flag.replaceChildren(alerts ? jump(`⚠ ${alerts} valor${alerts === 1 ? '' : 'es'} de la fórmula para revisar`, 'best', '#best-eval') : '');
 }

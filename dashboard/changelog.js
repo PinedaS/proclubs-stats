@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.123.0',
+    date: '2026-12-23',
+    title: 'Hallazgos más corto',
+    changes: [
+      'Hallazgos queda con tres secciones: los datos asociados a los resultados, los goles y tiros que recibimos, y nosotros contra los rivales.',
+      'Mejor jugador ya no muestra las mediciones para revisar la fórmula. Se siguen haciendo por aparte y el puntaje no cambia.',
+    ],
+  },
+  {
     version: '0.122.0',
     date: '2026-12-23',
     title: 'Menos secciones repetidas',

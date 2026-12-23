@@ -21,7 +21,7 @@ export const REVIEW_TOPICS = [
   {
     id: 'scale',
     title: 'Escala de las notas',
-    question: 'Vigilar cuánto se separan las notas con el multiplicador × 1,5. La ficha compara los mínimos de dispersión de 5 y 10 con los mismos partidos.',
+    question: 'Vigilar cuánto se separan las notas con el multiplicador × 1,5. La revisión compara los mínimos de dispersión de 5 y 10 con los mismos partidos.',
     review:
       'Comparar 0.103.3, solo escala, solo el ajuste por el pase de sus compañeros y los dos ajustes en los mismos partidos. Mostrar orden, movimiento diario, notas en 0 y 100, fiabilidad y predicción hacia adelante.',
   },

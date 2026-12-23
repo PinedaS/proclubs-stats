@@ -7,7 +7,8 @@ import {
   REVIEW_DAMAGE_RULE,
   REVIEW_DAMAGE_T,
   REVIEW_EVERY_MATCHES,
-} from '../../dashboard/review-topics.js';
+  REVIEW_TOPICS,
+} from './topics.mjs';
 import {
   BEST_MIN_SPREAD,
   BEST_NOTE_PER_SD_1033,
@@ -27,6 +28,7 @@ import {
   summarizeReview,
 } from '../../dashboard/calc.js';
 import { clubSkillAt, clubSkillReadings } from '../../dashboard/club-skill.js';
+import { formulaSignals, printSignals } from './signals.mjs';
 
 const FORMULAS = {
   baseline1033: { label: '0.103.3', options: { formula1033: true } },
@@ -381,6 +383,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
     return {
       name: club.name,
       matrix,
+      signals: formulaSignals({ timeline: chronological.flatMap((m) => m.rows), oppPlayers: opp.filter((row) => String(row.club_id) === String(club.club_id)) }),
       supply: reviewSupply(chronological),
       damage: damageReview(chronological, since),
       rivalStrength: reviewRivalStrength(rivalMatches, since),
@@ -429,7 +432,7 @@ function rankingText(groups) {
 export function printReview(capture, options) {
   const review = analyzeReview(capture, options);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, matrix, previous, supply, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
+  for (const { name, matrix, signals, previous, supply, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
     console.log(`  Comparación de fórmulas sobre los mismos partidos (dispersión mínima ${BEST_MIN_SPREAD})`);
     for (const [label, metrics] of [...formulaEntries.map(([key, { label }]) => [label, matrix[key]]), ['0.90.0 (referencia histórica)', previous]]) {
@@ -481,6 +484,7 @@ export function printReview(capture, options) {
         }
       }
     }
+    printSignals(signals, new Map(REVIEW_TOPICS.map(({ id, title }) => [id, title])));
     console.log('  Fuerza del rival: diferencia de nivel frente al nivel del rival solo');
     for (const [key, title] of [
       ['points', 'Puntos'],

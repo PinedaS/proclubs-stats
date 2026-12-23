@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../calc.js';
 import { clubSkillAt, clubSkillReadings } from '../club-skill.js';
-import { REVIEW_ARCH_SPLIT } from '../review-topics.js';
+import { REVIEW_ARCH_SPLIT } from '../../tools/evaluate-formula/topics.mjs';
 import { makeFixture, rankingOf, rng, RATING_PER_HUMAN, RATING_PER_100_SKILL } from './fixture.mjs';
 
 const GOLDEN = new URL('./golden-best.json', import.meta.url);

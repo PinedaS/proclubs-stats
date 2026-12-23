@@ -66,7 +66,7 @@ Principios decididos (el porqué y las mediciones, en el historial):
 - Ajustes por contexto calculados **en vivo**: diferencia entre el nivel del rival y el nuestro en ese partido (0.106.0, por decisión del usuario, **en evaluación**: ver `tools/evaluate-formula/README.md`), humanos en cancha, cambio de arquetipo en la posición principal, amistosos a la mitad, abandonos por minutos. El factor de nivel del Pro está apagado (`LEVEL_FACTOR_ON = false`).
 - La precisión oficial de pase de los demás compañeros humanos ajusta la calificación propia para el puntaje, en ambos sentidos y por posición. Se requieren 30 actuaciones válidas en 20 partidos y dos personas con 8 actuaciones válidas cada una. Las referencias, los factores y los datos de EA usan la calificación original. La revisión compara la escala y este ajuste por separado y juntos frente a 0.103.3. Las variantes con filtrados y balones recibidos estimados se calculan en la herramienta local.
 - Impacto con y sin él, con los puntos menos los esperados por la diferencia de nivel (0.107.0), estratificado por humanos (desde el debut filtrado, ventanas móviles de 20 partidos, peso base 5, lineal hasta 15 partidos equivalentes); MVP ponderado por los humanos de los dos equipos; "Cuida el balón*" castiga perderla, no conducir; "Empate técnico" por remuestreo.
-- **Temas abiertos:** la lista viva es `REVIEW_TOPICS` en `dashboard/review-topics.js` (panel "Valores en evaluación" y tareas periódicas). Al cambiar un peso, actualizar el texto del tema.
+- **Temas abiertos:** la lista viva es `REVIEW_TOPICS` en `tools/evaluate-formula/topics.mjs` (tareas periódicas). Al cambiar un peso, actualizar el texto del tema.
 
 ## 6. Datos de EA: lo esencial
 

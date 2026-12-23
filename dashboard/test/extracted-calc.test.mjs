@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { EXTRA_COUNTERS } from '../api.js';
 import * as C from '../calc.js';
-import { makeFixture, RATING_PER_HUMAN, rng } from './fixture.mjs';
+import { makeFixture } from './fixture.mjs';
 
 const fixture = makeFixture();
 const first = fixture.timeline[0];
@@ -294,8 +294,6 @@ test('formatea cifras, fechas y etiquetas y calcula escalas de gráficos', () =>
   assert.equal(C.fmtSigned2(5), `+${C.fmtNum(5, 2)}`);
   assert.equal(C.fmtSigned2(-5), C.fmtNum(-5, 2));
   assert.equal(C.fmtSigned2(null), '—');
-  assert.equal(C.evalSign(-5, 0), '−5');
-  assert.equal(C.evalSign(5, 0), '+5');
   assert.equal(C.fmtDate(at), new Date(at).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' }));
   assert.equal(C.fmtDate(at, false), new Date(at).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium' }));
   assert.deepEqual([0, 2, 60, 2880].map(C.fmtAgo), ['hace menos de 1 min', 'hace 2 min', 'hace 1 h', 'hace 2 días']);
@@ -330,72 +328,6 @@ test('formatea cifras, fechas y etiquetas y calcula escalas de gráficos', () =>
   assert.equal(C.personColor('f'), 'var(--s1)');
 });
 
-test('evaluación de la fórmula recupera el efecto por humano sembrado en los datos', () => {
-  C.setState(fixture);
-  const items = C.evalItems();
-  assert.deepEqual(
-    items.map(({ id }) => id),
-    ['defense', 'attack', 'passing', 'humans', 'position', 'cards', 'level', 'skill-gap'],
-  );
-  const [rating, points] = items.find(({ id }) => id === 'humans').evidence.map(({ fit }) => fit);
-  assert.equal(rating.status, 'replicated');
-  assert.ok(Math.abs(rating.b - RATING_PER_HUMAN) < 0.04, String(rating.b));
-  assert.equal(points.status, 'unconfirmed');
-  assert.equal(items.find(({ id }) => id === 'defense').evidence[1].fit.status, 'insufficient');
-  assert.equal(C.evalTotal(C.SUB.attack), 100);
-  assert.equal(
-    C.evalSubWeights([
-      { label: 'Tiros', w: 20 },
-      { label: 'Goles', w: 40 },
-    ]),
-    'Tiros 20 · Goles 40 (de 60)',
-  );
-  assert.equal(C.evalWeight('positioning'), C.BEST_CRITERIA.find(({ key }) => key === 'positioning').weight);
-
-  C.setState({});
-  for (const item of C.evalItems()) {
-    assert.equal(item.alert, null);
-    assert.ok(item.evidence.every(({ fit }) => fit.status === 'insufficient' && fit.matches === 0));
-  }
-});
-
-test('la evaluación cruza los tiros rivales desde el área con cada partido (#171)', () => {
-  const games = [...new Map(fixture.timeline.map((row) => [row.match_id, row])).values()];
-  const [partialGame, ...complete] = games;
-  // Dos humanos rivales por partido con desglose: 2 + 1 y 3 + 0 → 6 tiros desde el área.
-  const oppPlayers = complete.flatMap((row) => [
-    { played_at: row.played_at, match_type: row.match_type, box_shots_on_exp: 2, box_shots_off_exp: 1 },
-    { played_at: row.played_at, match_type: row.match_type, box_shots_on_exp: 3, box_shots_off_exp: 0 },
-  ]);
-  // En un partido a un rival le falta el desglose: el total no se conoce.
-  oppPlayers.push(
-    { played_at: partialGame.played_at, match_type: partialGame.match_type, box_shots_on_exp: 3, box_shots_off_exp: 0 },
-    { played_at: partialGame.played_at, match_type: partialGame.match_type, box_shots_on_exp: null, box_shots_off_exp: null },
-  );
-  C.setState({ ...fixture, oppPlayers });
-  const byId = new Map(C.evalMatches().map((g) => [g.id, g]));
-  // #171: antes la unión buscaba played_at en partidos que solo guardaban at y nunca encontraba nada.
-  assert.equal(byId.get(partialGame.match_id)?.box ?? null, null);
-  const withBox = [...byId.values()].filter((g) => g.box != null);
-  assert.ok(withBox.length > 0);
-  assert.ok(withBox.every((g) => g.box === 6));
-  const [, rivalShots] = C.evalItems().find(({ id }) => id === 'defense').evidence;
-  assert.ok(rivalShots.fit.matches > 0);
-});
-
-test('la evaluación alerta cuando las relaciones sembradas se repiten en las dos mitades', () => {
-  const random = rng(51);
-  const timeline = fixture.timeline.map((row) => {
-    const points = C.POINTS_OF[row.outcome];
-    const rate = (5 * points + random()) * (row.seconds_played / 5400);
-    return { ...row, beats_exp: rate, through_passes_exp: rate };
-  });
-  C.setState({ timeline });
-  const items = C.evalItems();
-  assert.match(items.find(({ id }) => id === 'attack').alert, /Rivales superados/);
-  assert.match(items.find(({ id }) => id === 'passing').alert, /Pases filtrados/);
-});
-
 test('la media del Pro usa la foto del día o la anterior más cercana', () => {
   const account = first.playername;
   const snapshots = [
@@ -409,29 +341,11 @@ test('la media del Pro usa la foto del día o la anterior más cercana', () => {
   assert.equal(C.levelOn('Sin foto', at), null);
 });
 
-test('Hallazgos agrupa semanas colombianas, combina compañeros y recupera una señal sembrada', () => {
-  const random = rng(31);
-  const games = new Map();
-  for (const row of fixture.timeline) {
-    if (!games.has(row.match_id)) {
-      const carries = Math.floor(random() * 18);
-      games.set(row.match_id, { carries, allowed: 2 * carries + Math.floor(random() * 3) });
-    }
-  }
-  const timeline = fixture.timeline.map((row) => {
-    const { carries, allowed } = games.get(row.match_id);
-    return { ...row, carries_exp: (carries * row.seconds_played) / 5400, goals_against: allowed };
-  });
+test('Hallazgos agrupa semanas colombianas, y combina compañeros', () => {
+  const timeline = fixture.timeline;
+  const games = new Set(timeline.map(({ match_id }) => match_id));
   const oppPlayers = timeline.map((row) => ({ ...row, seconds_played: 5400, shots: 0, goals: 0 }));
   C.setState({ timeline, oppPlayers });
-
-  const { keep, tests } = C.findWhenMoreData();
-  const finding = keep.find(({ X, Y }) => X.label === 'conduce el balón*' && Y.label === 'goles recibidos');
-  assert.ok(Math.abs(finding.b - 10) < 0.4, String(finding.b));
-  assert.ok(tests.length > keep.length);
-  const formula = C.findFormulaData();
-  assert.ok(formula.rows.some(({ label }) => label === 'Calificación'));
-  assert.ok(formula.rows.every(({ matches, b, se }) => matches > 0 && Math.abs(b) + se <= formula.max));
 
   const rivals = C.rivalGames();
   assert.equal(rivals.length, games.size - 1);
@@ -460,8 +374,6 @@ test('Hallazgos agrupa semanas colombianas, combina compañeros y recupera una s
       ['26 oct–1 nov', 2],
     ],
   );
-  assert.equal(C.findWhenMoreData(), null);
-  assert.equal(C.findFormulaData(), null);
   assert.deepEqual(C.findDecideData(), { games: [], rows: [], max: 1 });
   assert.deepEqual(
     C.findCombosData().rows.map(({ n, p }) => [n, p]),

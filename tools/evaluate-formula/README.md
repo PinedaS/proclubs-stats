@@ -30,6 +30,10 @@ En las regresiones que siguen, cada jugador se compara consigo mismo (efecto fij
 - ¿Amarrar el balón perjudica al equipo?, por jugador.
 - "Defensa invisible" de cada medio.
 
+### Señales por tema
+
+`signals.mjs` reúne lo que antes mostraba el dashboard en «Valores en evaluación» y «Qué se relaciona con ganar». `measure.mjs` lo imprime por club, con todos sus partidos: el valor en uso de cada tema, sus mediciones, una alerta ⚠ si los datos piden revisarlo y la relación de cada dato con los puntos del equipo. «Misma dirección en las dos mitades» exige que la señal supere 3,2 errores típicos en total y 2 en cada mitad. Una alerta pide revisar el tema, no cambiarlo: para eso está la regla de evidencia (§3).
+
 ### Comparación de fórmulas en cada revisión
 
 Ejecuta `node tools/evaluate-formula/measure.mjs /tmp/ev` con la carpeta que contiene `r50.json`. El primer bloque compara los mismos partidos de cada club. Las cuatro primeras fórmulas usan el nivel del rival solo, como hasta la 0.105.0, para que sean comparables con las revisiones anteriores.
