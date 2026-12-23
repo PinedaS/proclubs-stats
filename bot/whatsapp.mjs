@@ -1,5 +1,5 @@
 // Conecta el bot a WhatsApp con Baileys, que no es oficial: usar solo una cuenta aparte. Ver README.md.
-import makeWASocket, { normalizeMessageContent, useMultiFileAuthState } from 'baileys';
+import makeWASocket, { generateMessageIDV2, normalizeMessageContent, useMultiFileAuthState } from 'baileys';
 import qr from 'qrcode-terminal';
 import * as api from '../dashboard/api.js';
 import { crearBot } from './bot.js';
@@ -99,7 +99,13 @@ async function encender(carpeta, sesion, grupos, acceso) {
       }
       return false;
     },
-    ...crearContestador({ preguntaDe: crearFiltro({ grupos, contestados: memoriaDeContestados(carpeta) }), responder, contenidoDe: normalizeMessageContent, anotar }),
+    ...crearContestador({
+      preguntaDe: crearFiltro({ grupos, contestados: memoriaDeContestados(carpeta) }),
+      responder,
+      contenidoDe: normalizeMessageContent,
+      anotar,
+      crearId: () => generateMessageIDV2(),
+    }),
   });
 }
 

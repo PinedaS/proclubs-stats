@@ -235,7 +235,7 @@ test('WhatsApp distingue mención, texto, multimedia y citas; cita el mensaje al
     [{ documentMessage: { caption: `(@${CUENTA}) tiros`, contextInfo: contexto } }, 'tiros'],
   ];
   for (const [id, [message, esperado]] of casos.entries()) {
-    const paquete = { key: { remoteJid: GRUPO, id: String(id) }, messageTimestamp: AHORA / 1000, message };
+    const paquete = { key: { remoteJid: GRUPO, id: String(id), participant: `${id}@lid` }, messageTimestamp: AHORA / 1000, message };
     await contestador.alRecibir(socket, paquete);
     if (esperado === null) continue;
     assert.equal(preguntas.at(-1), esperado);
