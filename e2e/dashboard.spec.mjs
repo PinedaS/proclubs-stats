@@ -2033,6 +2033,8 @@ test('conteo de vistas en el sitio publicado, y cómo desactivarlo', async ({ pa
     return route.fulfill({ json: url.pathname === '/rest/v1/clubs' ? clubs : [] });
   });
   await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+  // Una fecha dentro del plazo del conteo.
+  await page.clock.setFixedTime('2027-01-10T12:00:00Z');
   await page.goto('https://pinedas.github.io/?club=1&view=compare');
   await expect.poll(() => visits, { timeout: 10_000 }).toEqual([{ p_club_id: 1, p_view: 'compare' }]);
 
@@ -2043,6 +2045,12 @@ test('conteo de vistas en el sitio publicado, y cómo desactivarlo', async ({ pa
   await expect(box).toBeChecked();
   await page.locator('label', { has: page.locator('#count-views') }).click();
   await expect(box).not.toBeChecked();
+  // Sin salir de la página, otra vista ya no cuenta.
+  await page.locator('#guide').getByRole('button', { name: 'Cerrar' }).first().click();
+  if (page.viewportSize().width === 375 && (await page.locator('#club-panel').isVisible())) await page.locator('#club-panel').getByRole('button', { name: 'Cerrar' }).click();
+  await chooseView(page, 'findings');
+  await page.waitForTimeout(4000);
+  expect(visits).toHaveLength(1);
   await page.goto('https://pinedas.github.io/?club=1&view=best');
   await expect(page.locator('#club-name')).toContainText('Norte');
   await page.waitForTimeout(4000);

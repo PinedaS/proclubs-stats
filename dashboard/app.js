@@ -6600,7 +6600,8 @@ function drawLineChart(container, points, opts) {
 // Carga y eventos
 // ---------------------------------------------------------------------------
 
-const viewCounter = createViewCounter({ send: api.countView, enabled: () => countsHere(location.hostname, navigator) && prefs.load().countViews !== false });
+// Manda la casilla: así también vale si el navegador no deja guardar la preferencia.
+const viewCounter = createViewCounter({ send: api.countView, enabled: () => countsHere(location.hostname, navigator) && $('#count-views').checked });
 function setupViewCounter() {
   const box = $('#count-views');
   box.checked = prefs.load().countViews !== false;
