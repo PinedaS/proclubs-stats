@@ -1,5 +1,21 @@
 const MAX_AGE_MS = 5 * 60 * 1000;
 
+/**
+ * Carga que se hace una sola vez. Si falla, la siguiente llamada lo intenta de nuevo.
+ * @template T
+ * @param {() => Promise<T>} load
+ * @returns {() => Promise<T>}
+ */
+export function loadOnce(load) {
+  /** @type {Promise<T> | null} */
+  let pending = null;
+  return () =>
+    (pending ??= load().catch((error) => {
+      pending = null;
+      throw error;
+    }));
+}
+
 /** Lecturas de esta sesión. El plazo empieza cuando llega la respuesta. */
 export function createReadCache(now = Date.now) {
   /** @type {Map<string, {promise: Promise<any>, expiresAt: number}>} */

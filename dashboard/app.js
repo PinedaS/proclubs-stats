@@ -3,7 +3,7 @@ import { renderClubSummary, resetClubSummary, showCoverage, recentForm } from '.
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { isView, revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { teamPlanSection } from './views/team-plan.js?v=__V__';
+import { loadOnce } from './cache.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { closePanels, plain, setupTopbar } from './topbar.js?v=__V__';
 // Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
@@ -47,8 +47,6 @@ import {
   createPlayerCells,
   // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 } from './ui.js?v=__V__';
-// @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
-import { initMatchesView } from './views/matches.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
 import { hasMatchingMatch, missingMatchIncidents } from './missing-matches.js?v=__V__';
 // Cálculos sin DOM: ver calc.js y sus pruebas en dashboard/test/.
@@ -284,7 +282,36 @@ const state = {
 };
 setState(state);
 const { avatar, playerCell } = createPlayerCells(state);
-const renderMatches = initMatchesView({ state, openPerson, playerCell, pieceShareButton, measureSection });
+
+// Código que la primera pantalla no usa. Se pide al abrir su sección, o en segundo plano
+// cuando termina la primera carga: así una pestaña abierta durante una publicación no mezcla versiones.
+const loadMatchesView = loadOnce(async () => {
+  // @ts-ignore -- Pages reemplaza __V__ por el commit.
+  const { initMatchesView } = await import('./views/matches.js?v=__V__');
+  return initMatchesView({ state, openPerson, playerCell, pieceShareButton, measureSection });
+});
+/** Dibuja el Plan de equipo; null mientras su código no ha cargado. */
+let teamPlanSection = null;
+const loadTeamPlan = loadOnce(async () => {
+  // @ts-ignore -- Pages reemplaza __V__ por el commit.
+  ({ teamPlanSection } = await import('./views/team-plan.js?v=__V__'));
+});
+
+/** Código aparte que necesita la vista activa. */
+async function loadViewCode() {
+  if (state.view === 'matches') await loadMatchesView();
+  // Sin el código del plan, la alineación se dibuja igual y ofrece reintentar.
+  if (state.view === 'lineup' && teamPlanShown()) await loadTeamPlan().catch(() => {});
+}
+
+/** Pide en segundo plano el código de las secciones que aún no se abren. Si falla, se pide al abrirlas. */
+function loadRemainingCode() {
+  const load = () => {
+    for (const code of [loadMatchesView, loadTeamPlan]) code().catch(() => {});
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 3000 });
+  else setTimeout(load, 500);
+}
 
 /**
  * Preferencias de vista guardadas en este navegador (localStorage). Solo son
@@ -2061,6 +2088,7 @@ function lineupAnalysis(timeline) {
 
 // Mostrar el plan de equipo. Vale para los dos clubes y se recuerda en este navegador.
 let teamPlanOn = null;
+const teamPlanShown = () => teamPlanOn ?? prefs.load().teamPlanOn ?? false;
 
 function renderLineup(box) {
   if (!box) return;
@@ -2622,7 +2650,7 @@ function renderLineup(box) {
   const results = placed.length ? lineupOutcomeSection(placed, ctx.expected, shortName) : null;
   if (placed.length) {
     const planKey = `teamPlan:${clubId}`;
-    teamPlanOn ??= prefs.load().teamPlanOn ?? false;
+    teamPlanOn = teamPlanShown();
     const toggle = /** @type {HTMLInputElement} */ (
       el('input', {
         type: 'checkbox',
@@ -2634,7 +2662,7 @@ function renderLineup(box) {
             renderLineup(box);
             document.getElementById('show-team-plan')?.focus();
           };
-          if (teamPlanOn && state.oppPlayers === undefined) withLoading(ensureRivals().then(draw));
+          if (teamPlanOn && (state.oppPlayers === undefined || !teamPlanSection)) withLoading(Promise.all([ensureRivals(), loadViewCode()]).then(draw));
           else draw();
         },
       })
@@ -2653,23 +2681,29 @@ function renderLineup(box) {
       // Al compartir, el plan y los motivos se eligen por separado: una parte no puede ir dentro de otra.
       side.removeAttribute('data-share-part');
       const reasons = el('div', { class: 'lineup-side', 'data-share-part': 'Motivos' }, [...side.childNodes]);
-      side.replaceChildren(
-        teamPlanSection({
-          formation,
-          title: formationLabel(formation),
-          pitch,
-          placed,
-          timeline: state.timeline,
-          rivals: state.oppPlayers ?? [],
-          settings: { reputation: 1, ...prefs.load()[planKey] },
-          onChange: (patch, focusId) => {
-            prefs.save({ [planKey]: { ...prefs.load()[planKey], ...patch } });
-            renderLineup(box);
-            document.getElementById(focusId)?.focus();
-          },
-        }),
-        reasons,
-      );
+      const plan = teamPlanSection
+        ? teamPlanSection({
+            formation,
+            title: formationLabel(formation),
+            pitch,
+            placed,
+            timeline: state.timeline,
+            rivals: state.oppPlayers ?? [],
+            settings: { reputation: 1, ...prefs.load()[planKey] },
+            onChange: (patch, focusId) => {
+              prefs.save({ [planKey]: { ...prefs.load()[planKey], ...patch } });
+              renderLineup(box);
+              document.getElementById(focusId)?.focus();
+            },
+          })
+        : el(
+            'p',
+            { class: 'few-data', role: 'status', 'data-share-skip': '' },
+            'No pudimos cargar el Plan de equipo. ',
+            // Safari no vuelve a pedir un módulo importado por otro que falló: hay que recargar. La sección, los filtros y el plan activado se conservan.
+            el('button', { type: 'button', class: 'link-btn', onclick: () => location.reload() }, 'Reintentar'),
+          );
+      side.replaceChildren(plan, reasons);
     }
   }
   box.replaceChildren(controls, el('div', { class: 'lineup-grid' }, pitch, side, results));
@@ -7319,7 +7353,7 @@ function refresh() {
 
 /** Vistas que necesitan a los jugadores rivales desde que se dibujan. La ficha y Mejor jugador los piden aparte. */
 function viewNeedsRivals() {
-  if (state.view === 'lineup') return teamPlanOn ?? prefs.load().teamPlanOn ?? false;
+  if (state.view === 'lineup') return teamPlanShown();
   return state.view === 'roles' || state.view === 'findings';
 }
 
@@ -7340,6 +7374,8 @@ async function refreshData() {
   const requestId = ++state.requestId;
   const isCurrent = () => requestId === state.requestId;
   showError(null);
+  // El código de la sección llega a la vez que los datos. Si falla, se avisa al dibujarla.
+  loadViewCode().catch(() => {});
   try {
     const base = readBaseFilters();
     // Fechas pedidas en esta recarga, para el pie de las imágenes de Compartir.
@@ -7404,6 +7440,7 @@ async function refreshData() {
       .catch(() => {});
     // El Plan de equipo se pudo activar mientras llegaban los datos.
     if (viewNeedsRivals()) await ensureRivals();
+    if (state.view === 'lineup') await loadViewCode();
     if (!isCurrent()) return false;
     const tasks = [];
     if (state.view === 'lineup') renderLineup($('#lineup'));
@@ -7418,7 +7455,7 @@ async function refreshData() {
     if (state.view === 'best') tasks.push(renderBest(requestId));
     if (state.view === 'compare') tasks.push(renderCompare(filters, requestId));
     if (state.view === 'pairs') renderPairs();
-    if (state.view === 'matches') tasks.push(renderMatches(filters, requestId));
+    if (state.view === 'matches') tasks.push(loadMatchesView().then((renderMatches) => (isCurrent() ? renderMatches(filters, requestId) : null)));
     if (state.view === 'members') tasks.push(renderMembers(requestId));
     if (state.view === 'findings') renderFindings();
     if (state.personId != null) tasks.push(renderPerson(filters));
@@ -9169,7 +9206,7 @@ async function init() {
   setInterval(renderStatus, 60_000);
   startNewMatchesWatch();
   if (location.hash === '#verificacion' || SECTION_VIEWS[location.hash]) await route();
-  else if (startH2h) setView('h2h');
+  else if (startH2h) await setView('h2h');
   else {
     const link = readLink(location.search);
     await setView(prepareLink(link));
@@ -9180,6 +9217,7 @@ async function init() {
 // Si el arranque falla antes de pedir datos, que no quede el esqueleto de carga para siempre.
 init().finally(() => {
   if (!loadingCount) document.body.classList.remove('first-load', 'is-loading');
+  loadRemainingCode();
 });
 
 // ===========================================================================

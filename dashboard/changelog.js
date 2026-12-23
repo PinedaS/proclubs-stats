@@ -15,6 +15,13 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.120.1',
+    date: '2026-12-22',
+    title: 'Carga inicial más ligera',
+    internal: true,
+    changes: ['Los módulos comunes se piden juntos al abrir. Partidos y Plan de equipo se cargan aparte.'],
+  },
+  {
     version: '0.120.0',
     date: '2026-12-22',
     title: 'Los enlaces conservan los filtros',

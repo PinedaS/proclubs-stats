@@ -294,7 +294,8 @@ flowchart LR
   A --> RT["review-topics.js<br/>temas y corte periódico"]
   A --> MM["missing-matches.js<br/>posibles faltantes"]
   A --> CH["changelog.js<br/>versiones"]
-  A --> V["views/matches.js<br/>vista Partidos"]
+  A -.-> V["views/matches.js<br/>vista Partidos"]
+  A -.-> TP["views/team-plan.js<br/>Plan de equipo"]
   A --> R["views/summary.js<br/>resumen del club y comparación con EA"]
   A --> UI["ui.js<br/>utilidades de dibujo"]
   V --> UI
@@ -302,6 +303,7 @@ flowchart LR
   P --> CF["config.js<br/>URL y clave publicable"]
 ```
 
+- **Carga inicial:** `index.html` adelanta (`modulepreload`) todos los módulos que `app.js` importa al cargarse; `test/initial-load.test.mjs` mantiene la lista al día. La primera pantalla no necesita `views/matches.js` ni `views/team-plan.js` (líneas punteadas). Se piden al abrir su sección, o en segundo plano al terminar la primera carga, para que una pestaña abierta durante una publicación no mezcle versiones. Si uno no carga, la sección lo dice y deja reintentar.
 - **Navegación:** `navigation.js` define las cinco áreas (`AREAS`) y coordina el menú lateral, la barra inferior del celular, las vistas de cada área y sus secciones. `state.view` sigue siendo la vista y se guarda en `?view=`. `topbar.js` gestiona los paneles de club, filtros y avisos y la búsqueda directa de vistas y secciones. La cabecera muestra la división y los últimos cinco resultados en ventanas de más de 1100 px. Hasta ese ancho, el panel muestra la división y la racha. La lista de clubes actualiza la selección desde `state.clubId`, que también identifica los avisos leídos. El panel reutiliza los partidos de la cabecera y calcula el cambio semanal del nivel con las capturas diarias en `calc.js`. Avisos muestra el resumen de la comparación con EA junto a sus alertas.
 - **Revisión de la fórmula:** `review-topics.js` define la lista de temas y el intervalo de revisión de la interfaz.
 - **Encuentros sospechosos:** `missing-matches.js` registra discrepancias investigadas con rival probable, intervalo y marcador deducido de los acumulados de EA. En la verificación, se oculta un caso si ya existe un partido guardado que coincide en club, rival, tipo, marcador e intervalo. La consulta no depende de los filtros del ranking.

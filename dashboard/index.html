@@ -18,6 +18,24 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Estadísticas del club">
   <link rel="stylesheet" href="styles.css?v=__V__">
+  <!-- Los módulos que siempre se usan se piden juntos, sin esperar a leer app.js. -->
+  <link rel="modulepreload" href="calc.js?v=__V__">
+  <link rel="modulepreload" href="api.js?v=__V__">
+  <link rel="modulepreload" href="ui.js?v=__V__">
+  <link rel="modulepreload" href="metrics.js?v=__V__">
+  <link rel="modulepreload" href="changelog.js?v=__V__">
+  <link rel="modulepreload" href="views/summary.js?v=__V__">
+  <link rel="modulepreload" href="review-topics.js?v=__V__">
+  <link rel="modulepreload" href="navigation.js?v=__V__">
+  <link rel="modulepreload" href="topbar.js?v=__V__">
+  <link rel="modulepreload" href="links.js?v=__V__">
+  <link rel="modulepreload" href="refresh-data.js?v=__V__">
+  <link rel="modulepreload" href="new-matches.js?v=__V__">
+  <link rel="modulepreload" href="config.js?v=__V__">
+  <link rel="modulepreload" href="cache.js?v=__V__">
+  <link rel="modulepreload" href="club-skill.js?v=__V__">
+  <link rel="modulepreload" href="missing-matches.js?v=__V__">
+  <link rel="modulepreload" href="uncertainty.js?v=__V__">
   <script type="module" src="app.js?v=__V__"></script>
 </head>
 <body class="first-load">
