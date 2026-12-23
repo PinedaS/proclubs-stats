@@ -317,7 +317,7 @@ export function elegir(nombres, jugadores) {
   for (const nombre of nombres) {
     const encontrados = buscarJugador(nombre, jugadores);
     if (encontrados.length > 1) return { aviso: `Hay varios jugadores que coinciden con "${nombre}": ${lista.format(encontrados.map((j) => j.person_name))}. Escribe el nombre completo.` };
-    if (!encontrados.length) return { aviso: `No encontré a "${nombre}". Jugadores: ${lista.format(jugadores.map((j) => j.person_name))}.` };
+    if (!encontrados.length) return { aviso: `No encontré a "${nombre}". Jugadores: ${lista.format(jugadores.map((j) => j.person_name))}. Si es un dato, mira cómo se llama con /datos.` };
     elegidos.push(encontrados[0]);
   }
   return { elegidos };
@@ -464,6 +464,8 @@ export function textoDato(columna, orden, jugadores, ultimos, pedidos = ultimos,
   const titulo = `${negrita(rotulo(columna))}${periodo}${DE_A[orden]}`;
   // En un recorte largo, quien jugó mucho menos también se ve, sin puesto.
   const pocos = ultimos && minimo > 1 ? jugadores.filter((j) => tieneDato(columna)(j) && Number(j.matches) < minimo) : [];
+  const sinTiros = columna.key === 'shot_conversion_pct' && ultimos ? jugadores.filter((j) => Number(j.matches) > 0 && j.shots != null && Number(j.shots) === 0) : [];
+  if (!filas.length && !pocos.length && sinTiros.length) return conLimite(`${titulo}\n\nNadie tiró.`, pedidos);
   if (!filas.length && !pocos.length) return conLimite(`${titulo}\n\nNadie tiene este dato con al menos ${contar(minimo, 'partido', 'partidos')}.`, pedidos);
   if (columna.kind === 'abs' && sentido(columna, orden) < 0 && !pocos.length && filas.every((j) => Number(j[columna.key]) === 0)) return conLimite(`${titulo}\n\nTodos están en cero.`, pedidos);
   const textos = filas.map((j) => valorDe(j, columna));
@@ -478,9 +480,15 @@ export function textoDato(columna, orden, jugadores, ultimos, pedidos = ultimos,
     const partidos = (columna.kind === 'abs' || (minimo === 1 && distintos)) && ultimos !== 1 && (dato === texto || llevaNota(columna.key, [j]));
     return `${j.person_name}: ${dato}${partidos ? ` · ${j.matches} PJ` : ''}`;
   };
-  const lineas = filas.map((j, i) => `${puestoDe(textos.indexOf(textos[i]) + 1, medallas)} ${escribir(j)}`);
+  // Tampoco hay medalla por no haber hecho nada: 0 tiros.
+  const lineas = filas.map((j, i) => `${puestoDe(textos.indexOf(textos[i]) + 1, medallas && (sentido(columna, orden) > 0 || Number(j[columna.key]) !== 0))} ${escribir(j)}`);
   const fuera = jugadores.some((j) => tieneDato(columna)(j) && Number(j.matches) < minimo);
-  const notas = [llevaNota(columna.key, filas) && cursiva(notaEquipo(rotulo(columna))), fuera && !pocos.length && cursiva(`Mínimo: ${minimo} PJ`), pedidos > MAX_FILTRO && LIMITE];
+  const notas = [
+    sinTiros.length && cursiva(`Sin tiros: ${lista.format(sinTiros.map((j) => j.person_name))}`),
+    llevaNota(columna.key, filas) && cursiva(notaEquipo(rotulo(columna))),
+    fuera && !pocos.length && cursiva(`Mínimo: ${minimo} PJ`),
+    pedidos > MAX_FILTRO && LIMITE,
+  ];
   return bloques([titulo], lineas, [pocos.length && cursiva(`Con menos de ${minimo} PJ:`), ...pocos.map((j) => `• ${escribir(j)}`)], notas);
 }
 

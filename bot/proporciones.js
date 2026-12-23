@@ -64,6 +64,10 @@ export function conProporcion(fila, { key, kind }, valor, corto = false) {
     const total = numero(fila.team_goals);
     return !dato || !total || dato > total ? valor : `${valor} (${fmtPct((100 * dato) / total, 0)}${corto ? '' : ' de los goles del equipo'})`;
   }
+  if (key === 'shots' && dato) {
+    const goles = numero(fila.goals);
+    if (goles != null && goles <= dato) return `${valor} (${fmtNum(goles)} ${goles === 1 ? 'gol' : 'goles'}, ${fmtPct((100 * goles) / dato, 0)})`;
+  }
   if (key === 'saves') return numero(fila.save_pct) == null ? valor : `${valor} (${fmtPct(fila.save_pct, 0)} como arquero)`;
   if (kind !== 'abs' || !dato || !jugados || unSolo) return valor;
   if (Object.hasOwn(POR_PARTIDO, key)) return `${valor} (${fmtNum(dato / jugados, POR_PARTIDO[key])} por partido)`;

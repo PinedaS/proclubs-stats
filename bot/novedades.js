@@ -2,13 +2,27 @@
 // el bot publica sus cambios una sola vez, en el grupo elegido con "novedades ID".
 //   - MENOR: algo nuevo que se le puede pedir o que cambia en las respuestas. PARCHE: arreglos y textos.
 //   - Al grupo van las funciones nuevas que la gente puede usar (changes) y los errores corregidos que se
-//     notaban en el grupo (fixes). Lo demás lleva internal: true. Ante la duda, no se publica.
+//     notaban en el grupo (fixes). Los controles contra el spam nunca se anuncian. Lo demás lleva internal: true. Ante la duda, no se publica.
 //   - Los textos no nombran clubes ni jugadores.
 import fs from 'node:fs';
 import path from 'node:path';
 
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[], fixes?: string[] }[]} */
 export const NOVEDADES = [
+  {
+    version: '0.10.4',
+    date: '2026-12-23',
+    title: 'Reintento y control de spam',
+    internal: true,
+    changes: ['Reintenta una respuesta que no salió por un corte y limita los mensajes seguidos.'],
+  },
+  {
+    version: '0.10.3',
+    date: '2026-12-23',
+    title: 'Temas en singular',
+    changes: [],
+    fixes: ['«Estadísticas de tiro» buscaba a un jugador llamado «tiro». Ya entiende tiro, pase, falta, defensa, ataque y más.', 'La tabla de tiros ahora dice cuántos fueron gol.'],
+  },
   {
     version: '0.10.2',
     date: '2026-12-22',

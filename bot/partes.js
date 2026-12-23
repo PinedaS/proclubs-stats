@@ -250,6 +250,83 @@ export function sacarDatos(texto) {
   return { datos, ordenes, resto: partes.filter((p) => !p.startsWith('\ue001') && !Object.hasOwn(ORDENES, p)).join(' ') };
 }
 
+/** Una palabra suelta que abarca varios datos. */
+const TEMAS = /** @type {[RegExp, string[]][]} */ ([
+  [/^(?:defensa|defensivas?|defensivos?|defendiendo)$/, ['tackles_made', 'interceptions_exp', 'possession_won_exp']],
+  [/^(?:ataque|ofensivas?|ofensivos?|atacando)$/, ['goals', 'assists', 'shots']],
+  [/^tarjetas?$/, ['yellow_cards_exp', 'red_cards']],
+  [/^(?:arqueros?|porteros?|porteria|arco)$/, ['saves', 'clean_sheets']],
+  [/^mvps?$/, ['mom_count']],
+]);
+/** Los datos se nombran en plural. Solo se cambia en un tema: en una frase, "falta" o "pase" pueden ser verbos. */
+const EN_PLURAL = /** @type {[RegExp, string][]} */ ([
+  [/\b(?:barridas?|quites?)\b/g, 'entradas'],
+  [/\bparadas?\b/g, 'atajadas'],
+  [/\b(tiro|pase|entrada|regate|falta|atajada|perdida|minuto|centro|filtrado|fallado|errado|acertado|completado|perdido|recuperado|ganada|fallada|tarjeta)\b/g, '$1s'],
+  [/\bgol (?=fallados|errados)/g, 'goles '],
+  [/\b(intercepcion|recuperacion|expulsion)\b/g, '$1es'],
+  [/^tiros (?:al arco|a puerta)$/, 'punteria'],
+  [/^centros$/, '% de centros'],
+]);
+const PIDE_TEMA = /^(?:(?:dame|muestrame|pasame|quiero|ver|las|los) )*(?:datos|estadisticas?|stats|numeros|cifras) (?=(?:del?|sobre|en|con|por) )/;
+const VACIAS = '(?:del?|sobre|en|con|por|el|la|los|las)';
+
+/** Los datos de un tema, como "tiro", "pase filtrado" o "defensa"; null si no lo es o si dice algo más. El orden queda en null si no lo pide. */
+export function datosDelTema(tema) {
+  let texto = tema;
+  const varios = TEMAS.find(([patron]) => patron.test(texto));
+  if (varios) return varios[1].map((dato) => ({ dato, orden: null }));
+  for (const [patron, cambio] of [...REESCRIBIR, ...EN_PLURAL])
+    texto = texto
+      .replace(/** @type {RegExp} */ (patron), /** @type {string} */ (cambio))
+      .replace(/ {2,}/g, ' ')
+      .trim();
+  const sacados = sacarDatos(repetirNombre(corregir(texto)));
+  if (!sacados?.datos.length || !/^(?:(?:y|e|los|las|el|la)(?: |$))*$/.test(sacados.resto)) return null;
+  return sacados.datos;
+}
+
+/**
+ * "Estadísticas de tiro en el último partido": un tema del juego, no un jugador, salvo que alguien del club se llame así.
+ * @param {string} pregunta
+ * @param {string[]} nombres
+ * @returns {import('./bot.js').Pregunta | null}
+ */
+export function entenderTema(pregunta, nombres) {
+  const { texto, hallados } = marcarNombres(limpiar(pregunta), nombres);
+  if (hallados.length > 1) return null;
+  const { resto, cantidad } = sacarPeriodo(texto);
+  if (cantidad === 0) return null;
+  const pide = PIDE_TEMA.test(resto);
+  let tema = resto
+    .replace(PIDE_TEMA, '')
+    .replace(/ (?:de|por) (?:cada (?:jugador|uno)|tod[oa]s(?: los jugadores)?|(?:los )?jugadores|el equipo)(?= |$)| del equipo(?= |$)/, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (hallados.length) tema = tema.replace(new RegExp(`(?:^| )(?:del?|para) \ue0000\ue000`), ' ').trim();
+  if (tema.includes('\ue000')) return null;
+  tema = tema
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(new RegExp(`^(?:${VACIAS} )+|(?: ${VACIAS})+$`, 'g'), '');
+  if (!tema) return null;
+  if (pide && !hallados.length && /^(?:partidos?|juegos?|encuentros?|resultados?)$/.test(tema)) return cantidad === 1 ? { tipo: 'ultimo' } : { tipo: 'ultimos', cantidad: cantidad ?? ULTIMOS };
+  const pedidos = datosDelTema(tema);
+  if (!pedidos) {
+    const falta = pide && NO_HAY.find(([motivo, patron]) => motivo === 'sin_dato' && /** @type {RegExp} */ (patron).test(tema));
+    return falta ? { tipo: 'aviso', motivo: 'sin_dato' } : null;
+  }
+  if (!pide && pedidos.length > 3) return null;
+  const datos = pedidos.map(({ dato, orden }) => ({
+    // "Estadísticas de tiro" pregunta por lo bien que tiran; "tiros" o "menos tiros", por cuántos.
+    dato: pide && !hallados.length && pedidos.length === 1 && dato === 'shots' && !orden ? 'shot_conversion_pct' : dato,
+    orden: /** @type {import('./bot.js').Orden} */ (orden ?? 'mayor'),
+  }));
+  const recientes = cantidad ? { cantidad } : {};
+  if (hallados.length) return cantidad ? { tipo: 'reciente', nombres: hallados, cantidad, datos } : { tipo: 'jugador', nombres: hallados, datos };
+  return { tipo: 'dato', datos, ...recientes };
+}
+
 const sobras = (texto) => texto.split(/\s+/).filter((p) => p && !p.startsWith('\ue000') && !RELLENO.has(p));
 
 /**

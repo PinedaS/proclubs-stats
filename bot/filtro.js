@@ -2,7 +2,19 @@
 
 import { LARGA } from './respuestas.js';
 
-export const LIMITES = { texto: 300, antiguedadMs: 2 * 60_000, porMinuto: 10, recordados: 500, atrasadoMs: 2 * 60 * 60_000, atrasadosPorGrupo: 3 };
+export const LIMITES = {
+  texto: 300,
+  antiguedadMs: 2 * 60_000,
+  // Contra el spam: entre todos los grupos, y de cada persona en cada grupo.
+  porMinuto: 10,
+  porPersona: 4,
+  recordados: 500,
+  atrasadoMs: 2 * 60 * 60_000,
+  atrasadosPorGrupo: 3,
+  // Respuestas que no salieron por un corte: cuánto se guardan y cuántas por grupo.
+  reintentoMs: 10 * 60_000,
+  reintentosPorGrupo: 3,
+};
 
 /** Quita el dispositivo: "123:4@lid" y "123@lid" son la misma cuenta. */
 export const cuenta = (jid) => String(jid ?? '').replace(/:\d+@/, '@');
@@ -15,6 +27,17 @@ export const cuenta = (jid) => String(jid ?? '').replace(/:\d+@/, '@');
 export function crearFiltro({ grupos, ahora = Date.now, contestados }) {
   const vistos = new Set(contestados?.leer());
   let respuestas = [];
+  /** Lo que preguntó cada persona en el último minuto. @type {Map<string, { momento: number, texto: string }[]>} */
+  let personas = new Map();
+
+  /** Aparta un envío del máximo por minuto, que comparten las respuestas nuevas y los reintentos. False si no queda. */
+  function reservar() {
+    const momento = ahora();
+    respuestas = respuestas.filter((t) => momento - t < 60_000);
+    if (respuestas.length >= LIMITES.porMinuto) return false;
+    respuestas.push(momento);
+    return true;
+  }
 
   /**
    * @param {any} mensaje Mensaje de Baileys.
@@ -22,7 +45,7 @@ export function crearFiltro({ grupos, ahora = Date.now, contestados }) {
    * @param {(string | null | undefined)[]} propios Las dos formas de identificar al bot: LID y número.
    * @param {boolean} [atrasado] Llegó con el bot apagado: admite más antigüedad y no gasta el máximo por minuto.
    */
-  return function preguntaDe(mensaje, contenido, propios, atrasado = false) {
+  function preguntaDe(mensaje, contenido, propios, atrasado = false) {
     const { remoteJid, fromMe, id } = mensaje.key ?? {};
     if (fromMe || !id || !grupos.has(remoteJid)) return null;
 
@@ -39,22 +62,27 @@ export function crearFiltro({ grupos, ahora = Date.now, contestados }) {
     // Un mensaje sin hora da NaN y tampoco se contesta.
     if (!(momento - Number(mensaje.messageTimestamp) * 1000 <= (atrasado ? LIMITES.atrasadoMs : LIMITES.antiguedadMs))) return null;
     if (vistos.has(id)) return null;
-    if (!atrasado) {
-      respuestas = respuestas.filter((t) => momento - t < 60_000);
-      if (respuestas.length >= LIMITES.porMinuto) return null;
-      respuestas.push(momento);
-    }
+    // Se anota antes de enviar, también lo que se ignora: ante un corte es mejor perder una respuesta que repetirla.
     vistos.add(id);
     if (vistos.size > LIMITES.recordados) vistos.delete(vistos.values().next().value);
-    // Se anota antes de enviar: ante un corte es mejor perder una respuesta que repetirla.
     contestados?.guardar([...vistos]);
 
-    if (text.length > LIMITES.texto) return { aviso: LARGA };
     const menciones = new Set([...bot].map((jid) => `@${jid.split('@')[0]}`));
-    return text
+    const pregunta = text
       .split(/\s+/)
       .filter((palabra) => !menciones.has(palabra.replace(/^[\p{P}\p{S}]+?(?=@)|(?<=\d)[\p{P}\p{S}]+$/gu, '')))
       .join(' ')
       .trim();
-  };
+    if (!atrasado) {
+      personas = new Map([...personas].map(([p, suyas]) => /** @type {const} */ ([p, suyas.filter((s) => momento - s.momento < 60_000)])).filter(([, suyas]) => suyas.length));
+      const persona = `${remoteJid} ${cuenta(mensaje.key.participant)}`;
+      const suyas = personas.get(persona) ?? [];
+      const escrito = pregunta.toLowerCase();
+      // La misma pregunta, repetida enseguida, ya tiene su respuesta. Los topes no se avisan: decirlos ayudaría a quien abusa.
+      if (suyas.some((s) => s.texto === escrito) || suyas.length >= LIMITES.porPersona || !reservar()) return null;
+      personas.set(persona, [...suyas, { momento, texto: escrito }]);
+    }
+    return text.length > LIMITES.texto ? { aviso: LARGA } : pregunta;
+  }
+  return Object.assign(preguntaDe, { reservar });
 }
