@@ -3602,9 +3602,6 @@ function renderClub() {
   );
 }
 
-// Se quitó "Logros en play-off". Los datos
-// siguen guardándose en la base (ea_snapshots, vista v_playoff_achievements).
-
 /**
  * Nuestros humanos frente a los
  * humanos rivales en los mismos partidos (026/027, sin identificar), por jugador y por 90

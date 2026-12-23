@@ -107,7 +107,7 @@ Mejor resultado por temporada de play-off, con su división y posición final.
 2. `matches.opponent_division`: división del rival, solo en partidos nuevos de menos de 6 h (como la nuestra). Se muestra en Partidos cuando esté en más de la mitad de los partidos; antes, la columna queda oculta. Con algunos faltantes, lleva la etiqueta "Parcial".
 3. La guía del dashboard ("Cómo leer esto") tiene la sección "Datos guardados que no se muestran".
 
-**Hecho (2026-11-22, migración 025 y v0.36.0, antes v2.34):** vistas de solo lectura `v_member_career`, `v_member_profile` (nacionalidad desde `member_snapshots.raw`), `v_playoff_achievements` (hoy vacía) y `v_opponent_snapshots` (53 fotos de rivales). Exponen solo esas columnas; `ea_snapshots` y `member_snapshots.raw` siguen cerrados para anon (verificado: 401).
+**Hecho (2026-11-22, migración 025 y v0.36.0, antes v2.34):** vistas de solo lectura `v_member_career`, `v_member_profile` (nacionalidad desde `member_snapshots.raw`), `v_playoff_achievements` (hoy vacía) y `v_opponent_snapshots` (53 fotos de rivales). Exponen solo esas columnas; `ea_snapshots` y `member_snapshots.raw` siguen cerrados para anon (verificado: 401). `v_member_career` y `v_playoff_achievements` se retiraron sin uso en la 046 y la 050; las fotos crudas se siguen guardando.
 
 El detalle de un partido muestra el total de atajadas y datos experimentales como el acierto en pases largos y los tiros desde el área. El desglose de atajadas por tipo queda guardado en el JSON. El Ranking permite añadir contadores como las entradas de pie. [Catálogo de métricas](metrics.md)
 

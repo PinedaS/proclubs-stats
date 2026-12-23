@@ -2,18 +2,18 @@
 // para el equipo, agregar una entrada arriba: versión, fecha y cambios en lenguaje simple.
 // La fecha es la de Colombia (UTC−5), no la UTC: de noche ya es "mañana" en UTC.
 //
-// Versionado semántico (SemVer 2.0.0), adoptado el 2026-12-01; ver CONTRIBUTING.md:
-//   - En beta, 0.MINOR.PATCH. MINOR: función o sección nueva, cambio de la fórmula de
-//     "Mejor jugador" o de qué datos se muestran o cómo se calculan. PATCH: arreglos,
-//     correcciones, textos, nombres, diseño y rendimiento.
-//   - 1.0.0 = fin de la beta (fórmula congelada). Desde ahí, MAJOR = cambio de la fórmula
-//     o algo que se quita; MINOR = función nueva; PATCH = arreglo.
-//   - internal: true = versión técnica (CI, pruebas, seguridad interna, numeración): no se
-//     muestra en Novedades (pedido del usuario, 2026-12-02), pero sí en las Releases de GitHub.
-//     Si una versión mezcla las dos cosas, en "changes" va solo lo que nota el equipo.
-//   - "formerly" guarda el número viejo (v1.0–v2.62), que es el que usan los commits y
-//     CLAUDE.md hasta esa fecha.
+// Qué número sube y cuándo usar internal: CONTRIBUTING.es.md, "Versiones" y "Novedades".
+//   - internal: true no se muestra en Novedades, pero sí en las Releases de GitHub.
+//   - formerly guarda el número viejo (v1.0–v2.62), que usan los commits y
+//     docs/decision-log-archive.md.
 export const CHANGELOG = [
+  {
+    version: '0.123.1',
+    date: '2026-12-23',
+    title: 'Limpieza interna',
+    internal: true,
+    changes: ['Se retiraron cálculos de la base que ya no usaba nadie y se ordenó la documentación (migración 050).'],
+  },
   {
     version: '0.123.0',
     date: '2026-12-23',

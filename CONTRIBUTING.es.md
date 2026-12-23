@@ -72,24 +72,26 @@ Para comprobar la sintaxis del JS del dashboard: `node --check dashboard/app.js`
 
 ## 4. Reglas del proyecto
 
-Estas reglas salen de decisiones del equipo; el resumen vigente está en `CLAUDE.md` y el detalle, en `docs/decision-log.md`.
+Esta es la fuente de las reglas para aportar, con o sin agentes. `CLAUDE.md` agrega el contexto y el trato con el dueño, y `docs/decision-log.md` guarda el porqué.
 
 ### Datos
 
 - **Los datos de EA se guardan y se muestran tal cual.** No se "corrigen" ni se ajustan. Lo especial (partido abandonado, entró tarde, dato parcial) se señala con etiquetas, sin tocar el número.
-- **Lo experimental lleva `*`.** Los datos que salen de los contadores sin documentar de EA (`match_event_aggregate`) son aproximaciones: se marcan con `*` en la etiqueta y con `exp: true` en el código.
+- **Lo experimental lleva `*`.** Los datos que salen de los contadores sin documentar de EA (`match_event_aggregate`) son aproximaciones: se marcan con `*` en la etiqueta y con `exp: true` en el código. Se pueden usar en comparaciones, gráficas y la fórmula, sin contarlos a la mitad.
+- **Lo medido se calcula en vivo.** En el código solo van parámetros decididos (pesos, topes, mínimos), nunca cifras medidas. Los textos tampoco citan cifras medidas fijas.
 - **Verificar antes de afirmar.** Un dato nuevo se contrasta con los datos oficiales o con el juego antes de usarlo. La investigación de la comunidad es útil, pero no es EA: si algo no está confirmado, se dice ("sin confirmar").
-- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos). Un dato o criterio solo se propone cambiar si cumple la [regla de evidencia](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia): la señal se repite en dos revisiones, aparece en los dos clubes, tiene un mecanismo creíble y no se explica al revés. Lo que no la cumple queda como pista.
+- **La fórmula de "Mejor jugador" no se cambia sin el visto bueno del dueño.** Criterios, pesos y mínimos son decisiones del equipo. Si propones un cambio, incluye una simulación con los datos reales (cómo cambian los puntajes y los puestos). Un dato o criterio solo se propone cambiar si cumple la [regla de evidencia](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia). Lo que no la cumple queda como pista.
 
 ### Dashboard
 
 - **Un club nunca menciona al otro.** Fuera del selector de club, ningún texto, Novedad ni comentario del código nombra a otro club ni a jugadores de un club concreto.
-- **Textos para el equipo, en español** y sin códigos de EA. Los términos técnicos en inglés van traducidos entre paréntesis.
-- **Colores:** nunca dos colores parecidos en una gráfica. Usa `personColor()` o la paleta validada (`--s1`…`--s5`, `--pa`/`--pb`); no inventes tonos. Siempre texto o leyenda además del color.
+- **Textos para el equipo, en español** y sin códigos de EA. Los términos técnicos en inglés van traducidos entre paréntesis. Se dice "posición", no "rol", y las fechas van en hora de Colombia.
+- **Al tocar una sección,** revisa también su diseño, lo repetido, el largo de los textos y los desplegables.
+- **Colores:** nunca dos colores parecidos en una gráfica. Usa `personColor()` o la paleta validada (`--s1`…`--s5`, `--pa`/`--pb`); no inventes tonos. Del sexto color en adelante, gris. Siempre texto o leyenda además del color.
 - **Sin dependencias:** HTML, CSS y JS sin compilar ni librerías externas.
 - **CSP:** `index.html` solo deja cargar código propio, conectarse a Supabase y mostrar imágenes de Supabase y de EA. Si necesitas otro origen, agrégalo ahí y explícalo en el PR.
 - **Acciones de GitHub:** el repo solo permite acciones oficiales de GitHub (`actions/*` y `github/*`, como `github/codeql-action`); una de terceros no va a correr.
-- **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente (ver "Versiones") y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas.
+- **Novedades:** todo cambio visible agrega una entrada arriba en `dashboard/changelog.js`, con la versión siguiente (ver "Versiones") y la fecha de Colombia (UTC−5). Describe qué cambia, sin atribuirlo a personas. Una versión solo técnica lleva `internal: true` y no se muestra; si mezcla las dos cosas, en `changes` va solo lo que nota el equipo.
 
 ### Versiones
 
@@ -108,7 +110,7 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 - **La CI lo revisa** (`.github/scripts/check-version.mjs`): falla si las dos versiones no coinciden, si el formato no es X.Y.Z o si el PR cambia `dashboard/`, `collector/src/` o una migración sin subir la versión. Los cambios solo de documentación, pruebas o CI no necesitan versión. Qué parte subir (MENOR o PARCHE) lo decide quien revisa.
 - **Publicar:** después del merge, el dueño crea la etiqueta `vX.Y.Z` en el commit de `main` (`git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z`). `release.yml` publica sola la *Release* de GitHub con las notas de Novedades (como *pre-release* mientras empiece con 0). Las etiquetas `v*` están protegidas: solo el administrador las crea, mueve o borra.
 - Las migraciones de la base tienen su propia numeración (001, 002…): es el orden de los cambios del esquema, no una versión. Si una versión trae una migración, sus notas lo dicen.
-- Las versiones viejas (v1.0–v2.62) se renumeraron el 2026-12-01; cada entrada guarda su número anterior en `formerly`, que es el que usan los commits y `docs/decision-log.md` hasta esa fecha.
+- Las versiones viejas (v1.0–v2.62) se renumeraron el 2026-12-01; cada entrada guarda su número anterior en `formerly`, que es el que usan los commits y `docs/decision-log-archive.md`.
 - **Texto de EA como texto:** nunca insertes datos de EA como HTML (usa `el()` de `dashboard/ui.js`).
 
 ### Base de datos
@@ -116,7 +118,7 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 - **Migración nueva = archivo nuevo** en `supabase/migrations/` con el número siguiente. Nunca edites una migración ya aplicada.
 - Agrega sus pruebas en `supabase/tests/01_schema_test.sql`.
 - **Permisos explícitos:** cada tabla o vista nueva necesita RLS y su `grant` para `anon` si el dashboard la lee. `match_raw` nunca se expone.
-- **Funciones usadas por fila en vistas grandes**: SQL simple, sin `SET` ni subconsultas, para que Postgres las pueda expandir (ver migración 028).
+- **Funciones usadas por fila en vistas grandes**: SQL simple, sin `SET` ni subconsultas, para que Postgres las pueda expandir (ver migración 028). Por eso el aviso `function_search_path_mutable` sobre `event_sum` y `filtered_player_matches` es esperado.
 - **Huellas publicadas.** Si una migración cambia la RPC del workflow y de la auditoría, aplica el esquema antes de ejecutar el workflow actualizado. El procedimiento de transición y reversión de la 041 está en [Huellas](docs/fingerprints.md#3-despliegue).
 - **Las migraciones las aplica el dueño** después del merge (en el SQL Editor de Supabase o con el plugin de Supabase de Claude). Indícalo en el PR.
 - **Funciones nuevas del colector.** Agrupa los cambios de base de cada función en un solo archivo y una sola transacción siempre que sea posible. Si requiere varios archivos, el código queda apagado hasta que `schema_features()` confirme que están todas sus piezas. Agrega su clave en la última migración de la función.
@@ -128,7 +130,7 @@ Se usa **versionado semántico** ([SemVer 2.0.0](https://semver.org/lang/es/)): 
 
 ### Seguridad y privacidad
 
-- **El repo es público.** Nunca subas claves, tokens, contraseñas, archivos `.env`, respaldos sin cifrar ni datos de terceros (gamertags o IDs de jugadores de otros clubes). Los *fixtures* de prueba se anonimizan con `collector/scripts/anonymize.ts`.
+- **El repo es público.** Nunca subas claves, tokens, contraseñas, archivos `.env`, respaldos sin cifrar ni datos de terceros (gamertags o IDs de jugadores de otros clubes). Los *fixtures* de prueba se anonimizan con `collector/scripts/anonymize.ts`. Las issues tampoco llevan nombres de jugadores ni ajustes de seguridad pendientes.
 - **Los secretos viven en el entorno `produccion`**, que solo los entrega a workflows que corren en `main`. Un workflow en otra rama o en un PR no los recibe: es a propósito.
 - Los cambios en `.github/workflows/` se revisan con más cuidado: corren en GitHub con permisos sobre el repo.
 - **La CI revisa cada PR** (`.github/scripts/check-code.mjs`): falla si el código trae nombres o IDs de jugadores escritos a mano, comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas. Si tu cambio lo necesita de verdad, explícalo en el PR.

@@ -72,24 +72,26 @@ Check dashboard JavaScript syntax with `node --check dashboard/app.js`.
 
 ## 4. Project rules
 
-These rules come from team decisions. See `CLAUDE.md` for the current summary and `docs/decision-log.md` for the history.
+This is the source for the contribution rules, with or without agents. `CLAUDE.md` adds context and how to work with the owner, and `docs/decision-log.md` keeps the reasons.
 
 ### Data
 
 - **Save and display EA data as received.** Do not correct or adjust it. Flag unusual cases (abandoned matches, late joiners, partial data) with labels and keep the original numbers.
-- **Mark experimental data with `*`.** Data from EA's undocumented counters (`match_event_aggregate`) are approximations. Mark the label with `*` and the code with `exp: true`.
+- **Mark experimental data with `*`.** Data from EA's undocumented counters (`match_event_aggregate`) are approximations. Mark the label with `*` and the code with `exp: true`. They can be used in comparisons, charts, and the formula at full weight.
+- **Calculate measured values live.** Code holds only decided parameters (weights, caps, minimums), never measured figures. Text must not quote fixed measured figures either.
 - **Verify before making claims.** Check new data against official data or the game before using it. Community research is useful, but claims without EA confirmation should be marked "sin confirmar" (unconfirmed).
-- **Changes to the "Mejor jugador" (Best Player) formula require the owner's approval.** The team decides the criteria, weights, and minimums. Include a simulation with real data in any proposal, showing how scores and ranks change. Suggest changes to a metric or criterion only if it meets the [evidence rule](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia). The signal must repeat in two reviews, appear in both clubs, have a credible mechanism, and have no good explanation in the opposite direction. Anything else remains a lead.
+- **Changes to the "Mejor jugador" (Best Player) formula require the owner's approval.** The team decides the criteria, weights, and minimums. Include a simulation with real data in any proposal, showing how scores and ranks change. Suggest changes to a metric or criterion only if it meets the [evidence rule](tools/evaluate-formula/README.md#3-decidir-si-algo-cambia-la-regla-de-evidencia). Anything else remains a lead.
 
 ### Dashboard
 
 - **A club never mentions the other club.** Outside the club selector, no text, Novedades (What's New) item, or code comment names another club or players from any particular club.
-- **Write team-facing text in Spanish** and omit EA codes. Translate English technical terms in parentheses.
-- **Colors.** Never use two similar colors in a chart. Use `personColor()` or the validated palette (`--s1`…`--s5`, `--pa`/`--pb`) without inventing shades. Always add text or a legend alongside color.
+- **Write team-facing text in Spanish** and omit EA codes. Translate English technical terms in parentheses. Say "posición" (position), not "rol" (role), and show dates in Colombia time.
+- **When you change a section,** also review its design, repeated content, text length, and collapsible parts.
+- **Colors.** Never use two similar colors in a chart. Use `personColor()` or the validated palette (`--s1`…`--s5`, `--pa`/`--pb`) without inventing shades. From the sixth color on, use gray. Always add text or a legend alongside color.
 - **No dependencies.** Use HTML, CSS, and JavaScript without compilation or external libraries.
 - **CSP.** `index.html` allows only the project's own code, connections to Supabase, and images from Supabase and EA. If you need another origin, add it there and explain it in the PR.
 - **GitHub Actions.** The repository allows only official GitHub actions (`actions/*` and `github/*`, such as `github/codeql-action`). Third-party actions cannot run.
-- **What's New.** Every user-visible change gets an entry at the top of `dashboard/changelog.js` with the next version (see "Versions") and the date in Colombia (UTC−5). Describe the change without attributing it to anyone.
+- **What's New.** Every user-visible change gets an entry at the top of `dashboard/changelog.js` with the next version (see "Versions") and the date in Colombia (UTC−5). Describe the change without attributing it to anyone. A purely technical version has `internal: true` and is not shown. If it mixes both, `changes` lists only what the team notices.
 
 ### Versions
 
@@ -108,7 +110,7 @@ We use **semantic versioning** ([SemVer 2.0.0](https://semver.org/lang/es/)), in
 - **CI checks the version** (`.github/scripts/check-version.mjs`). It fails if the two versions differ, the format is not X.Y.Z, or a PR changes `dashboard/`, `collector/src/`, or a migration without a version bump. Documentation, test, and CI-only changes need no bump. The reviewer decides whether to bump MINOR or PATCH.
 - **Publishing.** After merging, the owner creates the `vX.Y.Z` tag at the `main` commit (`git tag -a vX.Y.Z -m "…" && git push origin vX.Y.Z`). `release.yml` automatically publishes the GitHub Release with the What's New notes (as a pre-release while the version begins with 0). The `v*` tags are protected. Only the administrator can create, move, or delete them.
 - Database migrations have their own numbering (001, 002…). It tracks the order of schema changes. If a version includes a migration, mention it in the notes.
-- Older versions (v1.0–v2.62) were renumbered on 2026-12-01. Each entry keeps its old number in `formerly`, which matches the commits and `docs/decision-log.md` up to that date.
+- Older versions (v1.0–v2.62) were renumbered on 2026-12-01. Each entry keeps its old number in `formerly`, which matches the commits and `docs/decision-log-archive.md`.
 - **Render EA text as text.** Never insert EA data as HTML. Use `el()` from `dashboard/ui.js`.
 
 ### Database
@@ -116,7 +118,7 @@ We use **semantic versioning** ([SemVer 2.0.0](https://semver.org/lang/es/)), in
 - **Each new migration gets a new file** in `supabase/migrations/` with the next number. Never edit an applied migration.
 - Add tests in `supabase/tests/01_schema_test.sql`.
 - **Explicit permissions.** Each new table or view needs RLS and a grant to `anon` if the dashboard reads it. Never expose `match_raw`.
-- **Functions called per row in large views** use simple SQL without `SET` or subqueries so Postgres can inline them (see migration 028).
+- **Functions called per row in large views** use simple SQL without `SET` or subqueries so Postgres can inline them (see migration 028). This is why the `function_search_path_mutable` warning on `event_sum` and `filtered_player_matches` is expected.
 - **Published fingerprints.** If a migration changes the RPC used by the workflow and audit, apply the schema before running the updated workflow. The 041 transition and rollback procedure is in [Fingerprints](docs/fingerprints.md#3-despliegue).
 - **The owner applies migrations** after merging, either in the Supabase SQL Editor or via Claude's Supabase plugin. Mention it in the PR.
 - **New collector features.** Group the database changes for each feature in one file and one transaction where possible. If it takes several files, keep the code disabled until `schema_features()` confirms all pieces are present. Add the feature's key in its final migration.
@@ -128,7 +130,7 @@ We use **semantic versioning** ([SemVer 2.0.0](https://semver.org/lang/es/)), in
 
 ### Security and privacy
 
-- **The repository is public.** Never upload keys, tokens, passwords, `.env` files, unencrypted backups, or third-party data (gamertags or player IDs from other clubs). Test fixtures are anonymized with `collector/scripts/anonymize.ts`.
+- **The repository is public.** Never upload keys, tokens, passwords, `.env` files, unencrypted backups, or third-party data (gamertags or player IDs from other clubs). Test fixtures are anonymized with `collector/scripts/anonymize.ts`. Issues must not include player names or pending security settings either.
 - **Secrets are in the `produccion` environment**, which provides them only to workflows that run on `main`. Workflows on other branches or in PRs deliberately receive none.
 - Changes to `.github/workflows/` get extra review because they run on GitHub with repository permissions.
 - **CI checks each PR** (`.github/scripts/check-code.mjs`). It fails if code includes hard-coded player names or IDs, comparisons with fixed IDs (`person_id === 9`), or new dependencies. If your change really needs this, explain it in the PR.

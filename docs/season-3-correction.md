@@ -70,10 +70,10 @@ Anotar la hora y el resultado de la última revalidación de cada migración. Si
 | Capa | Cómo | Nota |
 |---|---|---|
 | R1 Datos | Ejecutar `select public.revert_season_reset('036');`. Comparar **R** fila por fila con el JSON de B3 y comprobar por separado que **N** devuelve cero filas | La función conserva las temporadas que ya tienen partidos. Si queda alguna fila diferente o **N** devuelve resultados, detener la reversión automática y revisar con el JSON de B3 antes de considerar R2 |
-| R2 Esquema | [`supabase/scripts/revert-035-036.sql`](../supabase/scripts/revert-035-036.sql) | Si se ejecutó la 036, primero completar R1. El script se niega mientras queden datos del mecanismo nuevo. Tras revertir el esquema, comprobar **A** y **R**. Si se registraron versiones al aplicar, conciliar únicamente las filas de las versiones revertidas |
+| R2 Esquema | [`revert-035-036.sql` de la v0.123.0](https://github.com/PinedaS/proclubs-stats/blob/v0.123.0/supabase/scripts/revert-035-036.sql) | Se retiró del repositorio el 2026-12-23: la temporada 3 ya tiene partidos y la detección se usa a diario. La última prueba fue con las migraciones hasta la 049. Si hiciera falta, primero completar R1 y volver a probarlo con el esquema vigente. Tras revertir, comprobar **A** y **R**. Si se registraron versiones al aplicar, conciliar únicamente las filas de las versiones revertidas |
 | R3 Código | revertir el merge con un PR nuevo | En cualquier momento; el código anterior funciona con o sin el esquema nuevo |
 
-Todo esto está probado en Postgres 17 (`supabase/tests/`): aplicar, idempotencia, revertir datos, negativa a revertir el esquema con datos, revertir el esquema, volver a aplicar.
+Aplicar, repetir y revertir los datos (R1) se prueba en Postgres 17 (`supabase/tests/`). La prueba de R2 se retiró con su script.
 
 ## Consultas
 

@@ -229,7 +229,7 @@ erDiagram
 | `person_stats` | Totals and rates per person (Ranking). When Ranking is filtered by position or archetype, `personStats` (`calc.js`) does the same calculation in the browser with `v_player_match_stats`: if one changes, the other must change too. |
 | `relative_stats` | Indices relative to the position: 100 = average for the position or archetype. |
 | `person_split_stats` | Compare: match type and players on the pitch. Groups by rival, division and number of human rivals are calculated in the browser (`clientSplitRows`). |
-| `relative_stats_detail`, `position_stats`, `position_fit` | Not used by the dashboard since 0.122.0. Pending removal in a migration. |
+| `relative_stats_detail` | The same indices for each position or archetype. `relative_stats` uses it. |
 | `person_records` | Records and streaks. |
 | `v_member_latest`, `member_snapshots`, `v_member_profile` | Latest member snapshot, history of overall ratings and Pro profile. |
 | `v_reconciliation` | Reconciliation between EA totals and captured records. |

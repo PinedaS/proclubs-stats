@@ -170,7 +170,7 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     assert.ok(ins.error, 'anon no debe insertar');
   });
 
-  test('análisis (anon): foto del club, plataforma, duplas, posiciones, récords y comparativas', async () => {
+  test('análisis (anon): foto del club, plataforma, récords y comparativas', async () => {
     const club = await anon.from('club_snapshots').select('skill_rating, current_division, season_points');
     assert.equal(club.error, null);
     assert.deepEqual(club.data, [{ skill_rating: 1595, current_division: 3, season_points: 47 }]);
@@ -180,8 +180,6 @@ describe('SupabaseStatsRepository contra Postgres + PostgREST', () => {
     assert.equal(ps.error, null);
     assert.ok((ps.data as { platforms: string }[]).every((p) => p.platforms === 'ps5'));
 
-    const pos = await anon.rpc('position_stats', {});
-    assert.equal(pos.error, null);
     const rec = await anon.rpc('person_records', {});
     assert.equal(rec.error, null);
     for (const split of ['rival', 'type', 'team_size']) {
