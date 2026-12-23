@@ -8,7 +8,7 @@
     "format": "prettier --write \"bot/**/*.{js,mjs}\" \"dashboard/*.js\" \"dashboard/views/*.js\" \"dashboard/test/*.mjs\" \".github/scripts/*.mjs\" \".github/scripts/test/*.mjs\" \"tools/**/*.mjs\"",
     "format:check": "prettier --check \"bot/**/*.{js,mjs}\" \"dashboard/*.js\" \"dashboard/views/*.js\" \"dashboard/test/*.mjs\" \".github/scripts/*.mjs\" \".github/scripts/test/*.mjs\" \"tools/**/*.mjs\"",
     "typecheck": "tsc -p tsconfig.dashboard.json",
-    "test:dashboard": "node --test --experimental-test-coverage --test-coverage-include=dashboard/calc.js --test-coverage-include=dashboard/cache.js --test-coverage-include=dashboard/refresh-data.js --test-coverage-include=dashboard/new-matches.js --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=75 \"dashboard/test/*.test.mjs\"",
+    "test:dashboard": "node --test --experimental-test-coverage --test-coverage-include=dashboard/calc.js --test-coverage-include=dashboard/cache.js --test-coverage-include=dashboard/refresh-data.js --test-coverage-include=dashboard/new-matches.js --test-coverage-include=dashboard/view-counter.js --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=75 \"dashboard/test/*.test.mjs\"",
     "bot": "node bot/consola.mjs",
     "test:bot": "node --test \"bot/test/*.test.mjs\"",
     "test:scripts": "node --test --experimental-test-coverage --test-coverage-include=.github/scripts/fingerprint.mjs --test-coverage-include=.github/scripts/fingerprints-lib.mjs --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=85 \".github/scripts/test/*.test.mjs\"",

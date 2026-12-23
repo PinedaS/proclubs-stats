@@ -1226,3 +1226,28 @@ begin
 end;
 $$;
 rollback;
+
+-- =============================================================================
+-- 051. Conteo de vistas: la clave pública solo suma, con lista cerrada y tope.
+--      Después de la fecha de cierre la función no cuenta y se esperan ceros.
+-- =============================================================================
+begin;
+insert into public.clubs (club_id, name, platform, season) values (-51, 'Prueba de vistas', 'common-gen5', 'FC27');
+create function pg_temp.open_count(n bigint) returns bigint language sql as
+  $$ select case when now() < timestamptz '2027-01-21 05:00:00+00' then n else 0 end $$;
+set local role anon;
+select public.count_view(-51, 'ranking'), public.count_view(-51, 'ranking'), public.count_view(-51, 'best');
+select public.count_view(-51, 'members'), public.count_view(-51, null), public.count_view(-52, 'ranking'), public.count_view(null, 'ranking');
+reset role;
+select pg_temp.assert_eq('051: suma por vista', (select coalesce(sum(views), 0) from public.view_counts where club_id = -51 and view = 'ranking'), pg_temp.open_count(2));
+select pg_temp.assert_eq('051: ignora vistas y clubes desconocidos', (select count(*) from public.view_counts), pg_temp.open_count(2));
+select pg_temp.assert_eq('051: el día es el de Colombia', (select count(*) from public.view_counts where day <> (now() at time zone 'America/Bogota')::date), 0::bigint);
+update public.view_counts set views = 500 where view = 'ranking';
+set local role anon;
+select public.count_view(-51, 'ranking');
+reset role;
+select pg_temp.assert_eq('051: se detiene en el tope diario', (select coalesce(max(views), 0)::bigint from public.view_counts), pg_temp.open_count(500));
+select pg_temp.assert_eq('051: los roles públicos no tocan la tabla', (
+  select count(*) from (values ('anon'), ('authenticated')) r(role_name), (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) p(privilege)
+   where has_table_privilege(role_name::name, 'public.view_counts', privilege)), 0::bigint);
+rollback;

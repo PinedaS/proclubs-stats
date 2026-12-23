@@ -6,7 +6,9 @@ import { isView, revealSection, setupNavigation, showView } from './navigation.j
 import { loadOnce } from './cache.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { closePanels, plain, setupTopbar } from './topbar.js?v=__V__';
-// Dashboard de solo lectura. Todo el texto que viene de EA (nombres, rivales)
+// @ts-ignore -- Pages reemplaza __V__ por el commit.
+import { countsHere, createViewCounter } from './view-counter.js?v=__V__';
+// Dashboard de solo lectura, salvo el conteo de vistas. Todo el texto que viene de EA (nombres, rivales)
 // se inserta como TEXTO, nunca como HTML: evita inyección de código (XSS).
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 import * as api from './api.js?v=__V__';
@@ -6598,6 +6600,14 @@ function drawLineChart(container, points, opts) {
 // Carga y eventos
 // ---------------------------------------------------------------------------
 
+// Manda la casilla: así también vale si el navegador no deja guardar la preferencia.
+const viewCounter = createViewCounter({ send: api.countView, enabled: () => countsHere(location.hostname, navigator) && $('#count-views').checked });
+function setupViewCounter() {
+  const box = $('#count-views');
+  box.checked = prefs.load().countViews !== false;
+  box.onchange = () => prefs.save({ countViews: box.checked });
+}
+
 function refresh() {
   return withLoading(refreshData());
 }
@@ -6625,6 +6635,7 @@ async function refreshData() {
   const requestId = ++state.requestId;
   const isCurrent = () => requestId === state.requestId;
   showError(null);
+  viewCounter.left();
   // El código de la sección llega a la vez que los datos. Si falla, se avisa al dibujarla.
   loadViewCode().catch(() => {});
   try {
@@ -6710,6 +6721,7 @@ async function refreshData() {
       showError(new Error('timeline'), 'timeline');
       return false;
     }
+    if (isView(state.view)) viewCounter.shown(clubId, state.view);
     // La referencia avanza solo cuando la vista activa terminó de cargar bien: si algo falla,
     // la próxima revisión vuelve a intentar. Se espera aquí porque no sale de la caché: al
     // cambiar de sección con los datos ya leídos, retrasaría el dibujo.
@@ -8215,6 +8227,7 @@ async function init() {
   watchPlayerColumns();
   setupChartToggles();
   setupShareButtons();
+  setupViewCounter();
   registerServiceWorker();
   setupChangelog();
   await initClubs();

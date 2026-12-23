@@ -248,10 +248,10 @@ Compañeros se calcula en el navegador a partir de `v_player_match_stats`; la 04
 flowchart TB
   subgraph anon["Clave publicable (dashboard, cualquiera)"]
     R1["SELECT en tablas y vistas de estadísticas"]
-    R2["EXECUTE en funciones de análisis"]
+    R2["EXECUTE en funciones de análisis<br/>y en count_view (051)"]
   end
   subgraph no["anon NO puede"]
-    N1["Escribir en ninguna tabla"]
+    N1["Escribir directo en ninguna tabla"]
     N2["Leer match_raw, ea_snapshots ni error_message"]
     N3["Ejecutar merge_persons, purge_club ni dispatch_collector"]
   end
@@ -269,6 +269,7 @@ flowchart TB
 - **Endurecimiento (031, 2026-12-01, tras una auditoría):** `integrity_report` guarda su resultado en `integrity_cache` (RLS sin políticas: nadie la lee directo) y lo reutiliza 5 minutos por club, así llamarlo en bucle no satura el cómputo gratuito (~0,5 s por cálculo); se quitaron permisos sobrantes (`TRUNCATE`, `TRIGGER`, `REFERENCES`) de 5 vistas. El dashboard tiene una CSP (*Content Security Policy*) en `index.html`: solo código propio, conexiones a Supabase e imágenes de EA; si se agrega otro origen, hay que sumarlo ahí. En GitHub: los workflows de PR desde forks necesitan aprobación siempre, y solo se permiten acciones de GitHub.
 - **Auditoría independiente (032, 2026-12-01):** `raw_match_hashes()` (clave pública) da la huella SHA-256 de `match_raw.payload::text` (jsonb normalizado, así que es estable), sin su contenido. `fingerprints.yml` las publica en la rama `huellas` (solo crece; ruleset sin borrado ni *force push*). `collector/scripts/audit.ts` (`npm run auditar`, sin claves) compara EA en vivo con la base y las huellas de hoy con las publicadas. Guía: `docs/data-audit.md`.
 - **Revisión automática de PR (`.github/scripts/check-code.mjs`, job "Revisión de código" de la CI):** falla si el código del dashboard o del colector trae nombres o IDs de cuenta de jugadores escritos a mano (los lee de la base con la clave pública, no están en el repo), comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas.
+- **Conteo de vistas (051, temporal):** `count_view()` es la única escritura disponible con la clave pública. Suma uno en `view_counts` (día, club y vista, sin datos de quién la abrió), solo con clubes y vistas conocidos, hasta 500 por vista y día, y hasta el 2027-01-21 05:00 UTC. Cualquiera podría inflar el conteo, así que solo orienta. La tabla solo la lee el administrador y los respaldos no la incluyen. [Consulta](../supabase/README.md#conteo-de-vistas-temporal)
 - **Datos de terceros:** los fixtures de prueba se anonimizan (`scripts/anonymize.ts`).
 
 ## 5. Dashboard (`dashboard/`)

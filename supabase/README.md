@@ -12,6 +12,7 @@ Los archivos se aplican en orden y siguen el formato del Supabase CLI (interfaz 
 | 026–034 | Vista anónima de actuaciones rivales, contadores de división, integridad y caché de su informe, huellas originales y datos rivales para Con el balón y arquetipos. |
 | 035–039 | Seguimiento y corrección de temporadas, huellas de contenido y perfil, ascensos y descensos de temporada, y detección de funciones del esquema para el colector. |
 | 040–050 | Nivel del club por partido, huellas de contenido v2 y por páginas, consultas más rápidas, recuperaciones por zona, disparo cada 5 minutos, huella de la captura y retiro de fotos, funciones y vistas sin uso. |
+| 051 | Conteo temporal de vistas abiertas en el dashboard. |
 
 ### Cómo aplicarlas
 
@@ -70,6 +71,20 @@ select public.merge_persons(<person_id que se queda>, <person_id que desaparece>
 ```
 
 `persons.display_name` conserva el nombre de la cuenta cuando se crea la persona. `accounts.last_known_name` sigue los cambios en EA. El nombre visible de una persona se puede actualizar en `persons` desde el editor SQL.
+
+### Conteo de vistas (temporal)
+
+Total por club y vista. Ranking sale alto porque es la vista que abre por defecto.
+
+```sql
+select c.name, v.view, sum(v.views) as visitas, count(*) as dias
+from public.view_counts v
+join public.clubs c using (club_id)
+group by c.name, v.view
+order by c.name, visitas desc;
+```
+
+El conteo termina el 2027-01-21 05:00 UTC. Después hay que retirar la tabla, `count_view()`, `dashboard/view-counter.js`, `countView` de `api.js` y la casilla de la guía.
 
 ## Consultas del dashboard
 

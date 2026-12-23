@@ -25,7 +25,7 @@ API no oficial de EA ──► Colector (GitHub Actions) ──► Supabase (Pos
 
 - **Colector** (`collector/`): Node.js ≥ 22.18 con `proclubs-sdk`, TypeScript sin compilar (*type stripping*). Consulta los 3 tipos de partido de cada club de `EA_CLUB_NAMES` y hace *upsert* idempotente por `matchId`. Guarda el **JSON crudo** de cada partido (`match_raw`, `jsonb`) además de las tablas normalizadas. Escribe a través de una interfaz de almacenamiento (patrón Repository). Sale con código ≠ 0 si EA o Supabase fallan; cada ejecución queda en `collector_runs`.
 - **Disparo:** el cron de GitHub no es confiable (verificado: 1 de ~25 ejecuciones). Supabase lo dispara con `pg_cron` + `pg_net` (`dispatch_collector()`, cada 5 minutos: 4, 9, 14… 59) usando un token *fine-grained* guardado en Vault como `github_dispatch_token`. El token vence: al vencer, GitHub responde 401 y el dashboard lo avisa (`dispatch_status()`); se renueva reemplazando el valor en Vault con el mismo nombre.
-- **Base:** Supabase Free. Migraciones en `supabase/migrations/`, pruebas SQL en `supabase/tests/`. RLS en todas las tablas; `anon` solo lee (nunca `match_raw`); el colector escribe con la clave secreta.
+- **Base:** Supabase Free. Migraciones en `supabase/migrations/`, pruebas SQL en `supabase/tests/`. RLS en todas las tablas; `anon` solo lee (nunca `match_raw`), salvo sumar vistas con `count_view()` hasta el 2027-01-21 (051, temporal); el colector escribe con la clave secreta.
 - **Dashboard** (`dashboard/`): HTML, CSS y JS sin compilar ni dependencias, en GitHub Pages; lee la API REST de Supabase con la clave **publicable** (`dashboard/config.js`). Los cálculos sin DOM viven en `dashboard/calc.js` (probados en `dashboard/test/` con datos inventados y `golden-best.json`); `app.js` dibuja. Pages solo se despliega si cambia `dashboard/` o `pages.yml`; los archivos se versionan con el commit (`__V__`).
 - **Workflows:** `collect` (colector), `backup` (domingos, miércoles y viernes; cifrado AES-256, rama `backups`, solo agrega commits), `restore-drill` (después de cada respaldo: lo restaura en una base temporal y lo compara), `integrity` (diario: tablas contra `match_raw`), `huellas` (diario: rama `huellas`, solo agrega), `revision-formula` (diario: abre la tarea de revisión periódica), `release` (publica la *Release* de cada etiqueta), `pages`, `ci`, `tarea` (exige que el PR cierre una issue).
 
@@ -87,7 +87,7 @@ Detalle, endpoints y verificaciones en `docs/ea-data.md`.
 - **Tablero:** GitHub Projects #1 "Stats de Clubes · tablero" (Pendiente · En curso · En revisión · Hecho), con automatizaciones; plantillas de issues y etiquetas en `.github/`.
 - **Colaborador:** Hecodes98 (su aprobación no basta: CODEOWNERS exige la del dueño).
 - **Avisos de fallas:** correo de GitHub (fallas de workflows); Discord opcional si existe el secreto `DISCORD_WEBHOOK_URL`.
-- **Riesgos aceptados:** 6 vistas *security definer* a propósito; GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad.
+- **Riesgos aceptados:** 4 vistas *security definer* a propósito; GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad.
 - **Ajustes de seguridad pendientes del usuario** (al 2026-12-01): desactivar las claves *legacy* JWT de Supabase, desactivar "Allow new users to sign up" en Auth y activar Dependabot alerts y CodeQL.
 
 ## 8. Clubes seguidos
