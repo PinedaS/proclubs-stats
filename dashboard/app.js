@@ -244,7 +244,7 @@ const state = {
   personTab: 'resumen', // pestaña abierta en el detalle del jugador
   timeline: [], // filas {match_id, played_at, person_id, rating} con los filtros actuales
   oppPlayers: undefined, // jugadores rivales: undefined = sin pedir, null = la lectura falló
-  rivalReference: undefined, // todos los rivales registrados, para Mejor jugador; mismos valores especiales
+  rivalReference: undefined, // totales de todos los rivales, para Mejor jugador; mismos valores especiales
   relative: new Map(),
   clubs: [],
   clubId: null, // club seleccionado (todas las consultas se filtran por él)

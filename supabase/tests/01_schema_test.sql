@@ -691,6 +691,39 @@ end $$;
 drop table forms045;
 update public.match_raw set payload = payload #- '{players,888,9002,match_event_aggregate_0}' #- '{players,888,9002,match_event_aggregate_1}' where match_id = 'm26';
 
+-- =============================================================================
+-- 052. Totales de rivales por día y posición: suman lo mismo que la vista.
+-- =============================================================================
+begin;
+select pg_temp.assert_eq('052: hay rivales con los que probar', (select count(*) > 0 from public.v_opponent_player_stats where seconds_played >= 2700 and position <> 'goalkeeper' and rating is not null), true);
+select public.refresh_rival_totals();
+create function pg_temp.rival_diff() returns bigint language sql as $$
+  select count(*) from (
+    select (played_at at time zone 'America/Bogota')::date as day, position, carries_exp is not null as has_events, count(*) as appearances, sum(seconds_played) as seconds_played,
+           sum(rating) as rating, sum(passes_made) as passes_made, sum(carries_exp) as carries_exp, sum(possession_lost_exp) as possession_lost_exp
+      from public.v_opponent_player_stats where seconds_played >= 2700 and position <> 'goalkeeper' and rating is not null group by 1, 2, 3
+  ) v
+  full join public.rival_daily_totals t using (day, position, has_events)
+  where row(v.appearances, v.seconds_played, v.rating, v.passes_made, v.carries_exp, v.possession_lost_exp)
+        is distinct from row(t.appearances, t.seconds_played, t.rating, t.passes_made, t.carries_exp, t.possession_lost_exp)
+$$;
+select pg_temp.assert_eq('052: los totales coinciden con la vista', pg_temp.rival_diff(), 0::bigint);
+select pg_temp.assert_eq('052: sin arqueros', (select count(*) from public.rival_daily_totals where position = 'goalkeeper'), 0::bigint);
+select pg_temp.assert_eq('052: sin contadores queda en null, no en 0', (select count(*) from public.rival_daily_totals where has_events = (carries_exp is null)), 0::bigint);
+-- Desde un día: no toca los anteriores y repone los siguientes.
+update public.rival_daily_totals set appearances = 999;
+select public.refresh_rival_totals((select max(day) from public.rival_daily_totals));
+select pg_temp.assert_eq('052: solo vuelve a sumar desde el día pedido', (select count(*) from public.rival_daily_totals where (appearances = 999) = (day = (select max(day) from public.rival_daily_totals))), 0::bigint);
+select public.refresh_rival_totals();
+select pg_temp.assert_eq('052: completa, repone todo', pg_temp.rival_diff(), 0::bigint);
+set local role anon;
+select pg_temp.assert_eq('052: anon lee los totales', (select count(*) > 0 from public.rival_daily_totals), true);
+reset role;
+select pg_temp.assert_eq('052: los roles públicos no escriben ni recalculan', (
+  select count(*) from (values ('anon'), ('authenticated')) r(role_name), (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) p(privilege)
+   where has_table_privilege(role_name::name, 'public.rival_daily_totals', privilege) or has_function_privilege(role_name::name, 'public.refresh_rival_totals(date)', 'EXECUTE')), 0::bigint);
+rollback;
+
 -- 032: huellas públicas del JSON original (sin su contenido).
 set role anon;
 select pg_temp.assert_eq('032: anon ve la huella de cada partido', (select length(sha256) from public.raw_match_hashes(1330384) where match_id = 'mint'), 64);

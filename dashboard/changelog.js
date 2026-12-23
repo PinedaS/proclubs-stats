@@ -8,6 +8,13 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.128.1',
+    date: '2026-12-23',
+    title: 'Mejor jugador lee los rivales ya sumados',
+    internal: true,
+    changes: ['La base entrega los totales de los rivales por día y posición, así que la lectura no crece al sumar clubes. Los puntajes no cambian (migración 052).'],
+  },
+  {
     version: '0.128.0',
     date: '2026-12-23',
     title: 'Los enlaces abren la misma sección',

@@ -341,9 +341,9 @@ function aiGoals(match, matchesByPublicKey, opponentRows) {
   return humanGoals <= against ? against - humanGoals : null;
 }
 
-export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots = [], clubSnapshots = [] }, { since = null } = {}) {
+export function analyzeReview({ clubs, matches, pms, opp = [], rivalTotals = [], opponentSnapshots = [], clubSnapshots = [] }, { since = null } = {}) {
   // La misma referencia que carga el dashboard: todas las fórmulas de la revisión la leen del estado.
-  setState({ rivalReference: opp });
+  setState({ rivalReference: rivalTotals });
   const byMatch = Map.groupBy(pms, matchKey);
   const matchesByPublicKey = Map.groupBy(matches, publicRivalKey);
   const opponentRows = Map.groupBy(opp, publicRivalKey);
