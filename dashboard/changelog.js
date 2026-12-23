@@ -8,10 +8,19 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
-    version: '0.127.0',
+    version: '0.128.0',
     date: '2026-12-23',
     title: 'Los enlaces abren la misma sección',
     changes: ['Al recargar la página o compartir su dirección, se abre la sección que estabas viendo. Por ejemplo, Rivales en Hallazgos o Grupos en Compañeros.'],
+  },
+  {
+    version: '0.127.0',
+    date: '2026-12-23',
+    title: 'Jugar solo en una posición ya se puede medir',
+    changes: [
+      'En Mejor jugador, quien juega en una posición sin otro compañero habitual ahora se compara con los rivales que juegan ahí, ajustados al nivel del equipo. Cuenta la mitad de la diferencia. Antes, jugar bien o mal en esa posición casi no movía el puntaje.',
+      'También se aplica cuando dos compañeros juegan siempre en posiciones distintas, por ejemplo con filtros de pocos partidos. Si faltan datos de rivales, y en el caso del arquero, sigue la regla anterior.',
+    ],
   },
   {
     version: '0.126.1',

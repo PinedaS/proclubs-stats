@@ -32,6 +32,7 @@ function apiFalsa(cambios = {}) {
     getRelativeStats: async () => [],
     getRatingsTimeline: anotar(fx.timeline),
     getOpponentPlayers: async () => [],
+    getRivalReference: async () => [],
     ...cambios,
   };
 }
