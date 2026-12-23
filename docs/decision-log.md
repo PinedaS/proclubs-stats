@@ -469,3 +469,14 @@ El dueño aprobó sacar del dashboard lo que sirve para revisar la fórmula y no
 - **Decisión del dueño.** El workflow diario mide cada cambio publicado, escribe el resultado en la tarea abierta y avisa al dueño si hay una alerta nueva. Sin nombres de jugadores. La fórmula sigue cambiando solo con su aprobación.
 - **Fecha de corte.** Cada cambio se juzga con los 30 partidos posteriores a su publicación, y no todos con el corte del 2026-12-15. La regla de daños no cambia.
 - **Medición del mismo día.** Sin alertas. El Club A no muestra daños y al Club B le faltan partidos. En el Club A, la relación del puntaje con la calificación futura es 0,92 con la 0.103.3 y con la vigente, y con los puntos futuros 0,78 y 0,74, con cinco jugadores. No hay pruebas de que los cambios predigan mejor.
+
+## 2026-12-23 · Mejor jugador: los rivales como referencia para quien juega solo en su posición
+
+- **Problema.** Sin compañeros en la posición, jugar bien o mal casi no movía el puntaje. En un equipo nuevo con un único defensa, daba 51 en los dos casos.
+- **Decisión del dueño (0.127.0).** Esos minutos se comparan con los rivales registrados en la posición, llevados al nivel del equipo, y cuenta la mitad de la diferencia. Se agregó a la revisión periódica. No se aplica al arquero, y el MVP y el reparto entre ataque y defensa conservan el margen de la 0.125.0.
+- **Comprobación.** Se escondieron los compañeros de quienes sí los tienen y se comparó con su puntaje real (17 casos de 8 jugadores). Error medio: 7,2 con el valor neutral, 11,9 con los rivales tal cual, 8,0 ajustados y 5,5 ajustados a medias. Los casos son de mediocampistas y delanteros. En defensa no se pudo comprobar.
+- **Qué rivales.** Todos los registrados, de los dos clubes y sin los filtros. Hay 48 actuaciones de defensas rivales con al menos 45 minutos. Con solo los del propio club, un equipo nuevo tardaría unos 90 partidos en tener referencia. El dashboard no menciona al otro club.
+- **Efecto con datos reales** (todos los partidos). Club A: el dueño baja de 66,6 a 65,9 y sigue primero, y los demás cambian 0,1 o menos. Club B: el líder, que jugó 5 partidos de defensa, baja de 53,67 a 53,61 y el dueño queda primero con 53,66, en la práctica un empate. **Perjudica al dueño en el club A y lo deja primero en el B.**
+- **Con pocos partidos cambia más.** En el club B, desde la temporada 3 solo dos jugadores llegan al mínimo, cada uno en su posición. Uno pasa de 48,1 a 54,3 y el otro de 53,1 a 51,1, y se intercambian. En los últimos 50 partidos, de 48,1 a 56,4 y de 53,1 a 47,2.
+- **Simulado con 30 partidos más de defensa.** Club A: 65,0 jugando bien y 63,1 jugando mal (antes 66,9 en los dos). Equipo nuevo: 57,8 y 44,5 (antes 51,0).
+- **Evidencia.** No cumple la regla de evidencia. Falta la segunda revisión independiente. Contar la mitad es un valor que se eligió para probar.

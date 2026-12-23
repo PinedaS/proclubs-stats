@@ -4,6 +4,6 @@
 import { bestUncertainty, setState } from './calc.js?v=__V__';
 
 addEventListener('message', async ({ data }) => {
-  setState({ levels: data.levels });
+  setState({ levels: data.levels, rivalReference: data.rivalReference });
   postMessage(await bestUncertainty(data.order, data.timeline, data.ranking, () => true));
 });

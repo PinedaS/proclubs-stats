@@ -22,6 +22,7 @@ const api = {
   getRelativeStats: async () => [],
   getRatingsTimeline: async (f) => fx.timeline.filter((t) => !f.from || t.played_at >= f.from),
   getOpponentPlayers: async () => [],
+  getRivalReference: async () => [],
 };
 const responder = crearBot(crearDatos(/** @type {any} */ (api), 'Club'), assert.fail);
 const enlaceDe = async (pregunta) => {

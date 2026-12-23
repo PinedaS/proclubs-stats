@@ -407,6 +407,14 @@ test('los rivales se leen completos aunque un partido quede cortado entre dos pÃ
   assert.equal(fetch.mock.callCount(), 3);
 });
 
+test('la referencia de Mejor jugador lee a todos los rivales, sin club ni fechas', async (t) => {
+  const fetch = mockFetch(t, () => Response.json([]));
+  assert.deepEqual(await api.getRivalReference(), []);
+  const { searchParams } = new URL(fetch.mock.calls[0].arguments[0]);
+  assert.equal(searchParams.get('match_type'), 'in.(leagueMatch,playoffMatch,friendlyMatch)');
+  assert.equal(searchParams.has('club_id') || searchParams.has('played_at'), false);
+});
+
 test('una pÃ¡gina llena de una sola fecha de rivales falla en vez de repetirse sin fin', async (t) => {
   mockPagedTable(
     t,

@@ -125,9 +125,9 @@ export function crearDatos(api, clubName) {
     /** Jugadores del club y el resultado de Mejor jugador, calculado con el código del dashboard. @param {number | null} [ultimos] Solo los últimos partidos del club. */
     async mejorJugador(ultimos = null, fechas = null) {
       const clubId = await buscarClub();
-      const { ranking, timeline, members, oppPlayers, jugadores } = await cargar(clubId, ultimos, fechas);
+      const [{ ranking, timeline, members, oppPlayers, jugadores }, rivalReference] = await Promise.all([cargar(clubId, ultimos, fechas), api.getRivalReference()]);
       // calc.js guarda un estado global: crearBot atiende las preguntas de a una para no mezclarlo.
-      calc.setState({ clubId, ranking, timeline, members, oppPlayers, minMatches: 1, levels: new Map() });
+      calc.setState({ clubId, ranking, timeline, members, oppPlayers, rivalReference, minMatches: 1, levels: new Map() });
       const { rows, min } = calc.computeBest();
       const puestos = rows.filter((r) => Number.isFinite(r.total)).map((r) => ({ id: r.p.person_id, nombre: r.p.person_name, puntaje: r.total }));
       return { jugadores, puestos, minimo: min, timeline };
