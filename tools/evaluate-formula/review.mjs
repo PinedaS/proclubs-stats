@@ -23,6 +23,7 @@ import {
   reviewBestFormula,
   reviewCorrelation,
   reviewLeaders,
+  reviewMatchRows,
   scoreReviewMatches,
   skillGap,
   summarizeReview,
@@ -32,11 +33,12 @@ import { formulaSignals, printSignals } from './signals.mjs';
 
 const FORMULAS = {
   baseline1033: { label: '0.103.3', options: { formula1033: true } },
-  scaleOnly: { label: 'Solo escala', options: { supply: false, rivalByLevel: true } },
-  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033, rivalByLevel: true } },
-  rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true } },
-  impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true } },
-  current: { label: 'Vigente, con Impacto frente a los puntos esperados', options: {} },
+  scaleOnly: { label: 'Solo escala', options: { supply: false, rivalByLevel: true, neutralUnpaired: true } },
+  supplyOnly: { label: 'Solo ajuste por el pase de sus compañeros', options: { notePerSd: BEST_NOTE_PER_SD_1033, rivalByLevel: true, neutralUnpaired: true } },
+  rivalLevel: { label: 'Escala y ajuste por el pase de sus compañeros (0.105.0, nivel del rival solo)', options: { rivalByLevel: true, neutralUnpaired: true } },
+  impactFactor: { label: '0.106.0, con la diferencia de nivel con el rival', options: { impactByFactor: true, neutralUnpaired: true } },
+  impactExpected: { label: '0.124.0, con Impacto frente a los puntos esperados', options: { neutralUnpaired: true } },
+  current: { label: 'Vigente, con margen para los minutos sin compañeros en la posición', options: {} },
   // Candidata: no es un componente publicado, así que no entra en la revisión de daños (COMPONENTS).
   archSplit: {
     label: `Candidata: vigente con ataque y defensa ${REVIEW_ARCH_SPLIT.offensive.attack}/${REVIEW_ARCH_SPLIT.offensive.defense} según el arquetipo`,
@@ -48,7 +50,8 @@ const COMPONENTS = [
   { label: 'Escala', withComponent: 'rivalLevel', withoutComponent: 'supplyOnly' },
   { label: 'El pase de sus compañeros', withComponent: 'rivalLevel', withoutComponent: 'scaleOnly' },
   { label: 'Diferencia de nivel con el rival', withComponent: 'impactFactor', withoutComponent: 'rivalLevel' },
-  { label: 'Impacto frente a los puntos esperados', withComponent: 'current', withoutComponent: 'impactFactor' },
+  { label: 'Impacto frente a los puntos esperados', withComponent: 'impactExpected', withoutComponent: 'impactFactor' },
+  { label: 'Minutos sin compañeros en la posición', withComponent: 'current', withoutComponent: 'impactExpected' },
 ];
 const GROUPS = ['<10', '10–29', '30–99', '100+'];
 const HISTORICAL_POINTS = [2.28, 2.4, 1.09, 1.02];
@@ -278,6 +281,15 @@ export function repeatedFalls(positions) {
   return Object.keys(POS_LABEL).filter((position) => positions.every((block) => falls(block[position])));
 }
 
+/** Quiénes jugaron sin compañeros en su posición y cuánto cambia su puntaje frente a contar esos minutos como neutros. */
+export function reviewUnpaired(matches) {
+  const before = new Map(scoreReviewMatches(matches, FORMULAS.impactExpected.options).map((p) => [p.id, p.total]));
+  return reviewMatchRows(matches, FORMULAS.current.options)
+    .filter(({ total }) => Number.isFinite(total))
+    .map(({ p, total, unpairedShare, unpairedNeutral }) => ({ id: p.person_id, name: p.person_name, share: unpairedShare, over: unpairedNeutral > 0, total, change: total - before.get(p.person_id) }))
+    .sort((a, b) => b.share - a.share);
+}
+
 function damageReview(matches, since) {
   if (since == null) return null;
   const start = matches.findIndex((m) => Date.parse(m.played_at) > since);
@@ -385,6 +397,7 @@ export function analyzeReview({ clubs, matches, pms, opp = [], opponentSnapshots
       matrix,
       signals: formulaSignals({ timeline: chronological.flatMap((m) => m.rows), oppPlayers: opp.filter((row) => String(row.club_id) === String(club.club_id)) }),
       supply: reviewSupply(chronological),
+      unpaired: { all: reviewUnpaired(chronological), recent: reviewUnpaired(chronological.slice(-REVIEW_DAMAGE_MATCHES)) },
       damage: damageReview(chronological, since),
       rivalStrength: reviewRivalStrength(rivalMatches, since),
       recentForecast: cut > 0 ? Object.fromEntries(formulaEntries.map(([key, { options }]) => [key, predictiveValidity(chronological, options, cut)])) : null,
@@ -432,7 +445,7 @@ function rankingText(groups) {
 export function printReview(capture, options) {
   const review = analyzeReview(capture, options);
   console.log('\n== Revisión periódica de Mejor jugador y rivales');
-  for (const { name, matrix, signals, previous, supply, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
+  for (const { name, matrix, signals, previous, supply, unpaired, damage, rivalStrength, scale5, scaleA, recentForecast } of review.clubs) {
     console.log(`\n${name}`);
     console.log(`  Comparación de fórmulas sobre los mismos partidos (dispersión mínima ${BEST_MIN_SPREAD})`);
     for (const [label, metrics] of [...formulaEntries.map(([key, { label }]) => [label, matrix[key]]), ['0.90.0 (referencia histórica)', previous]]) {
@@ -470,6 +483,15 @@ export function printReview(capture, options) {
           `    ${POS_LABEL[position]} · ${stats.rows} filas, ${stats.matches} partidos, ${stats.people} personas con muestra · pendiente ${decimal(stats.slope)} · ajuste medio ${decimal(stats.delta)}`,
         );
       }
+    }
+    console.log('  Minutos sin compañeros en la posición · parte del total (! si pasa del margen), puntaje y cambio frente a tratarlos como neutros');
+    for (const [key, title] of [
+      ['all', 'Todos los partidos'],
+      ['recent', `Últimos ${REVIEW_DAMAGE_MATCHES}`],
+    ]) {
+      console.log(
+        `    ${title}: ${unpaired[key].map(({ name: player, share, over, total, change }) => `${player} ${decimal(100 * share)} %${over ? '!' : ''}, ${decimal(total)} (${change > 0 ? '+' : ''}${decimal(change)})`).join(' · ') || '—'}`,
+      );
     }
     if (damage) {
       for (const { label, positions, repeatedFalls, forecast } of damage) {
