@@ -8,6 +8,14 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.126.0',
+    date: '2026-12-23',
+    title: 'La calificación pesa un poco menos',
+    changes: [
+      'En Mejor jugador, la calificación de EA baja de 25 a 20 puntos y los demás criterios ganan un poco de peso. EA sube mucho más la calificación por un gol o una asistencia que por una acción defensiva, y los goles y asistencias ya cuentan en Ataque. La calificación sigue siendo el criterio que más pesa.',
+    ],
+  },
+  {
     version: '0.125.0',
     date: '2026-12-23',
     title: 'Jugar en una posición que nadie más ocupa',
