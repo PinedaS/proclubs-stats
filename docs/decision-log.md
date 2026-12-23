@@ -462,3 +462,10 @@ El dueño aprobó sacar del dashboard lo que sirve para revisar la fórmula y no
 - **Candidata.** Los pases por encima de la media de la posición cuentan la cuarta parte. Con 5 pases más por partido, la ganancia del dueño en el club A baja de 3,5 a 2,5. Nadie cambia de puesto. **Perjudica al dueño:** −0,2 en el club A y −1,0 en el club B. Las predicciones aciertan casi lo mismo. La cuarta parte se eligió para probar.
 - **Fallos de los compañeros.** Por cada gol menos de lo habitual en sus compañeros, la calificación baja 0,10 ± 0,02 en mediocampistas y 0,21 ± 0,03 en delanteros. En un partido puede quitar hasta medio punto, pero en la media de cada jugador queda en 0,04 o menos. No justifica una corrección.
 - **Aprobación.** El dueño aprobó agregar los dos temas a la revisión y no aplicar nada. La segunda revisión independiente queda pendiente.
+
+## 2026-12-23 · La revisión de la fórmula mide sola y publica el resultado
+
+- **Problema, señalado por el dueño.** Nunca había visto una alerta ni si los cambios servían. Solo era automático abrir la tarea. Medir era manual y las alertas salían en la terminal de quien medía. De 11 tareas, 5 se midieron, 4 se cerraron cubiertas por otra y 2 seguían abiertas.
+- **Decisión del dueño.** El workflow diario mide cada cambio publicado, escribe el resultado en la tarea abierta y avisa al dueño si hay una alerta nueva. Sin nombres de jugadores. La fórmula sigue cambiando solo con su aprobación.
+- **Fecha de corte.** Cada cambio se juzga con los 30 partidos posteriores a su publicación, y no todos con el corte del 2026-12-15. La regla de daños no cambia.
+- **Medición del mismo día.** Sin alertas. El Club A no muestra daños y al Club B le faltan partidos. En el Club A, la relación del puntaje con la calificación futura es 0,92 con la 0.103.3 y con la vigente, y con los puntos futuros 0,78 y 0,74, con cinco jugadores. No hay pruebas de que los cambios predigan mejor.
