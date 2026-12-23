@@ -255,11 +255,8 @@ const rpc = (name, body) => request(`rpc/${name}`, { method: 'POST', body });
 
 export const getPersonStats = (f) => rpc('person_stats', rpcFilters(f));
 export const getSplitStats = (split, f) => rpc('person_split_stats', { p_split: split, ...rpcFilters(f) });
-export const getPositionStats = (f) => rpc('position_stats', rpcFilters(f));
 export const getPersonRecords = (f) => rpc('person_records', rpcFilters(f));
 export const getRelativeStats = (group, f) => rpc('relative_stats', { p_group: group, ...rpcFilters(f) });
-export const getRelativeDetail = (group, f) => rpc('relative_stats_detail', { p_group: group, ...rpcFilters(f) });
-export const getPositionFit = (f) => rpc('position_fit', rpcFilters(f));
 
 /** Todos los clubes seguidos, el más reciente primero (selector de club). */
 export function getClubs() {

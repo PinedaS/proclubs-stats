@@ -15,6 +15,15 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.122.0',
+    date: '2026-12-23',
+    title: 'Menos secciones repetidas',
+    changes: [
+      'Comparar queda solo con la gráfica. Toca un jugador para ver sus valores y sus partidos, también en el celular. Ahora aparece quien jugó en un solo grupo.',
+      'Se quitaron el Mapa de calor de Ranking, Rendimiento de Posiciones y la Posición recomendada de la ficha. La comparación con su posición sigue en la ficha y en Cara a cara.',
+    ],
+  },
+  {
     version: '0.121.0',
     date: '2026-12-23',
     title: 'Sin fotos de jugadores',

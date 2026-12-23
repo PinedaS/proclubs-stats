@@ -83,7 +83,7 @@ El dashboard tiene cinco áreas. En el celular están en la barra de abajo y en 
 
 Las vistas de cada área están arriba, subrayadas. Los botones de debajo cambian de sección. Los filtros se conservan. Al volver a un área se abre la última vista que usaste, y al tocar el área abierta vuelves a su primera vista. La dirección de la página recuerda la vista: puedes copiarla para compartirla. No guarda los filtros ni la sección.
 
-En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. Los índices están en **Posiciones → Rendimiento**. En **Compañeros** elige Impacto individual, Parejas o Grupos. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos o Contexto. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
+En **Ranking** alterna entre Tabla y Dispersión. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. En **Posiciones** elige Con balón, Sin balón o Rotación. En **Compañeros** elige Impacto individual, Parejas o Grupos. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos o Contexto. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 
 ### Ranking
 
@@ -103,10 +103,8 @@ En **Ranking** alterna entre Tabla, Dispersión y Mapa de calor. En **Alineació
   - **Elige un pase peor\*:** avisos del juego de que, después de un pase, había un compañero en mejor posición. "Elige un pase peor %\*" son esos avisos por cada 100 pases intentados. Son los mismos datos de la gráfica "Con el balón".
 - **Gráficas:**
   - **Dispersión:** eliges el dato de cada eje. Las líneas punteadas son la mediana del equipo y el tamaño del punto es la cantidad de partidos.
-  - **Mapa de calor:** cada dato coloreado según el puesto en el equipo (más intenso = mejor).
 - Otras secciones también tienen gráficas:
-  - **Posiciones:** puntos alrededor del 100.
-  - **Comparar:** una línea por jugador entre los grupos.
+  - **Comparar:** una línea por jugador entre los grupos. Toca un jugador para ver sus valores y sus partidos en cada uno.
   - **Compañeros:** matriz de % de victorias por pareja.
   - **Partidos:** diferencia de nivel con el rival contra la diferencia de goles.
   - **Detalle del jugador:** "Su lugar en el equipo", dato por dato.
@@ -291,7 +289,7 @@ Se abre al tocar un jugador. Tiene cuatro pestañas:
 - **Resumen → Su aporte:** compara los puntos por partido frente a lo esperado cuando marca, asiste o supera su calificación media y cuando no. Puedes verlo en total, por arquetipo o por posición. Para la posición se usa aquella en la que jugó más minutos en ese partido. La calificación se compara con su media de todos los partidos del filtro.
 - **Resumen → En este club, según EA:** sus partidos, goles, asistencias, calificación y MVP **en este club**, según EA. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el club), por eso puede no coincidir con el resto del dashboard.
 - **Resumen → Su Pro:** nombre del Pro, altura, posición favorita y nacionalidad, según EA.
-- **Rendimiento:** datos avanzados, relativo a su posición, calificación según la diferencia de nivel con el rival, regularidad, evolución semanal y posición recomendada.
+- **Rendimiento:** datos avanzados, relativo a su posición, calificación según la diferencia de nivel con el rival, regularidad y evolución semanal.
 - **Contexto:** media del Pro al entrar y actual, división en que entró, rendimiento por división, dónde juega, calendario, récords y rachas.
 - **Partidos.**
 
@@ -299,8 +297,8 @@ Se abre al tocar un jugador. Tiene cuatro pestañas:
 
 - El botón **Compartir** crea una imagen de una sección. En el celular la muestra primero y ahí eliges enviarla o descargarla. En el computador se descarga, salvo que haya algo que elegir.
 - Para compartir solo una parte, usa el botón de esa parte: un partido abierto en Partidos, un jugador abierto en Mejor jugador, o la ficha y cada bloque del detalle de un jugador.
-- Si la sección tiene varias partes, la vista previa abre con la principal y con **Incluir** agregas o quitas las demás. Pasa en Alineación, Rendimiento por posición, Comparar, Compañeros, Partidos y Cómo está cambiando el equipo.
-- En Partidos eliges cuántos salen: los últimos 5, los últimos 10 o los que se ven en la lista. En la tabla del Ranking (en pantallas anchas) y el Mapa de calor, abre **Columnas** para elegirlas. El jugador y la columna que ordena la tabla salen siempre.
+- Si la sección tiene varias partes, la vista previa abre con la principal y con **Incluir** agregas o quitas las demás. Pasa en Alineación, Compañeros, Partidos y Cómo está cambiando el equipo.
+- En Partidos eliges cuántos salen: los últimos 5, los últimos 10 o los que se ven en la lista. En la tabla del Ranking (en pantallas anchas), abre **Columnas** para elegirlas. El jugador y la columna que ordena la tabla salen siempre.
 - Si la tabla sale recortada, la imagen lo indica.
 - La imagen lleva arriba los filtros usados, y conserva los datos elegidos en cada lista. La de un partido va sin filtros, porque no cambia con ellos.
 - Los botones, las instrucciones, «¿Cómo se calcula?» y los desplegables cerrados quedan fuera. Si quieres que un desplegable salga, ábrelo antes. En la imagen de un jugador de Mejor jugador va la nota de cada criterio, sin el dato por dato.

@@ -3637,10 +3637,6 @@ export const archetypeTitle = (id) => {
   return a ? `${a.name} (en inglés, ${a.en}). ${ARCHETYPE_SOURCE} (${ARCHETYPE_HOW[a.how] ?? 'sin confirmar'}).` : 'Arquetipo sin identificar';
 };
 
-export const roleLabel = (group, key) => (group === 'archetype' ? archetypeName(key) : (POS_LABEL[key] ?? 'Posición sin identificar'));
-
-export const roleReference = (group) => (group === 'archetype' ? 'del arquetipo' : 'de la posición');
-
 /** Índice (100 = típico) en palabras: "casi igual" (±5), "1,7 veces" o "un 31 %" menos. */
 export function ballRel(v, same, more, less) {
   if (Math.abs(v - 100) < 5) return same;

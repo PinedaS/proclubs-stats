@@ -11,21 +11,7 @@ export const FILES = [
     .filter((file) => file.endsWith('.js'))
     .map((file) => `dashboard/views/${file}`),
 ];
-const LISTS = [
-  'RANKING_COLUMNS',
-  'ROLE_COLUMNS',
-  'H2H_GROUPS',
-  'H2H_RELATIVE',
-  'ROTATION_METRICS',
-  'BEST_CRITERIA',
-  'POSITIONING_SPEC',
-  'LINEUP_METRICS',
-  'VS_METRICS',
-  'KEY_METRICS',
-  'FIND_X',
-  'FIND_Y',
-  'SUB',
-];
+const LISTS = ['RANKING_COLUMNS', 'H2H_GROUPS', 'H2H_RELATIVE', 'ROTATION_METRICS', 'BEST_CRITERIA', 'POSITIONING_SPEC', 'LINEUP_METRICS', 'VS_METRICS', 'KEY_METRICS', 'FIND_X', 'FIND_Y', 'SUB'];
 const MAPS = ['METRIC', 'BALL_Y', 'BALL_METRIC'];
 // Listas declaradas dentro de una función (nombre de la función → variables). Si una función
 // se renombra, actualizar aquí (#90 movió findFormula a

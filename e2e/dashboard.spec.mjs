@@ -1224,7 +1224,7 @@ test('secciones, enlaces internos y navegación del historial individual', async
   const timeline = makeFixture({ matches: 55 }).timeline;
   const data = { clubs, person_stats: rankingOf(timeline).map((row) => ({ ...row, goals_per90: 1, ga_per90: row.person_id })), v_player_match_stats: timeline };
   await page.addInitScript(() => {
-    localStorage.setItem('proclubs-stats:prefs', JSON.stringify({ hiddenCharts: ['rk-scatter', 'roles-chart'] }));
+    localStorage.setItem('proclubs-stats:prefs', JSON.stringify({ hiddenCharts: ['rk-scatter', 'compare-chart', 'impact-chart'] }));
   });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -1239,17 +1239,10 @@ test('secciones, enlaces internos y navegación del historial individual', async
   await page.goto('/');
   await page.locator('#dismiss-release-update').click();
   const toggles = page.locator('.chart-toggle');
-  await expect(toggles).toHaveCount(6);
+  await expect(toggles).toHaveCount(4);
   await expect(page.locator('.chart-card .chart-toggle')).toHaveCount(0);
-  expect(await toggles.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-controls')))).toEqual([
-    'roles-chart',
-    'compare-chart',
-    'impact-chart',
-    'pairs-matrix',
-    'matches-chart',
-    'club-weekly',
-  ]);
-  await expect(toggles.and(page.locator('[aria-controls="roles-chart"]'))).toHaveAttribute('aria-expanded', 'false');
+  expect(await toggles.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-controls')))).toEqual(['impact-chart', 'pairs-matrix', 'matches-chart', 'club-weekly']);
+  await expect(toggles.and(page.locator('[aria-controls="impact-chart"]'))).toHaveAttribute('aria-expanded', 'false');
   const tab = (view) => chooseView(page, view);
   const nav = page.locator('.view:visible .section-nav');
   for (const view of ['ranking', 'best', 'roles', 'pairs', 'matches', 'findings']) {
@@ -1422,11 +1415,9 @@ test('Ranking se filtra por posición y arquetipo en todas sus secciones', async
   await page.locator('#filters-panel .primary-btn').click();
   await expect(people).toHaveCount(ids(played('forward')));
 
-  await page.locator('#view-ranking .section-nav').getByRole('button', { name: 'Mapa de calor' }).click();
-  await expect(page.locator('#rk-heat tbody tr')).toHaveCount(ids(played('forward')));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Quitar filtro: Ranking: Delantero', exact: true }).click();
-  await expect(page.locator('#rk-heat tbody tr')).toHaveCount(6);
+  await expect(people).toHaveCount(6);
   await expect(page.locator('#filters-count')).toBeHidden();
   await page.locator('#open-filters').click();
   await pick('Defensa');
@@ -1768,6 +1759,62 @@ test('las gráficas de Partidos y Comparar se dibujan a su tamaño al abrir por 
     const [drawn, box] = await chart.evaluate((node) => [node.querySelector('svg').viewBox.baseVal.width, node.clientWidth]);
     expect(drawn, view).toBe(Math.max(280, box));
   }
+});
+
+test('Comparar muestra los valores y los partidos sin cursor e incluye a quien jugó en un solo grupo', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 12 });
+  const [first, second, third] = rankingOf(timeline);
+  const row = (person, bucket, order, matches, rating) => ({ person_id: person.person_id, person_name: person.person_name, bucket, bucket_order: order, matches, avg_rating: rating });
+  let split = [row(first, 'Liga', 1, 9, 7.25), row(first, 'Play-off', 2, 3, 8.5), row(second, 'Liga', 1, 4, 6.75), row(second, 'Play-off', 2, 2, 7), row(third, 'Play-off', 2, 5, 9.1)];
+  const data = { clubs, person_stats: rankingOf(timeline), v_player_match_stats: timeline };
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem('proclubs-stats:prefs', JSON.stringify({ hiddenCharts: ['compare-chart'] })));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const name = url.pathname.split('/').pop();
+    return route.fulfill({ json: name === 'person_split_stats' ? split : (data[name] ?? []) });
+  });
+  await page.goto('/?view=compare');
+  await page.locator('#split-buttons').getByRole('button', { name: 'Tipo de partido' }).click();
+  const box = page.locator('#compare-chart');
+  const people = box.locator('.compare-people button');
+  const values = box.locator('.compare-values li');
+  await expect(people).toHaveCount(3);
+  await expect(box.locator('.compare-who strong')).toHaveText(first.person_name);
+  await expect(values).toHaveText([/^Liga\s*7,25\s*9 PJ$/, /^Play-off\s*8,50\s*3 PJ$/]);
+  await people.filter({ hasText: third.person_name }).click();
+  await expect(people.filter({ hasText: third.person_name })).toBeFocused();
+  await expect(values).toHaveText([/^Liga\s*—\s*Sin partidos$/, /^Play-off\s*9,10\s*5 PJ$/]);
+  await box.locator('.race-line').filter({ hasText: second.person_name }).locator('circle').first().click();
+  await expect(box.locator('.compare-who strong')).toHaveText(second.person_name);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  // Los nombres del eje no se pisan, aunque haya muchos grupos.
+  split = [2, 3, 4, 5, 6, 7, 8, 9].map((n) => row(first, n + ' jugadores', n, n, 7));
+  await page.reload();
+  await page.locator('#split-buttons').getByRole('button', { name: 'Jugadores del club en cancha' }).click();
+  await expect(values).toHaveCount(8);
+  const overlaps = await box.locator('svg').evaluate((node) => {
+    const labels = [...node.querySelectorAll('.axis')].filter((t) => /^\d+( jugadores)?$/.test(t.textContent)).map((t) => t.getBoundingClientRect());
+    return labels.length === 8 ? labels.filter((r, i) => i && r.left < labels[i - 1].right).length : -1;
+  });
+  expect(overlaps).toBe(0);
+  // Con un solo grupo también se ven los valores.
+  split = [row(first, 'Liga', 1, 9, 7.25), row(second, 'Liga', 1, 4, 6.75)];
+  await page.reload();
+  await page.locator('#split-buttons').getByRole('button', { name: 'Tipo de partido' }).click();
+  await expect(people).toHaveCount(2);
+  await expect(values).toHaveText([/^Liga\s*7,25\s*9 PJ$/]);
+  await page.evaluate(() => document.body.classList.add('no-charts'));
+  await expect(page.locator('#view-compare .charts-off')).toBeVisible();
+  await expect(box).toBeHidden();
+  await page.evaluate(() => document.body.classList.remove('no-charts'));
+  await expect(page.locator('#view-compare .charts-off')).toBeHidden();
+  await box.getByRole('button', { name: 'Ver su ficha' }).click();
+  await expect(page.locator('#person-detail')).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('la dirección conserva los filtros al recargar, compartir y comparar', async ({ page, context, baseURL }) => {

@@ -312,11 +312,6 @@ test('formatea cifras, fechas y etiquetas y calcula escalas de gráficos', () =>
   const streak = (...outcomes) => C.streakText(outcomes.map((outcome) => ({ outcome })));
   const streaks = [streak(), streak('loss'), streak('loss', 'loss', 'win'), streak('win', 'win'), streak('draw'), streak('win', 'draw', 'loss')];
   assert.deepEqual(streaks, [null, 'Viene de 1 derrota', '2 derrotas seguidas', '2 victorias seguidas', '1 partido sin perder', '2 sin perder']);
-  assert.equal(C.roleLabel('position', 'forward'), 'Delantero');
-  assert.equal(C.roleLabel('position', null), 'Posición sin identificar');
-  assert.equal(C.roleLabel('archetype', 2), C.archetypeName(2));
-  assert.equal(C.roleReference('archetype'), 'del arquetipo');
-  assert.equal(C.roleReference('position'), 'de la posición');
   assert.match(C.archetypeTitle(2), /EA/);
   assert.match(C.archetypeTitle(100), /Sin identificar|sin identificar|EA/);
   const identity = (x) => x;
