@@ -42,10 +42,17 @@ test('la evaluación cruza los tiros rivales desde el área con cada partido (#1
     { played_at: partialGame.played_at, match_type: partialGame.match_type, box_shots_on_exp: 3, box_shots_off_exp: 0 },
     { played_at: partialGame.played_at, match_type: partialGame.match_type, box_shots_on_exp: null, box_shots_off_exp: null },
   );
-  const { matches, items } = formulaSignals({ timeline: fixture.timeline, oppPlayers });
+  // A otro le falta un rival entero, y otro trae la misma hora con otra zona.
+  const [missing, otherZone] = complete;
+  oppPlayers.splice(1, 1);
+  oppPlayers[1].played_at = new Date(otherZone.played_at).toISOString().replace('Z', '+00:00');
+  const timeline = fixture.timeline.map((row) => ({ ...row, opponent_humans: 2 }));
+  const { matches, items } = formulaSignals({ timeline, oppPlayers });
   const byId = new Map(matches.map((g) => [g.id, g]));
   // #171: antes la unión buscaba played_at en partidos que solo guardaban at y nunca encontraba nada.
   assert.equal(byId.get(partialGame.match_id)?.box ?? null, null);
+  assert.equal(byId.get(missing.match_id)?.box ?? null, null);
+  assert.equal(byId.get(otherZone.match_id).box, 6);
   const withBox = [...byId.values()].filter((g) => g.box != null);
   assert.ok(withBox.length > 0);
   assert.ok(withBox.every((g) => g.box === 6));

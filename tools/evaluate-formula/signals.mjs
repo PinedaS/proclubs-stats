@@ -72,9 +72,11 @@ export function formulaSignals({ timeline, oppPlayers = [] }) {
     // #171: si a algún humano rival le falta el desglose por zonas, el total del partido no se
     // conoce: el partido queda sin dato en vez de sumar solo una parte de los tiros.
     const partial = new Set();
-    const matchKey = (t) => `${t.played_at}|${t.match_type}`;
+    const rivals = new Map();
+    const matchKey = (t) => `${Date.parse(t.played_at)}|${t.match_type}`;
     for (const o of oppPlayers) {
       const key = matchKey(o);
+      rivals.set(key, (rivals.get(key) ?? 0) + 1);
       if (o.box_shots_on_exp == null || o.box_shots_off_exp == null) {
         partial.add(key);
         continue;
@@ -91,6 +93,7 @@ export function formulaSignals({ timeline, oppPlayers = [] }) {
         // #171: matchKey() usa played_at; sin este campo el cruce con los tiros rivales no encontraba nada.
         played_at: t.played_at,
         match_type: t.match_type,
+        opponent_humans: t.opponent_humans,
         outcome: t.outcome,
         ga: Number(t.goals_against),
         sk: skillGap(t) ?? NaN,
@@ -101,11 +104,15 @@ export function formulaSignals({ timeline, oppPlayers = [] }) {
       g.rows.push(t);
       by.set(t.match_id, g);
     }
+    // Sin las filas de todos los humanos rivales, la suma de tiros quedaría corta.
+    const boxOf = (g) => {
+      const key = matchKey(g);
+      const complete = g.opponent_humans == null || rivals.get(key) === Number(g.opponent_humans);
+      return counts.get(key) === 1 && complete ? (oppBox.get(key) ?? null) : null;
+    };
     const counts = new Map();
     for (const g of by.values()) counts.set(matchKey(g), (counts.get(matchKey(g)) ?? 0) + 1);
-    return [...by.values()]
-      .filter((g) => Number.isFinite(g.sk))
-      .map((g) => ({ ...g, pts: POINTS_OF[g.outcome] ?? 0, box: counts.get(matchKey(g)) === 1 ? (oppBox.get(matchKey(g)) ?? null) : null, field: g.rows.filter((t) => t.position !== 'goalkeeper') }));
+    return [...by.values()].filter((g) => Number.isFinite(g.sk)).map((g) => ({ ...g, pts: POINTS_OF[g.outcome] ?? 0, box: boxOf(g), field: g.rows.filter((t) => t.position !== 'goalkeeper') }));
   }
 
   /** Registros jugador-partido de campo, 30+ min, sin abandonos, con la diferencia de nivel. */
