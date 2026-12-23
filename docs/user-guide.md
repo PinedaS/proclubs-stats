@@ -83,7 +83,7 @@ El dashboard tiene cinco áreas. En el celular están en la barra de abajo y en 
 
 Las vistas de cada área están arriba, subrayadas. Los botones de debajo cambian de sección. Los filtros se conservan. Al volver a un área se abre la última vista que usaste, y al tocar el área abierta vuelves a su primera vista. La dirección de la página recuerda la vista: puedes copiarla para compartirla. No guarda los filtros ni la sección.
 
-En **Ranking** alterna entre Tabla y Dispersión. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. En **Posiciones** elige Con balón, Sin balón o Rotación. En **Compañeros** elige Impacto individual, Parejas o Grupos. En **Hallazgos** elige Resultados, Rivales, Tiros recibidos o Contexto. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
+En **Ranking** alterna entre Tabla y Dispersión. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. En **Posiciones** elige Con balón, Sin balón o Rotación. En **Compañeros** elige Impacto individual, Parejas o Grupos. En **Hallazgos** elige Resultados, Tiros recibidos o Rivales. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 
 ### Ranking
 
@@ -160,7 +160,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 
 - **Dificultad:** en calificación, ataque, defensa y pase, cada partido vale más si el rival era superior a nosotros en ese momento. Se usa el nivel del rival menos el nuestro en ese partido, así que ganarle al mismo rival vale más cuando nuestro nivel era menor. El ajuste va de −15 % a +15 % y el promedio de los demás se ajusta igual. Está en evaluación.
 - **Ataque, defensa y pase combinan varios datos:** G+A, conversión, regates*, tiros, conducciones*, faltas recibidas*, tiros desde el área %*; entradas, intercepciones*, recuperaciones*, duelos aéreos*; precisión, pases filtrados*, primer toque*, pases a fuera de juego*, entre otros.
-- **La media del Pro no cuenta** (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles (comprados con monedas que se ganan o se pagan) y jugando otros modos, se congela en el tope de la temporada y su efecto es difícil de separar del aprendizaje. El factor se sigue midiendo en Valores en evaluación.
+- **La media del Pro no cuenta** (desde el 30/11/2026). Antes, la misma actuación valía más con una media más baja. Se quitó porque la media también sube con consumibles (comprados con monedas que se ganan o se pagan) y jugando otros modos, se congela en el tope de la temporada y su efecto es difícil de separar del aprendizaje. El factor se sigue midiendo en la revisión periódica.
 - **Media por arquetipo:** cada arquetipo tiene su propia media, y EA da una sola. Desde el 16-nov-2026 se guarda la media de cada partido, justo después de jugarlo. Los partidos anteriores usan el registro de ese día, que es una aproximación.
 - **Arqueros:** los minutos de arquero se miden con una defensa propia, frente a otros arqueros, y no cuentan en el ataque:
 
@@ -184,15 +184,7 @@ Cada fila muestra las posiciones, la distancia en puntos al primero, el cambio d
 - **Para entrar:** jugar al menos el 15 % de los partidos del club con los filtros elegidos y nunca menos de cinco. El porcentaje se redondea hacia arriba.
 - **No cambia ningún dato de EA:** es un cálculo encima.
 
-#### Valores en evaluación
-
-El corte muestra la última tarea registrada para el club al publicar la versión y el siguiente umbral sin filtros. El estado de la tarea puede cambiar después. El gráfico de asociación con los puntos del equipo se consulta en **Hallazgos**.
-
-Las **Mediciones en vivo** usan los partidos del club que coinciden con los filtros. Incluyen la comparación de los mínimos de dispersión de 5 y 10 (escala A), con el mismo multiplicador de notas, defensa, ataque, pase, jugadores en cancha, ubicación, tarjetas y media del Pro. Una alerta ⚠ señala evidencia que vale la pena revisar. La revisión periódica compara la 0.103.3, solo la escala ampliada, solo el ajuste por el pase de sus compañeros y los dos ajustes juntos sobre los mismos partidos.
-
-La ficha de escalas se calcula al abrirla. Para comparar las dos mitades hacen falta 10 partidos en cada una y 4 jugadores que califiquen en ambas. Para comparar cómo cambia el puntaje entre días hacen falta dos pares de días con al menos un jugador en común. Si faltan datos, la ficha indica «Muestra insuficiente». Los puestos que cambian al filtrar sirven como pista. La ficha compara el orden por puntaje y el ranking comprueba por separado las condiciones para otorgar el título.
-
-La **revisión periódica** cubre todos los temas de la lista cada 15 partidos nuevos de un club. En «Solo en la revisión periódica» están los temas que requieren análisis adicional. Con los partidos nuevos se vigilan el movimiento diario del puntaje, el orden de los primeros y cuántas notas de criterio llegan a 0 o 100.
+- **Revisión periódica:** cada 15 partidos nuevos de un club se revisan todos los criterios y sus pesos fuera del dashboard, con [estas mediciones](../tools/evaluate-formula/README.md).
 
 ### Alineación
 
@@ -276,11 +268,8 @@ Antes se llamaba "Duplas". Reúne cómo le va al equipo con y sin cada jugador, 
 Lo que dicen nuestros partidos sobre qué nos hace ganar. Todo se calcula en vivo con los filtros de arriba y cambia con cada partido; son relaciones, no causas.
 
 - **Qué decide nuestros partidos:** para cada dato (tiros, tiros desde el área, pases, entradas…), los puntos por partido cuando se lo ganamos al rival (por humano y por 90 minutos, o en proporción) frente a cuando nos lo gana. "Claro" = la diferencia pasa de dos veces su margen de error, con 5+ partidos de cada lado.
+- **Goles y tiros que recibimos (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
 - **Nosotros contra los rivales (experimental):** nuestros humanos frente a los humanos rivales en los mismos partidos, por jugador y por 90 minutos o en %. Barras a la derecha = mejor nosotros; a la izquierda = mejor ellos. Con "Partidos" se elige todos, victorias o derrotas (por ejemplo, para ver en qué nos ganan cuando perdemos). Solo humanos, sin abandonos ni arqueros. Lo que hace cada lado lo hace contra el otro: si ellos tiran más, también habla de nuestra defensa.
-- **Por dónde nos hacen daño (experimental):** cuántos goles recibimos de humanos rivales y cuántos de la IA, de qué posición del rival vienen los goles y los tiros, y desde dónde nos tiran (área o afuera), en todos los partidos, en victorias y en derrotas.
-- **Resultados según los jugadores humanos del rival:** puntos por partido y goles según cuántos humanos tenía el rival.
-- **Para mejorar como equipo:** qué datos cambian entre victorias y derrotas (por jugador humano y por 90 minutos, sin abandonos) y en qué situaciones nos va peor y mejor (humanos propios y rivales, rival superior, parejo o inferior, división, tipo de partido; solo con 4+ partidos). Son relaciones, no causas.
-- **Cuando él hace más…, al equipo le va…:** cada jugador con 10+ partidos comparado consigo mismo (con la diferencia de nivel con el rival y los humanos): si cuando sale más de posición, va más a cortar, pierde más balones, conduce más, pasa más o comete más faltas, el equipo suma más o menos puntos o recibe más o menos goles. Como se prueban muchas combinaciones, solo se muestra lo que pasa un **filtro estricto contra casualidades** (Benjamini-Hochberg al 10 %); el resto aparece como "pistas sin confirmar". Si nada pasa el filtro, este bloque no aparece. Cada hallazgo es una tarjeta: verde si es mejor para el equipo, rojo si es peor.
 
 ### Detalle de un jugador
 

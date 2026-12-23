@@ -12,7 +12,6 @@ import {
   compareBestScales,
   computeBest,
   reviewBestFormula,
-  scaleEvidence,
   scaleReviewMatches,
 } from '../calc.js';
 import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluate-formula/review.mjs';
@@ -66,17 +65,7 @@ test('con dispersión baja, un mínimo de 10 reduce a la mitad la distancia de l
   assert.ok(actual.rows[0].total < reference.rows[0].total);
 });
 
-test('la sección en vivo exige muestras suficientes para comparar mitades, movimiento y líderes', () => {
-  const report = (oddMatches, evenMatches, players, movementDays, comparableLeaders) => ({
-    reliability: { oddMatches, evenMatches, correlation: { n: players } },
-    stability: { movementDays, compared: comparableLeaders },
-  });
-  assert.deepEqual(scaleEvidence(report(10, 9, 4, 1, 1)), { halves: false, movement: false, changes: false });
-  assert.deepEqual(scaleEvidence(report(10, 10, 3, 1, 2)), { halves: false, movement: false, changes: true });
-  assert.deepEqual(scaleEvidence(report(10, 10, 4, 2, 2)), { halves: true, movement: true, changes: true });
-});
-
-test('la comparación del panel usa solo los partidos filtrados y los ordena una vez', () => {
+test('la comparación de escalas usa solo los partidos filtrados y los ordena una vez', () => {
   // Cinco partidos el primer día (el piso del mínimo) y uno más el tercero.
   const early = Array.from({ length: 5 }, (_, i) => ({ ...match(i + 1, 1), played_at: `2026-12-01T1${i + 2}:00:00Z` }));
   const late = match(6, 3);
@@ -97,7 +86,6 @@ test('la comparación del panel usa solo los partidos filtrados y los ordena una
   assert.equal(full.scale5.reliability.evenMatches, 3);
   assert.equal(full.scaleA.stability.days.length, 2);
   assert.equal(full.scaleA.stability.movementDays, 1);
-  assert.equal(scaleEvidence(full.scaleA).movement, false);
 
   const earlyIds = new Set(early.map(({ match_id }) => match_id));
   const filtered = compareBestScales(scaleReviewMatches(rows.filter(({ match_id }) => earlyIds.has(match_id))));

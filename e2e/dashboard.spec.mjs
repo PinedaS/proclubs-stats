@@ -241,10 +241,11 @@ test('los jugadores rivales se piden solo donde se usan, y las primeras lecturas
     ).toHaveLength(1);
 
   await page.goto('/?club=' + clubs[0].club_id + '&view=best');
-  await expect(page.locator('#best-eval .best-review')).toBeAttached();
-  expect(rivalReads()).toBe(1);
+  await expect(page.locator('body')).not.toHaveClass(/is-loading/);
+  await expect(page.locator('#best-body > *').first()).toBeAttached();
+  expect(rivalReads()).toBe(0);
   await page.goto('/?club=' + clubs[0].club_id + '&view=roles');
-  await expect.poll(rivalReads).toBe(2);
+  await expect.poll(rivalReads).toBe(1);
 });
 
 test('el perfil es siempre el del último jugador elegido y avisa si no carga', async ({ page, baseURL }) => {
@@ -367,7 +368,7 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   await expect(bar5).toHaveText(['Jugadores', 'Mejor', 'Equipo', 'Partidos', 'Club']);
   await chooseView(page, 'findings');
   await expect(views.locator('button')).toHaveText(['Temporada', 'Evolución', 'Hallazgos*']);
-  await page.locator('#view-findings .section-nav').getByText('Contexto').click();
+  await page.locator('#view-findings .section-nav').getByText('Rivales').click();
   await bar5.nth(3).click();
   await expect(views).toBeHidden();
   await bar5.nth(4).click();
@@ -378,13 +379,13 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
   // Al recargar se conserva la vista.
   await page.reload();
   await expect(page.locator('#current-view')).toHaveText('Hallazgos');
-  await page.locator('#view-findings .section-nav').getByText('Contexto').click();
+  await page.locator('#view-findings .section-nav').getByText('Rivales').click();
 
   // Portátil: iconos; se abre encima del contenido, sin moverlo.
   await page.setViewportSize({ width: 1366, height: 700 });
   await expect(page.locator('.quick-views')).toBeHidden();
   await expect(page.locator('#current-view')).toHaveText('Hallazgos');
-  await expect(section).toHaveText('Contexto');
+  await expect(section).toHaveText('Rivales');
   await expect.poll(width).toBe(52);
   const left = await page.locator('main').evaluate((node) => node.getBoundingClientRect().left);
   await toggle.focus();
@@ -408,7 +409,7 @@ test('el menú se adapta al ancho y conserva la vista y la sección', async ({ p
     await page.setViewportSize({ width: size, height: 900 });
     await expect(toggle).toBeHidden();
     await expect.poll(width).toBe(232);
-    await expect(section).toHaveText('Contexto');
+    await expect(section).toHaveText('Rivales');
     if (size === 1488) expect(await page.locator('main').evaluate((node) => node.offsetWidth)).toBeGreaterThanOrEqual(1223);
     // Centrados en el espacio que deja libre el menú, no en la ventana.
     for (const block of ['.topbar-inner', 'main', '.foot']) {
