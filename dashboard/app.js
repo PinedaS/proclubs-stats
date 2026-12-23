@@ -44,7 +44,8 @@ import {
   fmtDate,
   fmtNum,
   fmtPct,
-  createPlayerCells,
+  avatar,
+  playerCell,
   // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages (pages.yml lo reemplaza por el commit)
 } from './ui.js?v=__V__';
 // @ts-ignore -- "?v=__V__" evita la caché vieja de Pages.
@@ -199,7 +200,6 @@ import {
   IMPROVE_MIN,
   improveValue,
   perMatchRows,
-  photoNames,
   personColor,
   SHARED_COLOR,
   median,
@@ -266,8 +266,6 @@ const state = {
   h2hChosen: false, // la pareja viene de un enlace o la eligió el usuario: no se cambia sola
   trend: new Map(), // person_id -> calificaciones por partido (de más vieja a más nueva)
   personTab: 'resumen', // pestaña abierta en el detalle del jugador
-  photos: new Map(), // person_id -> URL de su foto
-  photoByName: new Map(), // nombre mostrado -> URL (los avatares se dibujan por nombre)
   timeline: [], // filas {match_id, played_at, person_id, rating} con los filtros actuales
   oppPlayers: undefined, // jugadores rivales: undefined = sin pedir, null = la lectura falló
   roleSort: { key: 'rating_idx', dir: -1 },
@@ -281,7 +279,6 @@ const state = {
   dataRequestId: 0, // recarga que publicó los datos visibles
 };
 setState(state);
-const { avatar, playerCell } = createPlayerCells(state);
 
 // Código que la primera pantalla no usa. Se pide al abrir su sección, o en segundo plano
 // cuando termina la primera carga: así una pestaña abierta durante una publicación no mezcla versiones.
@@ -5194,82 +5191,6 @@ function chartCalendar(rows) {
 }
 
 /**
- * Achica la imagen elegida a 256×256 (recorte cuadrado al centro) en webp, para que
- * pese poco (el bucket acepta hasta 200 KB). Baja la calidad si hace falta.
- */
-async function toAvatarWebp(file) {
-  if (!file.type.startsWith('image/')) throw new Error('Elige un archivo de imagen.');
-  const img = await createImageBitmap(file);
-  const side = Math.min(img.width, img.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
-  for (const q of [0.85, 0.7, 0.5]) {
-    const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', q));
-    if (blob && blob.type === 'image/webp' && blob.size <= 190 * 1024) return blob;
-  }
-  throw new Error('No se pudo achicar la imagen lo suficiente. Prueba con otra.');
-}
-
-let photoReloadId = 0;
-/** Botones de foto en el detalle: cambiar (elige archivo) y quitar. */
-function photoControls(personId, name) {
-  const input = el('input', { type: 'file', accept: 'image/*', hidden: true });
-  const status = el('span', { class: 'muted small photo-status', role: 'status' });
-  const busy = (text) => {
-    status.textContent = text;
-  };
-  const reload = async () => {
-    const reloadId = ++photoReloadId;
-    const photos = await api.getPlayerPhotos().catch(() => state.photos);
-    if (reloadId !== photoReloadId) return;
-    state.photos = photos;
-    state.photoByName = photoNames(state.ranking, photos);
-    renderRanking();
-    renderPerson(readFilters());
-  };
-  input.addEventListener('change', async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      busy('Subiendo…');
-      await api.uploadPlayerPhoto(personId, await toAvatarWebp(file));
-      await reload();
-    } catch {
-      busy('No se pudo guardar la foto. Prueba con otra imagen o vuelve a intentar.');
-    }
-  });
-  const has = state.photos.has(personId);
-  return el(
-    'div',
-    { class: 'photo-actions' },
-    el('button', { type: 'button', class: 'link-btn', onclick: () => input.click(), title: 'Cualquiera puede cambiar la foto de cualquier jugador' }, has ? 'Cambiar foto' : 'Poner foto'),
-    has
-      ? el(
-          'button',
-          {
-            type: 'button',
-            class: 'link-btn danger',
-            onclick: async () => {
-              if (!confirm(`¿Quitar la foto de ${name}? Vuelven sus iniciales.`)) return;
-              try {
-                busy('Quitando…');
-                await api.deletePlayerPhoto(personId);
-                await reload();
-              } catch {
-                busy('No se pudo quitar la foto.');
-              }
-            },
-          },
-          'Quitar foto',
-        )
-      : null,
-    input,
-    status,
-  );
-}
-
-/**
  * Totales del jugador en ESTE club según EA (members/stats, última foto), sumando sus
  * cuentas. Incluye partidos que no capturamos (por ejemplo, de antes de empezar a seguir el
  * club). Antes era la carrera de EA (members/career/stats), que suma todos sus clubes.
@@ -5892,7 +5813,7 @@ async function drawPerson(box, personId, filters, isCurrent) {
         el(
           'div',
           { class: 'detail-id' },
-          el('div', { class: 'detail-avatar' }, avatar(name, true), photoControls(personId, name)),
+          el('div', { class: 'detail-avatar' }, avatar(name, true)),
           el(
             'div',
             {},
@@ -7381,7 +7302,6 @@ async function refreshData() {
     // Fechas pedidas en esta recarga, para el pie de las imágenes de Compartir.
     const dates = { lastN: state.lastN, seasonNo: state.seasonNo, from: dateValue('#from'), to: dateValue('#to') };
     const minMatches = state.minMatches;
-    const previousPhotos = state.photos;
     // #7: las temporadas se vuelven a leer con los datos (lectura en caché 5 min), para que una
     // pestaña abierta durante un reinicio no dibuje la vuelta a la 5ª como un descenso.
     const seasonsLoaded = loadSeasons();
@@ -7390,12 +7310,10 @@ async function refreshData() {
     const clubId = state.clubId;
     const fresh = latestFromFreshData;
     const latestLoaded = api.getLatestMatch(clubId).catch(() => undefined);
-    const data = await loadRefreshData(api, { base, lastN: state.lastN, photos: previousPhotos, members: state.members }, isCurrent, { rivals: viewNeedsRivals() });
+    const data = await loadRefreshData(api, { base, lastN: state.lastN, members: state.members }, isCurrent, { rivals: viewNeedsRivals() });
     await seasonsLoaded;
     if (!isCurrent() || !data) return false;
     const { filters, lastFrom, lastFailed, ranking, records, relative, timeline, timelineFailed, oppPlayers, members } = data;
-    // Si se cambió una foto mientras llegaban los datos, conserva la lista recién actualizada.
-    const photos = state.photos === previousPhotos ? data.photos : state.photos;
     // Media del Pro (EA) por persona: la más alta entre sus cuentas.
     const ea = new Map();
     for (const m of members) {
@@ -7414,7 +7332,6 @@ async function refreshData() {
       shareFilters: { types: base.types, dates: datesFilterLabel(lastFailed ? { ...dates, lastN: null } : dates), minMatches, excludeIncomplete: base.excludeIncomplete },
       lastFrom,
       lastFailed: lastFailed ? dates.lastN : null,
-      photos,
       oppPlayers,
       timeline,
       timelineFailed,
@@ -7423,7 +7340,6 @@ async function refreshData() {
       trend: trendByPerson(timeline),
       positions: positionsByPerson(timeline),
       archLevels: archLevelsByPerson(timeline),
-      photoByName: photoNames(ranked, photos),
       records: new Map(records.map((r) => [r.person_id, r])),
       relative: new Map(relative.map((r) => [r.person_id, r])),
     });
@@ -8354,7 +8270,7 @@ function switchClub(club) {
  */
 const SHARE_SKIP = [
   // Botones y controles.
-  '.share-btn, .chart-toggle, .more-row, .col-remove, .data-toolbar, .sort-mobile, .h2h-pickers, .duel-jumps, .link-btn, .photo-actions, .detail-actions',
+  '.share-btn, .chart-toggle, .more-row, .col-remove, .data-toolbar, .sort-mobile, .h2h-pickers, .duel-jumps, .link-btn, .detail-actions',
   // De un grupo de opciones queda solo la elegida.
   ':is(.segmented, .chips-btn, .lineup-chips) > button[aria-pressed="false"]',
   // Instrucciones, explicaciones de los cálculos y desplegables cerrados. Se quedan los que ya dicen algo en su título.
@@ -8408,7 +8324,7 @@ async function shareImageData(url) {
     await Promise.race([
       img.decode(),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('La foto tardó demasiado')), 4000);
+        timer = setTimeout(() => reject(new Error('La imagen tardó demasiado')), 4000);
       }),
     ]);
     const canvas = document.createElement('canvas');

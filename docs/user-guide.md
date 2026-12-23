@@ -295,8 +295,6 @@ Se abre al tocar un jugador. Tiene cuatro pestañas:
 - **Contexto:** media del Pro al entrar y actual, división en que entró, rendimiento por división, dónde juega, calendario, récords y rachas.
 - **Partidos.**
 
-Cualquiera puede poner, cambiar o quitar la foto de cualquier jugador.
-
 ### Compartir como imagen
 
 - El botón **Compartir** crea una imagen de una sección. En el celular la muestra primero y ahí eliges enviarla o descargarla. En el computador se descarga, salvo que haya algo que elegir.

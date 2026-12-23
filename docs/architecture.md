@@ -19,7 +19,6 @@ flowchart LR
   subgraph Supabase["Supabase (Free plan)"]
     CRON["pg_cron + pg_net<br/>every 5 min"]
     DB[("Postgres<br/>tables, views and functions")]
-    ST[("Storage<br/>player-photos")]
     V["Vault<br/>GitHub token"]
   end
   subgraph GitHub["GitHub (public repo)"]
@@ -35,7 +34,6 @@ flowchart LR
   GA -- "upsert with the secret key<br/>(service_role)" --> DB
   U -- "HTML/JS" --> PG
   U -- "REST with the publishable key<br/>(anon + RLS: read-only)" --> DB
-  U -- "photos" --> ST
   DB -- "backup.yml (3 per week)" --> BK
 ```
 
@@ -251,7 +249,6 @@ flowchart TB
   subgraph anon["Publishable key (dashboard, anyone)"]
     R1["SELECT on statistics tables and views"]
     R2["EXECUTE on analysis functions"]
-    R3["Photos: upload, change and delete (user's decision)"]
   end
   subgraph no["anon CANNOT"]
     N1["Write to any table"]
@@ -267,9 +264,9 @@ flowchart TB
 - **XSS:** the dashboard inserts all EA text as text, never as HTML (`el()` in `ui.js`).
 - **Secrets:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE` and `DISCORD_WEBHOOK_URL` (optional) live in GitHub's **`produccion` environment**, not at repository level. The environment hands them only to the `main` branch, and only the jobs that declare it (`collect`, `backup`, `restore-drill` and `integrity`) receive them. A workflow pushed to another branch or in a PR therefore cannot read them (verified on 2026-12-01 with a test branch: the job that requested the environment was rejected). The GitHub token that triggers the collector is in Supabase Vault. None of this goes in the repository, which is public.
 - **Protected `main` branch** (*ruleset* "Proteger main"): a PR is mandatory, with 1 approval and a review by `CODEOWNERS` (the owner). The approval is dismissed if there are new pushes, and the branch cannot be deleted or have its history rewritten. Only the administrator role can bypass the rule. The workflow token is read-only by default and cannot approve PRs.
-- **Backups:** encrypted with AES-256 before being published to the `backups` branch. The branch holds the latest 36 (about twelve weeks), and each backup is a new commit: the branch is protected (*ruleset* "Proteger backups": it cannot be deleted or rewritten), so earlier ones remain in the history. After each backup, `restore-drill.yml` checks that it can be restored. They **do not include** the player photos (stored in Supabase Storage) or the Vault token: after a total loss, both would have to be uploaded again.
+- **Backups:** encrypted with AES-256 before being published to the `backups` branch. The branch holds the latest 36 (about twelve weeks), and each backup is a new commit: the branch is protected (*ruleset* "Proteger backups": it cannot be deleted or rewritten), so earlier ones remain in the history. After each backup, `restore-drill.yml` checks that it can be restored. They **do not include** the Vault token: after a total loss, it would have to be stored again.
 - **Data integrity (030):** `integrity_mismatches()` reads every value again from the raw JSON (`match_raw`) with an implementation independent of `transform.ts` and compares it with `matches` and `player_match_stats`. `integrity_report(p_club_id)` summarizes it and can be run with the public key: the dashboard shows it at `#verificacion` ("¿Los datos son confiables?" (Is the data reliable?), linked in the footer) so anyone can run it. `integrity.yml` runs it daily and fails (email) if anything does not match. When applied on 2026-12-01: 124 matches, 328 records, 0 differences.
-- **Hardening (031, 2026-12-01, after an audit):** `integrity_report` stores its result in `integrity_cache` (RLS without policies: nobody reads it directly) and reuses it for 5 minutes per club, so calling it in a loop does not saturate the free compute (~0.5 s per calculation). Unneeded permissions (`TRUNCATE`, `TRIGGER`, `REFERENCES`) were removed from 5 views. The dashboard has a CSP (*Content Security Policy*) in `index.html`: only its own code, connections to Supabase, and images from Supabase and EA. If another origin is added, it must be included there. On GitHub, workflows for PRs from forks always need approval, and only GitHub's own actions are allowed.
+- **Hardening (031, 2026-12-01, after an audit):** `integrity_report` stores its result in `integrity_cache` (RLS without policies: nobody reads it directly) and reuses it for 5 minutes per club, so calling it in a loop does not saturate the free compute (~0.5 s per calculation). Unneeded permissions (`TRUNCATE`, `TRIGGER`, `REFERENCES`) were removed from 5 views. The dashboard has a CSP (*Content Security Policy*) in `index.html`: only its own code, connections to Supabase, and images from EA. If another origin is added, it must be included there. On GitHub, workflows for PRs from forks always need approval, and only GitHub's own actions are allowed.
 - **Independent audit (032, 2026-12-01):** `raw_match_hashes()` (public key) returns the SHA-256 fingerprint of `match_raw.payload::text` (normalized jsonb, so it is stable), without its content. `fingerprints.yml` publishes them to the `huellas` branch (append-only; ruleset with no deletion or *force push*). `collector/scripts/audit.ts` (`npm run auditar`, no keys) compares live EA data with the database, and today's fingerprints with the published ones. Guide: `docs/data-audit.md`.
 - **Automatic PR review (`.github/scripts/check-code.mjs`, CI job "Revisión de código"):** fails if the dashboard or collector code contains hand-written player names or account IDs (it reads them from the database with the public key; they are not in the repository), comparisons with a fixed ID (`person_id === 9`) or new dependencies.
 - **Third-party data:** test fixtures are anonymized (`scripts/anonymize.ts`).
@@ -279,7 +276,7 @@ flowchart TB
 ```mermaid
 flowchart LR
   I["index.html"] --> A["app.js<br/>state, tabs and SVG/HTML charts"]
-  A --> P["api.js<br/>fetch to PostgREST and Storage"]
+  A --> P["api.js<br/>fetch to PostgREST"]
   A --> CA["calc.js<br/>metrics without UI"]
   A --> UN["uncertainty.js<br/>order checks in a Web Worker"]
   UN --> UW["uncertainty-worker.js"]
@@ -307,7 +304,7 @@ flowchart LR
 - **Navigation:** `navigation.js` defines the five areas (`AREAS`) and coordinates the side menu, the mobile bottom bar, the views in each area and their sections. `state.view` is still the view and is saved in `?view=`. `topbar.js` manages the club, filter and alert panels and the direct search of views and sections. The header shows the division and the last five results in windows wider than 1100 px. Up to that width, the panel shows the division and the streak. The club list updates the selection from `state.clubId`, which also identifies the alerts already read. The panel reuses the matches from the header and calculates the weekly rating change with the daily captures in `calc.js`. Avisos (Alerts) shows the summary of the comparison with EA next to its alerts.
 - **Formula review:** `review-topics.js` defines the list of topics and the review interval shown in the interface.
 - **Suspicious matches:** `missing-matches.js` records investigated discrepancies with the probable rival, interval and score deduced from EA's cumulative totals. During verification, a case is hidden if a saved match already matches its club, rival, type, score and interval. The query does not depend on the ranking filters.
-- **State:** a `state` object. Each filter change calls `refresh()`. `loadRefreshData()` first loads the division context and resolves the cutoff for «Últimos N» (Last N). It then requests the ranking, records, indices, timeline, snapshots and rival performances in parallel. `app.js` applies the data and draws the active view. `requestId` discards old responses.
+- **State:** a `state` object. Each filter change calls `refresh()`. `loadRefreshData()` first loads the division context and resolves the cutoff for «Últimos N» (Last N). It then requests the ranking, records, indices, timeline and rival performances in parallel. `app.js` applies the data and draws the active view. `requestId` discards old responses.
 - **Automatic refresh (0.80.0):** every minute, `checkNewMatches` requests the club's latest **saved** match without cache (`getLatestMatch`, by `first_collected_at`, one row with `player_match_stats` embedded). The decision lives in `new-matches.js` (no DOM, tested in `test/new-matches.test.mjs`): there is something new if the match is later than the reference **and** already has player statistics (the collector saves the match first and then all its statistics in a single request). It then clears the read cache and calls `refresh()`. If a `<dialog>` is open or something is loading, it only shows the `#new-matches` notice. While the tab is hidden it does not query, and it checks on `visibilitychange`. The reference (`nextKnown`) only advances when the active view finished loading correctly, on a club's first load or after a refresh that cleared the cache. A network error keeps it, and if it is missing (the query failed on load), the first successful check reloads silently. It uses saved matches instead of the date played, to detect an old match saved late, and not the collector runs, to avoid reloading on captures without new matches. `?simular=1` fakes a new match every two checks (every 10 s) to test it without touching the database.
 - **Ranking columns:** `RANKING_COLUMNS` (`metrics.js`, no DOM, also used by the bot) defines each metric with:
   - `kind`: `base`, `abs` (total) or `rate` (proportion);

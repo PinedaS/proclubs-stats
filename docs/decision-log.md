@@ -1085,3 +1085,7 @@ El dueño aprobó que la dirección lleve los filtros generales, con el acuerdo 
 ## 2026-12-22 · Carga inicial (0.120.1, #419)
 
 El dueño aprobó preparar dos cambios: adelantar los módulos comunes con `modulepreload` y cargar aparte Partidos y Plan de equipo. Medido con datos grabados, 375 px, CPU 4x más lenta, 1,6 Mbps y 150 ms de latencia (mediana de 7): la primera pantalla pasa de 2,96 a 2,61 s. Solo con la carga aparte, 2,85 s. Ese código se pide en segundo plano al terminar la primera carga: si se esperara a abrir la sección, una pestaña abierta durante una publicación podría mezclar versiones.
+
+## 2026-12-23 · Se retiran las fotos de los jugadores (0.121.0)
+
+El dueño decidió quitar la función completa antes de difundir el proyecto: cualquiera podía cambiar las fotos y solo una persona la había usado. Reemplaza la decisión del 2026-11-15 (migración 016). La migración 049 quita los permisos del público y deja privado el bucket. El dashboard muestra siempre las iniciales. Las pruebas SQL simulan Storage para comprobar que `anon` y `authenticated` no pueden ver, subir, cambiar ni quitar archivos.

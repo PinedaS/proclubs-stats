@@ -7,7 +7,7 @@ Los archivos se aplican en orden y siguen el formato del Supabase CLI (interfaz 
 | Migraciones | Qué incorporan |
 |---|---|
 | 001–004 | Modelo inicial, vínculos entre cuentas y personas, funciones de administración, vistas, permisos y seguridad a nivel de fila (RLS). |
-| 005–016 | Contadores experimentales, fotos de miembros y contexto de rivales, estadísticas por posición, conciliación, disparo del colector y almacenamiento de fotos. |
+| 005–016 | Contadores experimentales, fotos de miembros y contexto de rivales, estadísticas por posición, conciliación, disparo del colector y fotos de jugadores (retiradas en la 049). |
 | 017–025 | Calificaciones de EA, capturas crudas complementarias, temporadas, escudos, media del Pro por partido, humanos rivales y vistas de datos adicionales. |
 | 026–034 | Vista anónima de actuaciones rivales, contadores de división, integridad y caché de su informe, huellas originales y datos rivales para Con el balón y arquetipos. |
 | 035–039 | Seguimiento y corrección de temporadas, huellas de contenido y perfil, ascensos y descensos de temporada, y detección de funciones del esquema para el colector. |

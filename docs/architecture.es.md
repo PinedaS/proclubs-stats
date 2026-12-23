@@ -19,7 +19,6 @@ flowchart LR
   subgraph Supabase["Supabase (plan Free)"]
     CRON["pg_cron + pg_net<br/>cada 5 min"]
     DB[("Postgres<br/>tablas, vistas y funciones")]
-    ST[("Storage<br/>player-photos")]
     V["Vault<br/>token de GitHub"]
   end
   subgraph GitHub["GitHub (repo público)"]
@@ -35,7 +34,6 @@ flowchart LR
   GA -- "upsert con clave secreta<br/>(service_role)" --> DB
   U -- "HTML/JS" --> PG
   U -- "REST con clave publicable<br/>(anon + RLS: solo lectura)" --> DB
-  U -- "fotos" --> ST
   DB -- "backup.yml (3 por semana)" --> BK
 ```
 
@@ -251,7 +249,6 @@ flowchart TB
   subgraph anon["Clave publicable (dashboard, cualquiera)"]
     R1["SELECT en tablas y vistas de estadísticas"]
     R2["EXECUTE en funciones de análisis"]
-    R3["Fotos: subir, cambiar y borrar (decisión del usuario)"]
   end
   subgraph no["anon NO puede"]
     N1["Escribir en ninguna tabla"]
@@ -267,9 +264,9 @@ flowchart TB
 - **XSS:** el dashboard inserta todo texto de EA como texto, nunca como HTML (`el()` en `ui.js`).
 - **Secretos:** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE` y `DISCORD_WEBHOOK_URL` (opcional) viven en el **entorno `produccion`** de GitHub, no a nivel de repo. El entorno solo los entrega a la rama `main`, y solo los jobs que lo declaran (`collect`, `backup`, `restore-drill` e `integrity`) los reciben. Así, un workflow subido en otra rama o en un PR no puede leerlos (verificado el 2026-12-01 con una rama de prueba: el job que pidió el entorno fue rechazado). El token de GitHub que dispara el colector está en Supabase Vault. Nada de esto va en el repo, que es público.
 - **Rama `main` protegida** (*ruleset* "Proteger main"): PR obligatorio con 1 aprobación y revisión de `CODEOWNERS` (el dueño), la aprobación se descarta si hay pushes nuevos, y no se permite borrarla ni reescribir su historia. Solo el rol administrador puede saltarse la regla. El token de los workflows es de solo lectura por defecto y no puede aprobar PR.
-- **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. En la rama quedan los últimos 36 (unas doce semanas), y cada respaldo es un commit nuevo: la rama está protegida (*ruleset* "Proteger backups": no se puede borrar ni reescribir), así que los anteriores siguen en el historial. Después de cada respaldo, `restore-drill.yml` comprueba que se pueda restaurar. **No incluyen** las fotos de los jugadores (están en Supabase Storage) ni el token de Vault: tras una pérdida total habría que subirlos de nuevo.
+- **Respaldos:** cifrados con AES-256 antes de publicarse en la rama `backups`. En la rama quedan los últimos 36 (unas doce semanas), y cada respaldo es un commit nuevo: la rama está protegida (*ruleset* "Proteger backups": no se puede borrar ni reescribir), así que los anteriores siguen en el historial. Después de cada respaldo, `restore-drill.yml` comprueba que se pueda restaurar. **No incluyen** el token de Vault: tras una pérdida total habría que guardarlo de nuevo.
 - **Integridad de los datos (030):** `integrity_mismatches()` vuelve a leer cada dato del JSON crudo (`match_raw`) con una implementación independiente de `transform.ts` y lo compara con `matches` y `player_match_stats`. `integrity_report(p_club_id)` la resume y la puede ejecutar la clave pública: el dashboard la muestra en `#verificacion` ("¿Los datos son confiables?", enlazado al pie) para que cualquiera la corra. `integrity.yml` la corre a diario y falla (correo) si algo no cuadra. Al aplicarla el 2026-12-01: 124 partidos, 328 registros, 0 diferencias.
-- **Endurecimiento (031, 2026-12-01, tras una auditoría):** `integrity_report` guarda su resultado en `integrity_cache` (RLS sin políticas: nadie la lee directo) y lo reutiliza 5 minutos por club, así llamarlo en bucle no satura el cómputo gratuito (~0,5 s por cálculo); se quitaron permisos sobrantes (`TRUNCATE`, `TRIGGER`, `REFERENCES`) de 5 vistas. El dashboard tiene una CSP (*Content Security Policy*) en `index.html`: solo código propio, conexiones a Supabase e imágenes de Supabase y de EA; si se agrega otro origen, hay que sumarlo ahí. En GitHub: los workflows de PR desde forks necesitan aprobación siempre, y solo se permiten acciones de GitHub.
+- **Endurecimiento (031, 2026-12-01, tras una auditoría):** `integrity_report` guarda su resultado en `integrity_cache` (RLS sin políticas: nadie la lee directo) y lo reutiliza 5 minutos por club, así llamarlo en bucle no satura el cómputo gratuito (~0,5 s por cálculo); se quitaron permisos sobrantes (`TRUNCATE`, `TRIGGER`, `REFERENCES`) de 5 vistas. El dashboard tiene una CSP (*Content Security Policy*) en `index.html`: solo código propio, conexiones a Supabase e imágenes de EA; si se agrega otro origen, hay que sumarlo ahí. En GitHub: los workflows de PR desde forks necesitan aprobación siempre, y solo se permiten acciones de GitHub.
 - **Auditoría independiente (032, 2026-12-01):** `raw_match_hashes()` (clave pública) da la huella SHA-256 de `match_raw.payload::text` (jsonb normalizado, así que es estable), sin su contenido. `fingerprints.yml` las publica en la rama `huellas` (solo crece; ruleset sin borrado ni *force push*). `collector/scripts/audit.ts` (`npm run auditar`, sin claves) compara EA en vivo con la base y las huellas de hoy con las publicadas. Guía: `docs/data-audit.md`.
 - **Revisión automática de PR (`.github/scripts/check-code.mjs`, job "Revisión de código" de la CI):** falla si el código del dashboard o del colector trae nombres o IDs de cuenta de jugadores escritos a mano (los lee de la base con la clave pública, no están en el repo), comparaciones con un ID fijo (`person_id === 9`) o dependencias nuevas.
 - **Datos de terceros:** los fixtures de prueba se anonimizan (`scripts/anonymize.ts`).
@@ -279,7 +276,7 @@ flowchart TB
 ```mermaid
 flowchart LR
   I["index.html"] --> A["app.js<br/>estado, pestañas y gráficas SVG/HTML"]
-  A --> P["api.js<br/>fetch a PostgREST y Storage"]
+  A --> P["api.js<br/>fetch a PostgREST"]
   A --> CA["calc.js<br/>métricas sin interfaz"]
   A --> UN["uncertainty.js<br/>pruebas del orden en un Web Worker"]
   UN --> UW["uncertainty-worker.js"]
@@ -307,7 +304,7 @@ flowchart LR
 - **Navegación:** `navigation.js` define las cinco áreas (`AREAS`) y coordina el menú lateral, la barra inferior del celular, las vistas de cada área y sus secciones. `state.view` sigue siendo la vista y se guarda en `?view=`. `topbar.js` gestiona los paneles de club, filtros y avisos y la búsqueda directa de vistas y secciones. La cabecera muestra la división y los últimos cinco resultados en ventanas de más de 1100 px. Hasta ese ancho, el panel muestra la división y la racha. La lista de clubes actualiza la selección desde `state.clubId`, que también identifica los avisos leídos. El panel reutiliza los partidos de la cabecera y calcula el cambio semanal del nivel con las capturas diarias en `calc.js`. Avisos muestra el resumen de la comparación con EA junto a sus alertas.
 - **Revisión de la fórmula:** `review-topics.js` define la lista de temas y el intervalo de revisión de la interfaz.
 - **Encuentros sospechosos:** `missing-matches.js` registra discrepancias investigadas con rival probable, intervalo y marcador deducido de los acumulados de EA. En la verificación, se oculta un caso si ya existe un partido guardado que coincide en club, rival, tipo, marcador e intervalo. La consulta no depende de los filtros del ranking.
-- **Estado:** un objeto `state`. Cada cambio de filtro llama a `refresh()`. `loadRefreshData()` carga primero el contexto de división y resuelve el corte de «Últimos N». Luego pide en paralelo el ranking, los récords, los índices, la línea de tiempo, las fotos y las actuaciones rivales. `app.js` aplica los datos y dibuja la vista activa. `requestId` descarta respuestas viejas.
+- **Estado:** un objeto `state`. Cada cambio de filtro llama a `refresh()`. `loadRefreshData()` carga primero el contexto de división y resuelve el corte de «Últimos N». Luego pide en paralelo el ranking, los récords, los índices, la línea de tiempo y las actuaciones rivales. `app.js` aplica los datos y dibuja la vista activa. `requestId` descarta respuestas viejas.
 - **Refresco automático (0.80.0):** cada minuto `checkNewMatches` pide, sin caché, el último partido **guardado** del club (`getLatestMatch`, por `first_collected_at`, una fila con `player_match_stats` embebido). La decisión vive en `new-matches.js` (sin DOM, probada en `test/new-matches.test.mjs`): hay novedad si el partido es posterior a la referencia **y** ya tiene estadísticas de jugadores (el colector guarda el partido antes y todas sus estadísticas en una sola petición). Entonces vacía la caché de lecturas y llama a `refresh()`; si hay un `<dialog>` abierto o algo cargando, solo muestra el aviso `#new-matches`; con la pestaña oculta no consulta y revisa en `visibilitychange`. La referencia (`nextKnown`) solo avanza cuando la vista activa terminó de cargar bien, en la primera carga de un club o tras un refresco que vació la caché; un error de red la conserva, y si falta (falló la consulta al cargar) la primera revisión exitosa recarga en silencio. Usa partidos guardados y no la fecha de juego, para detectar también un partido viejo guardado tarde, y no las ejecuciones del colector, para no recargar en capturas sin partidos nuevos. `?simular=1` finge un partido nuevo cada dos revisiones (cada 10 s) para probarlo sin tocar la base.
 - **Columnas del ranking:** `RANKING_COLUMNS` (`metrics.js`, sin DOM, también lo usa el bot) define cada dato con:
   - `kind`: `base`, `abs` (total) o `rate` (proporción);

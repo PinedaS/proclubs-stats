@@ -1228,3 +1228,48 @@ begin
   raise notice 'PASS 043: filtered_player_matches se expande y solo calcula las columnas pedidas';
 end;
 $$;
+
+-- =============================================================================
+-- 049. Las fotos se retiraron: el público no puede verlas, subirlas, cambiarlas ni quitarlas.
+-- =============================================================================
+begin;
+select pg_temp.assert_eq('049: el bucket es privado', (select public from storage.buckets where id = 'player-photos'), false);
+select pg_temp.assert_eq('049: sin la función de los nombres', to_regprocedure('public.is_valid_player_photo_name(text)') is null, true);
+
+-- Nombres de personas que existen: la 016 sí los habría aceptado.
+insert into storage.objects (bucket_id, name)
+select 'player-photos', min(person_id) || '.webp' from public.persons;
+
+do $$
+declare
+  rol text;
+  otra text := (select max(person_id) || '.webp' from public.persons);
+  filas bigint;
+begin
+  foreach rol in array array['anon', 'authenticated'] loop
+    execute format('set local role %I', rol);
+
+    select count(*) into filas from storage.objects;
+    if filas <> 0 then raise exception 'FAIL 049: % ve las fotos', rol; end if;
+
+    begin
+      insert into storage.objects (bucket_id, name) values ('player-photos', otra);
+      raise exception 'FAIL 049: % subió una foto', rol;
+    exception when insufficient_privilege then null;
+    end;
+
+    -- Sin WHERE: así no depende del permiso de lectura.
+    update storage.objects set name = otra;
+    get diagnostics filas = row_count;
+    if filas <> 0 then raise exception 'FAIL 049: % cambió una foto', rol; end if;
+
+    delete from storage.objects;
+    get diagnostics filas = row_count;
+    if filas <> 0 then raise exception 'FAIL 049: % quitó una foto', rol; end if;
+
+    reset role;
+    raise notice 'PASS 049: % no puede ver, subir, cambiar ni quitar fotos', rol;
+  end loop;
+end;
+$$;
+rollback;

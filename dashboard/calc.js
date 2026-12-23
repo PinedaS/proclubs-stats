@@ -4023,11 +4023,6 @@ export function perMatchRows(matches) {
   return [...by.values()].map((e) => ({ ...e, rating: e.ratings.length ? e.ratings.reduce((a, b) => a + b, 0) / e.ratings.length : null }));
 }
 
-/** Los avatares se dibujan por nombre. */
-export function photoNames(ranking, photos) {
-  return new Map(ranking.filter((r) => photos.has(r.person_id)).map((r) => [r.person_name, photos.get(r.person_id)]));
-}
-
 // Los colores se asignan POR CLUB y en un orden que no depende de los filtros
 // (más partidos según EA primero, luego por id). Antes se asignaban en orden de aparición
 // en toda la sesión, y un club podía quedar con dos verdes.

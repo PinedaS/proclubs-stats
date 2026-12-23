@@ -15,6 +15,12 @@
 //     CLAUDE.md hasta esa fecha.
 export const CHANGELOG = [
   {
+    version: '0.121.0',
+    date: '2026-12-23',
+    title: 'Sin fotos de jugadores',
+    changes: ['Se quitaron las fotos de los jugadores. Ahora todos aparecen con sus iniciales.'],
+  },
+  {
     version: '0.120.1',
     date: '2026-12-22',
     title: 'Carga inicial más ligera',

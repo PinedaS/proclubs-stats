@@ -10,6 +10,13 @@ import path from 'node:path';
 /** @type {{ version: string, date: string, title: string, internal?: boolean, changes: string[], fixes?: string[] }[]} */
 export const NOVEDADES = [
   {
+    version: '0.10.5',
+    date: '2026-12-23',
+    title: 'Sin fotos de jugadores',
+    internal: true,
+    changes: ['Deja de pedir la lista de fotos, que se retiró del dashboard.'],
+  },
+  {
     version: '0.10.4',
     date: '2026-12-23',
     title: 'Reintento y control de spam',

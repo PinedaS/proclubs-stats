@@ -116,23 +116,11 @@ const svgTitle = (node, text) => {
 /** Ancho real del contenedor para dibujar a escala (texto legible en el celular). */
 const widthOf = (box, min = 280) => Math.max(min, Math.floor(box.clientWidth || 600));
 
-/** @param {{photoByName: Map<string, string>}} state */
-function createPlayerCells(state) {
-  /** Avatar: la foto del jugador si tiene (state.photoByName), si no sus iniciales. */
-  const avatar = (name, big = false) => {
-    const url = state.photoByName.get(name);
-    return el(
-      'span',
-      { class: `${big ? 'avatar lg' : 'avatar'}${url ? ' has-photo' : ''}`, 'aria-hidden': 'true' },
-      url ? el('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' }) : initials(name),
-    );
-  };
+/** Avatar con las iniciales del jugador. */
+const avatar = (name, big = false) => el('span', { class: big ? 'avatar lg' : 'avatar', 'aria-hidden': 'true' }, initials(name));
 
-  function playerCell(name, sub) {
-    return el('span', { class: 'player-cell' }, avatar(name), el('span', {}, el('span', { class: 'person' }, name), sub ? el('span', { class: 'muted small' }, ` ${sub}`) : null));
-  }
-
-  return { avatar, playerCell };
+function playerCell(name, sub) {
+  return el('span', { class: 'player-cell' }, avatar(name), el('span', {}, el('span', { class: 'person' }, name), sub ? el('span', { class: 'muted small' }, ` ${sub}`) : null));
 }
 
-export { $, TYPE_LABEL, OUTCOME, el, SVG_NS, svg, posBadge, divisionIcon, resultBadge, emptyRow, onActivate, timeBadges, spinner, tile, svgText, svgTitle, widthOf, createPlayerCells };
+export { $, TYPE_LABEL, OUTCOME, el, SVG_NS, svg, posBadge, divisionIcon, resultBadge, emptyRow, onActivate, timeBadges, spinner, tile, svgText, svgTitle, widthOf, avatar, playerCell };
