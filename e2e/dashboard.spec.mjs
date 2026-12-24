@@ -206,6 +206,15 @@ test('si falla una recarga, dice que los datos son anteriores y se puede seguir 
   failing.clear();
   await rivals.getByRole('button', { name: 'Reintentar' }).click();
   await expect(rivals).toBeHidden();
+
+  // Mejor jugador los usa de referencia: si faltan, avisa y sigue con los compañeros.
+  failing.add('rival_daily_totals');
+  await page.goto('/?view=best');
+  await expect(rivals).toContainText('usan solo a los jugadores del equipo');
+  await expect(page.locator('.best-item').first()).toBeVisible();
+  failing.clear();
+  await rivals.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(rivals).toBeHidden();
 });
 
 test('los jugadores rivales se piden solo donde se usan, y las primeras lecturas van a la vez', async ({ page, baseURL }) => {
@@ -243,7 +252,9 @@ test('los jugadores rivales se piden solo donde se usan, y las primeras lecturas
   await page.goto('/?club=' + clubs[0].club_id + '&view=best');
   await expect(page.locator('body')).not.toHaveClass(/is-loading/);
   await expect(page.locator('#best-body > *').first()).toBeAttached();
+  // Solo los totales, que son la referencia de quien juega solo en su posición: una lectura, aunque se adelante.
   expect(rivalReads()).toBe(0);
+  expect(requested.filter((name) => name === 'rival_daily_totals')).toHaveLength(1);
   await page.goto('/?club=' + clubs[0].club_id + '&view=roles');
   await expect.poll(rivalReads).toBe(1);
 });
@@ -2055,4 +2066,80 @@ test('conteo de vistas en el sitio publicado, y cómo desactivarlo', async ({ pa
   await expect(page.locator('#club-name')).toContainText('Norte');
   await page.waitForTimeout(4000);
   expect(visits).toHaveLength(1);
+});
+
+test('la dirección conserva la sección abierta de cada vista', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const games = [...new Map(timeline.map((t) => [t.match_id, t])).values()].sort((a, b) => b.played_at.localeCompare(a.played_at));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const data = {
+      clubs,
+      matches: games.slice(offset, offset + Number(url.searchParams.get('limit') ?? 1000)),
+      person_stats: rankingOf(timeline),
+      v_player_match_stats: timeline,
+    };
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  const open = async (url) => {
+    await page.goto(url);
+    await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+    const news = page.locator('#dismiss-release-update');
+    if (await news.isVisible()) await news.click();
+  };
+  const nav = page.locator('.view:visible .section-nav');
+  const section = nav.locator('[aria-pressed=true]');
+  const params = () => page.evaluate(() => Object.fromEntries(new URLSearchParams(location.search)));
+
+  await open('/?club=1&ultimos=10');
+  for (const view of ['ranking', 'best', 'roles', 'pairs', 'matches', 'findings']) {
+    await chooseView(page, view);
+    expect(await params()).not.toHaveProperty('seccion');
+    const names = await nav.locator('button').allInnerTexts();
+    await nav.getByRole('button', { name: names.at(-1), exact: true }).click();
+    const chosen = await params();
+    expect(chosen.seccion).toMatch(/^[a-z-]+$/);
+    expect(chosen.ultimos).toBe('10');
+    await page.reload();
+    await expect(section).toHaveText(names.at(-1));
+    expect(await params()).toEqual(chosen);
+    // La primera no se escribe.
+    await nav.locator('button').first().click();
+    expect(await params()).not.toHaveProperty('seccion');
+  }
+
+  // Cada vista recuerda la suya, y la dirección sigue a la que se ve.
+  await open('/?club=1&view=findings&seccion=tiros-recibidos');
+  await expect(section).toHaveText('Tiros recibidos');
+  await chooseView(page, 'matches');
+  expect(await params()).not.toHaveProperty('seccion');
+  await chooseView(page, 'findings');
+  expect((await params()).seccion).toBe('tiros-recibidos');
+
+  // Una sección que no existe, o el destino de un enlace, abren la primera.
+  await open('/?club=1&view=findings&seccion=otra');
+  await expect(section).toHaveText('Resultados');
+  expect(await params()).not.toHaveProperty('seccion');
+  await open('/?club=1&view=matches&seccion=rivales-repetidos&partido=' + games[0].match_id);
+  await expect(section).toHaveText('Historial');
+  await open('/?club=1&dato=goals&seccion=dispersion');
+  await expect(section).toHaveText('Tabla');
+
+  // Un enlace con # abre su sección; al volver se recupera la de origen y al elegir otra se sale de él.
+  await open('/?club=1&view=pairs&seccion=grupos');
+  await page.evaluate(() => (location.hash = 'con-y-sin'));
+  await expect(section).toHaveText('Impacto individual');
+  await page.goBack();
+  await expect(section).toHaveText('Grupos');
+  expect((await params()).seccion).toBe('grupos');
+  await page.evaluate(() => (location.hash = 'con-y-sin'));
+  await expect(section).toHaveText('Impacto individual');
+  await nav.getByRole('button', { name: 'Parejas' }).click();
+  await expect(page).toHaveURL(/view=pairs&seccion=parejas$/);
+  expect(errors).toEqual([]);
 });

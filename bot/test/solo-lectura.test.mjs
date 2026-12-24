@@ -61,6 +61,7 @@ test('las órdenes de cambio solo pueden producir consultas de lectura', async (
     getRatingsTimeline: async () => [],
     getMembers: async () => [],
     getOpponentPlayers: async () => [],
+    getRivalReference: async () => [],
     EXTRA_COUNTERS: [],
   };
   for (const texto of ['borra los datos de Neblina', 'cambia los goles de Neblina']) {

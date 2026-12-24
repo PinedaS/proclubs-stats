@@ -430,3 +430,61 @@ El dueño aprobó sacar del dashboard lo que sirve para revisar la fórmula y no
 
 - **2026-12-23 (tarea #432, aprobado por el dueño).** Se retiran `position_fit`, `position_stats` y `v_playoff_achievements` (migración 050), sin uso en el dashboard, el colector ni el bot. `relative_stats_detail` se conserva porque `relative_stats` la usa. También se retira la reversión de la 035 y la 036; las de la 037, la 041 y la 042 siguen. Cada regla queda explicada en un solo documento: las de aportes en `CONTRIBUTING`, la de evidencia en `tools/evaluate-formula/README.md` y las del trato con el dueño en `CLAUDE.md`. El historial anterior al 2026-12-08 pasa a `decision-log-archive.md`.
 - **2026-12-23 (tarea #434, pedido y aprobado por el dueño).** Se cuentan durante cuatro semanas las vistas que se abren, para decidir qué simplificar. Se guarda día, club, vista y cantidad, sin identificadores. Cuenta tras 3 segundos en pantalla, una vez por carga, y se puede desactivar en cada navegador. Es la primera escritura que se permite con la clave pública y por eso tiene lista cerrada, tope diario y fecha de cierre. El conteo cruza Navidad y Año Nuevo, y Ranking sale inflado por ser la vista inicial: sirve para ver diferencias grandes. Al terminar se retira todo.
+
+## 2026-12-23 · Mejor jugador: minutos en una posición que nadie más ocupa (0.125.0)
+
+- **Pedido.** El dueño empezó a jugar de defensa, donde nadie más del equipo juega, y la fórmula lo bajaba aunque jugara bien. Pidió un equilibrio: ayudar en esa posición no debe castigar, jugar mal ahí debe poder castigarse, otro compañero debe poder disputarle el puesto y quedarse solo ahí no debe ser un incentivo.
+- **Causa.** Los minutos sin compañeros valían 100 (nota 50) en los criterios por posición y acercaban a 50 cualquier puntaje.
+- **Cambio.** Esos minutos quedan fuera de los criterios por posición, el MVP y el reparto de ataque y defensa hasta un cuarto de los comparables (uno de cada cinco del total). El exceso sigue valiendo 100. Con un compañero se comparan de a poco, según sus partidos efectivos en la posición sobre 10.
+- **Medición con datos reales.** En el club A, el dueño pasa de 65,07 a 65,60 con todos los partidos y de 67,78 a 68,75 desde el inicio de la temporada 3. Los demás cambian menos de 0,2 y nadie cambia de puesto. En el club B los cambios son menores de 0,1 y el dueño baja 0,07. **Favorece al dueño en el club A.**
+- **Simulación del margen** (el dueño, 10, 40, 80 y 160 partidos más, solo en defensa, club A con todos los partidos): anterior 64,7, 63,6, 62,5 y 59,6. Sin tope 66,0, 67,2, 68,4 y 69,2. Con un medio 66,0, 67,2, 68,1 y 62,8. Con un cuarto 66,0, 66,8, 64,8 y 61,0. Sin tope premiaba quedarse solo, así que se eligió un cuarto.
+- **Disputa del puesto** (simulada, filtro de defensas, 60 partidos del titular): un compañero igual de bueno queda empatado desde los 10 partidos. Si su calificación es medio punto mejor, lo supera con esos 10 (56,0 contra 45,3). Si es peor, queda abajo.
+- **Aprobación.** El dueño aprobó publicarla con el margen de un cuarto, sin esperar la segunda revisión independiente del código y del margen, que queda pendiente.
+- **Evidencia.** No cumple la regla de evidencia: es un cambio por principio, por equidad. Queda en la revisión periódica (tema «Minutos sin compañeros en la posición»), con la fórmula de la 0.124.0 para comparar.
+- **Descartado.** Comparar con los rivales de la misma posición: en Defensa fallaba más que la fórmula actual (16,1 contra 14,4) y el puntaje busca al mejor del equipo. Bajar el peso de la calificación: la caída era casi la misma con pesos de 25, 15, 10 y 0.
+- **Límites.** Mientras nadie más juegue ahí, el puntaje es casi el mismo si juega bien o mal. Dentro del margen puede subir cerca de un punto, porque más partidos dan más confianza al resto de sus datos.
+- **Pista, sin cambio.** En defensas rivales con las mismas acciones, cada gol recibido va con 0,107 ± 0,050 menos de calificación. Falta repetirlo.
+
+## 2026-12-23 · Mejor jugador: la calificación baja de 25 a 20 (0.126.0)
+
+- **Pedido.** El dueño propuso bajar el peso de la calificación de EA: con un peso alto, la fórmula empuja a jugar arriba, porque es más fácil subirla con goles y asistencias que defendiendo.
+- **Medición.** En los mediocampistas propios, un gol o una asistencia sube la calificación 0,51 ± 0,02 y una acción defensiva* (entrada ganada, intercepción* o recuperación*) 0,09 ± 0,01, con pases, pérdidas y goles recibidos como control. En los rivales, 0,41 ± 0,03 y 0,08 ± 0,01. Los goles y las asistencias ya cuentan en Ataque. El sesgo existe dentro de cada posición. Cambiar de posición no da ventaja por sí solo, porque cada quien se compara con los de la suya.
+- **Efecto con datos reales** (todos los partidos). Club A: el dueño pasa de 65,6 a 66,0, los demás cambian menos de 0,5 y nadie cambia de puesto. Desde el inicio de la temporada 3, el segundo y el tercero se intercambian por 0,2. Club B: el dueño pasa de 53,4 a 53,7 y queda casi empatado con el primero. **Favorece al dueño en los dos clubes.**
+- **Predicción.** Al ordenar parejas de jugadores por sus resultados en los 15 partidos siguientes, los pesos de 25 a 5 aciertan casi lo mismo: de 35 a 38 de 63 en el club A y 5 de 7 en el club B. Los datos no señalan un peso mejor.
+- **Pesos más bajos, simulados el mismo día.** Con 18 o menos, el dueño pasa al primer puesto del club B. Con 10 o menos, también se intercambian el segundo y el tercero del club A con todos los partidos.
+- **Evidencia.** No cumple la regla de evidencia: es un cambio por criterio, aprobado por el dueño sabiendo que lo favorece y que faltaba la segunda revisión independiente. Queda en la revisión periódica (tema «Peso de la calificación»), con la fórmula de la 0.125.0 para comparar.
+- **Sin aplicar: goles recibidos.** En defensas rivales con las mismas acciones, cada gol recibido va con 0,11 ± 0,04 menos de calificación (43 actuaciones). Devolver 0,05 por gol sobre la media del club, con tope de 0,25, hoy no cambia ningún puntaje. Queda como candidata en el mismo tema, con sus condiciones.
+
+## 2026-12-23 · Mejor jugador: dos temas nuevos en la revisión periódica, sin cambiar la fórmula
+
+- **Pedido.** El dueño no quiere que convenga acumular números sin ayudar al equipo, y señaló que la calificación baja cuando los compañeros fallan las ocasiones que uno crea.
+- **Pases fáciles de más.** Simulado con todos los partidos: 10 pases completados más en cada partido, con +0,3 de calificación, darían entre 4,7 y 8,0 puntos. Bajar la calificación no lo frena, porque también suben Pase y Cuida el balón*. No hay señales de que alguien lo haga.
+- **Candidata.** Los pases por encima de la media de la posición cuentan la cuarta parte. Con 5 pases más por partido, la ganancia del dueño en el club A baja de 3,5 a 2,5. Nadie cambia de puesto. **Perjudica al dueño:** −0,2 en el club A y −1,0 en el club B. Las predicciones aciertan casi lo mismo. La cuarta parte se eligió para probar.
+- **Fallos de los compañeros.** Por cada gol menos de lo habitual en sus compañeros, la calificación baja 0,10 ± 0,02 en mediocampistas y 0,21 ± 0,03 en delanteros. En un partido puede quitar hasta medio punto, pero en la media de cada jugador queda en 0,04 o menos. No justifica una corrección.
+- **Aprobación.** El dueño aprobó agregar los dos temas a la revisión y no aplicar nada. La segunda revisión independiente queda pendiente.
+
+## 2026-12-23 · La revisión de la fórmula mide sola y publica el resultado
+
+- **Problema, señalado por el dueño.** Nunca había visto una alerta ni si los cambios servían. Solo era automático abrir la tarea. Medir era manual y las alertas salían en la terminal de quien medía. De 11 tareas, 5 se midieron, 4 se cerraron cubiertas por otra y 2 seguían abiertas.
+- **Decisión del dueño.** El workflow diario mide cada cambio publicado, escribe el resultado en la tarea abierta y avisa al dueño si hay una alerta nueva. Sin nombres de jugadores. La fórmula sigue cambiando solo con su aprobación.
+- **Fecha de corte.** Cada cambio se juzga con los 30 partidos posteriores a su publicación, y no todos con el corte del 2026-12-15. La regla de daños no cambia.
+- **Medición del mismo día.** Sin alertas. El Club A no muestra daños y al Club B le faltan partidos. En el Club A, la relación del puntaje con la calificación futura es 0,92 con la 0.103.3 y con la vigente, y con los puntos futuros 0,78 y 0,74, con cinco jugadores. No hay pruebas de que los cambios predigan mejor.
+
+## 2026-12-23 · Mejor jugador: los rivales como referencia para quien juega solo en su posición
+
+- **Problema.** Sin compañeros en la posición, jugar bien o mal casi no movía el puntaje. En un equipo nuevo con un único defensa, daba 51 en los dos casos.
+- **Decisión del dueño (0.127.0).** Esos minutos se comparan con los rivales registrados en la posición, llevados al nivel del equipo, y cuenta la mitad de la diferencia. Se agregó a la revisión periódica. No se aplica al arquero, y el MVP y el reparto entre ataque y defensa conservan el margen de la 0.125.0.
+- **Comprobación.** Se escondieron los compañeros de quienes sí los tienen y se comparó con su puntaje real (17 casos de 8 jugadores). Error medio: 7,2 con el valor neutral, 11,9 con los rivales tal cual, 8,0 ajustados y 5,5 ajustados a medias. Los casos son de mediocampistas y delanteros. En defensa no se pudo comprobar.
+- **Qué rivales.** Todos los registrados, de los dos clubes y sin los filtros. Hay 48 actuaciones de defensas rivales con al menos 45 minutos. Con solo los del propio club, un equipo nuevo tardaría unos 90 partidos en tener referencia. El dashboard no menciona al otro club.
+- **Efecto con datos reales** (todos los partidos). Club A: el dueño baja de 66,6 a 65,9 y sigue primero, y los demás cambian 0,1 o menos. Club B: el líder, que jugó 5 partidos de defensa, baja de 53,67 a 53,61 y el dueño queda primero con 53,66, en la práctica un empate. **Perjudica al dueño en el club A y lo deja primero en el B.**
+- **Con pocos partidos cambia más.** En el club B, desde la temporada 3 solo dos jugadores llegan al mínimo, cada uno en su posición. Uno pasa de 48,1 a 54,3 y el otro de 53,1 a 51,1, y se intercambian. En los últimos 50 partidos, de 48,1 a 56,4 y de 53,1 a 47,2.
+- **Simulado con 30 partidos más de defensa.** Club A: 65,0 jugando bien y 63,1 jugando mal (antes 66,9 en los dos). Equipo nuevo: 57,8 y 44,5 (antes 51,0).
+- **Evidencia.** No cumple la regla de evidencia. Falta la segunda revisión independiente. Contar la mitad es un valor que se eligió para probar.
+
+## 2026-12-23 · Los rivales de Mejor jugador se leen ya sumados
+
+- **Motivo.** El dueño pidió comprobar que la referencia de rivales sea escalable. Se bajaban todas las actuaciones: 1.217 con dos clubes. Con 30 serían unas 18.000 y 8 segundos de descarga.
+- **Decisión del dueño (0.128.1, migración 052).** La base guarda las sumas por día y posición. Hoy son 83 filas, y crecen con los días y no con los clubes.
+- **Efecto en los puntajes.** Hoy, el mayor cambio es de 0,03 y nadie cambia de puesto, con todos los partidos, la temporada 3 y los últimos 50, 30 y 20. Viene de contar el último día completo, aunque otro club haya jugado más tarde.
+- **En el historial** partido a partido, más de 8 de cada 10 puntajes quedan iguales. Las diferencias mayores (hasta 1,4) están en los primeros partidos, con pocos rivales registrados, por lo mismo y porque en los porcentajes el mínimo cuenta intentos en vez de actuaciones con intentos.
+- **Pendiente.** Usar solo rivales de nivel parecido cambia la fórmula: se simulará cuando haya más clubes, con aprobación del dueño.

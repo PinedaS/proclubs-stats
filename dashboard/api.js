@@ -602,6 +602,12 @@ export async function getOpponentPlayers(f) {
   }
 }
 
+/**
+ * Totales de todos los rivales por día y posición (052), sin los filtros: la referencia de Mejor jugador
+ * para quien no tiene compañeros en su posición. Pocos rivales defienden, así que hacen falta todos.
+ */
+export const getRivalReference = () => requestAll('rival_daily_totals', new URLSearchParams({ select: '*', order: 'day.asc,position.asc,has_events.asc' }));
+
 function requestOpponentPlayers(f) {
   const p = filterParams(f);
   // Todas las columnas: la vista solo tiene números, posición, fecha y tipo (027), nada que identifique.

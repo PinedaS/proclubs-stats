@@ -1,7 +1,7 @@
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { renderClubSummary, resetClubSummary, showCoverage, recentForm } from './views/summary.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
-import { isView, revealSection, setupNavigation, showView } from './navigation.js?v=__V__';
+import { isView, openLinkedSection, revealSection, sectionInLink, setupNavigation, showView } from './navigation.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
 import { loadOnce } from './cache.js?v=__V__';
 // @ts-ignore -- Pages reemplaza __V__ por el commit.
@@ -113,6 +113,7 @@ import {
   BEST_CRITERIA,
   BEST_SURE_RUNS,
   bestUncertainty,
+  BEST_RIVAL_TRUST,
   BEST_SURE_SHARE,
   BEST_TIE_SWAP,
   BEST_TITLE_MIN_SHARE,
@@ -243,6 +244,7 @@ const state = {
   personTab: 'resumen', // pestaña abierta en el detalle del jugador
   timeline: [], // filas {match_id, played_at, person_id, rating} con los filtros actuales
   oppPlayers: undefined, // jugadores rivales: undefined = sin pedir, null = la lectura falló
+  rivalReference: undefined, // totales de todos los rivales, para Mejor jugador; mismos valores especiales
   relative: new Map(),
   clubs: [],
   clubId: null, // club seleccionado (todas las consultas se filtran por él)
@@ -6161,6 +6163,10 @@ async function renderBest(requestId) {
     }
     state.levels = levels;
   }
+  const rivalReference = await api.getRivalReference().catch(() => null);
+  if (requestId !== state.requestId) return;
+  state.rivalReference = rivalReference;
+  renderRivalsFailed();
   const { rows, others, min, clubMatches } = computeBest();
   // Entre cálculo y cálculo, la página puede responder a un toque.
   await nextTask();
@@ -6214,6 +6220,7 @@ async function renderBest(requestId) {
     { class: 'best-list' },
     rows.map((r, i) => {
       const profile = bestProfile(r);
+      const unexplained = r.uncomparedPositions.filter((pos) => !r.rivalPositions.includes(pos) && !r.marginPositions.includes(pos));
       const detail = el(
         'div',
         { class: 'best-detail', hidden: true },
@@ -6278,11 +6285,21 @@ async function renderBest(requestId) {
           : null,
         el('p', { class: 'muted small' }, impactSummary(r)),
         r.neutral?.length ? el('p', { class: 'muted small' }, `Se usa 100 como referencia por falta de datos comparables en ${r.neutral.join(', ')}.`) : null,
-        r.uncomparedPositions.length
+        unexplained.length
+          ? el('p', { class: 'muted small' }, `Sin compañeros con quienes compararlo en: ${unexplained.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`)
+          : null,
+        r.rivalPositions.length
           ? el(
               'p',
               { class: 'muted small' },
-              `Posiciones sin referencia utilizable (índice neutral de 100 en los datos aplicables): ${r.uncomparedPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')}.`,
+              `En ${r.rivalPositions.map((pos) => POS_LABEL[pos]).join(', ')} faltan compañeros para compararlo. Ahí la referencia son los rivales registrados en esa posición, ajustados al nivel del equipo, y cuenta el ${fmtNum(100 * BEST_RIVAL_TRUST)} % de la diferencia.`,
+            )
+          : null,
+        r.unpairedShare > 0.005 && r.marginPositions.length
+          ? el(
+              'p',
+              { class: 'muted small' },
+              `En ${r.marginPositions.map((pos) => POS_LABEL[pos] ?? 'Posición sin identificar').join(', ')} faltan jugadores con quienes compararlo. ${r.unpairedNeutral > 0 ? 'Sus minutos sin compañeros pasan del margen de uno de cada cinco: lo que sobra ahí cuenta como 100 (nota de 50).' : 'Esos minutos están dentro del margen y no acercan su puntaje a 50.'}`,
             )
           : null,
         r.families && Object.values(r.families).some((s) => s > 0)
@@ -6420,7 +6437,7 @@ async function renderBest(requestId) {
   const method = el('details', {}, el('summary', {}, 'Cómo se hacen las pruebas'), ...Array.from(sure.querySelectorAll('p')));
   sure.append(el('p', { class: 'small muted' }, 'La frecuencia indica cuántas veces se repitió el puesto al variar la muestra de partidos. No predice resultados futuros.'), method);
   orderUncertainty(
-    { order: rows.map((r) => r.p.person_id), timeline: state.timeline ?? [], ranking: state.ranking, levels: state.levels },
+    { order: rows.map((r) => r.p.person_id), timeline: state.timeline ?? [], ranking: state.ranking, levels: state.levels, rivalReference: state.rivalReference },
     () => requestId === state.requestId && sure.isConnected,
     bestUncertainty,
   )
@@ -6638,6 +6655,8 @@ async function refreshData() {
   viewCounter.left();
   // El código de la sección llega a la vez que los datos. Si falla, se avisa al dibujarla.
   loadViewCode().catch(() => {});
+  // Se adelanta la lectura: renderBest la recibe de la caché.
+  if (state.view === 'best') api.getRivalReference().catch(() => {});
   try {
     const base = readBaseFilters();
     // Fechas pedidas en esta recarga, para el pie de las imágenes de Compartir.
@@ -6918,19 +6937,33 @@ function setView(view) {
   state.view = view;
   showView(view);
   updateFiltersSummary();
+  saveViewLink();
+  return refresh();
+}
+
+/** La dirección recuerda la vista y su sección, para compartirlas o recargar. Un enlace con # conserva las de origen. */
+function saveViewLink() {
+  const { view } = state;
   const url = new URL(location.href);
   if (view !== 'h2h') {
     // Los parámetros a/b solo tienen sentido en Cara a cara.
     url.searchParams.delete('a');
     url.searchParams.delete('b');
   }
-  // La dirección recuerda la vista para compartirla o recargar. Un enlace con # conserva la de origen.
   if (!location.hash) {
     if (view === 'ranking' || !isView(view)) url.searchParams.delete('view');
     else url.searchParams.set('view', view);
+    const section = sectionInLink(view);
+    if (section) url.searchParams.set('seccion', section);
+    else url.searchParams.delete('seccion');
   }
   if (url.href !== location.href) history.replaceState(null, '', url);
-  return refresh();
+}
+
+/** Al elegir una sección se sale del enlace con #, si lo había: ya no es lo que se ve. */
+function onSectionChosen() {
+  leaveHashLink();
+  saveViewLink();
 }
 
 /** Vista pedida en la dirección (?view=…). */
@@ -7034,9 +7067,18 @@ function showLinked(link) {
   }
 }
 
+function leaveHashLink() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+
+/** Muestra la sección que pide la dirección (?view=…&seccion=…). */
+function openSectionFromUrl() {
+  openLinkedSection(viewFromUrl(), new URLSearchParams(location.search).get('seccion'));
+}
+
 /** Abre una vista desde el comienzo y sale del enlace a una sección, si lo había. */
 function openView(view) {
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  leaveHashLink();
   setView(view);
   // La cabecera queda fija: cada vista empieza desde arriba.
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -7474,7 +7516,7 @@ function renderLastFailed() {
 /** Sin los datos de los rivales, varias secciones comparan solo con el equipo. */
 function renderRivalsFailed() {
   const box = $('#rivals-failed');
-  box.hidden = state.oppPlayers !== null;
+  box.hidden = state.oppPlayers !== null && !(state.view === 'best' && state.rivalReference === null);
   if (box.hidden) return;
   box.replaceChildren(
     'No pudimos cargar los datos de los rivales. Las comparaciones usan solo a los jugadores del equipo. ',
@@ -8304,7 +8346,7 @@ async function init() {
     updateFiltersSummary();
     refresh();
   });
-  setupNavigation(openView);
+  setupNavigation(openView, onSectionChosen);
   showView(state.view);
   updateNotices = setupTopbar({
     prefs,
@@ -8329,7 +8371,10 @@ async function init() {
   /** @param {HashChangeEvent} [event] */
   const route = async (event) => {
     const oldHash = event ? new URL(event.oldURL).hash : '';
-    if (!location.hash && (SECTION_VIEWS[oldHash] || oldHash === '#verificacion')) await setView(viewFromUrl());
+    if (!location.hash && (SECTION_VIEWS[oldHash] || oldHash === '#verificacion')) {
+      openSectionFromUrl();
+      await setView(viewFromUrl());
+    }
     if (location.hash === '#verificacion') await setView('members');
     const { hash } = location;
     const view = SECTION_VIEWS[hash];
@@ -8445,7 +8490,10 @@ async function init() {
   else if (startH2h) await setView('h2h');
   else {
     const link = readLink(location.search);
-    await setView(prepareLink(link));
+    const view = prepareLink(link);
+    // El destino de un enlace está en la primera sección de su vista.
+    if (!link.partido && !link.jugador && !state.linkedCol) openSectionFromUrl();
+    await setView(view);
     showLinked(link);
   }
 }
@@ -8797,6 +8845,7 @@ function jump(title, view, target) {
         await setView(view);
         const section = $(target) ?? $('#view-' + view);
         revealSection(section);
+        saveViewLink();
         const fold = section.closest('details');
         if (fold) fold.open = true;
         section.setAttribute('tabindex', '-1');

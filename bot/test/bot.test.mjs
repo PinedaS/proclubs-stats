@@ -32,6 +32,7 @@ function apiFalsa(cambios = {}) {
     getRelativeStats: async () => [],
     getRatingsTimeline: anotar(fx.timeline),
     getOpponentPlayers: async () => [],
+    getRivalReference: async () => [],
     ...cambios,
   };
 }
@@ -118,8 +119,8 @@ describe('el bot completo', () => {
     const responder = crearBot(crearDatos(api, CLUB), assert.fail);
     const [ultimo, mejor, comparar, ayuda] = await Promise.all(['último partido', 'mejor jugador', 'comparar jugador a con jugador b', 'algo raro'].map(responder));
     assert.match(ultimo, /contra Rival/);
-    assert.match(mejor, /🥇 Jugador A: 73,1/);
-    assert.match(comparar, /^Jugador A \/ Jugador B\n\n\*Mejor jugador:\* 73,1 \/ 51,9/);
+    assert.match(mejor, /🥇 Jugador A: 73,2/);
+    assert.match(comparar, /^Jugador A \/ Jugador B\n\n\*Mejor jugador:\* 73,2 \/ 51,9/);
     assert.equal(ayuda, AYUDA);
     assert.equal(api.llamadas.cache, 4, 'cada consulta de datos descarta lo guardado, también la que busca nombres');
     assert.ok(api.llamadas.clubes.every((id) => id === 1));

@@ -8,6 +8,52 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.128.1',
+    date: '2026-12-23',
+    title: 'Mejor jugador lee los rivales ya sumados',
+    internal: true,
+    changes: ['La base entrega los totales de los rivales por día y posición, así que la lectura no crece al sumar clubes. Los puntajes no cambian (migración 052).'],
+  },
+  {
+    version: '0.128.0',
+    date: '2026-12-23',
+    title: 'Los enlaces abren la misma sección',
+    changes: ['Al recargar la página o compartir su dirección, se abre la sección que estabas viendo. Por ejemplo, Rivales en Hallazgos o Grupos en Compañeros.'],
+  },
+  {
+    version: '0.127.0',
+    date: '2026-12-23',
+    title: 'Jugar solo en una posición ya se puede medir',
+    changes: [
+      'En Mejor jugador, quien juega en una posición sin otro compañero habitual ahora se compara con los rivales que juegan ahí, ajustados al nivel del equipo. Cuenta la mitad de la diferencia. Antes, jugar bien o mal en esa posición casi no movía el puntaje.',
+      'También se aplica cuando dos compañeros juegan siempre en posiciones distintas, por ejemplo con filtros de pocos partidos. Si faltan datos de rivales, y en el caso del arquero, sigue la regla anterior.',
+    ],
+  },
+  {
+    version: '0.126.1',
+    date: '2026-12-23',
+    title: 'Dos temas nuevos en la revisión de la fórmula',
+    internal: true,
+    changes: ['La revisión periódica vigila los pases fáciles de más y los fallos de los compañeros al definir. La fórmula no cambia.'],
+  },
+  {
+    version: '0.126.0',
+    date: '2026-12-23',
+    title: 'La calificación pesa un poco menos',
+    changes: [
+      'En Mejor jugador, la calificación de EA baja de 25 a 20 puntos y los demás criterios ganan un poco de peso. EA sube mucho más la calificación por un gol o una asistencia que por una acción defensiva, y los goles y asistencias ya cuentan en Ataque. La calificación sigue siendo el criterio que más pesa.',
+    ],
+  },
+  {
+    version: '0.125.0',
+    date: '2026-12-23',
+    title: 'Jugar en una posición que nadie más ocupa',
+    changes: [
+      'En Mejor jugador, los minutos en una posición que ningún otro compañero ocupa ya no acercan el puntaje a 50, hasta uno de cada cinco. Así, cambiar de posición para ayudar al equipo no castiga. Quien se queda casi siempre solo ahí pasa de ese margen y su puntaje sí se acerca a 50.',
+      'Cuando otro compañero empieza a jugar en esa posición, los dos se comparan de a poco y queda arriba quien lo haga mejor, aunque lleve menos partidos.',
+    ],
+  },
+  {
     version: '0.124.0',
     date: '2026-12-23',
     title: 'Conteo de vistas abiertas',

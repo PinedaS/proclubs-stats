@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   BEST_CRITERIA,
@@ -9,12 +10,17 @@ import {
   roleIndex,
   peerTrust,
   bestIndices,
+  colDay,
   compareBestScales,
   computeBest,
   reviewBestFormula,
+  reviewMatchRows,
   scaleReviewMatches,
+  setState,
 } from '../calc.js';
-import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls } from '../../tools/evaluate-formula/review.mjs';
+import { clubSkills, pairedErrors, parseSince, analyzeReview, printReview, reviewRivalStrength, repeatedFalls, reviewUnpaired } from '../../tools/evaluate-formula/review.mjs';
+import { countedPasses, reviewPasses, scoreWithPassExcess } from '../../tools/evaluate-formula/passes.mjs';
+import { finishingLuck, ratingBias } from '../../tools/evaluate-formula/rating.mjs';
 import { makeFixture } from './fixture.mjs';
 
 const club = { club_id: 11, name: 'Club inventado' };
@@ -136,7 +142,9 @@ test('compara fiabilidad, estabilidad, puestos y puntajes con ambas escalas', ({
   assert.match(output, /Precisión \+ balones recibidos \(estimados\)\* · 0 de 4 posiciones activas/);
   assert.match(output, /Calificación futura ajustada .* · puntos futuros ajustados/);
   assert.match(output, /Notas en los extremos: 0 en 0 y 0 en 100 de 21/);
-  assert.match(output, /Correlación: escala 5 r=0\.51 .* \| A \(10\) r=0\.77/);
+  const correlationLine = output.split('\n').find((line) => line.includes('Correlación: escala 5'));
+  assert.ok(correlationLine.includes(`escala 5 r=${reliability.correlation.r.toFixed(2)} `));
+  assert.ok(correlationLine.includes(`A (10) r=${scaleA.reliability.correlation.r.toFixed(2)} `));
   const movementLine = output.split('\n').find((line) => line.includes('Cambio absoluto medio diario del club'));
   assert.ok(movementLine.includes(`escala 5 ${stability.movement.mean.toFixed(2)} ±`));
   assert.ok(movementLine.includes(`A (10) ${scaleA.stability.movement.mean.toFixed(2)} ±`));
@@ -305,13 +313,15 @@ test('MI-100 pondera por intentos, excluye al propio y usa el histórico si falt
   const zero = datum(1, 1, 0);
   assert.equal(roleIndex([zero], [zero, datum(2, 1, 0)], inverse), 100);
 });
-test('MI-100 conserva minutos sin compañeros como neutros y distingue datos ausentes', () => {
+test('MI-100 no cuenta los minutos sin compañeros y distingue datos ausentes', () => {
   const peer = datum(2, 1, 2),
     first = datum(1, 1, 4);
   const base = roleIndex([first], [first, peer], rate);
   for (const share of [0.1, 0.25, 0.4, 0.5]) {
     const rows = [{ ...first, seconds_played: 5400 * (1 - share) }, datum(1, 2, 9, 'defender', 5400 * share)];
-    close(roleIndex(rows, [...rows, peer], rate), 100 + (base - 100) * (1 - share));
+    close(roleIndex(rows, [...rows, peer], rate), base);
+    // Hasta la 0.124.0 esos minutos valían 100.
+    close(roleIndex(rows, [...rows, peer], rate, undefined, null, new Set(), false, new Map(), null), 100 + (base - 100) * (1 - share));
   }
   assert.equal(roleIndex([first], [first, peer], { ...rate, ok: (t) => t.person_id === 1 }), null);
 });
@@ -349,6 +359,183 @@ test('misma actuación por partido con especialistas y dos jugadores que alterna
       100,
     );
 });
+// Dos delanteros con diferencias claras. El primero juega además de defensa, donde al principio está solo.
+function unpaired(value, mates = 0, extra = 12) {
+  const row = (id, i, position, rating, tackles) =>
+    player(match(i, 1 + (i % 28)), id, rating, { position, tackles_made: tackles, tackle_attempts: 10, passes_made: 10, pass_attempts: 15, is_mom: id === 1 && position === 'forward' && i % 3 === 0 });
+  const pms = Array.from({ length: 12 }, (_, i) => [row(1, i, 'forward', 8, 4), row(2, i, 'forward', 7, 2)]).flat();
+  for (let i = 0; i < extra; i++) pms.push(row(1, 12 + i, 'defender', value, value), row(2, 12 + i, i < mates ? 'defender' : 'forward', 7, i < mates ? 5 : 2));
+  return pms;
+}
+const CLUB = [1, 2].map((id) => ({ person_id: id, person_name: `Jugador ${id}`, matches: 24, club_matches: 24 }));
+const POSITIONAL = ['rating', 'attack', 'defense', 'passing', 'ballcare', 'positioning', 'mvp'];
+const indices = (pms, options) =>
+  Object.fromEntries(
+    computeBest(CLUB, pms, options)
+      .rows.find(({ p }) => p.person_id === 1)
+      .parts.map(({ c, idx }) => [c.key, idx]),
+  );
+
+const rated = (pms, options) => computeBest(CLUB, pms, options).rows.find(({ p }) => p.person_id === 1);
+
+test('dentro del margen, jugar bien o mal donde nadie más juega no mueve los criterios por posición', () => {
+  const good = indices(unpaired(9, 0, 3)),
+    bad = indices(unpaired(3, 0, 3)),
+    none = indices(unpaired(9, 0, 0));
+  for (const key of POSITIONAL) if (key in good) assert.equal(good[key], bad[key], key);
+  assert.ok(none.rating > 100 && good.rating > 100);
+  assert.ok(indices(unpaired(9, 0, 3), { neutralUnpaired: true }).rating < good.rating, 'la fórmula anterior lo acercaba a 100');
+  const row = rated(unpaired(9, 0, 3));
+  close(row.unpairedShare, 0.2);
+  close(row.unpairedNeutral, 0);
+  assert.equal(rated(unpaired(9, 0, 3), { neutralUnpaired: true }).unpairedShare, 0);
+});
+
+test('quedarse solo en una posición más allá del margen acerca el puntaje a 100', () => {
+  const rating = (extra, options) => indices(unpaired(9, 0, extra), options).rating;
+  const values = [3, 6, 12, 24].map((extra) => rating(extra));
+  for (let i = 1; i < values.length; i++) assert.ok(values[i] < values[i - 1] && values[i] > 100, String(values));
+  assert.ok(rating(24, { unpairedFree: Infinity }) > rating(24));
+  // Sin margen se reproduce el trato neutral de todos los minutos sin compañeros.
+  close(rating(12, { unpairedFree: 0 }), rating(12, { neutralUnpaired: true }));
+  assert.ok(rated(unpaired(9, 0, 12)).unpairedNeutral > 0);
+});
+
+test('los minutos entran de a poco cuando aparece un compañero, para bien y para mal', () => {
+  const rating = (value, mates) => indices(unpaired(value, mates)).rating;
+  const total = Math.abs(rating(3, 10) - rating(3, 0));
+  assert.ok(total > 1);
+  for (let n = 1; n <= 10; n++) assert.ok(Math.abs(rating(3, n) - rating(3, n - 1)) < total / 2, `salto con ${n} partidos del compañero`);
+  assert.ok(rating(3, 10) < rating(3, 0), 'jugar mal baja el puntaje cuando hay con quién comparar');
+  assert.ok(rating(9, 10) > rating(3, 10));
+});
+
+test('quien juega mejor en la posición supera a quien lleva más partidos', () => {
+  const pms = Array.from({ length: 40 }, (_, i) => {
+    const m = match(i, 1 + (i % 28));
+    return i < 30 ? player(m, 1, 7, { position: 'defender' }) : player(m, 2, 8, { position: 'defender' });
+  });
+  const ranking = [30, 10].map((matches, i) => ({ person_id: i + 1, person_name: `Jugador ${i + 1}`, matches, club_matches: 40 }));
+  assert.equal(computeBest(ranking, pms, { position: 'defender' }).rows[0].p.person_id, 2);
+});
+
+test('sin compañeros en ninguna posición, los criterios por posición quedan en 100', () => {
+  const pms = Array.from({ length: 6 }, (_, i) => [player(match(i, i + 1), 1, 9, { position: 'defender' }), player(match(i, i + 1), 2, 5)]).flat();
+  const { rows } = computeBest(
+    CLUB.map((p) => ({ ...p, matches: 6, club_matches: 6 })),
+    pms,
+  );
+  for (const row of rows) {
+    assert.equal(row.unpairedShare, 1);
+    assert.equal(row.parts.find(({ c }) => c.key === 'rating').idx, 100);
+  }
+});
+
+// Rivales de los mismos días: delanteros de 7 y defensas de 6, con el doble de entradas que los delanteros.
+function rivalRows(defenders = 20, at = (i) => match(i, 1 + (i % 28)).played_at) {
+  const row = (i, position, rating, tackles) => ({
+    day: colDay(at(i)),
+    appearances: 1,
+    position,
+    seconds_played: 5400,
+    rating,
+    tackles_made: tackles,
+    tackle_attempts: 10,
+    passes_made: 10,
+    pass_attempts: 15,
+  });
+  return [...Array.from({ length: 24 }, (_, i) => row(i, 'forward', 7, 2)), ...Array.from({ length: defenders }, (_, i) => row(i, 'defender', 6, 4))];
+}
+
+test('sin compañeros en la posición, los rivales distinguen jugar bien de jugar mal', () => {
+  const rating = (value, options) => indices(unpaired(value), { rivals: rivalRows(), ...options }).rating;
+  assert.ok(rating(8) > rating(6) && rating(6) > rating(4));
+  assert.equal(rating(8, { rivalTrust: 0 }), rating(4, { rivalTrust: 0 }), 'sin rivales daba igual');
+  // Solo de defensa, igual que un defensa rival y con un compañero del nivel de sus delanteros: 100 exacto.
+  const alone = (value) =>
+    computeBest(
+      CLUB,
+      Array.from({ length: 24 }, (_, i) => [
+        player(match(i, 1 + (i % 28), { opponent_skill_rating: 400 }), 1, value, { position: 'defender' }),
+        player(match(i, 1 + (i % 28), { opponent_skill_rating: 400 }), 2, 7),
+      ]).flat(),
+      {
+        rivals: rivalRows(),
+        rivalByLevel: true,
+      },
+    ).rows.find(({ p }) => p.person_id === 1);
+  close(alone(6).parts[0].idx, 100);
+  // Cuenta la mitad de la diferencia: 9 frente a 6 es 1,5 veces, así que 125.
+  close(alone(9).parts[0].idx, 125);
+  assert.deepEqual([alone(6).rivalPositions, alone(6).marginPositions], [['defender'], []]);
+});
+
+test('sumar las actuaciones de los rivales da el mismo puntaje', () => {
+  const rows = rivalRows();
+  const total = (position) => {
+    const list = rows.filter((t) => t.position === position);
+    const sums = Object.fromEntries(Object.keys(list[0]).map((k) => [k, list.reduce((a, t) => a + Number(t[k]), 0)]));
+    return {
+      ...sums,
+      position,
+      day: list[0].day,
+    };
+  };
+  const a = indices(unpaired(9), { rivals: rows }),
+    b = indices(unpaired(9), { rivals: ['forward', 'defender'].map(total) });
+  for (const key of Object.keys(a)) if (a[key] != null) close(a[key], b[key]);
+});
+
+test('los totales de la base traen todas las columnas que usa la fórmula', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261224000052_rival_daily_totals.sql', import.meta.url), 'utf8');
+  const columns = new Set(
+    /create table public\.rival_daily_totals \(([\s\S]*?)\n\);/
+      .exec(sql)[1]
+      .match(/^ {2}\w+/gm)
+      .map((c) => c.trim()),
+  );
+  const used = new Set();
+  const row = new Proxy({}, { get: (_, key) => (used.add(key), 1) });
+  for (const spec of [...SUB.attack, ...SUB.defense, ...SUB.passing, ...SUB.ballcare]) [spec.num, spec.den, spec.ok].forEach((read) => read?.(row));
+  assert.ok(used.size > 20);
+  assert.deepEqual(
+    [...used].filter((c) => !columns.has(c)),
+    [],
+  );
+});
+
+test('sin rivales suficientes, posteriores o en el arco, se conserva el margen', () => {
+  const pms = unpaired(9);
+  const before = indices(pms, { rivalTrust: 0 });
+  assert.deepEqual(indices(pms, { rivals: rivalRows(14) }), before);
+  assert.deepEqual(indices(pms, { rivals: rivalRows(20, () => '2027-01-01T00:00:00Z') }), before, 'un partido posterior no cuenta');
+  assert.notDeepEqual(indices(pms, { rivals: rivalRows() }), before);
+  const keeper = (rows) => rows.map((t) => (t.position === 'defender' ? { ...t, position: 'goalkeeper' } : t));
+  assert.deepEqual(indices(keeper(pms), { rivals: keeper(rivalRows()) }), indices(keeper(pms), { rivalTrust: 0 }));
+  assert.deepEqual(rated(pms, { rivals: rivalRows(14) }).marginPositions, ['defender']);
+});
+
+test('con compañeros completos en la posición, los rivales no cambian nada', () => {
+  const pms = unpaired(9, 12);
+  assert.deepEqual(indices(pms, { rivals: rivalRows() }), indices(pms, { rivalTrust: 0 }));
+  // El dashboard los toma del estado.
+  setState({ rivalReference: rivalRows() });
+  assert.deepEqual(indices(unpaired(9)), indices(unpaired(9), { rivals: rivalRows() }));
+  setState({ rivalReference: undefined });
+});
+
+test('la revisión informa qué minutos no cuentan y cuánto cambia cada puntaje', () => {
+  const report = reviewUnpaired(scaleReviewMatches(unpaired(9, 0, 4)));
+  assert.deepEqual(
+    report.map(({ id, share, over }) => [id, share, over]),
+    [
+      [1, 0.25, true],
+      [2, 0, false],
+    ],
+  );
+  assert.ok(report[0].change > 0);
+});
+
 test('un arquero sin pares aporta defensa neutral y no recibe bonificación por rotar', () => {
   const m = match(1, 1),
     p = player(m, 1, 8, { position: 'goalkeeper', saves: 5, goals_conceded: 0 });
@@ -377,7 +564,7 @@ test('el tramo reciente de 15 partidos queda fuera del puntaje que se evalúa en
   const report = (grade) => analyzeReview({ clubs: [club], matches, pms: matches.flatMap((m, i) => [1, 2, 3].map((id) => player(m, id, i < 10 ? 6 + id : grade))) }).clubs[0].recentForecast;
   const a = report(6),
     b = report(9);
-  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'current', 'archSplit']) {
+  for (const key of ['baseline1033', 'scaleOnly', 'supplyOnly', 'rivalLevel', 'impactFactor', 'impactExpected', 'unpaired', 'ratingWeight', 'current', 'archSplit']) {
     assert.equal(a[key].firstMatches, 10);
     assert.equal(a[key].nextMatches, 15);
     assert.equal(a[key].players.length, 3);
@@ -454,6 +641,8 @@ test('conserva los pesos de 0.103.3 y omite el ajuste por el pase de sus compañ
       criterion(result, 1, 'passing').sub.map(({ w }) => w),
       SUB.passing.map(({ w }) => w),
     );
+    assert.equal(rated.weight, options.legacy || options.formula1033 ? 25 : 20);
+    assert.equal(criterion(computeBest(ranking, rows, { ...options, ratingWeight: 12 }), 1, 'rating').weight, 12);
     const multiplier = options.formula1033 ? BEST_NOTE_PER_SD_1033 : BEST_NOTE_PER_SD;
     assert.equal(rated.score, 50 + (multiplier * (rated.adj - 100)) / 10);
     if (options.legacy || options.formula1033) assert.equal(rated.idx, criterion(computeBest(ranking, missing, options), 1, 'rating').idx);
@@ -566,8 +755,11 @@ test('informe 2×2: cruza escalas y ajuste por precisión con los mismos partido
   const ordered = scaleReviewMatches(rows);
   const expected = {
     baseline1033: { formula1033: true },
-    scaleOnly: { supply: false },
-    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033 },
+    scaleOnly: { supply: false, neutralUnpaired: true, ratingWeight: 25 },
+    supplyOnly: { notePerSd: BEST_NOTE_PER_SD_1033, neutralUnpaired: true, ratingWeight: 25 },
+    impactExpected: { neutralUnpaired: true, ratingWeight: 25 },
+    unpaired: { rivalTrust: 0, ratingWeight: 25 },
+    ratingWeight: { rivalTrust: 0 },
     current: {},
   };
   for (const [key, options] of Object.entries(expected)) {
@@ -729,4 +921,61 @@ test('la regla de daños exige en los dos bloques una caída de al menos 1 punto
   assert.deepEqual(falls({ n: 3, mean: -1.5, se: 0.3 }, { n: 3, mean: -1.5, se: 0.75 }), [], 'no supera dos errores típicos');
   assert.deepEqual(falls({ n: 3, mean: -1.5, se: 0.3 }, { n: 3, mean: 1.5, se: 0.3 }), [], 'solo en un bloque');
   assert.deepEqual(falls({ n: 1, mean: -3, se: null }, { n: 3, mean: -3, se: 0.3 }), [], 'una persona no permite estimar el error');
+});
+
+test('qué mueve la calificación: recupera el efecto de atacar, defender y recibir goles por posición', () => {
+  const matches = Array.from({ length: 50 }, (_, i) => match(i, 1 + (i % 28), { played_at: new Date(Date.UTC(2026, 10, 1, i)).toISOString(), goals_against: i % 4 }));
+  const pms = matches.flatMap((m, i) =>
+    [1, 2].map((id) => {
+      const goals = (i + id) % 3,
+        tackles = (i * id) % 5;
+      return player(m, id, 6 + id / 2 + 0.5 * goals + 0.1 * tackles - 0.04 * m.goals_against, { position: 'midfielder', goals, tackles_made: tackles });
+    }),
+  );
+  const [own, rivals] = ratingBias({ matches, pms });
+  const { rows, fit } = own.positions.find(({ position }) => position === 'midfielder');
+  assert.equal(rows, 100);
+  close(fit.coef.ga[0], 0.5);
+  close(fit.coef.defense[0], 0.1);
+  close(fit.coef.against[0], -0.04);
+  assert.equal(own.positions.find(({ position }) => position === 'forward').fit, null, 'sin muestra no estima');
+  assert.ok(rivals.positions.every(({ rows: n }) => n === 0));
+  // Un partido incompleto no entra.
+  const partial = pms.map((row) => (row.match_id === '0' ? { ...row, incomplete: true } : row));
+  assert.equal(ratingBias({ matches, pms: partial })[0].positions.find(({ position }) => position === 'midfielder').rows, 98);
+});
+
+test('pases de más: solo recorta el exceso, frena la ganancia y no deja rastro en la fórmula', () => {
+  const rows = [10, 20, 30].map((passes_made) => ({ position: 'midfielder', seconds_played: 5400, passes_made }));
+  assert.deepEqual(rows.map(countedPasses(rows, 0.25)), [10, 20, 22.5]);
+  const matches = scaleReviewMatches(
+    Array.from({ length: 20 }, (_, i) => match(i + 1, i + 1)).flatMap((m, i) =>
+      [1, 2, 3].map((id) => player(m, id, 7 + ((i + id) % 3) / 2, { position: 'midfielder', passes_made: 12 + 4 * id, pass_attempts: 20 + 4 * id, possession_lost_exp: 2 + (i % 2), carries_exp: 10 })),
+    ),
+  );
+  const before = reviewBestFormula(matches);
+  assert.deepEqual(
+    scoreWithPassExcess(matches, 1).map(({ total }) => total),
+    reviewMatchRows(matches).map(({ total }) => total),
+    'contar todo el exceso es la fórmula vigente',
+  );
+  const report = reviewPasses(matches);
+  assert.deepEqual(reviewBestFormula(matches), before, 'simular no deja rastro');
+  const most = report.find(({ id }) => id === 3);
+  assert.ok(most.change < 0);
+  assert.ok(most.farm > 0 && most.farmCandidate < most.farm);
+  close(most.before, most.recent);
+});
+
+test('puntería de los compañeros: recupera el efecto y lo promedia por persona', () => {
+  const matches = Array.from({ length: 48 }, (_, i) => match(i, 1 + (i % 28)));
+  const pms = matches.flatMap((m, i) => {
+    const goals = i % 2; // La compañera marca uno de cada dos tiros.
+    return [player(m, 1, 7 + 0.2 * (goals - 0.5), { position: 'midfielder' }), player(m, 2, 7, { position: 'forward', goals, shots: 1 })];
+  });
+  const { positions, people } = finishingLuck({ matches, pms });
+  close(positions.find(({ position }) => position === 'midfielder').luck[0], 0.2);
+  const creator = people.find(({ name }) => name === 'Jugador 1');
+  close(creator.effect, 0);
+  close(creator.worst, -0.1);
 });

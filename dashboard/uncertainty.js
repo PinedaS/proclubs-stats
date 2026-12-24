@@ -7,7 +7,7 @@ let stopPrevious = () => {};
 /**
  * Resultado de bestUncertainty. Si el navegador no puede abrir el worker, `compute` lo calcula en la
  * página. Null si otro encargo lo reemplazó o si `alive()` ya no se cumple.
- * @param {{ order: any[], timeline: any[], ranking: any[], levels?: Map<string, any[]> }} job
+ * @param {{ order: any[], timeline: any[], ranking: any[], levels?: Map<string, any[]>, rivalReference?: any[] | null }} job
  * @param {() => boolean} alive
  * @param {typeof import('./calc.js').bestUncertainty} compute
  * @param {() => Worker} [open]
