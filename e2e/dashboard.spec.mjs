@@ -2143,3 +2143,104 @@ test('la dirección conserva la sección abierta de cada vista', async ({ page, 
   await expect(page).toHaveURL(/view=pairs&seccion=parejas$/);
   expect(errors).toEqual([]);
 });
+
+test('Atrás y Adelante recorren las vistas abiertas sin cambiar los filtros ni el club', async ({ page, baseURL }) => {
+  const { timeline } = makeFixture({ matches: 40 });
+  const games = [...new Map(timeline.map((t) => [t.match_id, t])).values()].sort((a, b) => b.played_at.localeCompare(a.played_at));
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (!url.pathname.startsWith('/rest/v1/')) return route.abort();
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const data = {
+      clubs,
+      matches: games.slice(offset, offset + Number(url.searchParams.get('limit') ?? 1000)),
+      person_stats: rankingOf(timeline),
+      v_player_match_stats: timeline,
+    };
+    return route.fulfill({ json: data[url.pathname.split('/').pop()] ?? [] });
+  });
+  const current = page.locator('#current-view');
+  const section = page.locator('.view:visible .section-nav [aria-pressed=true]');
+  const params = () => page.evaluate(() => Object.fromEntries(new URLSearchParams(location.search)));
+  const loaded = () => expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+
+  await page.goto('/?club=1&ultimos=10');
+  await loaded();
+  const news = page.locator('#dismiss-release-update');
+  if (await news.isVisible()) await news.click();
+
+  // Vuelve al punto donde se dejó la vista. Las secciones no agregan pasos.
+  const left = await page.evaluate(() => {
+    scrollTo({ top: 150, behavior: 'instant' });
+    return scrollY;
+  });
+  expect(left).toBeGreaterThan(0);
+  await chooseView(page, 'findings');
+  await page.locator('.view:visible .section-nav').getByRole('button', { name: 'Rivales', exact: true }).click();
+  await page.locator('.view:visible .section-nav').getByRole('button', { name: 'Tiros recibidos', exact: true }).click();
+  await chooseView(page, 'matches');
+  await expect(current).toHaveText('Partidos');
+  await page.goBack();
+  await expect(current).toHaveText('Hallazgos');
+  await expect(section).toHaveText('Tiros recibidos');
+  expect((await params()).seccion).toBe('tiros-recibidos');
+  // El menú del área abre antes su última vista: Temporada.
+  await page.goBack();
+  await expect(current).toHaveText('Temporada');
+  await page.goBack();
+  await expect(current).toHaveText('Ranking');
+  await loaded();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(left);
+  await page.goForward();
+  await expect(current).toHaveText('Temporada');
+
+  // Los filtros cambiados después se conservan, y la dirección los lleva.
+  await page.evaluate(() => {
+    const last = /** @type {HTMLSelectElement} */ (document.querySelector('#last-n'));
+    last.value = '20';
+    last.dispatchEvent(new Event('change'));
+  });
+  await page.goBack();
+  await expect(current).toHaveText('Ranking');
+  expect(await params()).toEqual({ club: '1', ultimos: '20' });
+  await loaded();
+
+  // El club actual tampoco cambia.
+  await chooseView(page, 'best');
+  await chooseClub(page, '2');
+  await loaded();
+  await page.goBack();
+  await expect(current).toHaveText('Ranking');
+  await expect(page.locator('#club-name')).toContainText('Sur');
+  expect((await params()).club).toBe('2');
+
+  // Cada comparación de Cara a cara vuelve con su pareja.
+  await chooseView(page, 'h2h');
+  await loaded();
+  const [a, b] = [page.locator('#h2h-a'), page.locator('#h2h-b')];
+  const options = await a.locator('option').evaluateAll((list) => list.map((option) => /** @type {HTMLOptionElement} */ (option).value));
+  await a.selectOption(options[0]);
+  await b.selectOption(options[1]);
+  await loaded();
+  await chooseView(page, 'matches');
+  await page.goBack();
+  await expect(current).toHaveText('Cara a cara');
+  await expect(a).toHaveValue(options[0]);
+  await expect(b).toHaveValue(options[1]);
+
+  // La guía abierta se cierra, y un enlace con # sigue siendo un paso.
+  await chooseView(page, 'pairs');
+  await page.evaluate(() => (location.hash = 'con-y-sin'));
+  await expect(section).toHaveText('Impacto individual');
+  await chooseView(page, 'matches');
+  await expect(page).not.toHaveURL(/#/);
+  await page.evaluate(() => /** @type {HTMLDialogElement} */ (document.querySelector('#guide')).showModal());
+  await page.goBack();
+  await expect(page.locator('#guide')).toBeHidden();
+  await expect(section).toHaveText('Impacto individual');
+  await expect(page).toHaveURL(/#con-y-sin$/);
+  expect(errors).toEqual([]);
+});
