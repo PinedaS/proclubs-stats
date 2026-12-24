@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   BEST_CRITERIA,
@@ -9,6 +10,7 @@ import {
   roleIndex,
   peerTrust,
   bestIndices,
+  colDay,
   compareBestScales,
   computeBest,
   reviewBestFormula,
@@ -431,7 +433,17 @@ test('sin compañeros en ninguna posición, los criterios por posición quedan e
 
 // Rivales de los mismos días: delanteros de 7 y defensas de 6, con el doble de entradas que los delanteros.
 function rivalRows(defenders = 20, at = (i) => match(i, 1 + (i % 28)).played_at) {
-  const row = (i, position, rating, tackles) => ({ played_at: at(i), position, seconds_played: 5400, rating, tackles_made: tackles, tackle_attempts: 10, passes_made: 10, pass_attempts: 15 });
+  const row = (i, position, rating, tackles) => ({
+    day: colDay(at(i)),
+    appearances: 1,
+    position,
+    seconds_played: 5400,
+    rating,
+    tackles_made: tackles,
+    tackle_attempts: 10,
+    passes_made: 10,
+    pass_attempts: 15,
+  });
   return [...Array.from({ length: 24 }, (_, i) => row(i, 'forward', 7, 2)), ...Array.from({ length: defenders }, (_, i) => row(i, 'defender', 6, 4))];
 }
 
@@ -456,6 +468,40 @@ test('sin compañeros en la posición, los rivales distinguen jugar bien de juga
   // Cuenta la mitad de la diferencia: 9 frente a 6 es 1,5 veces, así que 125.
   close(alone(9).parts[0].idx, 125);
   assert.deepEqual([alone(6).rivalPositions, alone(6).marginPositions], [['defender'], []]);
+});
+
+test('sumar las actuaciones de los rivales da el mismo puntaje', () => {
+  const rows = rivalRows();
+  const total = (position) => {
+    const list = rows.filter((t) => t.position === position);
+    const sums = Object.fromEntries(Object.keys(list[0]).map((k) => [k, list.reduce((a, t) => a + Number(t[k]), 0)]));
+    return {
+      ...sums,
+      position,
+      day: list[0].day,
+    };
+  };
+  const a = indices(unpaired(9), { rivals: rows }),
+    b = indices(unpaired(9), { rivals: ['forward', 'defender'].map(total) });
+  for (const key of Object.keys(a)) if (a[key] != null) close(a[key], b[key]);
+});
+
+test('los totales de la base traen todas las columnas que usa la fórmula', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261224000052_rival_daily_totals.sql', import.meta.url), 'utf8');
+  const columns = new Set(
+    /create table public\.rival_daily_totals \(([\s\S]*?)\n\);/
+      .exec(sql)[1]
+      .match(/^ {2}\w+/gm)
+      .map((c) => c.trim()),
+  );
+  const used = new Set();
+  const row = new Proxy({}, { get: (_, key) => (used.add(key), 1) });
+  for (const spec of [...SUB.attack, ...SUB.defense, ...SUB.passing, ...SUB.ballcare]) [spec.num, spec.den, spec.ok].forEach((read) => read?.(row));
+  assert.ok(used.size > 20);
+  assert.deepEqual(
+    [...used].filter((c) => !columns.has(c)),
+    [],
+  );
 });
 
 test('sin rivales suficientes, posteriores o en el arco, se conserva el margen', () => {

@@ -480,3 +480,11 @@ El dueño aprobó sacar del dashboard lo que sirve para revisar la fórmula y no
 - **Con pocos partidos cambia más.** En el club B, desde la temporada 3 solo dos jugadores llegan al mínimo, cada uno en su posición. Uno pasa de 48,1 a 54,3 y el otro de 53,1 a 51,1, y se intercambian. En los últimos 50 partidos, de 48,1 a 56,4 y de 53,1 a 47,2.
 - **Simulado con 30 partidos más de defensa.** Club A: 65,0 jugando bien y 63,1 jugando mal (antes 66,9 en los dos). Equipo nuevo: 57,8 y 44,5 (antes 51,0).
 - **Evidencia.** No cumple la regla de evidencia. Falta la segunda revisión independiente. Contar la mitad es un valor que se eligió para probar.
+
+## 2026-12-23 · Los rivales de Mejor jugador se leen ya sumados
+
+- **Motivo.** El dueño pidió comprobar que la referencia de rivales sea escalable. Se bajaban todas las actuaciones: 1.217 con dos clubes. Con 30 serían unas 18.000 y 8 segundos de descarga.
+- **Decisión del dueño (0.128.1, migración 052).** La base guarda las sumas por día y posición. Hoy son 83 filas, y crecen con los días y no con los clubes.
+- **Efecto en los puntajes.** Hoy, el mayor cambio es de 0,03 y nadie cambia de puesto, con todos los partidos, la temporada 3 y los últimos 50, 30 y 20. Viene de contar el último día completo, aunque otro club haya jugado más tarde.
+- **En el historial** partido a partido, más de 8 de cada 10 puntajes quedan iguales. Las diferencias mayores (hasta 1,4) están en los primeros partidos, con pocos rivales registrados, por lo mismo y porque en los porcentajes el mínimo cuenta intentos en vez de actuaciones con intentos.
+- **Pendiente.** Usar solo rivales de nivel parecido cambia la fórmula: se simulará cuando haya más clubes, con aprobación del dueño.

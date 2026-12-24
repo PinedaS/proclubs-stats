@@ -2185,11 +2185,13 @@ export const BEST_UNPAIRED_FREE = 0.25;
 
 // Sin compañeros en la posición, la referencia son los rivales que juegan ahí (0.127.0). Cuenta esta parte de la diferencia.
 export const BEST_RIVAL_TRUST = 0.5;
-export const BEST_RIVAL_MIN_ROWS = 15; // actuaciones por dato y posición; con menos se aplica el margen de arriba
-const BEST_RIVAL_MIN_SECONDS = 2700; // de juego por actuación
-const RATING_SPEC = { label: 'Calificación', kind: 'ratio', num: n('rating'), den: () => 1, ok: has('rating') };
+export const BEST_RIVAL_MIN_ROWS = 15; // actuaciones por dato y posición, y en los porcentajes también intentos; con menos se aplica el margen de arriba
+const RATING_SPEC = { label: 'Calificación', kind: 'ratio', num: n('rating'), den: (t) => t.appearances ?? 1, ok: has('rating') };
 
-/** Tasa de un dato en unas filas, con los datos de EA sin ajustar; null si hay pocas actuaciones o suma cero. */
+/**
+ * Tasa de un dato con los datos de EA sin ajustar; null si hay pocas actuaciones o suma cero.
+ * Cada fila es una actuación o la suma de varias (`appearances`).
+ */
 function rawRate(rows, spec) {
   let num = 0,
     den = 0,
@@ -2200,7 +2202,9 @@ function rawRate(rows, spec) {
     if (!(d > 0)) continue;
     num += spec.num(t);
     den += d;
-    count++;
+    // De una suma no se sabe cuántas actuaciones tuvieron intentos: son, como mucho, los intentos.
+    const games = t.appearances ?? 1;
+    count += spec.kind === 'p90' ? games : Math.min(games, d);
   }
   return count >= BEST_RIVAL_MIN_ROWS && num > 0 ? num / den : null;
 }
@@ -2208,14 +2212,15 @@ function rawRate(rows, spec) {
 /**
  * Referencia para quien no tiene compañeros en su posición: los rivales que juegan ahí, llevados al
  * nivel del equipo con lo que rinden los demás compañeros frente a los rivales en las otras posiciones de campo.
- * Usa los rivales registrados hasta el último partido que se calcula, así que un puntaje pasado no mira
- * al futuro. Devuelve, por persona, una función (posición, dato, valor propio) → índice con 1 = igual que
+ * Usa los rivales hasta el día del último partido que se calcula, así que un puntaje pasado no mira a
+ * los días siguientes. Devuelve, por persona, una función (posición, dato, valor propio) → índice con 1 = igual que
  * la referencia, o null si no hay datos suficientes. El arquero no usa esta referencia.
  */
 function rivalIndex(rows, rivals, trust) {
   const field = (list) => list.filter((t) => t.position && t.position !== 'goalkeeper');
   const last = rows.reduce((max, t) => (t.played_at > max ? t.played_at : max), '');
-  const theirs = trust ? field(rivals).filter((t) => t.played_at <= last && Number(t.seconds_played) >= BEST_RIVAL_MIN_SECONDS) : [];
+  const lastDay = last ? colDay(last) : '';
+  const theirs = trust ? field(rivals).filter((t) => t.day <= lastDay) : [];
   const ours = theirs.length ? field(rows) : [];
   const split = (list, position) => ({ here: list.filter((t) => t.position === position), others: list.filter((t) => t.position !== position) });
   const memo = (cache, spec, position, compute) => {
@@ -2368,7 +2373,7 @@ export function bestSupply(rows, extraComponent) {
  * @param {typeof ARCH_SPLIT} archSplit reparto de ataque y defensa por familia; otro valor solo se usa para simular
  * @param {boolean} neutralUnpaired los minutos sin compañeros en la posición cuentan como 100, como hasta la 0.124.0
  * @param {number} unpairedFree margen de minutos sin compañeros que no cuentan; otro valor solo se usa para simular
- * @param {any[]} rivals actuaciones de rivales, la referencia de quien no tiene compañeros en su posición
+ * @param {any[]} rivals totales de rivales por día y posición, la referencia de quien no tiene compañeros en su posición
  * @param {number} rivalTrust parte de la diferencia con los rivales que cuenta; 0 no los usa, como hasta la 0.126.1
  */
 export function bestIndices(

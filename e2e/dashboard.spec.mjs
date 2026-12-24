@@ -208,7 +208,7 @@ test('si falla una recarga, dice que los datos son anteriores y se puede seguir 
   await expect(rivals).toBeHidden();
 
   // Mejor jugador los usa de referencia: si faltan, avisa y sigue con los compañeros.
-  failing.add('v_opponent_player_stats');
+  failing.add('rival_daily_totals');
   await page.goto('/?view=best');
   await expect(rivals).toContainText('usan solo a los jugadores del equipo');
   await expect(page.locator('.best-item').first()).toBeVisible();
@@ -252,10 +252,11 @@ test('los jugadores rivales se piden solo donde se usan, y las primeras lecturas
   await page.goto('/?club=' + clubs[0].club_id + '&view=best');
   await expect(page.locator('body')).not.toHaveClass(/is-loading/);
   await expect(page.locator('#best-body > *').first()).toBeAttached();
-  // La referencia de quien juega solo en su posición: una sola lectura, aunque se adelante.
-  expect(rivalReads()).toBe(1);
+  // Solo los totales, que son la referencia de quien juega solo en su posición: una lectura, aunque se adelante.
+  expect(rivalReads()).toBe(0);
+  expect(requested.filter((name) => name === 'rival_daily_totals')).toHaveLength(1);
   await page.goto('/?club=' + clubs[0].club_id + '&view=roles');
-  await expect.poll(rivalReads).toBe(2);
+  await expect.poll(rivalReads).toBe(1);
 });
 
 test('el perfil es siempre el del último jugador elegido y avisa si no carga', async ({ page, baseURL }) => {
