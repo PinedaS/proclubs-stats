@@ -36,7 +36,6 @@ function setupPanels() {
     // El botón nativo puede abrir el panel mientras llegan los clubes y las temporadas.
     sync();
   }
-  window.addEventListener('hashchange', closePanels);
 }
 
 /**

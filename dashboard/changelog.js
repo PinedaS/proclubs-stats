@@ -8,6 +8,12 @@
 //     docs/decision-log-archive.md.
 export const CHANGELOG = [
   {
+    version: '0.129.0',
+    date: '2026-12-23',
+    title: 'Atrás vuelve a la vista anterior',
+    changes: ['El botón Atrás del navegador y el gesto del celular vuelven a la vista que tenías abierta, en el punto donde la dejaste. Antes salían de la página. Los filtros y el club no cambian.'],
+  },
+  {
     version: '0.128.1',
     date: '2026-12-23',
     title: 'Mejor jugador lee los rivales ya sumados',

@@ -81,7 +81,7 @@ El dashboard tiene cinco áreas. En el celular están en la barra de abajo y en 
 | **Partidos** | Historial y Rivales repetidos |
 | **Club** | Temporada, Evolución y Hallazgos\* |
 
-Las vistas de cada área están arriba, subrayadas. Los botones de debajo cambian de sección. Los filtros se conservan. Al volver a un área se abre la última vista que usaste, y al tocar el área abierta vuelves a su primera vista. La dirección de la página recuerda la vista: puedes copiarla para compartirla. No guarda los filtros ni la sección.
+Las vistas de cada área están arriba, subrayadas. Los botones de debajo cambian de sección. Los filtros se conservan. Al volver a un área se abre la última vista que usaste, y al tocar el área abierta vuelves a su primera vista. El botón Atrás del navegador vuelve a la vista anterior, sin cambiar los filtros ni el club. La dirección de la página recuerda la vista: puedes copiarla para compartirla. No guarda los filtros ni la sección.
 
 En **Ranking** alterna entre Tabla y Dispersión. En **Alineación**, toca a un jugador en la cancha para ver los motivos de su puesto o elige **Ver todos**. En **Posiciones** elige Con balón, Sin balón o Rotación. En **Compañeros** elige Impacto individual, Parejas o Grupos. En **Hallazgos** elige Resultados, Tiros recibidos o Rivales. En el perfil de un jugador, **Partidos** muestra primero los últimos 20. Usa **Ver 20 más** o **Ver todos** para ampliar la lista.
 

@@ -2935,6 +2935,7 @@ function compareWith(personId) {
   state.h2h.a = personId;
   state.h2hChosen = true;
   if (state.h2h.b === personId) state.h2h.b = null;
+  addHistoryEntry('h2h');
   setView('h2h');
   window.scrollTo({ top: 0, behavior: scrollBehavior() });
 }
@@ -3316,8 +3317,7 @@ function renderRecon(rows) {
                 ? {
                     class: 'clickable',
                     ...onActivate(() => {
-                      // Sin evento hashchange: al salir del enlace no se vuelve a Mejor jugador.
-                      history.replaceState(null, '', location.pathname + location.search);
+                      addHistoryEntry('ranking');
                       setView('ranking');
                       openPerson(r.person_id);
                     }),
@@ -7071,6 +7071,45 @@ function leaveHashLink() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
+/**
+ * Antes de abrir otra vista, deja la actual en el historial para que Atrás vuelva a ella.
+ * Las secciones, los filtros y el club no agregan entradas: se escriben en la de la vista abierta.
+ */
+function addHistoryEntry(view) {
+  if (view !== state.view) {
+    history.replaceState({ scroll: window.scrollY }, '');
+    history.pushState(null, '');
+  }
+  leaveHashLink();
+}
+
+/** Pareja de Cara a cara que pide la dirección (?a=ID&b=ID; b=team es el promedio del equipo). */
+function readH2hLink() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('a') || !params.has('b')) return false;
+  state.h2h = { a: Number(params.get('a')), b: pickerValue(params.get('b')) };
+  state.h2hChosen = true;
+  return true;
+}
+
+/** Atrás y Adelante: abre la vista de esa entrada con el club y los filtros actuales. */
+async function restoreHistoryEntry() {
+  const scroll = history.state?.scroll;
+  const sameClub = Number(new URLSearchParams(location.search).get('club')) === state.clubId;
+  rememberClub(state.clubId);
+  const view = viewFromUrl();
+  if (view === 'h2h' && sameClub) readH2hLink();
+  openSectionFromUrl();
+  const loaded = setView(view);
+  // Sin un punto guardado, lo decide el navegador.
+  if (scroll == null) return;
+  window.scrollTo({ top: scroll, behavior: 'instant' });
+  const reached = window.scrollY;
+  await loaded;
+  // Al redibujar puede cambiar el alto. Si la persona ya se movió, no se le mueve la página.
+  if (state.view === view && window.scrollY === reached) window.scrollTo({ top: scroll, behavior: 'instant' });
+}
+
 /** Muestra la sección que pide la dirección (?view=…&seccion=…). */
 function openSectionFromUrl() {
   openLinkedSection(viewFromUrl(), new URLSearchParams(location.search).get('seccion'));
@@ -7078,7 +7117,7 @@ function openSectionFromUrl() {
 
 /** Abre una vista desde el comienzo y sale del enlace a una sección, si lo había. */
 function openView(view) {
-  leaveHashLink();
+  addHistoryEntry(view);
   setView(view);
   // La cabecera queda fija: cada vista empieza desde arriba.
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -8368,13 +8407,7 @@ async function init() {
     openView('matches');
     $('#current-view').focus({ preventScroll: true });
   });
-  /** @param {HashChangeEvent} [event] */
-  const route = async (event) => {
-    const oldHash = event ? new URL(event.oldURL).hash : '';
-    if (!location.hash && (SECTION_VIEWS[oldHash] || oldHash === '#verificacion')) {
-      openSectionFromUrl();
-      await setView(viewFromUrl());
-    }
+  const route = async () => {
     if (location.hash === '#verificacion') await setView('members');
     const { hash } = location;
     const view = SECTION_VIEWS[hash];
@@ -8387,7 +8420,6 @@ async function init() {
       heading.scrollIntoView({ block: 'start' });
     }
   };
-  window.addEventListener('hashchange', route);
   $('#close-verification').addEventListener('click', (e) => {
     e.preventDefault();
     history.replaceState(null, '', location.pathname + location.search);
@@ -8402,6 +8434,17 @@ async function init() {
     guide.showModal();
   });
   $('#close-guide').addEventListener('click', () => guide.close());
+  // Llega con Atrás, con Adelante y al abrir un enlace con #.
+  window.addEventListener('popstate', () => {
+    closePanels();
+    guide.close();
+    // Antes de saber el club, el arranque lee la dirección.
+    if (!state.clubId) return;
+    if (location.hash) {
+      rememberClub(state.clubId);
+      route();
+    } else restoreHistoryEntry();
+  });
   guide.addEventListener('click', (event) => {
     if (event.target === guide) guide.close();
   });
@@ -8445,14 +8488,8 @@ async function init() {
     state.h2h = { a: state.h2h.b, b: state.h2h.a };
     renderH2h();
   });
-  // Enlace compartido de Cara a cara: …/?a=ID&b=ID (b=team: promedio del equipo)
-  const qs = new URLSearchParams(location.search);
-  const startH2h = qs.has('a') && qs.has('b');
-  if (startH2h) {
-    state.h2h = { a: Number(qs.get('a')), b: pickerValue(qs.get('b')) };
-    state.h2hChosen = true;
-    history.replaceState(null, '', withoutLink(location.href));
-  }
+  const startH2h = readH2hLink();
+  if (startH2h) history.replaceState(null, '', withoutLink(location.href));
   $('#pairs-person').addEventListener('change', (e) => {
     state.pairsPerson = Number(e.target.value);
     renderPairs();
@@ -8842,6 +8879,7 @@ function jump(title, view, target) {
       type: 'button',
       class: 'link-btn',
       onclick: async () => {
+        addHistoryEntry(view);
         await setView(view);
         const section = $(target) ?? $('#view-' + view);
         revealSection(section);
