@@ -20,7 +20,7 @@
     "auditar": "node scripts/auditar.ts"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.1",
+    "@supabase/supabase-js": "2.121.0",
     "proclubs-sdk": "0.3.6",
     "zod": "4.6.7"
   },
